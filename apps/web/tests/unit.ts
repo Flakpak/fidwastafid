@@ -1,4 +1,5 @@
-import { hubParSlug, hubParCategorie, robotsCategorie, robotsEnseigne, noteEdition, estCategorieIndexable, titreCategorie, descriptionCategorie, evenementParSlug, etatEvenement, breadcrumbJsonLd } from "../src/lib/hubs.js";
+import { hubParSlug, hubParCategorie, robotsCategorie, robotsEnseigne, noteEdition, estCategorieIndexable, titreCategorie, descriptionCategorie, evenementParSlug, etatEvenement, anneeEdition, anneeProchaineEdition, textesEvenement, breadcrumbJsonLd } from "../src/lib/hubs.js";
+import { ageVuLe } from "../src/lib/format.js";
 import { HUBS_CATEGORIES } from "../content/hubs.js";
 import { CATEGORIE_SLUGS } from "@fidwastafid/schemas";
 import { indexXml, plusRecent } from "../src/lib/sitemap.js";
@@ -1276,25 +1277,47 @@ function checkHubs() {
   check("/bons-plans/inconnu → aucun événement (404)", evenementParSlug("inconnu") === null);
   const bf = evenementParSlug("black-friday")!;
   check("Black Friday avant la fenêtre (31/10) → hors saison", etatEvenement(bf, "2026-10-31").edition === null);
-  check("Black Friday premier jour (01/11) → édition 2026", etatEvenement(bf, "2026-11-01").edition?.annee === 2026);
-  check("Black Friday jour J (27/11) → édition 2026", etatEvenement(bf, "2026-11-27").edition?.annee === 2026);
-  check("Black Friday dernier jour (30/11) → édition 2026", etatEvenement(bf, "2026-11-30").edition?.annee === 2026);
+  check("Black Friday premier jour (01/11) → édition 2026", etatEvenement(bf, "2026-11-01").edition?.debut === "2026-11-01");
+  check("Black Friday jour J (27/11) → édition 2026", etatEvenement(bf, "2026-11-27").edition?.debut === "2026-11-01");
+  check("Black Friday dernier jour (30/11) → édition 2026", etatEvenement(bf, "2026-11-30").edition?.debut === "2026-11-01");
   check("Black Friday après la fenêtre (01/12) → hors saison", etatEvenement(bf, "2026-12-01").edition === null);
   check("Black Friday indexable en et hors fenêtre", etatEvenement(bf, "2026-12-01").indexable && etatEvenement(bf, "2026-11-15").indexable);
   const ramadan = evenementParSlug("ramadan")!;
   check("Ramadan sans édition configurée → noindex", etatEvenement(ramadan, "2026-11-22").indexable === false);
-  check(
-    "title Black Friday",
-    etatEvenement(bf, "2026-11-22").edition?.title === "Black Friday Maroc 2026 : les vraies promos"
-  );
-
   const editionBf = etatEvenement(bf, "2026-11-22").edition!;
+  check("{année} : 29/11/2026 → 2026", anneeEdition(etatEvenement(bf, "2026-11-29").edition!) === 2026);
   check(
-    "meta description Black Friday dédiée (≠ intro)",
-    editionBf.description ===
-      "Les promos Black Friday au Maroc avec le prix d'origine affiché, triées par remise. Mis à jour chaque jour jusqu'au 30 novembre." &&
-      editionBf.description !== editionBf.intro
+    "{année} : 01/12/2026 et 15/01/2027 → aucune édition en cours",
+    ["2026-12-01", "2027-01-15"].every((j) => etatEvenement(bf, j).edition === null)
   );
+  check("{année suivante} : 29/11/2026 → 2026", anneeProchaineEdition(bf, "2026-11-29") === 2026);
+  check("{année suivante} : 01/12/2026 → 2027", anneeProchaineEdition(bf, "2026-12-01") === 2027);
+  check("{année suivante} : 15/01/2027 → 2027", anneeProchaineEdition(bf, "2027-01-15") === 2027);
+  const enSaison = textesEvenement(bf, "2026-11-29");
+  check("Black Friday en saison : title et H1", enSaison.titre === "Black Friday Maroc 2026 : les meilleures promos");
+  check(
+    "Black Friday en saison : meta description et intro",
+    enSaison.intro ===
+      "Maison, électroménager, high-tech, mode : les offres Black Friday repérées chez les enseignes au Maroc, mises à jour chaque jour."
+  );
+  for (const jour of ["2026-12-01", "2027-01-15"]) {
+    const t = textesEvenement(bf, jour);
+    check(`Black Friday hors saison (${jour}) : title et H1`, t.titre === "Black Friday Maroc");
+    check(
+      `Black Friday hors saison (${jour}) : meta description et intro`,
+      t.intro === "Le prochain Black Friday aura lieu fin novembre 2027. En attendant, voici les meilleures promos du moment."
+    );
+  }
+  check("Ramadan : textes génériques inchangés", textesEvenement(ramadan, "2026-11-22").titre === "Bons plans Ramadan au Maroc");
+
+  const maintenant = Date.parse("2026-11-30T12:00:00Z");
+  const age = (minutes: number) => ageVuLe(new Date(maintenant - minutes * 60000).toISOString(), maintenant);
+  check("âge vu_le : 59 min", age(59) === "vu chez l'enseigne il y a moins d'une heure");
+  check("âge vu_le : 1 h", age(60) === "vu chez l'enseigne il y a 1 h");
+  check("âge vu_le : 23 h 59", age(23 * 60 + 59) === "vu chez l'enseigne il y a 23 h");
+  check("âge vu_le : 24 h", age(24 * 60) === "vu chez l'enseigne il y a 1 j");
+  check("âge vu_le : 47 h", age(47 * 60) === "vu chez l'enseigne il y a 1 j");
+
   check(
     "Black Friday sous 8 deals → phrase d'attente",
     noteEdition(editionBf, 7) === "Les offres arrivent au fil du mois : revenez avant le 27 novembre."

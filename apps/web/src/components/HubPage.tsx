@@ -24,6 +24,7 @@ export async function HubPage({
   intro,
   darija,
   deals,
+  varianteCarte,
   vide,
   liens,
   titreLiens,
@@ -35,7 +36,9 @@ export async function HubPage({
   darija: string | null;
   /** Phrase affichée sous l'intro (ex. édition qui démarre). */
   note?: string | null;
-  deals: Deal[];
+  deals: (Deal & { vuLe?: string | null })[];
+  /** Cartes des pages événement (vingt-septième amendement) ; absent = carte standard. */
+  varianteCarte?: "evenement";
   vide: string;
   liens: LienHub[];
   titreLiens: string;
@@ -69,6 +72,8 @@ export async function HubPage({
           <DealCard
             key={deal.publicId}
             deal={deal}
+            variant={varianteCarte}
+            vuLe={deal.vuLe}
             monVote={utilisateurCourant ? (mesVotes[deal.publicId] ?? null) : undefined}
           />
         ))}

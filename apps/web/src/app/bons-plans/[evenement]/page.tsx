@@ -1,30 +1,29 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { HubPage } from "../../../components/HubPage.js";
-import { INTRO_HORS_SAISON, h1HorsSaison } from "../../../../content/hubs.js";
 import {
   evenementParSlug,
   etatEvenement,
   noteEdition,
   LIMITE_DEALS_EVENEMENT_EN_COURS,
   LIMITE_DEALS_HORS_SAISON,
-  REMISE_MIN_EVENEMENT,
+  textesEvenement,
 } from "../../../lib/hubs.js";
 import {
   aujourdhuiCasablanca,
   categoriesIndexables,
-  fetchDealsEdition,
-  fetchMeilleuresRemises,
+  fetchDealsEvenement,
 } from "../../api/v1/_lib/hubs.js";
 
 /**
  * /bons-plans/[evenement] — CONTRAT-V1 §3, vingt-deuxième amendement (lot
  * SEO-3). Liste fermée (content/hubs.ts) ; hors liste → 404. URL sans année,
  * réutilisée à chaque édition. Jamais de 404 hors saison :
- * - dans la fenêtre d'une édition : deals publiés actifs REVUS À LA SOURCE
- *   dans les 48 dernières heures (lot SEO-2i), remise ≥ 20 %, 60 max ; sous
- *   8 deals, une phrase l'annonce (page toujours indexable) ;
- * - hors fenêtre : intro générique, meilleures remises du moment ;
+ * - toujours : deals publiés actifs REVUS À LA SOURCE dans les 48 dernières
+ *   heures, remise de 20 à 80 % (vingt-septième amendement, lot EV-0) ;
+ * - dans la fenêtre d'une édition : 60 max ; sous 8 deals, une phrase
+ *   l'annonce (page toujours indexable) ;
+ * - hors fenêtre : annonce de la prochaine édition, 12 max ;
  * - aucune édition configurée : idem, mais `noindex, follow` (et hors sitemap).
  * Le jour courant vient de Postgres (Africa/Casablanca), jamais de Node.
  */
@@ -37,9 +36,9 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const evenement = evenementParSlug(slug);
   if (!evenement) return { title: "Événement introuvable" };
 
-  const { edition, indexable } = etatEvenement(evenement, await aujourdhuiCasablanca());
-  const title = edition ? edition.title : h1HorsSaison(evenement.nom);
-  const description = edition ? edition.description : INTRO_HORS_SAISON;
+  const aujourdhui = await aujourdhuiCasablanca();
+  const { indexable } = etatEvenement(evenement, aujourdhui);
+  const { titre: title, intro: description } = textesEvenement(evenement, aujourdhui);
   const canonical = `/bons-plans/${evenement.slug}`;
 
   return {
@@ -56,22 +55,23 @@ export default async function EvenementPage({ params }: PageParams) {
   const evenement = evenementParSlug(slug);
   if (!evenement) notFound();
 
-  const { edition } = etatEvenement(evenement, await aujourdhuiCasablanca());
+  const aujourdhui = await aujourdhuiCasablanca();
+  const { edition } = etatEvenement(evenement, aujourdhui);
+  const { titre, intro } = textesEvenement(evenement, aujourdhui);
   const [deals, indexables] = await Promise.all([
-    edition
-      ? fetchDealsEdition(REMISE_MIN_EVENEMENT, LIMITE_DEALS_EVENEMENT_EN_COURS)
-      : fetchMeilleuresRemises(LIMITE_DEALS_HORS_SAISON),
+    fetchDealsEvenement(edition ? LIMITE_DEALS_EVENEMENT_EN_COURS : LIMITE_DEALS_HORS_SAISON),
     categoriesIndexables(),
   ]);
 
   return (
     <HubPage
       maillons={[{ nom: "Accueil", chemin: "/" }, { nom: evenement.nom }]}
-      h1={edition ? edition.h1 : h1HorsSaison(evenement.nom)}
-      intro={edition ? edition.intro : INTRO_HORS_SAISON}
+      h1={titre}
+      intro={intro}
       darija={edition ? edition.darija : null}
       note={edition ? noteEdition(edition, deals.length) : null}
       deals={deals}
+      varianteCarte="evenement"
       vide="Aucune promotion à afficher pour l'instant."
       titreLiens="Parcourir par catégorie"
       liens={indexables.map((c) => ({ href: `/categorie/${c.hub.slug}`, libelle: c.hub.categorie, nombre: c.nombre }))}

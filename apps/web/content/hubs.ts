@@ -122,15 +122,9 @@ export type SlugEvenement = "black-friday" | "ramadan" | "aid" | "rentree" | "so
 
 /** Une édition datée d'un événement. Dates au jour de Casablanca, AAAA-MM-JJ. */
 export interface EditionEvenement {
-  annee: number;
   debut: string;
   fin: string;
   jourJ: string;
-  title: string;
-  /** Meta description dédiée (jamais l'intro). */
-  description: string;
-  h1: string;
-  intro: string;
   darija: string | null;
   /** Affiché sous l'intro quand l'édition compte moins de SEUIL_INDEXATION_CATEGORIE deals. */
   messagePeuDeDeals: string;
@@ -141,6 +135,14 @@ export interface HubEvenement {
   nom: string;
   /** Éditions configurées. Vide = aucune édition : page en noindex. */
   editions: readonly EditionEvenement[];
+  /** Textes propres à l'événement ; null = textes génériques. Années calculées dans lib/hubs.ts. */
+  textes: TextesEvenement | null;
+}
+
+/** `titre` sert de title et de H1 ; `intro` de meta description et d'intro visible (lot EV-0). */
+export interface TextesEvenement {
+  enSaison: { titre: (annee: number) => string; intro: string };
+  horsSaison: { titre: string; intro: (anneeProchaine: number) => string };
 }
 
 /** Intro de toute page événement hors de la fenêtre d'une édition. */
@@ -157,24 +159,29 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
     nom: "Black Friday",
     editions: [
       {
-        annee: 2026,
         debut: "2026-11-01",
         fin: "2026-11-30",
         jourJ: "2026-11-27",
-        title: "Black Friday Maroc 2026 : les vraies promos",
-        description:
-          "Les promos Black Friday au Maroc avec le prix d'origine affiché, triées par remise. Mis à jour chaque jour jusqu'au 30 novembre.",
         messagePeuDeDeals: "Les offres arrivent au fil du mois : revenez avant le 27 novembre.",
-        h1: "Black Friday Maroc 2026 : les vraies promos",
-        intro:
-          "Le Black Friday tombe le vendredi 27 novembre 2026, mais au Maroc les promotions s'étalent sur tout le mois de novembre. On ne garde ici que les offres avec un prix d'origine affiché par l'enseigne, triées par remise. Une remise sans prix d'origine ne prouve rien.",
         darija: "بلاك فرايدي فالمغرب: الهميزات الحقيقية ديال نونبر",
       },
     ],
+    textes: {
+      enSaison: {
+        titre: (annee) => `Black Friday Maroc ${annee} : les meilleures promos`,
+        intro:
+          "Maison, électroménager, high-tech, mode : les offres Black Friday repérées chez les enseignes au Maroc, mises à jour chaque jour.",
+      },
+      horsSaison: {
+        titre: "Black Friday Maroc",
+        intro: (anneeProchaine) =>
+          `Le prochain Black Friday aura lieu fin novembre ${anneeProchaine}. En attendant, voici les meilleures promos du moment.`,
+      },
+    },
   },
-  { slug: "ramadan", nom: "Ramadan", editions: [] },
-  { slug: "aid", nom: "Aïd", editions: [] },
-  { slug: "rentree", nom: "Rentrée", editions: [] },
-  { slug: "soldes-ete", nom: "Soldes d'été", editions: [] },
-  { slug: "soldes-hiver", nom: "Soldes d'hiver", editions: [] },
+  { slug: "ramadan", nom: "Ramadan", editions: [], textes: null },
+  { slug: "aid", nom: "Aïd", editions: [], textes: null },
+  { slug: "rentree", nom: "Rentrée", editions: [], textes: null },
+  { slug: "soldes-ete", nom: "Soldes d'été", editions: [], textes: null },
+  { slug: "soldes-hiver", nom: "Soldes d'hiver", editions: [], textes: null },
 ];

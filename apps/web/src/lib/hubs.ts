@@ -6,6 +6,8 @@
 import {
   HUBS_CATEGORIES,
   HUBS_EVENEMENTS,
+  INTRO_HORS_SAISON,
+  h1HorsSaison,
   type EditionEvenement,
   type HubCategorie,
   type HubEvenement,
@@ -20,6 +22,8 @@ export const LIMITE_DEALS_EVENEMENT_EN_COURS = 60;
 export const LIMITE_DEALS_HORS_SAISON = 12;
 /** Remise minimale d'un deal listé pendant la fenêtre d'un événement. */
 export const REMISE_MIN_EVENEMENT = 0.2;
+/** Remise maximale, incluse, sur toute page événement (vingt-septième amendement). */
+export const REMISE_MAX_EVENEMENT = 0.8;
 
 /** Slug hors liste, ou « autre » (sans page) → null. */
 export function hubParSlug(slug: string): HubCategorie | null {
@@ -67,6 +71,34 @@ export function evenementParSlug(slug: string): HubEvenement | null {
  */
 export function editionEnCours(evenement: HubEvenement, aujourdhui: string): EditionEvenement | null {
   return evenement.editions.find((ed) => ed.debut <= aujourdhui && aujourdhui <= ed.fin) ?? null;
+}
+
+/** Année d'une édition, déduite de sa date de début. */
+export function anneeEdition(edition: EditionEvenement): number {
+  return Number(edition.debut.slice(0, 4));
+}
+
+/**
+ * Année de la prochaine édition : celle de `aujourdhui`, ou la suivante si la
+ * fin de fenêtre (mois et jour de la dernière édition configurée) est passée.
+ * null sans édition configurée.
+ */
+export function anneeProchaineEdition(evenement: HubEvenement, aujourdhui: string): number | null {
+  const derniere = evenement.editions.at(-1);
+  if (!derniere) return null;
+  const annee = Number(aujourdhui.slice(0, 4));
+  return aujourdhui.slice(5) > derniere.fin.slice(5) ? annee + 1 : annee;
+}
+
+/** `titre` = title et H1 ; `intro` = meta description et intro visible. */
+export function textesEvenement(evenement: HubEvenement, aujourdhui: string): { titre: string; intro: string } {
+  const generiques = { titre: h1HorsSaison(evenement.nom), intro: INTRO_HORS_SAISON };
+  if (!evenement.textes) return generiques;
+  const { enSaison, horsSaison } = evenement.textes;
+  const edition = editionEnCours(evenement, aujourdhui);
+  if (edition) return { titre: enSaison.titre(anneeEdition(edition)), intro: enSaison.intro };
+  const annee = anneeProchaineEdition(evenement, aujourdhui);
+  return annee === null ? generiques : { titre: horsSaison.titre, intro: horsSaison.intro(annee) };
 }
 
 export interface EtatEvenement {

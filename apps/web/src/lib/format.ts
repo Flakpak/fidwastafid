@@ -14,6 +14,14 @@ export function relativeDate(iso: string): string {
   return `il y a ${Math.floor(diffMin / 1440)}j`;
 }
 
+/** Âge affiché sur les cartes des pages événement, depuis `vu_le` (lot EV-0). */
+export function ageVuLe(iso: string, maintenant: number = Date.now()): string {
+  const heures = Math.floor((maintenant - new Date(iso).getTime()) / 3600000);
+  if (heures < 1) return "vu chez l'enseigne il y a moins d'une heure";
+  if (heures < 24) return `vu chez l'enseigne il y a ${heures} h`;
+  return `vu chez l'enseigne il y a ${Math.floor(heures / 24)} j`;
+}
+
 /** Date fin courte ("12 juil.") — porté tel quel depuis le DealCard v1. */
 export function shortDate(isoDate: string): string {
   return new Date(isoDate).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
