@@ -280,7 +280,7 @@ issu d'un scraper passe automatiquement en `publie` s'il remplit **tous** les cr
 - prix d'origine présent et strictement supérieur au prix promo ;
 - remise entre 20 % et 80 % inclus ;
 - catégorie différente de `Autre`, image présente, titre d'au moins 10 caractères ;
-- date de fin absente ou supérieure ou égale à aujourd'hui (Africa/Casablanca, calculée en SQL) ;
+- date de fin absente ou supérieure ou égale à aujourd'hui (jour marocain, `public.jour_maroc()`, vingt-huitième amendement) ;
 - empreinte non rejetée par l'admin (`memoire_curation`) : un rejet humain n'est jamais annulé
   par une règle automatique ;
 - au plus 30 publications automatiques par source et par run (les plus fortes remises) ;
@@ -353,6 +353,18 @@ les vingt-deuxième et vingt-cinquième amendements.
   (`1 - prix_promo/prix_normal`) dépasse 80 % sont exclus.
 - **Sur les cartes des pages événement** : la description de l'enseigne n'est pas affichée ; l'âge
   affiché est calculé depuis `vu_le`, pas depuis `created_at`.
+
+**Amendement du 30/11/2026 — jour marocain à décalage fixe (vingt-huitième amendement conscient de
+la liste fermée).** Fait générateur : lot TZ-1. Le Maroc est en GMT (UTC+0) permanent depuis le
+20/09/2026 (décret n° 2.26.530), mais le tzdata du Postgres de production est obsolète et applique
+encore UTC+1 à Africa/Casablanca.
+
+- Le jour marocain est calculé à **décalage fixe UTC+0**, via une fonction SQL unique
+  (`public.jour_maroc()`, migration 0035) et une fonction TS unique (`jourMaroc()`,
+  `packages/schemas/src/jourMaroc.ts`).
+- Le nom de fuseau Africa/Casablanca **n'est plus utilisé pour les calculs**. Cette règle remplace
+  le calcul du vingt-quatrième amendement et toute mention équivalente.
+- La CI compare le décalage fixe à celui du tzdata de Node et échoue en cas d'écart.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
