@@ -4,11 +4,9 @@
 // SOURCE UNIQUE de la requête, appelée par expirer-publies.mjs (prod) et
 // par la suite d'intégration (apps/web/tests/integration.ts, Postgres réel).
 //
-// La date du jour à Casablanca est calculée UNIQUEMENT par Postgres
-// (`$1::timestamptz AT TIME ZONE 'Africa/Casablanca'`) — jamais par Node.
-// Fait générateur (PR #190) : le Node 22 du runner CI et le Node 24 du poste
-// local ne donnaient pas le même décalage pour Africa/Casablanca. Postgres,
-// qui exécute la requête en prod, est la seule référence.
+// Jour marocain à décalage fixe (lot TZ-1) : `jour` vient de
+// public.jour_maroc() en prod, de jourMaroc() (@fidwastafid/schemas) en test.
+// Aucun nom de fuseau, donc aucune dépendance au tzdata.
 //
 // `instant` : l'instant de référence, sous forme de texte timestamptz. En
 // prod, la valeur de `SELECT now()::text` lue dans la même transaction ; en
@@ -24,17 +22,18 @@
 /**
  * @param {import("pg").Client | import("pg").PoolClient} client
  * @param {string} instant timestamptz sous forme de texte
+ * @param {string} jour jour marocain, AAAA-MM-JJ
  * @returns {Promise<string[]>} public_id des deals expirés
  */
-export async function expirerPublies(client, instant) {
+export async function expirerPublies(client, instant, jour) {
   const { rows } = await client.query(
     `update deals
         set statut = 'expire', updated_at = $1::timestamptz
       where statut = 'publie'
         and supprime_le is null
-        and date_fin < ($1::timestamptz at time zone 'Africa/Casablanca')::date
+        and date_fin < $2::date
       returning public_id`,
-    [instant]
+    [instant, jour]
   );
   return rows.map((r) => r.public_id);
 }

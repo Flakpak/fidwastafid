@@ -6,3 +6,4 @@ export * from "./vote.js";
 export * from "./commentaire.js";
 export * from "./me.js";
 export * from "./slug.js";
+export * from "./jourMaroc.js";

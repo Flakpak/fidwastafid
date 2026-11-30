@@ -1,6 +1,6 @@
-import type { Deal } from "@fidwastafid/schemas";
+import { finJourMaroc, type Deal } from "@fidwastafid/schemas";
 
-export type Urgence = { mode: "expiree" } | { mode: "compte-a-rebours" } | { mode: "lointaine" } | null;
+export type Urgence = { mode: "expiree" } | { mode: "compte-a-rebours"; finUtc: string } | { mode: "lointaine" } | null;
 
 /**
  * Classification stable (pas de tick) de l'urgence d'un deal selon sa
@@ -11,8 +11,10 @@ export type Urgence = { mode: "expiree" } | { mode: "compte-a-rebours" } | { mod
 export function urgence(deal: Pick<Deal, "dateFin" | "statut">): Urgence {
   if (!deal.dateFin) return null;
   if (deal.statut === "expire") return { mode: "expiree" };
-  const finMs = new Date(`${deal.dateFin}T23:59:59`).getTime() - Date.now();
+  // Instant UTC à décalage fixe : indépendant du fuseau de qui l'exécute (lot TZ-1).
+  const finUtc = finJourMaroc(deal.dateFin);
+  const finMs = Date.parse(finUtc) - Date.now();
   if (finMs <= 0) return { mode: "expiree" };
-  if (finMs <= 48 * 3600 * 1000) return { mode: "compte-a-rebours" };
+  if (finMs <= 48 * 3600 * 1000) return { mode: "compte-a-rebours", finUtc };
   return { mode: "lointaine" };
 }

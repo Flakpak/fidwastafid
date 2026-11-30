@@ -74,8 +74,8 @@ name: Pipeline quotidien
 
 on:
   schedule:
-    # 05:00 UTC = 06:00 Casablanca (WET toute l'année, le Maroc n'observe
-    # pas le changement d'heure d'été/hiver comme l'Europe).
+    # 05:00 UTC = 05:00 heure marocaine (GMT permanent, décret n° 2.26.530).
+    # Heure indicative : GitHub ne garantit pas l'heure de départ.
     - cron: "0 5 * * *"
   workflow_dispatch:
     inputs:

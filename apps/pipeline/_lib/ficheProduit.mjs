@@ -250,7 +250,7 @@ export async function reconcilierActives(client, { produits, empreintes, fiches,
          from deals d
          left join enseignes e on e.id = d.enseigne_id
         where d.enseigne_id = $1 and d.statut = 'publie' and d.supprime_le is null
-          and (d.date_fin is null or d.date_fin >= (now() at time zone 'Africa/Casablanca')::date)
+          and (d.date_fin is null or d.date_fin >= public.jour_maroc())
           and (${SOURCE_SQL}) = $2`,
       [enseigneId, source]
     );

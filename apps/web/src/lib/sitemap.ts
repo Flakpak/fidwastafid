@@ -7,7 +7,7 @@ import { estActifSeo } from "../app/api/v1/_lib/deals.js";
 import { HUBS_EVENEMENTS } from "../../content/hubs.js";
 import { etatEvenement, estCategorieIndexable } from "./hubs.js";
 import {
-  aujourdhuiCasablanca,
+  aujourdhuiMaroc,
   categoriesIndexables,
   compterEnseignes,
   derniereMajEvenement,
@@ -141,7 +141,7 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
       "select max(updated_at) as derniere_maj from deals where statut = 'publie' and supprime_le is null"
     ),
     categoriesIndexables(),
-    aujourdhuiCasablanca(),
+    aujourdhuiMaroc(),
     compterEnseignes(),
   ]);
 

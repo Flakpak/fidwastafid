@@ -16,27 +16,26 @@ function formatRestant(diffMs: number): string {
 
 /**
  * Compte à rebours live pour un deal qui expire sous 48h — composant
- * client minimal et isolé (le reste de DealCard reste serveur). `dateFin`
- * n'a pas d'heure (colonne DATE) : on considère le deal valable jusqu'à la
- * fin de ce jour-là (23:59:59), cohérent avec "Valable jusqu'au {date}"
- * affiché ailleurs (page deal).
+ * client minimal et isolé (le reste de DealCard reste serveur). `finUtc` :
+ * fin du jour marocain de `dateFin`, instant UTC calculé par lib/urgence.ts
+ * (lot TZ-1) — ce composant ne fait que décompter.
  *
  * Rien n'est rendu avant montage (diffMs reste null) : calculer `Date.now()`
  * dès le rendu initial produirait une valeur SSR figée à l'instant de la
  * requête puis une valeur client légèrement différente à l'hydratation —
  * un mismatch bénin mais évitable, même pattern que HeroArabicTypewriter.
  */
-export function UrgenceCountdown({ dateFin }: { dateFin: string }) {
+export function UrgenceCountdown({ finUtc }: { finUtc: string }) {
   const [diffMs, setDiffMs] = useState<number | null>(null);
 
   useEffect(() => {
     function tick() {
-      setDiffMs(new Date(`${dateFin}T23:59:59`).getTime() - Date.now());
+      setDiffMs(Date.parse(finUtc) - Date.now());
     }
     tick();
     const id = setInterval(tick, 60_000);
     return () => clearInterval(id);
-  }, [dateFin]);
+  }, [finUtc]);
 
   if (diffMs === null) return null;
 

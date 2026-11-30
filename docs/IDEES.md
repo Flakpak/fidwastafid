@@ -4,32 +4,20 @@
 
 ## Dette technique temporaire
 
-- **CI en Node 22, poste local en Node 24 ; aligner la version (engines, .nvmrc,
-  setup-node, version Vercel)** — constat du 22/11/2026 (PR #190). Pour un même
-  instant (22/11/2026 23:30 UTC), le Node 22.23.5 du runner et le Node 24.14.0 local
-  (tz 2025c) ne calculaient pas le même jour à `Africa/Casablanca`. Le test JS est passé
-  en local et a échoué en CI. Contourné en calculant la date uniquement en SQL
-  (`apps/pipeline/_lib/expirerPublies.mjs`), mais la cause reste : rien ne fixe la
-  version de Node. Pas de `engines`, pas de `.nvmrc` ; `node-version: 22` est codé en
-  dur dans `ci.yml` et `pipeline-quotidien.yml`, et la version Vercel n'a pas été
-  vérifiée. Tout code qui dépend des données de fuseau ou d'ICU peut se comporter
-  différemment selon l'environnement.
-- **`Africa/Casablanca` : décalage UTC différent entre le Postgres de CI et la prod** —
-  constat du 22/11/2026 (PR #190). Même requête
-  `SELECT version(), current_setting('TimeZone'), ('2026-11-22T23:30:00Z'::timestamptz AT TIME ZONE 'Africa/Casablanca');`
-
-  | Base | version | TimeZone | Résultat |
-  |---|---|---|---|
-  | CI `postgres:16-alpine` | PostgreSQL 16.16 on x86_64-pc-linux-musl (Alpine) | UTC | `2026-11-22 23:30:00` (UTC+0) |
-  | Prod Supabase | PostgreSQL 17.6 on x86_64-pc-linux-gnu | UTC | `2026-11-23 00:30:00` (UTC+1) |
-
-  Le passage à `postgres:17` (Debian) dans `ci.yml` n'a pas suffi : le cas d'intégration à
-  23:30 UTC échouait encore. Le test vérifie donc la règle avec des instants éloignés de
-  minuit (12:00 UTC), et non la bascule de jour elle-même. **Impact en prod jugé nul pour
-  l'instant** : `expirer-publies.mjs` tourne dans le cron de 05:00 UTC (06:00 au Maroc),
-  loin de minuit. Le seul jour concerné est celui de la bascule, que l'heure d'exécution
-  évite. À revoir si le job venait à tourner près de minuit, ou si une autre logique se met
-  à dépendre de la bascule de jour à Casablanca.
+- **Versions de Node non alignées** — constat du 22/11/2026 (PR #190). CI en Node 22, poste local
+  en Node 24.14.0 (tzdata 2025c), Vercel en 24.x. Pas de `engines`, pas de `.nvmrc` ;
+  `node-version: 22` est codé en dur dans les workflows. Un code qui dépend du tzdata ou d'ICU
+  peut se comporter différemment selon l'environnement.
+- **`Africa/Casablanca` : tzdata du Postgres de prod obsolète** — constat du 22/11/2026 (PR #190),
+  cause établie le 30/11/2026 (lot TZ-1). Le Maroc est revenu à GMT (UTC+0) permanent le
+  20/09/2026 (décret n° 2.26.530). Le Postgres 17.6 de Supabase applique encore UTC+1 ; le Postgres
+  de CI et le tzdata récent donnent UTC+0.
+  - **Impact réel**, jugé nul à tort le 22/11 : `apps/web/src/app/api/v1/_lib/hubs.ts` calcule à
+    chaque requête les deals actifs et la saison des pages événement. Entre 23:00 et minuit, heure
+    marocaine, le jour était déjà le lendemain. Les crons partent aussi plusieurs heures après
+    l'heure prévue.
+  - **Traité par TZ-1** : décalage fixe UTC+0, `public.jour_maroc()` (0035) et `jourMaroc()`
+    (CONTRAT-V1 §3, vingt-huitième amendement) ; un garde-fou CI signale un changement légal.
 
 - **Diffusion — deux constats trouvés en préparant la reprise (08/08/2026),
   jamais construits, à garder en tête au premier test réel :**
