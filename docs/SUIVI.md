@@ -1,13 +1,14 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-11-23, sur `main` à `ba8571c`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-11-30, sur `main` à `30a7b61`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
 **fraîcheur des deals** (`vu_le`, trace par source, 0027/0028 — SEO-2e et SEO-2e-bis) et
 **publication automatique** des deals scrapés (0029 — SEO-2g, réinsertion — SEO-2h), et
 **un produit, une fiche** (0030 — SEO-2i, fusion des doublons 0031/0032/0033 — SEO-2j et
-SEO-2k, portée des rejets admin — SEO-2k, promos terminées à la source ignorées, 0034 — SEO-2l, une Purge ne bloque pas — SEO-2m)
+SEO-2k, portée des rejets admin — SEO-2k, promos terminées à la source ignorées, 0034 — SEO-2l, une Purge ne bloque pas — SEO-2m),
+ainsi que les **pages événement** (EV-0, 30/11)
 — voir §1 et « Derniers lots livrés ». La section
 « Chiffres réels » date toujours du 05/08 et n'a pas été remesurée.*
 
@@ -212,7 +213,8 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
     - Image conservée si l'URL source n'a pas changé (`deals.image_source`, 0030).
     - Rejet admin définitif ; soumissions communautaires jamais modifiées.
     - `expirer-auto-draft` et `purger-lignes` jugent un brouillon sur `vu_le`.
-    - `/bons-plans/black-friday` : deals publiés actifs revus sous 48 h, remise ≥ 20 %, 60 max.
+    - `/bons-plans/black-friday` : deals publiés actifs revus sous 48 h, remise ≥ 20 %, 60 max
+      (remise plafonnée à 80 % depuis EV-0).
       **Jusqu'au 25/11 vers 18:40 UTC**, la période de grâce de 0027 compte encore comme « revus »
       des deals que les scrapers n'ont pas retrouvés.
     - **Run 45260098523** : 0 inséré, 0 réactivé, 4 prix mis à jour, 13 expirés (prix hors
@@ -280,9 +282,12 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
     porte de paramètre** : les choix actifs ne suivent qu'au clic, côté client
     (`components/LienFiltre.tsx`).
   - `/bons-plans/[evenement]` : liste fermée de six événements. Black Friday 2026 (01–30/11) :
-    deals **publiés pour la première fois** dans la fenêtre (`journal_audit`), remise ≥ 20 %,
-    60 max. Hors fenêtre : 200, meilleures remises du moment. Événements sans édition
+    60 deals max. Hors fenêtre : 200, 12 max. Événements sans édition
     configurée (ramadan, aid, rentree, soldes-ete, soldes-hiver) : `noindex, follow`.
+  - **Pages événement** (lot EV-0, #215, livré le 30/11/2026 — vingt-septième amendement) : même
+    sélection en et hors saison (actifs, vus sous 48 h, remise de 20 à 80 % incluse) ; cartes sans
+    description, âge depuis `vu_le` ; textes Black Friday à années calculées. Les meilleurs deals de
+    l'édition précédente sont reportés au lot EV-2.
   - `/enseigne/[slug]` : même seuil de 8 deals (en `noindex` au 22/11 : Bim, Lemobilier).
   - Maillage : entrée Black Friday dans le filtre de l'accueil (en saison seulement ; le bloc
     « Catégories » de SEO-3 a été retiré par SEO-3b), catégories indexables et Black Friday au
@@ -296,6 +301,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| EV-0 — pages événement | #215 | 30/11 | Vingt-septième amendement ; sélection commune en et hors saison, remise de 80 % max, âge depuis `vu_le`, sans description, textes Black Friday à années calculées. |
 | SEO-2m — une Purge ne bloque pas | #213 | 23/11 | Seul un autre motif sur un produit jamais publié bloque ; 118 réactivés, 126 insérés, 64 publiés, 47 refus réels ; 450 deals publiés. |
 | SEO-2l — promo terminée à la source | #211 | 23/11 | Élément à date de fin passée ignoré avant toute étape ; 0034 expire les 13 fiches Carrefour réactivées à tort ; 282 ignorés chez Carrefour au run de contrôle. |
 | SEO-2k — portée des rejets admin | #209 | 23/11 | Un rejet ne bloque que les produits jamais publiés ; 0033 fusionne les 7 derniers groupes ; anti-doublon des diffusions par produit. |
