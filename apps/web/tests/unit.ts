@@ -7,7 +7,8 @@ import { isPrivateOrReservedIp, assertPublicUrl, SsrfGuardError } from "../src/a
 import { extractImageUrl } from "../src/app/api/v1/_lib/ogImage.js";
 import { sniffImageMime } from "../src/app/api/v1/_lib/dealImage.js";
 import { POST as postRevalidate } from "../src/app/api/revalidate/route.js";
-import { dealOgDescription, truncateOgTitle, dealJsonLd } from "../src/app/deal/[slugAndId]/seo.js";
+import { avecSuffixe, nettoyerTitre } from "../src/lib/titre.js";
+import { dealOgDescription, dealMetaDescription, dealOgTitle, dealTitle, dealJsonLd, offreTerminee } from "../src/app/deal/[slugAndId]/seo.js";
 import { buildShareText } from "../src/components/shareText.js";
 import {
   buildLegendeTelegram,
@@ -539,9 +540,9 @@ check(
     "50 DH au lieu de 100 DH (-50%) · Hanout Rachid"
 );
 check(
-  "pas de prix barré + enseigne -> \"Bon plan chez {enseigne}\"",
+  "pas de prix barré + enseigne -> \"Bon plan chez {enseigne}, {prix} DH\"",
   dealOgDescription({ prixPromo: 99, prixNormal: undefined, enseigneNom: "Marjane", nomVendeur: undefined }) ===
-    "Bon plan chez Marjane"
+    "Bon plan chez Marjane, 99 DH"
 );
 check(
   "ni prix barré ni enseigne -> repli minimal \"{prix} DH\"",
@@ -550,21 +551,49 @@ check(
 check(
   "prixNormal <= prixPromo (donnée incohérente) -> traité comme \"pas de remise\", jamais un pourcentage négatif/nul",
   dealOgDescription({ prixPromo: 100, prixNormal: 80, enseigneNom: "Jumia", nomVendeur: undefined }) ===
-    "Bon plan chez Jumia"
+    "Bon plan chez Jumia, 100 DH"
 );
 
-console.log("\ntruncateOgTitle — coupe sur un espace, jamais en plein mot, ~70 caractères");
-const titreCourt = "Bodyboard BB 500 confirmé";
-check("titre court (<70) -> inchangé", truncateOgTitle(titreCourt) === titreCourt);
-const titreLong =
-  "Bodyboard BB 500 confirmé Double stringer - Grey yellow Jaune gris avec leash biceps poignet fourni et housse";
-const tronque = truncateOgTitle(titreLong);
-check("titre long (>70) -> tronqué avec ellipse finale", tronque.endsWith("…") && tronque.length <= 71);
-check("titre long -> jamais coupé en plein mot (se termine par …, pas par un mot amputé collé)", !tronque.slice(0, -1).endsWith(" "));
 check(
-  "aucun espace exploitable avant `max` -> coupe brute plutôt qu'un titre quasi vide",
-  truncateOgTitle("a".repeat(50) + " b", 10, 20).length <= 11
+  "og : remise 80,0 % -> gabarit complet",
+  dealOgDescription({ prixPromo: 20, prixNormal: 100, enseigneNom: "Carrefour", nomVendeur: undefined }) === "20 DH au lieu de 100 DH (-80%) · Carrefour"
 );
+check(
+  "og : remise 80,1 % -> repli",
+  dealOgDescription({ prixPromo: 19.9, prixNormal: 100, enseigneNom: "Carrefour", nomVendeur: undefined }) === "Bon plan chez Carrefour, 19.9 DH"
+);
+
+console.log("\nnettoyerTitre — affichage uniquement (lot SEO-4a)");
+check("tout en majuscules, LG, TV et 55-1-2 conservés", nettoyerTitre("TÉLÉVISEUR LG TV MODELE 55-1-2 NOIR", "Aswak Assalam") === "Téléviseur LG TV modele 55-1-2 noir");
+check("mot contenant un chiffre conservé", nettoyerTitre("BLENDER HMBMO723 HELLMANNS 1,5L", null) === "Blender HMBMO723 hellmanns 1,5L");
+check("casse mixte inchangée, espaces doubles compris", nettoyerTitre("Clé à choc  1/2″ - Total TIW10101", "AB Maroc") === "Clé à choc  1/2″ - Total TIW10101");
+check("enseigne en tête", nettoyerTitre("Carrefour - Assiette plate", "Carrefour") === "Assiette plate");
+check("enseigne au milieu", nettoyerTitre("Assiette Carrefour Home 26 cm", "Carrefour") === "Assiette Home 26 cm");
+check("enseigne au milieu, entre séparateurs", nettoyerTitre("Assiette - CARREFOUR - 26 cm", "Carrefour") === "Assiette - 26 cm");
+check("enseigne en fin", nettoyerTitre("Assiette plate | carrefour", "Carrefour") === "Assiette plate");
+check("enseigne : mot entier seulement", nettoyerTitre("Carrefourette bleue", "Carrefour") === "Carrefourette bleue");
+check("majuscules + enseigne en tête -> majuscule initiale", nettoyerTitre("CARREFOUR ASSIETTE PLATE", "Carrefour") === "Assiette plate");
+{
+  const erreurs: unknown[] = [];
+  const original = console.error;
+  console.error = (...a: unknown[]) => void erreurs.push(a);
+  const rendu = nettoyerTitre("CARREFOUR", "Carrefour");
+  console.error = original;
+  check("titre égal au nom de l'enseigne -> titre d'origine et erreur en log", rendu === "CARREFOUR" && erreurs.length === 1);
+}
+
+console.log("\ntitle, og:title, meta description (lot SEO-4a)");
+check("suffixe : total 59 -> ajouté", avecSuffixe("a".repeat(45)).length === 59 && avecSuffixe("a".repeat(45)).endsWith(" — Fidwastafid"));
+check("suffixe : total 60 -> ajouté", avecSuffixe("a".repeat(46)).length === 60);
+check("suffixe : total 61 -> omis", avecSuffixe("a".repeat(47)) === "a".repeat(47));
+const dealSeo = { titre: "Plat ovale", prixPromo: 20, prixNormal: 100, enseigneNom: "Carrefour", nomVendeur: undefined };
+check("title", dealTitle(dealSeo) === "Plat ovale à 20 DH chez Carrefour — Fidwastafid");
+check("og:title sans suffixe", dealOgTitle(dealSeo) === "Plat ovale à 20 DH chez Carrefour");
+check("description à 80,0 %", dealMetaDescription(dealSeo) === "Plat ovale à 20 DH au lieu de 100 DH (-80 %) chez Carrefour.");
+check("description à 80,0 % sur des centimes", dealMetaDescription({ ...dealSeo, prixPromo: 9.98, prixNormal: 49.9 }).includes("au lieu de 49.9 DH (-80 %)"));
+check("description à 80,1 %", dealMetaDescription({ ...dealSeo, prixPromo: 19.9 }) === "Plat ovale à 19.9 DH chez Carrefour.");
+check("description sans prix d'origine", dealMetaDescription({ ...dealSeo, prixNormal: undefined }) === "Plat ovale à 20 DH chez Carrefour.");
+check("sans enseigne ni vendeur -> pas de « chez »", dealOgTitle({ ...dealSeo, enseigneNom: undefined }) === "Plat ovale à 20 DH");
 
 console.log("\nbuildShareText — sans titre, sans préfixe \"Fidwastafid :\" (incident du 20/07/2026)");
 check(
@@ -615,14 +644,12 @@ check(
 const publie = dealJsonLd({ ...dealJsonLdBase, statut: "publie" }, "/deal/x-abc23456de");
 check("statut publie -> availability InStock", publie.offers.availability === "https://schema.org/InStock");
 
-const expire = dealJsonLd({ ...dealJsonLdBase, statut: "expire", dateFin: "2026-01-01" }, "/deal/x-abc23456de");
+check("expiré -> offre terminée (pas de Product)", offreTerminee({ statut: "expire", dateFin: undefined }));
+check("promo terminée encore publiée -> offre terminée", offreTerminee({ statut: "publie", dateFin: "2026-01-01" }));
+check("publié sans date de fin -> offre active", !offreTerminee({ statut: "publie", dateFin: undefined }));
 check(
-  "statut expire -> availability SoldOut (pas OutOfStock, offre définitivement terminée)",
-  expire.offers.availability === "https://schema.org/SoldOut"
-);
-check(
-  "statut expire + dateFin présente -> priceValidUntil quand même inclus (fait honnête, pas une promesse)",
-  expire.offers.priceValidUntil === "2026-01-01"
+  "Product.name = titre nettoyé",
+  dealJsonLd({ ...dealJsonLdBase, titre: "PLAT OVALE CARREFOUR", enseigneNom: "Carrefour" }, "/deal/x-abc23456de").name === "Plat ovale"
 );
 
 const sansDateFin = dealJsonLd(dealJsonLdBase, "/deal/x-abc23456de");

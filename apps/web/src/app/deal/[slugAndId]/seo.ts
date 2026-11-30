@@ -1,12 +1,14 @@
 import type { Deal } from "@fidwastafid/schemas";
 import { SITE_URL } from "../../../lib/siteUrl.js";
+import { avecSuffixe, nettoyerTitre } from "../../../lib/titre.js";
+import { urgence } from "../../../lib/urgence.js";
 
 export function discountPct(deal: Pick<Deal, "prixPromo" | "prixNormal">): number | null {
   if (!deal.prixNormal || deal.prixNormal <= deal.prixPromo) return null;
   return Math.round((1 - deal.prixPromo / deal.prixNormal) * 100);
 }
 
-/** Réutilisée par generateMetadata (description) et les données structurées. */
+/** Description du Product (données structurées). */
 export function dealDescription(deal: Deal): string {
   const pct = discountPct(deal);
   const remise = pct !== null ? ` (-${pct}%)` : "";
@@ -32,44 +34,66 @@ function enseigneLabel(deal: Pick<Deal, "enseigneNom" | "nomVendeur">): string |
  *
  * `discountPct` ne peut être non-null que si `prixNormal` existe (dérivé de
  * lui) : "remise sans prix barré" n'est pas un cas atteignable avec le
- * schéma actuel. Le repli "Bon plan chez {enseigne}" (sans prix) vient tel
- * quel de la demande ; le dernier repli ("{prix} DH" seul, ni remise ni
+ * schéma actuel. Remise > 80 % ou pas de prix d'origine : repli
+ * "Bon plan chez {enseigne}, {prix} DH" (lot SEO-4a) ; le dernier repli ("{prix} DH" seul, ni remise ni
  * enseigne) est un ajout pour ne jamais renvoyer une chaîne vide.
  */
 export function dealOgDescription(deal: Pick<Deal, "prixPromo" | "prixNormal" | "enseigneNom" | "nomVendeur">): string {
   const pct = discountPct(deal);
   const enseigne = enseigneLabel(deal);
 
-  if (deal.prixNormal && pct !== null) {
+  if (pct !== null && remiseCredible(deal)) {
     const base = `${deal.prixPromo} DH au lieu de ${deal.prixNormal} DH (-${pct}%)`;
     return enseigne ? `${base} · ${enseigne}` : base;
   }
 
-  if (enseigne) return `Bon plan chez ${enseigne}`;
+  if (enseigne) return `Bon plan chez ${enseigne}, ${deal.prixPromo} DH`;
 
   return `${deal.prixPromo} DH`;
 }
 
-/**
- * og:title — titre seul, tronqué proprement sur un espace (jamais en plein
- * mot) à ~70 caractères : au-delà, WhatsApp/Facebook tronquent eux-mêmes de
- * façon moins soignée (coupe en plein mot, parfois en plein caractère
- * multi-octets). `minCut` évite une coupe absurdement courte si le premier
- * espace utile tombe très tôt dans la chaîne.
- */
-export function truncateOgTitle(titre: string, max = 70, minCut = 20): string {
-  if (titre.length <= max) return titre;
-  const cut = titre.slice(0, max);
-  const lastSpace = cut.lastIndexOf(" ");
-  const clean = lastSpace >= minCut ? cut.slice(0, lastSpace) : cut;
-  return `${clean.trimEnd()}…`;
+type DealTitre = Pick<Deal, "titre" | "prixPromo" | "prixNormal" | "enseigneNom" | "nomVendeur">;
+
+/** Titre affiché (H1, title, description, données structurées) — lot SEO-4a. */
+export function titreAffiche(deal: Pick<Deal, "titre" | "enseigneNom">): string {
+  return nettoyerTitre(deal.titre, deal.enseigneNom);
+}
+
+/** Remise présente et ≤ 80 % ; comparaison en centimes, sans erreur d'arrondi. */
+function remiseCredible(deal: Pick<Deal, "prixPromo" | "prixNormal">): boolean {
+  if (discountPct(deal) === null) return false;
+  return Math.round(deal.prixPromo * 100) * 5 >= Math.round(deal.prixNormal! * 100);
+}
+
+function suffixeEnseigne(deal: DealTitre): string {
+  const nom = enseigneLabel(deal);
+  return nom ? ` chez ${nom}` : "";
+}
+
+/** og:title : même texte que le title, sans « — Fidwastafid ». */
+export function dealOgTitle(deal: DealTitre): string {
+  return `${titreAffiche(deal)} à ${deal.prixPromo} DH${suffixeEnseigne(deal)}`;
+}
+
+export function dealTitle(deal: DealTitre): string {
+  return avecSuffixe(dealOgTitle(deal));
+}
+
+export function dealMetaDescription(deal: DealTitre): string {
+  if (!remiseCredible(deal)) return `${dealOgTitle(deal)}.`;
+  return `${titreAffiche(deal)} à ${deal.prixPromo} DH au lieu de ${deal.prixNormal} DH (-${discountPct(deal)} %)${suffixeEnseigne(deal)}.`;
+}
+
+/** Deal expiré ou promo terminée : pas de Product dans la page (lot SEO-4a). */
+export function offreTerminee(deal: Pick<Deal, "statut" | "dateFin">): boolean {
+  return deal.statut === "expire" || urgence(deal)?.mode === "expiree";
 }
 
 /**
  * Product + Offer (schema.org) — CONTRAT-V1 §1 : un deal expiré reste 200
  * et affiché (jamais 404), donc les données structurées doivent rester
  * honnêtes avec ce que la page montre réellement, pas prétendre que
- * l'offre est encore active. `availability` reflète le statut réel.
+ * l'offre est encore active.
  *
  * Lot GEO du 21/07/2026 (constat par curl sur 3 deals prod réels,
  * `Bodyboard`/`iPhone 16`/`Cafetière Evora`) — deux défauts confirmés :
@@ -86,16 +110,11 @@ export function truncateOgTitle(titre: string, max = 70, minCut = 20): string {
  *   `nomVendeur` (texte libre non curé, mauvaise source pour un nom
  *   d'organisation structuré).
  *
- * Deux changements de comportement demandés explicitement par ce lot par
- * rapport à la version précédente :
- * - `availability` d'un deal expiré passe de `OutOfStock` à `SoldOut` (offre
- *   définitivement terminée, pas "de retour en stock plus tard").
- * - `priceValidUntil` est désormais inclus dès que `dateFin` existe, même
- *   sur une offre expirée : une date de fin passée est un fait honnête sur
- *   une offre déjà marquée `SoldOut`, pas une promesse trompeuse.
+ * Lot SEO-4a : un deal expiré ou une promo terminée n'émet plus de Product
+ * (`offreTerminee`) — l'offre émise est donc toujours InStock.
+ * `priceValidUntil` est inclus dès que `dateFin` existe.
  */
 export function dealJsonLd(deal: Deal, canonicalPath: string) {
-  const expire = deal.statut === "expire";
   const url = new URL(canonicalPath, SITE_URL).toString();
   const image = deal.imageKey
     ? new URL(`/img/deals/${deal.publicId}`, SITE_URL).toString()
@@ -104,7 +123,7 @@ export function dealJsonLd(deal: Deal, canonicalPath: string) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: deal.titre,
+    name: titreAffiche(deal),
     description: dealDescription(deal),
     image,
     offers: {
@@ -112,7 +131,7 @@ export function dealJsonLd(deal: Deal, canonicalPath: string) {
       url,
       priceCurrency: "MAD",
       price: deal.prixPromo,
-      availability: expire ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
+      availability: "https://schema.org/InStock",
       ...(deal.dateFin ? { priceValidUntil: deal.dateFin } : {}),
       ...(deal.enseigneNom ? { seller: { "@type": "Organization", name: deal.enseigneNom } } : {}),
     },

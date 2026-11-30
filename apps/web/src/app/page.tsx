@@ -33,6 +33,14 @@ export const metadata: Metadata = {
  */
 export const dynamic = "force-dynamic";
 
+/** Données structurées WebSite (lot SEO-4a) : contenu fixe, aucune donnée utilisateur. */
+const WEBSITE_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Fidwastafid",
+  url: "https://fidwastafid.com/",
+});
+
 type PageParams = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**
@@ -79,6 +87,7 @@ export default async function Home({ searchParams }: PageParams) {
           de message, ticker, hero. Seule la barre de filtres est collante
           (Feed.tsx) — l'en-tête défile normalement, ce qui rend sa hauteur au
           contenu pendant la navigation. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: WEBSITE_JSON_LD }} />
       <SiteHeader collant={false} />
       {message && (
         <div className="mx-auto mt-4 max-w-2xl px-4">

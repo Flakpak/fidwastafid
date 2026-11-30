@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Deal, Enseigne } from "@fidwastafid/schemas";
@@ -10,6 +11,7 @@ import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import { compterEnseignes } from "../../api/v1/_lib/hubs.js";
 import { robotsEnseigne } from "../../../lib/hubs.js";
+import { avecSuffixe } from "../../../lib/titre.js";
 
 /** SSR par requête — mêmes raisons que le feed (voir app/page.tsx). */
 export const dynamic = "force-dynamic";
@@ -26,20 +28,23 @@ async function fetchEnseigne(slug: string): Promise<Enseigne | null> {
  *  (`_lib/dealsFilters.ts`) — cette page ne peut donc jamais lier vers un
  *  deal `noindex` (CONTRAT-V1 §1, dix-huitième amendement conscient) : un
  *  lien interne vers une page non indexable gaspillerait le signal. */
-async function fetchDeals(slug: string): Promise<Deal[]> {
+const fetchDeals = cache(async (slug: string): Promise<Deal[]> => {
   const response = await getDealsHandler(
     new Request(`http://localhost/api/v1/deals?enseigne=${encodeURIComponent(slug)}&limit=24`)
   );
   const body = (await response.json()) as { data: Deal[] };
   return body.data;
-}
+});
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
   const { slug } = await params;
   const enseigne = await fetchEnseigne(slug);
   if (!enseigne) return { title: "Enseigne introuvable" };
 
-  const description = `Tous les bons plans et promotions ${enseigne.nom} au Maroc, votés par la communauté.`;
+  // Même requête que la page (mise en cache par requête) : {n} = deals affichés.
+  const { length: n } = await fetchDeals(enseigne.slug);
+  const titre = `Promos ${enseigne.nom} Maroc : les bons plans du moment`;
+  const description = `Les promos ${enseigne.nom} du moment au Maroc : ${n} bons plans repérés chez l'enseigne, mis à jour chaque jour.`;
   const canonical = `/enseigne/${enseigne.slug}`;
 
   // Même seuil que les catégories (lot SEO-3, vingt-deuxième amendement) :
@@ -48,11 +53,11 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const nombre = comptes.find((c) => c.slug === enseigne.slug)?.nombre ?? 0;
 
   return {
-    title: enseigne.nom,
+    title: { absolute: avecSuffixe(titre) },
     description,
     alternates: { canonical },
     ...robotsEnseigne(nombre),
-    openGraph: { title: enseigne.nom, description, url: canonical, type: "website" },
+    openGraph: { title: titre, description, url: canonical, type: "website" },
   };
 }
 
@@ -77,7 +82,7 @@ export default async function EnseignePage({ params }: PageParams) {
       <SiteHeader />
 
       <main className="max-w-2xl mx-auto p-4 flex flex-col gap-3">
-        <h1 className="text-xl font-black">{enseigne.nom}</h1>
+        <h1 className="text-xl font-black">{`Promos ${enseigne.nom}`}</h1>
         {deals.length === 0 && (
           <p className="text-center text-ink-muted py-16">Aucun bon plan pour {enseigne.nom} pour l&apos;instant.</p>
         )}
