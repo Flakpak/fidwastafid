@@ -22,7 +22,7 @@ import { CommentForm } from "./CommentForm.js";
 import { CommentairesErreur } from "./CommentairesErreur.js";
 import { lireCommentaires, type ResultatCommentaires } from "./commentaires.js";
 import { dealJsonLd, dealMetaDescription, dealOgDescription, dealOgTitle, dealTitle, offreTerminee, titreAffiche } from "./seo.js";
-import { dealTypeLabel, relativeDate, shortDate } from "../../../lib/format.js";
+import { dealTypeLabel, formatPrix, relativeDate, shortDate } from "../../../lib/format.js";
 import { urgence } from "../../../lib/urgence.js";
 import { SITE_URL } from "../../../lib/siteUrl.js";
 import { fetchDealImageBytes } from "../../../lib/dealImageStorage.js";
@@ -240,7 +240,7 @@ export default async function DealPage({ params }: PageParams) {
                 // jamais agrandie au-delà de ses pixels d'origine.
                 <img
                   src={`/img/deals/${deal.publicId}`}
-                  alt={deal.titre}
+                  alt={titreAffiche(deal)}
                   loading="lazy"
                   className="max-w-full max-h-[380px] w-auto h-auto object-contain"
                 />
@@ -300,10 +300,10 @@ export default async function DealPage({ params }: PageParams) {
               {/* d. Prix — en encre, sa taille le hiérarchise (charte Tadelakt). */}
               <div className="flex items-baseline gap-3 flex-wrap">
                 <span className={`text-[38px] font-black tabular-nums leading-none ${expire ? "text-ink-subtle line-through" : "text-ink"}`}>
-                  {deal.prixPromo} DH
+                  {formatPrix(deal.prixPromo)} DH
                 </span>
                 {deal.prixNormal && (
-                  <span className="text-lg text-ink-subtle line-through font-bold tabular-nums">{deal.prixNormal} DH</span>
+                  <span className="text-lg text-ink-subtle line-through font-bold tabular-nums">{formatPrix(deal.prixNormal)} DH</span>
                 )}
                 {pct !== null && (
                   <span className="text-sm font-bold bg-accent-soft text-accent rounded-full px-3 py-1 tabular-nums">-{pct}%</span>

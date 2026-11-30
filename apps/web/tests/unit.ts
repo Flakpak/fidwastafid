@@ -605,6 +605,11 @@ for (const [avant, apres, enseigne] of [
   ["TELEVISEUR SMART OLED CABLE HDMI SAMSUNG", "Televiseur Smart OLED Cable HDMI Samsung", "Aswak Assalam"],
   ["Téléviseur OLED avec port HDMI", "Téléviseur OLED avec port HDMI", "Carrefour"],
   ["Clé KMF-34-G BOSCH Professional", "Clé KMF-34-G BOSCH Professional", "AB Maroc"],
+  ["GILBERT NEUTRADERM LINIMENT OLEO CALCAIRE 3 x 250 ML", "Gilbert Neutraderm Liniment Oleo Calcaire 3 x 250 ml", "Univers Para Discount"],
+  ["LOT SHAMPOING DOUX 2 * 400 ML", "Lot Shampoing Doux 2 * 400 ml", "Univers Para Discount"],
+  ["COFFRET 2 L'OREAL PARIS", "Coffret 2 L'Oreal Paris", "Univers Para Discount"],
+  ["RECEPTEUR HD ABONNEMENT SFR NOIR", "Recepteur HD Abonnement SFR Noir", "Aswak Assalam"],
+  ["Perceuse 1010W 230V/50Hz - VLN 260 VILLAGER MAROC", "Perceuse 1010W 230V/50Hz - VLN 260 Villager Maroc", "AB Maroc"],
 ] as const) {
   check(`nettoyerTitre : ${avant}`, nettoyerTitre(avant, enseigne) === apres);
 }
@@ -613,6 +618,11 @@ console.log("\nformatPrix (lot SEO-4a)");
 check("milliers : espace insécable fine, 2 décimales", formatPrix(2079.9) === "2\u202f079,90");
 check("prix entier sans décimales", formatPrix(89) === "89" && formatPrix(1000) === "1\u202f000");
 check("deux décimales", formatPrix(149.95) === "149,95" && formatPrix(0.5) === "0,50");
+check(
+  "0,5 ; 89 ; 149,95 ; 2079,9 ; 12500",
+  [0.5, 89, 149.95, 2079.9, 12500].map(formatPrix).join(" ; ") === "0,50 ; 89 ; 149,95 ; 2\u202f079,90 ; 12\u202f500"
+);
+check("texte de partage au format français", buildShareText(2079.9, undefined, "u") === "2\u202f079,90 DH\nu");
 check("millions", formatPrix(1234567.8) === "1\u202f234\u202f567,80");
 
 console.log("\ntitle, og:title, meta description (lot SEO-4a)");

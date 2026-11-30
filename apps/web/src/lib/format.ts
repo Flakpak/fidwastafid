@@ -6,7 +6,7 @@ export function joinMeta(...parts: (string | null | undefined)[]): string {
 }
 
 /**
- * Prix des métadonnées et données textuelles (lot SEO-4a) : milliers séparés
+ * Formateur unique des prix affichés au public (lot SEO-4a) : milliers séparés
  * par une espace insécable fine (U+202F), virgule, 2 décimales sauf prix entier.
  */
 export function formatPrix(prix: number): string {

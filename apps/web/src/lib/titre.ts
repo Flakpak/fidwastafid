@@ -17,7 +17,7 @@ export function avecSuffixe(title: string): string {
  */
 export const EXCEPTIONS_CAPITALES: ReadonlySet<string> = new Set([
   "HDMI", "OLED", "QLED", "WIFI", "USB", "LED", "LCD", "PVC", "PPR",
-  "PC", "TV", "LG", "HP", "LCP", "DS", "SPF", "XL", "XXL",
+  "PC", "TV", "LG", "HP", "LCP", "DS", "SPF", "XL", "XXL", "HD", "SFR", "VLN",
 ]);
 
 /** Petits mots français, en minuscules sauf en tête du titre. */
@@ -27,6 +27,9 @@ const PETITS_MOTS: ReadonlySet<string> = new Set([
 
 /** Unités, en minuscules quand elles forment un mot isolé. */
 const UNITES: ReadonlySet<string> = new Set(["ML", "CL", "L", "G", "KG", "CM", "MM", "W"]);
+
+/** Unité isolée après un nombre, directement ou après « x » ou « * » (« 3 x 250 ML »). */
+const UNITE_APRES_NOMBRE = /(?<=\p{N}(?:\s*[x*])?\s+)(?:ML|CL|KG|CM|MM|L|G|W)(?![\p{L}\p{N}'’])/gu;
 
 const enCapitales = (s: string) => !/\p{Ll}/u.test(s);
 const aUnChiffre = (s: string) => /\p{N}/u.test(s);
@@ -75,7 +78,10 @@ function corrigerCasse(titre: string): string {
     }
   }
   const tete = mots.findIndex((m) => /\p{L}/u.test(m));
-  return morceaux.map((m, i) => (i % 2 === 0 && cible[i / 2] ? transformerMot(m, i / 2 === tete) : m)).join("");
+  return morceaux
+    .map((m, i) => (i % 2 === 0 && cible[i / 2] ? transformerMot(m, i / 2 === tete) : m))
+    .join("")
+    .replace(UNITE_APRES_NOMBRE, (unite) => unite.toLowerCase());
 }
 
 /** Retire le nom de l'enseigne en tout début ou en toute fin, avec son séparateur. Jamais au milieu. */

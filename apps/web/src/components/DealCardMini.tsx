@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { dealUrlSlug, type Deal } from "@fidwastafid/schemas";
+import { formatPrix } from "../lib/format.js";
+import { nettoyerTitre } from "../lib/titre.js";
 
 /** Parité avec DealCard.reduction() — même calcul, dupliqué volontairement
  *  (fonction pure de deux lignes, même pattern déjà répété dans ShareButton,
@@ -18,6 +20,7 @@ function reduction(deal: Deal): number | null {
  */
 export function DealCardMini({ deal }: { deal: Deal }) {
   const pct = reduction(deal);
+  const titre = nettoyerTitre(deal.titre, deal.enseigneNom);
   const dealHref = `/deal/${dealUrlSlug(deal.titre, deal.publicId)}`;
 
   return (
@@ -29,7 +32,7 @@ export function DealCardMini({ deal }: { deal: Deal }) {
         {deal.imageKey ? (
           <img
             src={`/img/deals/${deal.publicId}`}
-            alt={deal.titre}
+            alt={titre}
             loading="lazy"
             className="max-w-full max-h-full w-auto h-auto object-contain"
           />
@@ -50,11 +53,11 @@ export function DealCardMini({ deal }: { deal: Deal }) {
       </div>
       <div className="p-3 flex flex-col gap-1">
         <h3 className="font-bold text-sm leading-snug line-clamp-2 text-ink transition-colors duration-[130ms] motion-reduce:transition-none group-hover/lien:text-accent">
-          {deal.titre}
+          {titre}
         </h3>
         <div className="flex items-center gap-1.5 flex-wrap text-xs">
           <span className="text-base font-bold text-ink tabular-nums">
-            {deal.prixPromo}
+            {formatPrix(deal.prixPromo)}
             <span className="text-[11px] font-medium text-ink-subtle"> DH</span>
           </span>
           {pct !== null && (
