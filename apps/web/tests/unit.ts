@@ -1,5 +1,5 @@
 import { hubParSlug, hubParCategorie, robotsCategorie, robotsEnseigne, noteEdition, estCategorieIndexable, titreCategorie, descriptionCategorie, evenementParSlug, etatEvenement, anneeEdition, anneeProchaineEdition, textesEvenement, breadcrumbJsonLd } from "../src/lib/hubs.js";
-import { ageVuLe } from "../src/lib/format.js";
+import { ageVuLe, formatPrix } from "../src/lib/format.js";
 import { HUBS_CATEGORIES } from "../content/hubs.js";
 import { CATEGORIE_SLUGS } from "@fidwastafid/schemas";
 import { indexXml, plusRecent } from "../src/lib/sitemap.js";
@@ -540,9 +540,9 @@ check(
     "50 DH au lieu de 100 DH (-50%) · Hanout Rachid"
 );
 check(
-  "pas de prix barré + enseigne -> \"Bon plan chez {enseigne}, {prix} DH\"",
+  "pas de prix barré + enseigne -> \"Bon plan chez {enseigne}\"",
   dealOgDescription({ prixPromo: 99, prixNormal: undefined, enseigneNom: "Marjane", nomVendeur: undefined }) ===
-    "Bon plan chez Marjane, 99 DH"
+    "Bon plan chez Marjane"
 );
 check(
   "ni prix barré ni enseigne -> repli minimal \"{prix} DH\"",
@@ -551,7 +551,7 @@ check(
 check(
   "prixNormal <= prixPromo (donnée incohérente) -> traité comme \"pas de remise\", jamais un pourcentage négatif/nul",
   dealOgDescription({ prixPromo: 100, prixNormal: 80, enseigneNom: "Jumia", nomVendeur: undefined }) ===
-    "Bon plan chez Jumia, 100 DH"
+    "Bon plan chez Jumia"
 );
 
 check(
@@ -560,19 +560,19 @@ check(
 );
 check(
   "og : remise 80,1 % -> repli",
-  dealOgDescription({ prixPromo: 19.9, prixNormal: 100, enseigneNom: "Carrefour", nomVendeur: undefined }) === "Bon plan chez Carrefour, 19.9 DH"
+  dealOgDescription({ prixPromo: 19.9, prixNormal: 100, enseigneNom: "Carrefour", nomVendeur: undefined }) === "Bon plan chez Carrefour"
 );
 
 console.log("\nnettoyerTitre — affichage uniquement (lot SEO-4a)");
-check("tout en majuscules, LG, TV et 55-1-2 conservés", nettoyerTitre("TÉLÉVISEUR LG TV MODELE 55-1-2 NOIR", "Aswak Assalam") === "Téléviseur LG TV modele 55-1-2 noir");
-check("mot contenant un chiffre conservé", nettoyerTitre("BLENDER HMBMO723 HELLMANNS 1,5L", null) === "Blender HMBMO723 hellmanns 1,5L");
+check("tout en majuscules, LG, TV et 55-1-2 conservés", nettoyerTitre("TÉLÉVISEUR LG TV MODELE 55-1-2 NOIR", "Aswak Assalam") === "Téléviseur LG TV Modele 55-1-2 Noir");
+check("mot contenant un chiffre conservé", nettoyerTitre("BLENDER HMBMO723 HELLMANNS 1,5L", null) === "Blender HMBMO723 Hellmanns 1,5L");
 check("casse mixte inchangée, espaces doubles compris", nettoyerTitre("Clé à choc  1/2″ - Total TIW10101", "AB Maroc") === "Clé à choc  1/2″ - Total TIW10101");
 check("enseigne en tête", nettoyerTitre("Carrefour - Assiette plate", "Carrefour") === "Assiette plate");
-check("enseigne au milieu", nettoyerTitre("Assiette Carrefour Home 26 cm", "Carrefour") === "Assiette Home 26 cm");
-check("enseigne au milieu, entre séparateurs", nettoyerTitre("Assiette - CARREFOUR - 26 cm", "Carrefour") === "Assiette - 26 cm");
+check("enseigne au milieu -> conservée", nettoyerTitre("Assiette Carrefour Home 26 cm", "Carrefour") === "Assiette Carrefour Home 26 cm");
+check("enseigne au milieu, entre séparateurs -> conservée", nettoyerTitre("Assiette - Carrefour - 26 cm", "Carrefour") === "Assiette - Carrefour - 26 cm");
 check("enseigne en fin", nettoyerTitre("Assiette plate | carrefour", "Carrefour") === "Assiette plate");
 check("enseigne : mot entier seulement", nettoyerTitre("Carrefourette bleue", "Carrefour") === "Carrefourette bleue");
-check("majuscules + enseigne en tête -> majuscule initiale", nettoyerTitre("CARREFOUR ASSIETTE PLATE", "Carrefour") === "Assiette plate");
+check("majuscules + enseigne en tête -> majuscule initiale", nettoyerTitre("CARREFOUR ASSIETTE PLATE", "Carrefour") === "Assiette Plate");
 {
   const erreurs: unknown[] = [];
   const original = console.error;
@@ -582,6 +582,39 @@ check("majuscules + enseigne en tête -> majuscule initiale", nettoyerTitre("CAR
   check("titre égal au nom de l'enseigne -> titre d'origine et erreur en log", rendu === "CARREFOUR" && erreurs.length === 1);
 }
 
+for (const [avant, apres, enseigne] of [
+  ["MATELAS TONUS 100% MOUSSE 160*190CM DOLIDOL", "Matelas Tonus 100% Mousse 160*190CM Dolidol", "Aswak Assalam"],
+  ["MATELAS KINEDORSAL ORIGINAL 190*90CM DOLIDOL", "Matelas Kinedorsal Original 190*90CM Dolidol", "Aswak Assalam"],
+  ["ETENDOIR A LINGE", "Etendoir a Linge", "Aswak Assalam"],
+  ["MOULIN A EPICES MKM6003/TSM6A013B NOIR180W BOSCH", "Moulin a Epices MKM6003/TSM6A013B NOIR180W Bosch", "Aswak Assalam"],
+  ["LESSIVE LIQUIDE ACTIVE CLEAN 1,75L OMO", "Lessive Liquide Active Clean 1,75L Omo", "Aswak Assalam"],
+  ["ISDIN LAMBDAPIL SHAMPOING ANTI CHUTE 200 ML", "Isdin Lambdapil Shampoing Anti Chute 200 ml", "Univers Para Discount"],
+  ["URIAGE BEBE 1ERE SENTEUR 50 ML", "Uriage Bebe 1ERE Senteur 50 ml", "Univers Para Discount"],
+  ["LCP DS+ SOIN REGULATEUR EMULTION DS+ 50 ML", "LCP DS+ Soin Regulateur Emultion DS+ 50 ml", "Univers Para Discount"],
+  ["ERAYBA GAMMA COLORATION HYDRATANTE PERMANENTE 5-36 CHATAIN CLAIR DORE BRUN", "Erayba Gamma Coloration Hydratante Permanente 5-36 Chatain Clair Dore Brun", "Univers Para Discount"],
+  ["ECLIN ANTI PELLICULAIRE SHAMPOING TRAITANT DS 200 ML", "Eclin Anti Pelliculaire Shampoing Traitant DS 200 ml", "Univers Para Discount"],
+  ["Assiette à Dessert Blanche en Porcelaine Minos Carrefour Home 26cm", "Assiette à Dessert Blanche en Porcelaine Minos Carrefour Home 26cm", "Carrefour"],
+  ["Plateau Rectangulaire 45x35x6cm Carrefour Home 1 unité", "Plateau Rectangulaire 45x35x6cm Carrefour Home 1 unité", "Carrefour"],
+  ["Assiette Plate Blanche en Porcelaine Balerina Carrefour Home 26cm", "Assiette Plate Blanche en Porcelaine Balerina Carrefour Home 26cm", "Carrefour"],
+  ["Compresseur d’air automatique 120PSI - Total Outillage TTAC2506", "Compresseur d’air automatique 120PSI - Total Outillage TTAC2506", "AB Maroc"],
+  ["COUPE CARREAUX & MARBRE 1400W - Total Outillage TS3141102", "Coupe Carreaux & Marbre 1400W - Total Outillage TS3141102", "AB Maroc"],
+  ["NUXE COFFRET LE GLOW ULTIME + GIFT OFFERT", "Nuxe Coffret le Glow Ultime + Gift Offert", "Univers Para Discount"],
+  ["LE COFFRET GLOW", "Le Coffret Glow", "Univers Para Discount"],
+  ["L'OREAL PARIS CREME DE JOUR", "L'Oreal Paris Creme de Jour", "Univers Para Discount"],
+  ["Carrefour - Plateau Rectangulaire 45x35x6cm", "Plateau Rectangulaire 45x35x6cm", "Carrefour"],
+  ["TELEVISEUR SMART OLED CABLE HDMI SAMSUNG", "Televiseur Smart OLED Cable HDMI Samsung", "Aswak Assalam"],
+  ["Téléviseur OLED avec port HDMI", "Téléviseur OLED avec port HDMI", "Carrefour"],
+  ["Clé KMF-34-G BOSCH Professional", "Clé KMF-34-G BOSCH Professional", "AB Maroc"],
+] as const) {
+  check(`nettoyerTitre : ${avant}`, nettoyerTitre(avant, enseigne) === apres);
+}
+
+console.log("\nformatPrix (lot SEO-4a)");
+check("milliers : espace insécable fine, 2 décimales", formatPrix(2079.9) === "2\u202f079,90");
+check("prix entier sans décimales", formatPrix(89) === "89" && formatPrix(1000) === "1\u202f000");
+check("deux décimales", formatPrix(149.95) === "149,95" && formatPrix(0.5) === "0,50");
+check("millions", formatPrix(1234567.8) === "1\u202f234\u202f567,80");
+
 console.log("\ntitle, og:title, meta description (lot SEO-4a)");
 check("suffixe : total 59 -> ajouté", avecSuffixe("a".repeat(45)).length === 59 && avecSuffixe("a".repeat(45)).endsWith(" — Fidwastafid"));
 check("suffixe : total 60 -> ajouté", avecSuffixe("a".repeat(46)).length === 60);
@@ -590,8 +623,8 @@ const dealSeo = { titre: "Plat ovale", prixPromo: 20, prixNormal: 100, enseigneN
 check("title", dealTitle(dealSeo) === "Plat ovale à 20 DH chez Carrefour — Fidwastafid");
 check("og:title sans suffixe", dealOgTitle(dealSeo) === "Plat ovale à 20 DH chez Carrefour");
 check("description à 80,0 %", dealMetaDescription(dealSeo) === "Plat ovale à 20 DH au lieu de 100 DH (-80 %) chez Carrefour.");
-check("description à 80,0 % sur des centimes", dealMetaDescription({ ...dealSeo, prixPromo: 9.98, prixNormal: 49.9 }).includes("au lieu de 49.9 DH (-80 %)"));
-check("description à 80,1 %", dealMetaDescription({ ...dealSeo, prixPromo: 19.9 }) === "Plat ovale à 19.9 DH chez Carrefour.");
+check("description à 80,0 % sur des centimes", dealMetaDescription({ ...dealSeo, prixPromo: 9.98, prixNormal: 49.9 }).includes("au lieu de 49,90 DH (-80 %)"));
+check("description à 80,1 %", dealMetaDescription({ ...dealSeo, prixPromo: 19.9 }) === "Plat ovale à 19,90 DH chez Carrefour.");
 check("description sans prix d'origine", dealMetaDescription({ ...dealSeo, prixNormal: undefined }) === "Plat ovale à 20 DH chez Carrefour.");
 check("sans enseigne ni vendeur -> pas de « chez »", dealOgTitle({ ...dealSeo, enseigneNom: undefined }) === "Plat ovale à 20 DH");
 
@@ -648,8 +681,13 @@ check("expiré -> offre terminée (pas de Product)", offreTerminee({ statut: "ex
 check("promo terminée encore publiée -> offre terminée", offreTerminee({ statut: "publie", dateFin: "2026-01-01" }));
 check("publié sans date de fin -> offre active", !offreTerminee({ statut: "publie", dateFin: undefined }));
 check(
+  "Product.description = meta description",
+  dealJsonLd({ ...dealJsonLdBase, prixNormal: 200, description: "Longue description", enseigneNom: "Carrefour", enseigneSlug: "carrefour" }, "/deal/x-abc23456de").description ===
+    "Deal test JSON-LD à 100 DH au lieu de 200 DH (-50 %) chez Carrefour."
+);
+check(
   "Product.name = titre nettoyé",
-  dealJsonLd({ ...dealJsonLdBase, titre: "PLAT OVALE CARREFOUR", enseigneNom: "Carrefour" }, "/deal/x-abc23456de").name === "Plat ovale"
+  dealJsonLd({ ...dealJsonLdBase, titre: "PLAT OVALE CARREFOUR", enseigneNom: "Carrefour" }, "/deal/x-abc23456de").name === "Plat Ovale"
 );
 
 const sansDateFin = dealJsonLd(dealJsonLdBase, "/deal/x-abc23456de");

@@ -210,7 +210,7 @@ export default async function DealPage({ params }: PageParams) {
           maillons={[
             { nom: "Accueil", chemin: "/" },
             ...(hubCategorie ? [{ nom: hubCategorie.categorie, chemin: `/categorie/${hubCategorie.slug}` }] : []),
-            { nom: deal.titre },
+            { nom: titreAffiche(deal) },
           ]}
         />
 

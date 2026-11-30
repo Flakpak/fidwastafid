@@ -1,4 +1,3 @@
-import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Deal, Enseigne } from "@fidwastafid/schemas";
@@ -28,29 +27,27 @@ async function fetchEnseigne(slug: string): Promise<Enseigne | null> {
  *  (`_lib/dealsFilters.ts`) — cette page ne peut donc jamais lier vers un
  *  deal `noindex` (CONTRAT-V1 §1, dix-huitième amendement conscient) : un
  *  lien interne vers une page non indexable gaspillerait le signal. */
-const fetchDeals = cache(async (slug: string): Promise<Deal[]> => {
+async function fetchDeals(slug: string): Promise<Deal[]> {
   const response = await getDealsHandler(
     new Request(`http://localhost/api/v1/deals?enseigne=${encodeURIComponent(slug)}&limit=24`)
   );
   const body = (await response.json()) as { data: Deal[] };
   return body.data;
-});
+}
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
   const { slug } = await params;
   const enseigne = await fetchEnseigne(slug);
   if (!enseigne) return { title: "Enseigne introuvable" };
 
-  // Même requête que la page (mise en cache par requête) : {n} = deals affichés.
-  const { length: n } = await fetchDeals(enseigne.slug);
-  const titre = `Promos ${enseigne.nom} Maroc : les bons plans du moment`;
-  const description = `Les promos ${enseigne.nom} du moment au Maroc : ${n} bons plans repérés chez l'enseigne, mis à jour chaque jour.`;
-  const canonical = `/enseigne/${enseigne.slug}`;
-
   // Même seuil que les catégories (lot SEO-3, vingt-deuxième amendement) :
   // sous 8 deals publiés actifs, `noindex, follow` et hors sitemap-hubs.
   const comptes = await compterEnseignes();
   const nombre = comptes.find((c) => c.slug === enseigne.slug)?.nombre ?? 0;
+
+  const titre = `Promos ${enseigne.nom} Maroc : les bons plans du moment`;
+  const description = `Les promos ${enseigne.nom} du moment au Maroc : ${nombre} bons plans repérés chez l'enseigne, mis à jour chaque jour.`;
+  const canonical = `/enseigne/${enseigne.slug}`;
 
   return {
     title: { absolute: avecSuffixe(titre) },

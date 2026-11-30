@@ -1,20 +1,12 @@
 import type { Deal } from "@fidwastafid/schemas";
 import { SITE_URL } from "../../../lib/siteUrl.js";
+import { formatPrix } from "../../../lib/format.js";
 import { avecSuffixe, nettoyerTitre } from "../../../lib/titre.js";
 import { urgence } from "../../../lib/urgence.js";
 
 export function discountPct(deal: Pick<Deal, "prixPromo" | "prixNormal">): number | null {
   if (!deal.prixNormal || deal.prixNormal <= deal.prixPromo) return null;
   return Math.round((1 - deal.prixPromo / deal.prixNormal) * 100);
-}
-
-/** Description du Product (données structurées). */
-export function dealDescription(deal: Deal): string {
-  const pct = discountPct(deal);
-  const remise = pct !== null ? ` (-${pct}%)` : "";
-  const chez = deal.enseigneSlug ? ` chez ${deal.enseigneSlug}` : "";
-  const base = `${deal.titre} à ${deal.prixPromo} DH${remise}${chez}.`;
-  return deal.description ? `${base} ${deal.description}` : base;
 }
 
 /** Nom d'enseigne lisible pour l'affichage (même repli que la carte deal :
@@ -25,7 +17,7 @@ function enseigneLabel(deal: Pick<Deal, "enseigneNom" | "nomVendeur">): string |
 
 /**
  * og:description dédiée — incident du 20/07/2026 (capture de partage
- * WhatsApp analysée) : `dealDescription()` (titre + prix + DÉBUT de la
+ * WhatsApp analysée) : l'ancienne description (titre + prix + DÉBUT de la
  * description produit brute, tronqué par WhatsApp) faisait doublon avec
  * og:title (déjà le titre) et donnait un aperçu illisible. Toujours une
  * seule ligne, jamais le titre, jamais la description produit — seulement
@@ -35,7 +27,7 @@ function enseigneLabel(deal: Pick<Deal, "enseigneNom" | "nomVendeur">): string |
  * `discountPct` ne peut être non-null que si `prixNormal` existe (dérivé de
  * lui) : "remise sans prix barré" n'est pas un cas atteignable avec le
  * schéma actuel. Remise > 80 % ou pas de prix d'origine : repli
- * "Bon plan chez {enseigne}, {prix} DH" (lot SEO-4a) ; le dernier repli ("{prix} DH" seul, ni remise ni
+ * "Bon plan chez {enseigne}" (sans prix) ; le dernier repli ("{prix} DH" seul, ni remise ni
  * enseigne) est un ajout pour ne jamais renvoyer une chaîne vide.
  */
 export function dealOgDescription(deal: Pick<Deal, "prixPromo" | "prixNormal" | "enseigneNom" | "nomVendeur">): string {
@@ -43,13 +35,13 @@ export function dealOgDescription(deal: Pick<Deal, "prixPromo" | "prixNormal" | 
   const enseigne = enseigneLabel(deal);
 
   if (pct !== null && remiseCredible(deal)) {
-    const base = `${deal.prixPromo} DH au lieu de ${deal.prixNormal} DH (-${pct}%)`;
+    const base = `${formatPrix(deal.prixPromo)} DH au lieu de ${formatPrix(deal.prixNormal!)} DH (-${pct}%)`;
     return enseigne ? `${base} · ${enseigne}` : base;
   }
 
-  if (enseigne) return `Bon plan chez ${enseigne}, ${deal.prixPromo} DH`;
+  if (enseigne) return `Bon plan chez ${enseigne}`;
 
-  return `${deal.prixPromo} DH`;
+  return `${formatPrix(deal.prixPromo)} DH`;
 }
 
 type DealTitre = Pick<Deal, "titre" | "prixPromo" | "prixNormal" | "enseigneNom" | "nomVendeur">;
@@ -72,7 +64,7 @@ function suffixeEnseigne(deal: DealTitre): string {
 
 /** og:title : même texte que le title, sans « — Fidwastafid ». */
 export function dealOgTitle(deal: DealTitre): string {
-  return `${titreAffiche(deal)} à ${deal.prixPromo} DH${suffixeEnseigne(deal)}`;
+  return `${titreAffiche(deal)} à ${formatPrix(deal.prixPromo)} DH${suffixeEnseigne(deal)}`;
 }
 
 export function dealTitle(deal: DealTitre): string {
@@ -81,7 +73,7 @@ export function dealTitle(deal: DealTitre): string {
 
 export function dealMetaDescription(deal: DealTitre): string {
   if (!remiseCredible(deal)) return `${dealOgTitle(deal)}.`;
-  return `${titreAffiche(deal)} à ${deal.prixPromo} DH au lieu de ${deal.prixNormal} DH (-${discountPct(deal)} %)${suffixeEnseigne(deal)}.`;
+  return `${titreAffiche(deal)} à ${formatPrix(deal.prixPromo)} DH au lieu de ${formatPrix(deal.prixNormal!)} DH (-${discountPct(deal)} %)${suffixeEnseigne(deal)}.`;
 }
 
 /** Deal expiré ou promo terminée : pas de Product dans la page (lot SEO-4a). */
@@ -103,7 +95,7 @@ export function offreTerminee(deal: Pick<Deal, "statut" | "dateFin">): boolean {
  *   photo réelle du deal quand `imageKey` existe (jamais une URL Supabase,
  *   toujours via la route proxy, CONTRAT-V1 §6), repli sur le générique sinon.
  * - Aucun `seller` malgré une enseigne renseignée et déjà visible ailleurs
- *   sur la page (`dealDescription()` affichait "chez carrefour" pour le
+ *   sur la page (la description affichait "chez carrefour" pour le
  *   deal Cafetière sans que le JSON-LD n'en dise rien). `seller` (pas
  *   `brand` : l'enseigne est le POINT DE VENTE, pas le fabricant du
  *   produit) ajouté sur l'Offer quand `enseigneNom` existe — jamais
@@ -124,7 +116,7 @@ export function dealJsonLd(deal: Deal, canonicalPath: string) {
     "@context": "https://schema.org",
     "@type": "Product",
     name: titreAffiche(deal),
-    description: dealDescription(deal),
+    description: dealMetaDescription(deal),
     image,
     offers: {
       "@type": "Offer",

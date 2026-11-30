@@ -3,6 +3,7 @@ import { dealUrlSlug, type Deal, type VoteSens } from "@fidwastafid/schemas";
 import { ageVuLe, relativeDate, shortDate } from "../lib/format.js";
 import { urgence } from "../lib/urgence.js";
 import { SEUIL_CHAUD } from "../lib/score.js";
+import { nettoyerTitre } from "../lib/titre.js";
 import { CardVote } from "./CardVote.js";
 import { UrgenceCountdown } from "./UrgenceCountdown.js";
 import { ShareButton } from "./ShareButton.js";
@@ -160,7 +161,7 @@ export function DealCard({
               Sans le second, l'affordance disparaîtrait pour qui navigue au
               clavier, où l'ombre de la carte ne dit rien. */}
           <h2 className="font-bold text-base leading-snug line-clamp-2 text-ink transition-colors duration-[130ms] motion-reduce:transition-none group-hover:text-accent group-focus-visible/lien:text-accent">
-            {deal.titre}
+            {nettoyerTitre(deal.titre, deal.enseigneNom)}
           </h2>
 
           {/* c. Prix + confiance. Le prix reste en ENCRE : dans ce système
