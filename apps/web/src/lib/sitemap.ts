@@ -5,13 +5,12 @@ import { dealUrlSlug } from "@fidwastafid/schemas";
 import { SITE_URL } from "./siteUrl.js";
 import { estActifSeo } from "../app/api/v1/_lib/deals.js";
 import { HUBS_EVENEMENTS } from "../../content/hubs.js";
-import { etatEvenement, estCategorieIndexable, REMISE_MIN_EVENEMENT } from "./hubs.js";
+import { etatEvenement, estCategorieIndexable } from "./hubs.js";
 import {
   aujourdhuiCasablanca,
   categoriesIndexables,
   compterEnseignes,
-  derniereMajEdition,
-  derniereMajRemise,
+  derniereMajEvenement,
 } from "../app/api/v1/_lib/hubs.js";
 
 /**
@@ -150,11 +149,8 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
   for (const evenement of HUBS_EVENEMENTS) {
     const { edition, indexable } = etatEvenement(evenement, aujourdhui);
     if (!indexable) continue;
-    // Même jeu de deals que la page : édition en cours → deals revus à la
-    // source sous 48 h ; hors saison → meilleures remises du moment.
-    const derniere = edition
-      ? await derniereMajEdition(REMISE_MIN_EVENEMENT)
-      : await derniereMajRemise();
+    // Même sélection que la page, en saison comme hors saison.
+    const derniere = await derniereMajEvenement();
     evenements.push({
       loc: abs(`/bons-plans/${evenement.slug}`),
       lastmod: iso(derniere),

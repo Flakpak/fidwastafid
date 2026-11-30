@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { dealUrlSlug, type Deal, type VoteSens } from "@fidwastafid/schemas";
-import { relativeDate, shortDate } from "../lib/format.js";
+import { ageVuLe, relativeDate, shortDate } from "../lib/format.js";
 import { urgence } from "../lib/urgence.js";
 import { SEUIL_CHAUD } from "../lib/score.js";
 import { CardVote } from "./CardVote.js";
@@ -48,7 +48,23 @@ function economie(deal: Deal): number | null {
  * <Link> — la pilule de vote et le pied de carte (liens/boutons) vivent
  * donc hors des <Link> qui couvrent l'image et le bloc titre/prix/description.
  */
-export function DealCard({ deal, monVote }: { deal: Deal; monVote?: VoteSens | null }) {
+export function DealCard({
+  deal,
+  monVote,
+  variant,
+  vuLe,
+}: {
+  deal: Deal;
+  monVote?: VoteSens | null;
+  /** "evenement" (CONTRAT-V1 §3, vingt-septième amendement) : âge depuis `vuLe`, sans description. */
+  variant?: "evenement";
+  vuLe?: string | null;
+}) {
+  const evenement = variant === "evenement";
+  if (evenement && !vuLe) {
+    console.error(`DealCard (événement) : vu_le absent pour le deal ${deal.publicId}, âge non affiché.`);
+  }
+  const age = evenement ? (vuLe ? ageVuLe(vuLe) : null) : relativeDate(deal.createdAt);
   const pct = reduction(deal);
   const gain = economie(deal);
   const dealHref = `/deal/${dealUrlSlug(deal.titre, deal.publicId)}`;
@@ -117,7 +133,7 @@ export function DealCard({ deal, monVote }: { deal: Deal; monVote?: VoteSens | n
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-ink-subtle">{relativeDate(deal.createdAt)}</span>
+            {age !== null && <span className="text-[11px] text-ink-subtle">{age}</span>}
             {/* État expiré : registre glacé (maquette). `cold` sort ici de la
                 seule température de vote — usage signalé (cf. rapport). */}
             {urg?.mode === "expiree" && <Badge variant="cold">Expiré</Badge>}
@@ -208,7 +224,7 @@ export function DealCard({ deal, monVote }: { deal: Deal; monVote?: VoteSens | n
           )}
 
           {/* d. Description. */}
-          {deal.description && <p className="text-[12.5px] text-ink-subtle leading-snug line-clamp-2">{deal.description}</p>}
+          {!evenement && deal.description && <p className="text-[12.5px] text-ink-subtle leading-snug line-clamp-2">{deal.description}</p>}
         </Link>
 
         {/* e. Pied de carte. */}

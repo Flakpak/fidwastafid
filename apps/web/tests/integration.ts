@@ -14,7 +14,7 @@ import { enregistrerRun } from "../../pipeline/_lib/pipelineRuns.mjs";
 import { GET as getSitemapIndex } from "../src/app/sitemap.xml/route.js";
 import { GET as getSitemapHubs } from "../src/app/sitemap-hubs.xml/route.js";
 import { GET as getSitemapDeals } from "../src/app/sitemap-deals.xml/route.js";
-import { fetchDealsEdition, categoriesFiltre } from "../src/app/api/v1/_lib/hubs.js";
+import { fetchDealsEvenement, categoriesFiltre } from "../src/app/api/v1/_lib/hubs.js";
 import { fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
 import { annuler, diffuser } from "../src/app/api/v1/_lib/diffusion.js";
 import { PUBLIC_IDS_FIXTURES, PUBLIC_ID_INEXISTANT } from "./fixtures.js";
@@ -2116,11 +2116,15 @@ async function main() {
     const REVU = generatePublicId();
     const NON_REVU = generatePublicId();
     const SOUS_REMISE = generatePublicId();
+    const REMISE_80 = generatePublicId();
+    const REMISE_80_1 = generatePublicId();
     try {
       for (const [id, heures, prix] of [
         [REVU, 47, 50],
         [NON_REVU, 72, 50],
         [SOUS_REMISE, 1, 85],
+        [REMISE_80, 1, 20],
+        [REMISE_80_1, 1, 19.9],
       ] as const) {
         await query(
           `insert into deals (public_id, titre, categorie, type, prix_promo, prix_normal, statut, score, vu_le)
@@ -2129,12 +2133,14 @@ async function main() {
           [id, prix, heures]
         );
       }
-      const ids = (await fetchDealsEdition(0.2, 1000)).map((d) => d.publicId);
+      const ids = (await fetchDealsEvenement(1000)).map((d) => d.publicId);
       check("publié revu il y a 47 h → inclus", ids.includes(REVU));
       check("publié non revu depuis 3 jours → exclu", !ids.includes(NON_REVU));
       check("remise de 15 % → exclu", !ids.includes(SOUS_REMISE));
+      check("remise de 80,0 % → inclus", ids.includes(REMISE_80));
+      check("remise de 80,1 % → exclu", !ids.includes(REMISE_80_1));
     } finally {
-      await query("delete from deals where public_id = any($1::text[])", [[REVU, NON_REVU, SOUS_REMISE]]);
+      await query("delete from deals where public_id = any($1::text[])", [[REVU, NON_REVU, SOUS_REMISE, REMISE_80, REMISE_80_1]]);
     }
   }
 

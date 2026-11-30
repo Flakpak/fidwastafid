@@ -3,7 +3,7 @@ import { query } from "@fidwastafid/db";
 import { CATEGORIES, type Deal } from "@fidwastafid/schemas";
 import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
 import type { HubCategorie } from "../../../../../content/hubs.js";
-import { hubParCategorie, estCategorieIndexable } from "../../../../lib/hubs.js";
+import { hubParCategorie, estCategorieIndexable, REMISE_MIN_EVENEMENT, REMISE_MAX_EVENEMENT } from "../../../../lib/hubs.js";
 
 /**
  * Accès base des pages hub (lot SEO-3). Règles pures : src/lib/hubs.ts.
@@ -90,51 +90,33 @@ export const categoriesFiltre = cache(async (): Promise<{ categorie: string; slu
 });
 
 /**
- * Meilleures remises du moment, toutes catégories. `remiseMin` (fraction)
- * exclut les deals sans prix d'origine : « une remise sans prix d'origine ne
- * prouve rien » (texte de la page Black Friday).
+ * Deals d'une page événement, en saison comme hors saison (vingt-septième
+ * amendement) : publiés actifs, revus à la source dans les 48 dernières heures
+ * (preuve que l'offre existe encore), remise entre REMISE_MIN_EVENEMENT et
+ * REMISE_MAX_EVENEMENT incluses, donc un prix d'origine, triés par remise.
  */
-export async function fetchMeilleuresRemises(limite: number, remiseMin?: number): Promise<Deal[]> {
-  const filtre = remiseMin === undefined ? "" : `and ${REMISE_SQL} >= $2`;
-  const params: unknown[] = [limite];
-  if (remiseMin !== undefined) params.push(remiseMin);
-  const rows = await query<DealRow>(
-    `select ${DEAL_SELECT} ${DEAL_FROM}
-      where ${CONDITION_ACTIF} ${filtre}
+const SELECTION_EVENEMENT = `${CONDITION_ACTIF}
+  and d.vu_le >= now() - interval '48 hours'
+  and ${REMISE_SQL} between ${REMISE_MIN_EVENEMENT} and ${REMISE_MAX_EVENEMENT}`;
+
+/** `vuLe` n'est pas dans le schéma public du deal : il ne sert qu'à la carte événement. */
+export type DealEvenement = Deal & { vuLe: string | null };
+
+export async function fetchDealsEvenement(limite: number): Promise<DealEvenement[]> {
+  const rows = await query<DealRow & { vu_le: string | null }>(
+    `select ${DEAL_SELECT}, d.vu_le ${DEAL_FROM}
+      where ${SELECTION_EVENEMENT}
       ${ORDRE_REMISE}
       limit $1`,
-    params
+    [limite]
   );
-  return rows.map(toDeal);
+  return rows.map((r) => ({ ...toDeal(r), vuLe: r.vu_le ? new Date(r.vu_le).toISOString() : null }));
 }
 
-/**
- * Deals d'une édition en cours (lot SEO-2i) : publiés actifs, revus à la
- * source dans les 48 dernières heures, remise ≥ remiseMin, triés par remise.
- * « Revu » prouve que l'offre existe encore, ce que ne prouvait pas la date de
- * publication d'une fiche.
- */
-const REVU_48H = "d.vu_le >= now() - interval '48 hours'";
-
-export async function fetchDealsEdition(remiseMin: number, limite: number): Promise<Deal[]> {
-  const rows = await query<DealRow>(
-    `select ${DEAL_SELECT} ${DEAL_FROM}
-      where ${CONDITION_ACTIF}
-        and ${REVU_48H}
-        and ${REMISE_SQL} >= $2
-      ${ORDRE_REMISE}
-      limit $1`,
-    [limite, remiseMin]
-  );
-  return rows.map(toDeal);
-}
-
-/** lastmod du hub d'une édition en cours : mêmes deals que la page. */
-export async function derniereMajEdition(remiseMin: number): Promise<string | null> {
+/** lastmod d'un hub événement : mêmes règles de sélection que la page. */
+export async function derniereMajEvenement(): Promise<string | null> {
   const rows = await query<{ derniere_maj: string | null }>(
-    `select max(d.updated_at) as derniere_maj from deals d
-      where ${CONDITION_ACTIF} and ${REVU_48H} and ${REMISE_SQL} >= $1`,
-    [remiseMin]
+    `select max(d.updated_at) as derniere_maj from deals d where ${SELECTION_EVENEMENT}`
   );
   return rows[0]?.derniere_maj ?? null;
 }
@@ -155,13 +137,3 @@ export const compterEnseignes = cache(async (): Promise<CompteEnseigne[]> => {
   );
   return rows.map((r) => ({ slug: r.slug, nombre: r.nombre, derniereMaj: r.derniere_maj }));
 });
-
-/** Plus récent updated_at des deals actifs au-dessus d'une remise (lastmod d'un hub événement). */
-export async function derniereMajRemise(remiseMin?: number): Promise<string | null> {
-  const filtre = remiseMin === undefined ? "" : `and ${REMISE_SQL} >= $1`;
-  const rows = await query<{ derniere_maj: string | null }>(
-    `select max(d.updated_at) as derniere_maj from deals d where ${CONDITION_ACTIF} ${filtre}`,
-    remiseMin === undefined ? [] : [remiseMin]
-  );
-  return rows[0]?.derniere_maj ?? null;
-}

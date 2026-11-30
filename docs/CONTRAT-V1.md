@@ -342,6 +342,18 @@ pour cette redirection de slug.
 - Diffusions : une fiche et les fiches fusionnées en elle sont le même produit. Une fiche conservée
   dont une fiche fusionnée a déjà été diffusée sur un canal n'y est pas rediffusée.
 
+**Amendement du 30/11/2026 — pages événement (vingt-septième amendement conscient de la liste
+fermée).** Fait générateur : lot EV-0. Modifie les règles de `/bons-plans/[evenement]` fixées par
+les vingt-deuxième et vingt-cinquième amendements.
+
+- **Hors saison**, une page événement affiche l'annonce de la prochaine édition et les promos du
+  moment, sélectionnées selon les mêmes règles qu'en saison (deals actifs, vus sous 48 h).
+  L'affichage des meilleurs deals de l'édition précédente est reporté au lot EV-2 (éditions datées).
+- **Sur toutes les pages événement**, en saison et hors saison, les deals dont la remise
+  (`1 - prix_promo/prix_normal`) dépasse 80 % sont exclus.
+- **Sur les cartes des pages événement** : la description de l'enseigne n'est pas affichée ; l'âge
+  affiché est calculé depuis `vu_le`, pas depuis `created_at`.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
