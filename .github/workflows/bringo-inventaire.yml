@@ -1,0 +1,82 @@
+# Réexamen hebdomadaire des rayons Bringo (lot SRC-2).
+#
+# Refait l'inventaire de la navigation (première page de chaque rayon, sans
+# paramètre, client unique : robots.txt et User-Agent déclaré) et met à jour la
+# liste lue par pipeline-quotidien.yml. Aucune base, aucune insertion.
+#
+# La liste vit dans le cache GitHub Actions (`bringo-rayons-*`) : `main` est
+# protégée, un workflow n'y écrit pas. Le pipeline quotidien la restaure chaque
+# jour ; cache absent : bringo-categories.txt du dépôt sert de liste.
+# Inventaire en échec (refus robots.txt, blocage, pages illisibles) : rien n'est
+# enregistré, la liste en vigueur reste, l'échec est signalé.
+
+name: Inventaire hebdomadaire des rayons Bringo
+
+on:
+  schedule:
+    # Dimanche 09:00 UTC, loin du pipeline de 05:07.
+    - cron: "0 9 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: bringo-inventaire
+  cancel-in-progress: false
+
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Liste en vigueur
+        uses: actions/cache/restore@v6
+        with:
+          path: apps/pipeline/bringo-rayons.txt
+          key: bringo-rayons-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bringo-rayons-
+
+      - name: Inventaire
+        run: |
+          cd apps/pipeline
+          [ -f bringo-rayons.txt ] || cp bringo-categories.txt bringo-rayons.txt
+          cd ../..
+          pnpm --filter pipeline run inventaire-bringo bringo-rayons.txt
+
+      - name: Liste mise à jour
+        uses: actions/cache/save@v6
+        with:
+          path: apps/pipeline/bringo-rayons.txt
+          key: bringo-rayons-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Alerte — conformité de la collecte
+        if: always()
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run signaler-robots
+
+      - name: Alerte — inventaire en échec
+        if: failure()
+        uses: ./.github/actions/alerte-issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        with:
+          label: alerte-bringo-inventaire
+          depot: ${{ github.repository }}
+          assignes: Flakpak
+          titre: "L'inventaire hebdomadaire des rayons Bringo a échoué"
+          corps: |
+            La liste des rayons en vigueur n'a pas été modifiée. Run :
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
