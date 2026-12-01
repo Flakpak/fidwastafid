@@ -53,6 +53,7 @@ import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter } from "./robots.mjs";
 import { pathToFileURL } from "node:url";
 import { SEPARATEUR_ORIGINES } from "./_lib/categories-origine.mjs";
+import { lienCarrefour } from "./_lib/lienCarrefour.mjs";
 import { mapCategorie } from "./_lib/categoriser.mjs";
 
 const URL_BASE = "https://backend.carrefour.ma/api/products";
@@ -109,7 +110,7 @@ export function parseProduits(payload) {
         titre,
         prix: prixPromo,
         prixNormal: Number.isFinite(prixNormal) && prixNormal > 0 ? prixNormal : null,
-        lien: p?.slug ? `https://carrefour.ma/produits/${p.slug}` : null,
+        lien: p?.slug ? lienCarrefour(p.slug) : null,
         dateFin: dateFinDepuisISO(p?.promotionEndDate),
         photoUrl: p?.mainImageUrl || null,
       });
@@ -156,7 +157,7 @@ export function parseProduits(payload) {
       rayon: origines.join(SEPARATEUR_ORIGINES) || null,
       description: null, // pas d'extraction de description ici (cf. bringo/fiche-produit.mjs, hors périmètre)
       photo_url: p?.mainImageUrl || null,
-      lien: `https://carrefour.ma/produits/${p.slug}`,
+      lien: lienCarrefour(p.slug),
       date_fin: dateFin,
     });
   }

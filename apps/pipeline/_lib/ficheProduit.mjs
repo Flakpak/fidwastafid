@@ -22,6 +22,7 @@
 // ============================================================
 
 import { traiterImage } from "../images.mjs";
+import { estAncienLien, lienCanoniqueSql } from "./lienCarrefour.mjs";
 import { SOURCE_SQL } from "./publicationAuto.mjs";
 import { estPurgeSql } from "./rejetPurge.mjs";
 import { UTILISATEUR_SYSTEME_ID } from "./utilisateurSysteme.mjs";
@@ -110,7 +111,7 @@ export async function chargerFiches(client, { paires, enseigneId }) {
                where ja.cible_type = 'deal' and ja.cible_id = d.public_id
                  and coalesce((ja.details -> 'statut') ->> 'apres', ja.details ->> 'apres') = 'publie'
             ) as a_ete_publiee,
-            empreinte_curation(d.lien, d.titre, d.enseigne_id) as empreinte
+            d.lien, empreinte_curation(${lienCanoniqueSql("d.lien")}, d.titre, d.enseigne_id) as empreinte
        from deals d
        join deals_protection dp on dp.public_id = d.public_id
       where d.enseigne_id = $1
@@ -118,7 +119,7 @@ export async function chargerFiches(client, { paires, enseigneId }) {
         -- Fiche fusionnée (lot SEO-2j) : jamais réactivée ni mise à jour ;
         -- c'est la fiche conservée qui porte le produit.
         and d.fusionne_dans is null
-        and empreinte_curation(d.lien, d.titre, d.enseigne_id) = any($2::text[])`,
+        and empreinte_curation(${lienCanoniqueSql("d.lien")}, d.titre, d.enseigne_id) = any($2::text[])`,
     [enseigneId, distinctes]
   );
   const parEmpreinte = new Map();
@@ -218,6 +219,9 @@ async function synchroniserImage(client, ligne, photoUrl, imagesActivees) {
 /** Réactive une ligne expirée : même public_id, donc même URL. */
 export async function reactiverLigne(client, ligne, produit, imagesActivees) {
   await ecrireAvecTrace(client, ligne, produit, "auto_draft", "reactivation");
+  if (produit.lien && estAncienLien(ligne.lien)) {
+    await client.query("update deals set lien = $1 where id = $2", [produit.lien, ligne.id]);
+  }
   await synchroniserImage(client, ligne, produit.photoUrl, imagesActivees);
 }
 

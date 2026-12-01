@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
+import { lienCanoniqueSql } from "../../pipeline/_lib/lienCarrefour.mjs";
 import { lireResume } from "../../pipeline/_lib/resumeRun.mjs";
 import { enregistrerRun } from "../../pipeline/_lib/pipelineRuns.mjs";
 import { GET as getSitemapIndex } from "../src/app/sitemap.xml/route.js";
@@ -3591,6 +3592,44 @@ async function main() {
       } finally {
         await query("delete from journal_audit where cible_id = any($1::text[])", [tous]);
         await query("delete from deals where public_id = any($1::text[])", [tous]);
+        await query("delete from enseignes where slug = $1", [SLUG]);
+      }
+    }
+
+    // Liens carrefour.ma : l'ancien et le nouveau lien sont le même produit.
+    {
+      const { rows: liens } = await getPool().query<{ a: boolean; b: boolean; c: boolean }>(
+        `select ${lienCanoniqueSql("'https://carrefour.ma/produits/four-lucky'")} = 'https://carrefour.ma/produit/?produit=four-lucky' as a,
+                ${lienCanoniqueSql("'https://carrefour.ma/produit/?produit=four-lucky'")} = 'https://carrefour.ma/produit/?produit=four-lucky' as b,
+                ${lienCanoniqueSql("'https://www.bringo.ma/produits/x'")} = 'https://www.bringo.ma/produits/x' as c`
+      );
+      check("lien canonique carrefour.ma : ancien ramené au nouveau", liens[0]?.a === true);
+      check("lien canonique : nouveau et autres domaines inchangés", liens[0]?.b === true && liens[0]?.c === true);
+      const SLUG = "test-lien-carrefour";
+      const expiree = generatePublicId();
+      const dossier = mkdtempSync(nodePath.join(tmpdir(), "lien-carrefour-"));
+      try {
+        await query("insert into enseignes (slug, nom) values ($1, 'Test lien carrefour')", [SLUG]);
+        await query(
+          `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, statut, score)
+           values ($1, 'Four test lien', (select id from enseignes where slug = $2), 'Maison', 'en_ligne', 50, 100, 'https://carrefour.ma/produits/four-test-lien', 'expire', 0)`,
+          [expiree, SLUG]
+        );
+        const e = { titre: "Four test lien", prix_promo: 40, prix_normal: 100, categorie: "Maison", description: null, photo_url: null, lien: "https://carrefour.ma/produit/?produit=four-test-lien", date_fin: null, enseigne: SLUG, ville: "National", statut: "auto_draft" };
+        const archive = nodePath.join(dossier, "2026-12-01_05-00_test-lien.json");
+        ecrireArchiveEtTrace(archive, [e], { lus: 1, plafondAtteint: false, interrompu: false, enseigne: SLUG, releves: [{ titre: e.titre, prix: 40, prixNormal: 100, lien: e.lien, dateFin: null, photoUrl: null }] });
+        execFileSync(process.execPath, ["--import", "tsx", "insert-deals.mjs", archive], { cwd: nodePath.resolve(process.cwd(), "../pipeline"), env: process.env, stdio: "pipe" });
+        const lignes = await query<{ public_id: string; lien: string; statut: string }>(
+          "select public_id, lien, statut from deals where enseigne_id = (select id from enseignes where slug = $1)",
+          [SLUG]
+        );
+        check("produit revenu au nouveau lien → fiche expirée réactivée, même public_id", lignes.length === 1 && lignes[0]?.public_id === expiree && lignes[0].statut === "auto_draft");
+        check("fiche réactivée → lien corrigé", lignes[0]?.lien === e.lien);
+      } finally {
+        rmSync(dossier, { recursive: true, force: true });
+        await query("delete from journal_audit where cible_id = $1", [expiree]);
+        await query("delete from pipeline_runs where source = 'test-lien'");
+        await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from enseignes where slug = $1", [SLUG]);
       }
     }
