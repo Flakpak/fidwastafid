@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-01, sur `main` à `f5c4c70`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-01, sur `main` à `5772b70`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -311,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| SRC-1 — conformité de la collecte | #226 | 01/12 | Trente-deuxième amendement ; robots.txt vérifié avant chaque requête, User-Agent `FidwastafidBot/1.0` déclaré, Bringo sans paramètre (2 rayons, 9 promotions au lieu de 582 ; les 46 pages promotions du sitemap sont vides), garde-fou 5 témoins / 3 échecs, incidents signalés sur Discord. Décision de Kamel du 01/12 : collecte maintenue pour toutes les sources malgré les clauses de Bringo, carrefour.ma et Kiabi, à réexaminer sur demande d'une enseigne. Simulé, aucun run réel lancé. |
 | SEO-2f — expiration des deals disparus | #224 | 01/12 | Trente et unième amendement ; chaque deal non revu depuis 3 jours est vérifié chez l'enseigne : disparu, rupture, promo terminée, mise à jour de prix, `vu_le` actualisé sur vérification, 21 jours en dernier recours ; garde-fou à témoins, sans validation humaine (0038). Première application le 02/12 à 05:07 UTC. Motif de rejet déjà obligatoire ; « doublons » Kiabi = produits disparus, traités par la règle. |
 | CRON-1 — déclenchement à heure fixe | #220, #222 | 01/12 | Vingt-neuvième et trentième amendements ; pg_cron (0036), http dans `http_prive` à la place de pg_net (0037), garde anti-doublon des crons GitHub, alertes Discord, CI et docker-compose sur `supabase/postgres`. |
 | SEO-4a — titres et données structurées | #218 | 01/12 | Titres nettoyés à l'affichage (`nettoyerTitre`), title et descriptions des fiches et enseignes, formateur unique des prix publics (`formatPrix`), pas de Product sur une offre terminée, WebSite sur l'accueil. |
@@ -492,8 +493,10 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
 - **`/auth/confirm` ne distingue pas « jeton refusé » de « succès sans session »** — contrainte
   consignée le 02/08 dans `docs/INCIDENTS.md`. Latente : aucun e-mail n'emprunte ce chemin
   aujourd'hui. À traiter **avant** tout câblage du changement d'e-mail, pas après.
-- **SRC-1 — rotation des produits revisités** (à créer, 01/12/2026) : Bringo et Kiabi atteignent leur
-  plafond à chaque run, une partie de leur catalogue n'est jamais revue.
+- **Retrait du code de date d'effet SEO-2f** (01/12/2026) — à faire : `verifierDisparus.mjs:29-30`
+  (`PREMIER_JOUR`, `enVigueur`) et liés, après la première application du 02/12.
+- **Rotation des produits revisités** (01/12/2026) : Kiabi atteint son plafond à chaque run ; Bringo
+  n'est lu que sur la première page de ses deux rayons (robots.txt), le reste n'est jamais revu.
 - **Format des prix dans les messages de diffusion** (SEO-4a, 01/12/2026) — à faire :
   `diffusionMessage.ts` et `discord.ts` affichent encore le prix brut, hors de `formatPrix`.
 - **Titre nettoyé dans le bouton Partager** (SEO-4a, 01/12/2026) — à faire : `ShareButton` transmet
