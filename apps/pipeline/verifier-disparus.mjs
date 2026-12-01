@@ -48,21 +48,24 @@ try {
   for (const [nom, s] of Object.entries(sources)) console.log(`   ${nom} : ${JSON.stringify(s)}`);
 
   if (aBlanc) {
-    const decisions = verifications.map(({ deal, reponse, decision }) => ({
+    const decisions = verifications.map(({ deal, reponse: { texte: _texte, ...reponse }, offre, decision }) => ({
       source: deal.source,
       publicId: deal.public_id,
       titre: deal.titre,
       age: Math.round(deal.age * 10) / 10,
       url: deal.lien,
+      prix: deal.prix,
+      prixNormal: Number(deal.prix_normal),
       ...reponse,
+      offre,
       decision,
     }));
     console.log(`DECISIONS_JSON=${JSON.stringify(decisions)}`);
   } else {
     await client.query("begin");
-    const expirations = await appliquer(client, verifications);
+    const { expirations, misesAJour } = await appliquer(client, verifications);
     await client.query("commit");
-    console.log(`✅ ${expirations} deal(s) expiré(s), ${verifications.length} vérification(s) tracée(s).`);
+    console.log(`✅ ${expirations} deal(s) expiré(s), ${misesAJour} prix mis à jour, ${verifications.length} vérification(s) tracée(s).`);
     const message = messageAlerte(sources);
     if (message) await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
   }

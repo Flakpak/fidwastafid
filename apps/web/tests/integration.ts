@@ -3607,18 +3607,30 @@ async function main() {
         "récent, communauté, sans lien, brouillon → jamais candidats",
         [frais, communaute, sansLien, brouillon].every((x) => !ids.includes(x.publicId))
       );
-      const v = (x: { id: string }, decision: string) => ({
-        deal: { id: x.id, lien: "https://kiabi.ma/products/x" },
+      const v = (x: { id: string; publicId?: string }, decision: string) => ({
+        deal: { id: x.id, public_id: x.publicId, lien: "https://kiabi.ma/products/x", statut: "publie", prix: 50, prix_promo: "50", prix_normal: "100", date_fin: null },
         reponse: { code: 404, urlFinale: "https://kiabi.ma/products/x" },
+        offre: { disponible: true, prix: 40, barre: 90 },
         decision,
       });
-      const n = await appliquerDisparus(client, [v(ancien, "disparu_enseigne"), v(frais, "disparu_enseigne"), v(communaute, "non_revu_21j")]);
+      const { expirations: n } = await appliquerDisparus(client, [v(ancien, "disparu_enseigne"), v(frais, "disparu_enseigne"), v(communaute, "non_revu_21j")]);
       const lire = async (id: string) =>
         (await client.query<{ statut: string; motif: string | null }>("select statut, motif_expiration as motif from deals where id = $1", [id])).rows[0]!;
       check("expiré avec son motif", n === 1 && (await lire(ancien.id)).statut === "expire" && (await lire(ancien.id)).motif === "disparu_enseigne");
       check("revu entre-temps ou communautaire → jamais expiré, même décidé", (await lire(frais.id)).statut === "publie" && (await lire(communaute.id)).statut === "publie");
       const { rows: traces } = await client.query("select 1 from verifications_liens where deal_id = any($1::bigint[])", [[ancien.id, frais.id, communaute.id]]);
       check("chaque vérification est tracée", traces.length === 3);
+      const aMettreAJour = await creer(5);
+      const maj = await appliquerDisparus(client, [v(aMettreAJour, "prix_mis_a_jour")]);
+      const { rows: apres } = await client.query<{ p: string; n: string; frais: boolean; statut: string }>(
+        "select prix_promo as p, prix_normal as n, vu_le > now() - interval '1 minute' as frais, statut from deals where id = $1",
+        [aMettreAJour.id]
+      );
+      check("prix mis à jour : prix, prix d'origine et vu_le, toujours publié", maj.misesAJour === 1 && Number(apres[0]!.p) === 40 && Number(apres[0]!.n) === 90 && apres[0]!.frais && apres[0]!.statut === "publie");
+      const { rows: audit } = await client.query<{ op: string }>("select details ->> 'operation' as op from journal_audit where cible_id = $1", [aMettreAJour.publicId]);
+      check("prix mis à jour : même trace que le scraper", audit.length === 1 && audit[0]!.op === "maj_prix");
+      const { rows: tracePrix } = await client.query<{ a: string; n: string }>("select ancien_prix as a, nouveau_prix as n from verifications_liens where deal_id = $1", [aMettreAJour.id]);
+      check("ancien et nouveau prix tracés", Number(tracePrix[0]!.a) === 50 && Number(tracePrix[0]!.n) === 40);
       const { rows: droits } = await client.query<{ rls: boolean; ok: boolean }>(
         `select (select relrowsecurity from pg_class where oid = 'public.verifications_liens'::regclass) as rls,
                 not bool_or(has_table_privilege(r, 'public.verifications_liens', p)) as ok

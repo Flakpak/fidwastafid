@@ -150,7 +150,7 @@ function champsPrix(ligne, produit) {
 }
 
 /** Écrit la ligne ET sa trace en une seule instruction : l'une ne va pas sans l'autre. */
-async function ecrireAvecTrace(client, ligne, produit, statutApres, operation) {
+export async function ecrireAvecTrace(client, ligne, produit, statutApres, operation) {
   const metPrix = statutApres !== "expire";
   const { rows } = await client.query(
     `with maj as (
