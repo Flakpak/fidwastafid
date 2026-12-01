@@ -130,11 +130,11 @@ runs:
         fi
         # URL passée par fichier de configuration sur l'entrée standard : jamais
         # dans les arguments du processus. Aucune mention (@) n'est interprétée.
-        CODE=$(jq -n --arg c "⚠️ fidwastafid — ${TITRE}"$'\n'"${RUN}" \
-            '{content: $c[0:2000], allowed_mentions: {parse: []}}' > alerte-discord.json
-          printf 'url = "%s"\n' "$DISCORD_ALERTE_WEBHOOK" \
-            | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 20 \
-                -H 'Content-Type: application/json' --data @alerte-discord.json) || CODE="échec réseau"
+        # jq hors de la capture : son échec arrête l'étape avant tout envoi.
+        jq -n --arg c "⚠️ fidwastafid — ${TITRE}"$'
+'"${RUN}"           '{content: $c[0:2000], allowed_mentions: {parse: []}}' > alerte-discord.json
+        CODE=$(printf 'url = "%s"
+' "$DISCORD_ALERTE_WEBHOOK"           | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 20               -H 'Content-Type: application/json' --data @alerte-discord.json) || CODE="échec réseau"
         case "$CODE" in
           2??) echo "Alerte Discord envoyée (HTTP $CODE)." ;;
           *) echo "::error::Alerte Discord non envoyée (HTTP $CODE)."; exit 1 ;;
