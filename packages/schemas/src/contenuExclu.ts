@@ -3,18 +3,18 @@
  * lié à l'alcool ou au porc n'est publié (décision de Kamel, 01/12/2026).
  *
  * Titre et catégorie d'origine seulement, jamais la description. Mots entiers,
- * sans casse ni accents. Jumelle SQL : public.contenu_exclu (migration 0040),
+ * sans casse ni accents. Jumelle SQL : public.contenu_exclu (migrations 0040 et 0041),
  * mêmes listes et mêmes cas de test : toute modification se fait des deux côtés.
  */
 export const MOTIF_CONTENU_EXCLU = "contenu exclu";
-export const VERSION_CONTENU_EXCLU = "2026-12-01.1";
+export const VERSION_CONTENU_EXCLU = "2026-12-01.2";
 
 /** Listes déjà normalisées. */
 export const REGLE_CONTENU_EXCLU = {
   /** Toujours exclus. « alcool » et « flute » ont leur propre règle. */
   toujours: [
     "biere", "bieres", "bierre", "bierres", "vin", "vins", "whisky", "vodka", "rhum", "gin", "tequila", "cognac",
-    "champagne", "mousseux", "aperitif", "liqueur", "cidre", "spiritueux", "sangria", "heineken",
+    "champagne", "aperitif", "liqueur", "cidre", "spiritueux", "sangria", "heineken",
     // Accessoires.
     "tire bouchon", "verre a biere", "verres a biere", "verre a vin", "verres a vin", "flute a champagne",
     "flutes a champagne", "seau a champagne", "carafe a vin", "cave a vin", "decanteur", "shaker a cocktail",
@@ -22,6 +22,8 @@ export const REGLE_CONTENU_EXCLU = {
     // Porc.
     "porc", "porcin", "porcine", "cochon", "saindoux",
   ],
+  /** Exclus si le titre porte aussi « cocktail », dans n'importe quel ordre. */
+  avecCocktail: ["shaker", "verre", "verres"],
   /** Exclus seulement en catégorie Maison (vaisselle). */
   maison: ["flute", "flutes"],
   /** Charcuterie : exclue, sauf si le titre porte aussi un mot de `viandesAdmises`. */
@@ -59,6 +61,10 @@ export function termeExclu(
   if (toujours) return toujours;
   // « sans alcool » retiré d'abord : un autre « alcool » du titre reste exclu.
   if (t.replace(/ sans alcool(?= )/g, " ").includes(" alcool ")) return "alcool";
+  if (t.includes(" cocktail ")) {
+    const accessoire = trouver(R.avecCocktail, t);
+    if (accessoire) return `${accessoire} + cocktail`;
+  }
   if (categorie === "Maison") {
     const maison = trouver(R.maison, t);
     if (maison) return maison;
@@ -85,6 +91,9 @@ export const CAS_CONTENU_EXCLU: readonly { titre: string; origine?: string; cate
     "Carafe", "Carafe 1,5 L", "Verres", "Verres à eau", "Jambon de dinde", "Lardons de volaille", "Bacon de dinde",
     "Saucisson de volaille", "Chorizo halal", "Mortadelle de bœuf", "Bocal Herevin 1,5 L", "Lotion sans alcool sans alcool",
   ].map((titre) => ({ titre, categorie: "Alimentaire", exclu: false })),
+  { titre: "Savon mousseux", categorie: "Maison", exclu: false },
+  { titre: "Savon mousseux", categorie: "Beauté", exclu: false },
+  { titre: "Verrerie, cocktail de couleurs", categorie: "Maison", exclu: false },
   { titre: "Flûte traversière", categorie: "Enfants & Jouets", exclu: false },
   { titre: "Verres à eau", categorie: "Maison", exclu: false },
   { titre: "Boîte", origine: "Verrerie", categorie: "Maison", exclu: false },
@@ -93,7 +102,8 @@ export const CAS_CONTENU_EXCLU: readonly { titre: string; origine?: string; cate
     "Verre à Bierre Dunkel 6 unités 38cl", "Lot de 6 Verres à Liqueur en Crystal Série Elysia 11 cl",
     "Verres à Vin Cognac en Cristal 67cl 2 pièces", "Flûte Smart Ultime Bord 4 pièces", "Flûtes 6 pièces", "Shaker à cocktail",
     "Bière sans alcool", "BIÈRE BLONDE", "Vin rouge", "Tire-bouchon inox", "Cave à vin 12 bouteilles", "Décanteur",
-    "Lot de 4 Verres à Cocktail 260ml", "Kit cocktail", "Alcool à brûler", "Lingettes sans alcool et alcool", "Savon mousseux",
+    "Lot de 4 Verres à Cocktail 260ml", "Kit cocktail", "Alcool à brûler", "Lingettes sans alcool et alcool", "Vin mousseux",
+    "Shaker Cocktail Noir", "Shaker Cocktail Noir 500ml.", "Verres Cocktail Lot de 4", "Cocktail, verre de 30 cl",
   ].map((titre) => ({ titre, categorie: "Maison", exclu: true })),
   ...["Filet de porc", "Pâté de cochon", "Jambon cru", "Lardons fumés", "Chorizo", "Saindoux"].map((titre) => ({
     titre,
