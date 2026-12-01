@@ -39,11 +39,12 @@ interface ApiErrorBody {
  *  distinction compte (actions de modération, bulk). */
 type Onglet = DealStatut | "supprime";
 
-const ONGLETS_STATUT: DealStatut[] = ["auto_draft", "en_attente", "publie", "rejete", "expire"];
+const ONGLETS_STATUT: DealStatut[] = ["auto_draft", "en_attente", "programme", "publie", "rejete", "expire"];
 
 const ONGLET_LABELS: Record<DealStatut, string> = {
   auto_draft: "Pipeline",
   en_attente: "En attente",
+  programme: "Programmés",
   publie: "Publiés",
   rejete: "Rejetés",
   expire: "Expirés",
@@ -52,6 +53,7 @@ const ONGLET_LABELS: Record<DealStatut, string> = {
 const COMPTES_INITIAUX: Record<DealStatut, number> = {
   auto_draft: 0,
   en_attente: 0,
+  programme: 0,
   publie: 0,
   rejete: 0,
   expire: 0,

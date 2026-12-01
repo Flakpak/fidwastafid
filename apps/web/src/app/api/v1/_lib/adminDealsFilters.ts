@@ -93,6 +93,14 @@ export function signatureFiltresAdmin(f: FiltresAdmin): string {
 }
 
 /**
+ * Les brouillons du pipeline classés « Autre » attendent le classement
+ * automatique (lot CLS-1), jamais la file de modération (trente-troisième
+ * amendement). Les soumissions communautaires ne sont pas concernées.
+ */
+export const HORS_FILE_AUTRE =
+  "not (d.statut = 'auto_draft' and d.categorie = 'Autre' and d.submitter_id is null and d.supprime_le is null)";
+
+/**
  * Conditions SQL + valeurs liées pour les filtres actifs — `alias` porte le
  * numéro de paramètre de départ (1-based), pour s'enchaîner après le/les
  * paramètres déjà posés par l'appelant (`statut`, notamment).
@@ -101,7 +109,7 @@ export function conditionsFiltresAdmin(
   f: FiltresAdmin,
   premierIndex: number
 ): { conditions: string[]; values: unknown[] } {
-  const conditions: string[] = [];
+  const conditions: string[] = [HORS_FILE_AUTRE];
   const values: unknown[] = [];
   let idx = premierIndex;
 

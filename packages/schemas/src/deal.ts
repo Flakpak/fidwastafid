@@ -5,11 +5,15 @@ import { villeSchema, categorieSchema, couleurAvatarSchema } from "./enums.js";
 export const dealStatutSchema = z.enum([
   "auto_draft", // exception historique (anglais, déjà câblé pipeline+admin) — CONTRAT-V1 §7
   "en_attente",
+  "programme", // éligible, en attente de sa vague de publication — jamais exposé
   "publie",
   "rejete",
   "expire",
 ]);
 export type DealStatut = z.infer<typeof dealStatutSchema>;
+
+/** Statuts qu'un admin peut poser : `programme` est réservé au pipeline, qui assigne la vague. */
+export const dealStatutModerationSchema = dealStatutSchema.exclude(["programme"]);
 
 export const dealTypeSchema = z.enum(["physique", "en_ligne", "les_deux"]);
 export type DealType = z.infer<typeof dealTypeSchema>;
@@ -278,7 +282,7 @@ export type DealAdmin = z.infer<typeof dealAdminSchema>;
  * absents volontairement de ce schéma.
  */
 export const dealAdminUpdateSchema = z.object({
-  statut: dealStatutSchema,
+  statut: dealStatutModerationSchema,
   /** `min(3)` = plancher de forme, pas un gage de qualité : il écarte "" et
    *  "x", rien de plus. L'obligation elle-même ne peut pas vivre ici (elle
    *  dépend de l'état résultant) — voir motifRejetManquant ci-dessous. */

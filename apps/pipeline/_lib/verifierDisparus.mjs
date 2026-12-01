@@ -306,6 +306,14 @@ export function selectionner(deals) {
   return { candidats: candidats.slice(0, PLAFOND_VERIFICATIONS), totalCandidats: candidats.length, actifs, temoins };
 }
 
+/** Ligne du résumé Discord si le plafond reporte des vérifications, sinon null. */
+export function messageReportees({ candidats, totalCandidats }) {
+  const reportees = totalCandidats - candidats.length;
+  return reportees > 0
+    ? `⏸️ Vérification des disparus : ${totalCandidats} candidats, plafond de ${PLAFOND_VERIFICATIONS}, ${reportees} reporté(s) au prochain run.`
+    : null;
+}
+
 /** Tire `n` éléments au hasard, sans remise. */
 export function tirer(liste, n, hasard = Math.random) {
   const copie = [...liste];

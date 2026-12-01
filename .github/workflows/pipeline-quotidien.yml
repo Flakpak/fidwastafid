@@ -137,7 +137,7 @@ jobs:
     needs: garde
     if: ${{ !cancelled() && needs.garde.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     # `issues: write` pour la seule étape d'alerte en fin de job (le réglage
     # par défaut du dépôt est en lecture seule).
@@ -685,6 +685,15 @@ jobs:
           DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: pnpm --filter pipeline run signaler-robots
+
+      # Plafonds atteints, disjoncteur, vérifications reportées (lot SRC-2).
+      # Muet s'il n'y a rien à signaler.
+      - name: Résumé Discord du run
+        if: always()
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run signaler-run
 
       # Préserve l'acquis d'archivage (dossiers horodatés) sans rien stocker
       # dans le repo — artefact du run, pas un commit. `if: always()` :

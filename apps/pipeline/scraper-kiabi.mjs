@@ -42,22 +42,10 @@ const ENSEIGNE = "kiabi";
 const VILLE = "National"; // boutique en ligne, pas de ville précise
 // 250 = plafond Shopify pour products.json.
 //
-// DEUX CAPS, et le second est le vrai. Mesuré au premier dry-run du
-// 2026-08-02 : ~45 % du catalogue Kiabi est remisé en permanence (556 deals
-// sur 1250 produits parcourus). Un cap par pages ne protège donc rien — c'est
-// le nombre de deals retenus qui doit être borné, sinon un seul run ensevelit
-// la file admin `auto_draft` sous plusieurs centaines de fiches à trancher à
-// la main. MAX_DEALS est aligné sur le cap délibéré de Decathlon (120/run).
-//
-// CE CAP N'EST PAS REMPLAÇABLE PAR LE SEUIL DE REMISE (remise.mjs), et c'est
-// mesuré, pas supposé : sur les 556 deals du run non capé, **505 passent le
-// seuil de 30 %** (médiane de remise : 50 %). Les promotions de Kiabi sont
-// profondes et permanentes — le seuil filtre la QUALITÉ, le cap borne le
-// VOLUME, et ici la qualité ne borne rien. Retirer le cap en s'appuyant sur
-// le seuil remettrait ~505 fiches par run dans la file admin.
+// Aucun cap de deals ici : le volume est borné à l'insertion (100 par enseigne
+// et par run, _lib/plafondInsertion.mjs, lot SRC-2). MAX_PAGES borne la charge.
 const LIMITE_PAR_PAGE = 250;
 const MAX_PAGES = 5;
-const MAX_DEALS = 120;
 const THROTTLE_MS = 2000;
 
 async function fetchPage(url) {
@@ -190,11 +178,9 @@ async function main() {
   const tousReleves = [];
   let totalProduits = 0;
   let totalRejets = 0;
-  // Trace de passage (lot SEO-2e). Le cap MAX_DEALS compte comme un plafond :
-  // le reste du catalogue remisé n'a pas été lu.
+  // Trace de passage (lot SEO-2e).
   let finCatalogue = false;
   let interrompu = false;
-  let capDealsAtteint = false;
 
   for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum++) {
     const url = urlPage(pageNum);
@@ -223,17 +209,6 @@ async function main() {
     tousDeals.push(...deals);
     console.log(`   ${nbProduits} produit(s) | ${deals.length} remisé(s) retenu(s) | ${rejets.length} écarté(s)`);
 
-    // Cap de volume atteint : on tronque et on s'arrête là. La troncature est
-    // annoncée, jamais silencieuse — le reste du catalogue remisé existe
-    // toujours, il sera repris au run suivant.
-    if (tousDeals.length >= MAX_DEALS) {
-      const surplus = tousDeals.length - MAX_DEALS;
-      tousDeals.length = MAX_DEALS;
-      console.log(`   ⏹  Cap de ${MAX_DEALS} deals/run atteint — ${surplus} deal(s) de cette page laissé(s) pour un prochain run.`);
-      capDealsAtteint = true;
-      break;
-    }
-
     // Fin de catalogue : une page incomplète signifie qu'il n'y en a pas
     // d'autre — inutile de demander la suivante pour se le faire confirmer.
     if (nbProduits < LIMITE_PAR_PAGE) {
@@ -259,7 +234,7 @@ async function main() {
   const fichierSortie = `extractions/${horodatage}_kiabi.json`;
   ecrireArchiveEtTrace(fichierSortie, deals, {
     lus: totalProduits,
-    plafondAtteint: capDealsAtteint || (!finCatalogue && !interrompu),
+    plafondAtteint: !finCatalogue && !interrompu,
     interrompu,
     enseigne: ENSEIGNE,
     releves: tousReleves,

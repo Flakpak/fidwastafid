@@ -12,6 +12,7 @@ import { MotifRejet } from "./MotifRejet.js";
 export const STATUT_LABEL: Record<DealStatut, string> = {
   auto_draft: "pipeline",
   en_attente: "en attente",
+  programme: "programmé",
   publie: "publié",
   rejete: "rejeté",
   expire: "expiré",
@@ -543,7 +544,7 @@ export function AdminDealItem({
             devoir déplier le formulaire d'édition. */}
         {deal.imageKey && (
           <img
-            src={`/img/deals/${deal.publicId}`}
+            src={`/api/v1/admin/deals/${deal.publicId}/image`}
             alt={deal.titre}
             className="w-14 h-14 object-cover rounded-lg border border-border flex-shrink-0"
           />
@@ -943,7 +944,7 @@ export function AdminDealItem({
 
             {deal.imageKey && (
               <img
-                src={`/img/deals/${deal.publicId}?admin_preview=${imgCacheBust}`}
+                src={`/api/v1/admin/deals/${deal.publicId}/image?admin_preview=${imgCacheBust}`}
                 alt="Aperçu"
                 className="max-h-32 w-auto object-contain self-start border border-border rounded"
               />

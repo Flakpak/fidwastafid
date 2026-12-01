@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withTransaction } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
-import { publicIdSchema, dealStatutSchema } from "@fidwastafid/schemas";
+import { publicIdSchema, dealStatutModerationSchema } from "@fidwastafid/schemas";
 import { withAuthErrors } from "../../../_lib/errors.js";
 import { parseJsonBody } from "../../../_lib/validation.js";
 import { appliquerLotStatut } from "../../../_lib/adminDealsBulk.js";
@@ -23,7 +23,7 @@ import { appliquerLotStatut } from "../../../_lib/adminDealsBulk.js";
 const bulkUpdateSchema = z
   .object({
     publicIds: z.array(publicIdSchema).min(1).max(100),
-    statut: dealStatutSchema,
+    statut: dealStatutModerationSchema,
     motifRejet: z.string().trim().min(3).max(500).optional(),
   })
   .superRefine((val, ctx) => {

@@ -127,6 +127,7 @@
             "enum": [
               "auto_draft",
               "en_attente",
+              "programme",
               "publie",
               "rejete",
               "expire"
@@ -303,6 +304,7 @@
             "enum": [
               "auto_draft",
               "en_attente",
+              "programme",
               "publie",
               "rejete",
               "expire"
@@ -805,6 +807,7 @@
                   "enum": [
                     "auto_draft",
                     "en_attente",
+                    "programme",
                     "publie",
                     "rejete",
                     "expire"
@@ -967,6 +970,9 @@
               "en_attente": {
                 "type": "integer"
               },
+              "programme": {
+                "type": "integer"
+              },
               "publie": {
                 "type": "integer"
               },
@@ -980,6 +986,7 @@
             "required": [
               "auto_draft",
               "en_attente",
+              "programme",
               "publie",
               "rejete",
               "expire"
@@ -1834,7 +1841,7 @@
           {
             "schema": {
               "type": "string",
-              "description": "auto_draft|en_attente|publie|rejete|expire — requis sauf si supprime=true"
+              "description": "auto_draft|en_attente|programme|publie|rejete|expire — requis sauf si supprime=true"
             },
             "required": false,
             "name": "statut",
@@ -2206,6 +2213,52 @@
       }
     },
     "/admin/deals/{publicId}/image": {
+      "get": {
+        "summary": "Aperçu de l'image d'un deal, quel que soit son statut (trente-troisième amendement)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "publicId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image WebP"
+          },
+          "403": {
+            "description": "Accès refusé (non-admin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Image introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "summary": "Téléverse manuellement une image (jpeg/png/webp, 5 Mo max) — fallback à image-depuis-lien pour les sources qui bloquent la récupération serveur (CONTRAT-V1 §4, troisième amendement conscient du 19/07/2026)",
         "security": [

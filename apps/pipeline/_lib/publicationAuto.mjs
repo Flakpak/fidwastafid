@@ -1,10 +1,10 @@
 // ============================================================
 // FIDWASTAFID — Publication automatique des deals scrapés (lot SEO-2g,
-// CONTRAT-V1 §3, vingt-quatrième amendement)
+// CONTRAT-V1 §3, vingt-quatrième et trente-troisième amendements)
 //
 // SOURCE UNIQUE des règles, appelée par publier-auto.mjs (prod) et par la
 // suite d'intégration (Postgres réel). Tous les critères sont évalués en SQL,
-// dans UNE requête : décision, passage en `publie`, motifs des écartés et
+// dans UNE requête : décision, passage en `programme`, motifs des écartés et
 // journal_audit réussissent ou échouent ensemble.
 //
 // Ne touche que les `auto_draft` non supprimés SANS `submitter_id` : une
@@ -13,11 +13,11 @@
 
 import { estPurgeSql } from "./rejetPurge.mjs";
 import { UTILISATEUR_SYSTEME_ID } from "./utilisateurSysteme.mjs";
+import { vaguesAVenir } from "./vagues.mjs";
 
 /** Consignée dans chaque ligne de journal_audit : à changer avec les règles. */
-export const VERSION_REGLES = "2026-11-23.2";
+export const VERSION_REGLES = "2026-12-01.1";
 export const ACTEUR = "publication-auto";
-export const PLAFOND_PAR_SOURCE = 30;
 
 /**
  * Liste FERMÉE : les sources de pipeline-quotidien.yml, hors bestmark, avec
@@ -48,8 +48,13 @@ end`;
  * valide ou annule.
  *
  * Bornes de remise en produit croisé (promo ≤ 0,80 × normal), sans division :
- * 20 % et 80 % pile restent inclus, sans arrondi. Le plafond retient les plus
- * fortes remises de chaque source ; l'excédent reste en brouillon.
+ * 20 % et 80 % pile restent inclus, sans arrondi.
+ *
+ * Ne publie pas : passe en `programme`, la vague publie (public.publier_vague,
+ * migration 0039). Répartition : les éligibles, rangés par enseigne puis par
+ * remise décroissante, sont distribués à tour de rôle sur les vagues. Vagues de
+ * taille équivalente, chacune avec sa part de chaque enseigne et de ses
+ * meilleures remises ; l'ordre dans la vague est fixé par publier_vague.
  *
  * Critère ajouté aux règles du lot : un brouillon dont l'empreinte a été
  * rejetée par l'admin (`memoire_curation`) n'est publié que si le produit a
@@ -59,12 +64,13 @@ end`;
  * publiée du même produit.
  *
  * @param {import("pg").Client | import("pg").PoolClient} client
- * @returns {Promise<{ source: string, publicId: string, publie: boolean, motifs: string[] }[]>}
+ * @param {string[]} vagues instants ISO, par défaut les vagues à venir
+ * @returns {Promise<{ source: string, publicId: string, programme: boolean, vague: string | null, motifs: string[] }[]>}
  */
-export async function appliquerPublicationAuto(client) {
+export async function appliquerPublicationAuto(client, vagues = vaguesAVenir()) {
   const { rows } = await client.query(
     `with base as (
-       select d.id, d.public_id, src.source,
+       select d.id, d.public_id, d.enseigne_id, src.source,
               1 - d.prix_promo / nullif(d.prix_normal, 0) as remise,
               array_remove(array[
                 case when not (src.source = any($1::text[])) then 'source_hors_cron' end,
@@ -99,7 +105,7 @@ export async function appliquerPublicationAuto(client) {
                   ) and exists (
                     select 1 from deals c
                      where c.id <> d.id and c.enseigne_id is not distinct from d.enseigne_id
-                       and c.supprime_le is null and c.statut = 'publie'
+                       and c.supprime_le is null and c.statut in ('publie', 'programme')
                        and empreinte_curation(c.lien, c.titre, c.enseigne_id) = empreinte_curation(d.lien, d.titre, d.enseigne_id)
                   )
                 ) then 'deja_rejete' end
@@ -111,26 +117,24 @@ export async function appliquerPublicationAuto(client) {
           and d.supprime_le is null
           and d.submitter_id is null
      ),
-     classes as (
-       select *, row_number() over (
-                   partition by source, cardinality(motifs) = 0
-                   order by remise desc nulls last, public_id
-                 ) as rang
+     decides as (
+       select id, public_id, source, motifs,
+              case when cardinality(motifs) = 0 then
+                ($2::timestamptz[])[
+                  1 + (row_number() over (
+                         partition by cardinality(motifs) = 0
+                         order by enseigne_id, remise desc nulls last, public_id
+                       ) - 1)::int % cardinality($2::timestamptz[])
+                ]
+              end as vague
          from base
      ),
-     decides as (
-       select id, public_id, source,
-              case when cardinality(motifs) = 0 and rang > $2::int
-                   then array['plafond_source']::text[]
-                   else motifs end as motifs
-         from classes
-     ),
-     publies as (
+     programmes as (
        update deals d
-          set statut = 'publie', updated_at = now(), motifs_publication_auto = null
+          set statut = 'programme', publication_prevue = x.vague, updated_at = now(), motifs_publication_auto = null
          from decides x
         where d.id = x.id and cardinality(x.motifs) = 0 and d.statut = 'auto_draft'
-        returning d.public_id
+        returning d.public_id, d.publication_prevue
      ),
      ecartes as (
        update deals d
@@ -144,38 +148,39 @@ export async function appliquerPublicationAuto(client) {
        insert into journal_audit (admin_id, action, cible_type, cible_id, details)
        select $3::uuid, 'update_deal', 'deal', p.public_id,
               jsonb_build_object(
-                'statut', jsonb_build_object('avant', 'auto_draft', 'apres', 'publie'),
+                'statut', jsonb_build_object('avant', 'auto_draft', 'apres', 'programme'),
                 'champs', '{}'::jsonb,
+                'vague', p.publication_prevue,
                 'acteur', $4::text,
                 'versionRegles', $5::text
               )
-         from publies p
+         from programmes p
        returning cible_id
      )
      select x.source, x.public_id, x.motifs,
-            p.public_id is not null as publie,
+            p.public_id is not null as programme, p.publication_prevue as vague,
             a.cible_id is not null as audite
        from decides x
-       left join publies p on p.public_id = x.public_id
+       left join programmes p on p.public_id = x.public_id
        left join audit a on a.cible_id = x.public_id
       order by x.source, x.public_id`,
-    [SOURCES_CRON, PLAFOND_PAR_SOURCE, UTILISATEUR_SYSTEME_ID, ACTEUR, VERSION_REGLES]
+    [SOURCES_CRON, vagues, UTILISATEUR_SYSTEME_ID, ACTEUR, VERSION_REGLES]
   );
 
   for (const r of rows) {
-    if (r.publie !== r.audite) throw new Error(`publication sans trace d'audit : ${r.public_id}`);
-    if (!r.publie && r.motifs.length === 0) throw new Error(`brouillon écarté sans motif : ${r.public_id}`);
+    if (r.programme !== r.audite) throw new Error(`programmation sans trace d'audit : ${r.public_id}`);
+    if (!r.programme && r.motifs.length === 0) throw new Error(`brouillon écarté sans motif : ${r.public_id}`);
   }
-  return rows.map((r) => ({ source: r.source, publicId: r.public_id, publie: r.publie, motifs: r.motifs }));
+  return rows.map((r) => ({ source: r.source, publicId: r.public_id, programme: r.programme, vague: r.vague ? new Date(r.vague).toISOString() : null, motifs: r.motifs }));
 }
 
-/** Résumé par source : nombre publié, nombre écarté, et décompte par motif. */
+/** Résumé par source : nombre programmé, nombre écarté, et décompte par motif. */
 export function resumerParSource(decisions) {
   const parSource = new Map();
   for (const d of decisions) {
-    const ligne = parSource.get(d.source) ?? { source: d.source, publies: 0, ecartes: 0, motifs: {} };
-    if (d.publie) {
-      ligne.publies++;
+    const ligne = parSource.get(d.source) ?? { source: d.source, programmes: 0, ecartes: 0, motifs: {} };
+    if (d.programme) {
+      ligne.programmes++;
     } else {
       ligne.ecartes++;
       for (const m of d.motifs) ligne.motifs[m] = (ligne.motifs[m] ?? 0) + 1;

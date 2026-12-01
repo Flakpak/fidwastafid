@@ -75,7 +75,7 @@ function formDataToDealCandidate(form: FormData): Record<string, unknown> {
  * réécrit à chaque vote (`recalculateScore`) et à chaque édition curateur
  * des champs terrain (PATCH admin), donc un deal voté ou juste retouché par
  * un admin paraîtrait artificiellement neuf. `created_at` (soumission/
- * insertion pipeline) est la seule date fiable disponible ; limite acceptée :
+ * insertion pipeline, réécrit à l'heure de la vague par publier_vague) est la seule date fiable disponible ; limite acceptée :
  * un deal resté longtemps en `en_attente` avant validation cumule ce délai
  * dans son "âge" de gravité (pas de vraie date de publication à isoler).
  *

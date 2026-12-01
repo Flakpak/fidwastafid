@@ -25,6 +25,10 @@ export const ONGLET_ACTIONS: Record<DealStatut, ActionOnglet[]> = {
     { label: "Valider", statut: "publie", variant: "primaire" },
     { label: "Rejeter", statut: "rejete", variant: "danger" },
   ],
+  programme: [
+    { label: "Publier", statut: "publie", variant: "primaire" },
+    { label: "Rejeter", statut: "rejete", variant: "danger" },
+  ],
   publie: [
     { label: "Expirer", statut: "expire", variant: "neutre" },
     { label: "Retirer", statut: "rejete", variant: "danger" },

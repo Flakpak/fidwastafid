@@ -30,6 +30,7 @@ export const dynamic = "force-dynamic";
  * visuellement identiques avant ce lot (même gris).
  */
 const STATUT_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
+  programme: { label: "Programmé", variant: "outline" },
   publie: { label: "Publié", variant: "accent" },
   en_attente: { label: "En attente", variant: "warn" },
   rejete: { label: "Refusé", variant: "outline" },

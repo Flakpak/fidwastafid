@@ -51,18 +51,21 @@ try {
   await client.query("commit");
 
   const resume = resumerParSource(decisions);
-  const publies = decisions.filter((d) => d.publie).length;
-  console.log(`✅ Publication automatique (règles ${VERSION_REGLES}) : ${publies} publié(s) sur ${decisions.length} brouillon(s).`);
+  const programmes = decisions.filter((d) => d.programme);
+  const parVague = {};
+  for (const d of programmes) parVague[d.vague] = (parVague[d.vague] ?? 0) + 1;
+  console.log(`✅ Publication automatique (règles ${VERSION_REGLES}) : ${programmes.length} programmé(s) sur ${decisions.length} brouillon(s).`);
+  for (const [vague, n] of Object.entries(parVague).sort()) console.log(`   vague ${vague} : ${n} deal(s)`);
   for (const l of resume) {
-    console.log(`   ${l.source} : ${l.publies} publié(s), ${l.ecartes} écarté(s) (${libelleMotifs(l.motifs)})`);
+    console.log(`   ${l.source} : ${l.programmes} programmé(s), ${l.ecartes} écarté(s) (${libelleMotifs(l.motifs)})`);
   }
   console.log(`RESUME_PUBLICATION_JSON=${JSON.stringify(resume)}`);
 
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const lignes = resume.map((l) => `| ${l.source} | ${l.publies} | ${l.ecartes} | ${libelleMotifs(l.motifs)} |`);
+    const lignes = resume.map((l) => `| ${l.source} | ${l.programmes} | ${l.ecartes} | ${libelleMotifs(l.motifs)} |`);
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      [`### Publication automatique (règles ${VERSION_REGLES})`, "", "| Source | Publiés | Écartés | Motifs |", "|---|---|---|---|", ...lignes, ""].join("\n")
+      [`### Publication automatique (règles ${VERSION_REGLES})`, "", "| Source | Programmés | Écartés | Motifs |", "|---|---|---|---|", ...lignes, ""].join("\n")
     );
   }
 } catch (err) {

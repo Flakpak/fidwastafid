@@ -14,6 +14,7 @@
 
 import pg from "pg";
 import { jourMaroc } from "@fidwastafid/schemas";
+import { noterResume } from "./_lib/resumeRun.mjs";
 import {
   appliquer,
   chargerCandidats,
@@ -22,6 +23,7 @@ import {
   envoyerAlerte,
   evaluer,
   messageAlerte,
+  messageReportees,
   PREMIER_JOUR,
 } from "./_lib/verifierDisparus.mjs";
 
@@ -52,6 +54,9 @@ try {
   const selection = await chargerCandidats(client);
   await client.query("commit");
   console.log(`🔎 ${selection.candidats.length} candidat(s) sur ${selection.totalCandidats}${aBlanc ? " — à blanc" : ""}.`);
+
+  const reportees = messageReportees(selection);
+  if (reportees && !aBlanc) noterResume({ verifications: reportees });
 
   const { verifications, sources } = await evaluer(selection, { ouvrirUrl: creerOuvreur() });
   for (const [nom, s] of Object.entries(sources)) console.log(`   ${nom} : ${JSON.stringify(s)}`);
