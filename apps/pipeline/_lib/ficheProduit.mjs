@@ -150,7 +150,7 @@ function champsPrix(ligne, produit) {
 }
 
 /** Écrit la ligne ET sa trace en une seule instruction : l'une ne va pas sans l'autre. */
-async function ecrireAvecTrace(client, ligne, produit, statutApres, operation) {
+export async function ecrireAvecTrace(client, ligne, produit, statutApres, operation) {
   const metPrix = statutApres !== "expire";
   const { rows } = await client.query(
     `with maj as (
@@ -161,6 +161,7 @@ async function ecrireAvecTrace(client, ligne, produit, statutApres, operation) {
               date_fin = case when $3::boolean then $6::date else date_fin end,
               vu_le = case when $3::boolean then now() else vu_le end,
               motifs_publication_auto = null,
+              motif_expiration = case when $2 = 'expire' then 'prix_hors_criteres' end,
               updated_at = now()
         where id = $1 and statut = $7 and supprime_le is null
         returning public_id

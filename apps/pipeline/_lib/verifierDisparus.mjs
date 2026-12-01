@@ -1,0 +1,442 @@
+// ============================================================
+// FIDWASTAFID — Expiration des deals disparus (lot SEO-2f, CONTRAT-V1 §3,
+// trente et unième amendement)
+//
+// Un deal publié, scrapé, non revu depuis plus de 3 jours : son lien produit
+// est ouvert. Disparu (404/410, ou redirection hors d'une page produit) :
+// expiré. Sinon l'offre est lue (_lib/lecteursProduit.mjs) : conservé seulement
+// si elle est en stock au même prix, et son vu_le est actualisé. Ce qui ne prouve rien est conservé, 21
+// jours au plus.
+//
+// Les soumissions communautaires et les deals sans lien (catalogue, inwi) ne
+// sont jamais candidats : leur vu_le n'a pas de sens, ou rien n'est vérifiable.
+// ============================================================
+
+import { ecrireAvecTrace, remiseConforme } from "./ficheProduit.mjs";
+import {
+  lireBringo,
+  lireCarrefour,
+  lireKiabi,
+  lireUniversPara,
+  lireWoo,
+  memePrix,
+  SOURCES_SANS_EXTRACTION,
+} from "./lecteursProduit.mjs";
+import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
+
+/** Premier jour marocain d'application : avant, seul --dry-run s'exécute. */
+export const PREMIER_JOUR = "2026-12-02";
+export const enVigueur = (jour) => jour >= PREMIER_JOUR;
+
+export const JOURS_CANDIDAT = 3;
+export const JOURS_SANS_EXTRACTION = 7;
+export const JOURS_NON_REVU = 21;
+export const PLAFOND_VERIFICATIONS = 300;
+export const DELAI_MS = 10_000;
+/** Intervalle minimal entre deux requêtes d'un même domaine. */
+export const INTERVALLE_DEFAUT_MS = 1_000;
+export const INTERVALLES_MS = { "kiabi.ma": 3_000 };
+/** 429 consécutifs sur un domaine : on l'abandonne pour ce run. */
+export const MAX_429 = 3;
+/** Attente après un 429 sans Retry-After ; au-delà du plafond, domaine abandonné. */
+export const ATTENTE_429_MS = 10_000;
+export const RETRY_AFTER_MAX_MS = 120_000;
+export const PART_MAX_EXPIRATIONS = 0.25;
+export const PART_MAX_INCONCLUSIFS = 0.25;
+export const NB_TEMOINS = 3;
+export const SEUIL_ALERTE_EXPIRATIONS = 10;
+
+/** User-Agent des scrapers : identique dans les sept (scraper-*.mjs). */
+const USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+
+const segments = (url) =>
+  new URL(url).pathname
+    .split("/")
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return decodeURIComponent(s).toLowerCase();
+      } catch {
+        return s.toLowerCase();
+      }
+    });
+
+/** Segment qui suit `prefixe` dans le chemin (`/produit/<slug>/` → `<slug>`). */
+const apres = (prefixe) => (url) => {
+  const s = segments(url);
+  const i = s.indexOf(prefixe);
+  return i >= 0 ? (s[i + 1] ?? null) : null;
+};
+
+/**
+ * Règle par source : domaine, et identifiant produit lu dans une URL (null si
+ * l'URL n'est pas une page produit : accueil, catégorie, recherche).
+ * Source absente d'ici : ses deals ne sont jamais candidats.
+ */
+export const REGLES = {
+  // /fr_MA/<magasin>/products/<slug>/<id> : l'id numérique final est stable, le slug peut changer.
+  "bringo-casablanca": {
+    hote: "bringo.ma",
+    identifiant: (url) => {
+      const s = segments(url);
+      const dernier = s.at(-1) ?? "";
+      return s.includes("products") && /^\d+$/.test(dernier) ? dernier : null;
+    },
+    lire: ({ html }) => lireBringo(html),
+  },
+  // /products/<handle> (Shopify). /collections/… est une catégorie.
+  kiabi: {
+    hote: "kiabi.ma",
+    identifiant: apres("products"),
+    api: (url) => `https://kiabi.ma/products/${encodeURIComponent(apres("products")(url))}.js`,
+    lire: ({ api, deal }) => lireKiabi(api, deal.prix),
+  },
+  // /produits/<slug>.
+  carrefour: {
+    hote: "carrefour.ma",
+    identifiant: apres("produits"),
+    api: (url) => `https://backend.carrefour.ma/api/products/slug/${encodeURIComponent(apres("produits")(url))}`,
+    lire: ({ api }) => lireCarrefour(api),
+  },
+  // /produit/<slug>/ (WooCommerce). /categorie-produit/… est une catégorie.
+  "ab-maroc": {
+    hote: "ab-maroc.com",
+    identifiant: apres("produit"),
+    api: (url) => `https://ab-maroc.com/wp-json/wc/store/v1/products?slug=${encodeURIComponent(apres("produit")(url))}`,
+    lire: ({ api, html }) => lireWoo(api, html),
+  },
+  aswakassalam: {
+    hote: "aswakassalam.com",
+    identifiant: apres("produit"),
+    api: (url) => `https://aswakassalam.com/wp-json/wc/store/v1/products?slug=${encodeURIComponent(apres("produit")(url))}`,
+    lire: ({ api, html }) => lireWoo(api, html),
+  },
+  // /<categorie>/<id>-<slug>.html (PrestaShop). Une catégorie est /<id>-<nom>, sans .html.
+  universparadiscount: {
+    hote: "universparadiscount.ma",
+    identifiant: (url) => /^(\d+)-.*\.html$/.exec(segments(url).at(-1) ?? "")?.[1] ?? null,
+    lire: ({ html }) => lireUniversPara(html),
+  },
+};
+
+const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+
+/**
+ * Classe la réponse du lien produit.
+ * @param {{ source: string, url: string, reponse: { code?: number, urlFinale?: string, erreur?: string } }} p
+ * @returns {"page" | "disparu_enseigne" | "inconclusif"} `page` : la page du produit répond 200.
+ */
+export function classerLien({ source, url, reponse }) {
+  const { code, urlFinale, erreur } = reponse;
+  if (erreur || code === undefined) return "inconclusif";
+  if (code === 404 || code === 410) return "disparu_enseigne";
+  if (code !== 200) return "inconclusif";
+  const regle = REGLES[source];
+  const attendu = regle.identifiant(url);
+  const finale = urlFinale ?? url;
+  // Redirigé vers un autre site (connexion, anti-robot) : ne prouve rien.
+  if (hote(finale) !== regle.hote || attendu === null) return "inconclusif";
+  const obtenu = regle.identifiant(finale);
+  if (obtenu === null) return "disparu_enseigne";
+  // Redirigé vers un AUTRE produit : ni accueil ni catégorie, ne prouve rien.
+  return obtenu === attendu ? "page" : "inconclusif";
+}
+
+/**
+ * Décide d'après l'offre lue sur une page en 200.
+ * @param {{ prix: number, offre: { disponible: boolean, prix: number | null, barre: number | null | undefined } | null }} p
+ */
+export function deciderOffre({ prix, offre }) {
+  if (!offre) return "inconclusif";
+  if (!offre.disponible) return "rupture";
+  if (!(offre.prix > 0)) return "inconclusif";
+  if (offre.barre !== null && offre.barre !== undefined && offre.barre < offre.prix) return "inconclusif";
+  if (memePrix(offre.prix, prix)) return "conserve";
+  // Prix changé, mais la source ne dit pas s'il y a un prix barré.
+  if (offre.barre === undefined) return "inconclusif";
+  const barre = offre.barre !== null && offre.barre > offre.prix;
+  return barre && remiseConforme(offre.prix, offre.barre) ? "prix_mis_a_jour" : "promo_terminee";
+}
+
+/** Un inconclusif n'est conservé que 21 jours. */
+export const plafonner = (decision, age) =>
+  decision === "inconclusif" && age > JOURS_NON_REVU ? "non_revu_21j" : decision;
+
+export const MOTIFS = ["disparu_enseigne", "rupture", "promo_terminee", "non_revu_7j", "non_revu_21j"];
+export const expire = (decision) => MOTIFS.includes(decision);
+
+/** Vérifie un deal : lien, puis offre. Ne lève jamais. */
+export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SANS_EXTRACTION) {
+  const regle = REGLES[deal.source];
+  const reponse = await ouvrirUrl(deal.lien);
+  const verifieLe = new Date().toISOString();
+  const lien = classerLien({ source: deal.source, url: deal.lien, reponse });
+  const rendre = (decision, offre = null, erreur = reponse.erreur) => ({
+    deal,
+    verifieLe,
+    reponse: { ...reponse, erreur },
+    offre,
+    decision: plafonner(decision, deal.age),
+  });
+  if (lien !== "page") return rendre(lien);
+  if (sansExtraction.has(deal.source)) {
+    return rendre(deal.age > JOURS_SANS_EXTRACTION ? "non_revu_7j" : "conserve");
+  }
+  let api;
+  if (regle.api) {
+    const r = await ouvrirUrl(regle.api(deal.lien));
+    if (r.code !== 200) return rendre("inconclusif", null, `API produit : ${r.erreur ?? `HTTP ${r.code}`}`);
+    api = r.texte;
+  }
+  try {
+    const offre = regle.lire({ api, html: reponse.texte ?? "", deal });
+    const decision = deciderOffre({ prix: deal.prix, offre });
+    return rendre(decision, offre, decision === "inconclusif" ? "offre illisible ou incohérente" : undefined);
+  } catch (err) {
+    return rendre("inconclusif", null, `lecture : ${err.message}`);
+  }
+}
+
+/** Un GET, redirections suivies. Ne lève jamais : toute panne devient `erreur`. */
+export async function ouvrir(url, envoyer = fetch) {
+  try {
+    const res = await envoyer(url, {
+      method: "GET",
+      redirect: "follow",
+      headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(DELAI_MS),
+    });
+    const retryAfter = res.headers?.get?.("retry-after") ?? null;
+    if (res.status !== 200) {
+      await res.body?.cancel();
+      return { code: res.status, urlFinale: res.url || url, retryAfter };
+    }
+    return { code: 200, urlFinale: res.url || url, texte: await res.text() };
+  } catch (err) {
+    return { erreur: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message ?? "erreur réseau") };
+  }
+}
+
+const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Retry-After (secondes ou date HTTP) en millisecondes ; null si absent ou illisible. */
+export function delaiRetryAfter(valeur, maintenant) {
+  if (!valeur) return null;
+  if (/^\d+$/.test(valeur.trim())) return Number(valeur) * 1000;
+  const date = Date.parse(valeur);
+  return Number.isNaN(date) ? null : Math.max(0, date - maintenant);
+}
+
+/**
+ * Ouvreur à débit limité : intervalle minimal par domaine, une seule requête à
+ * la fois par domaine ; les domaines avancent en parallèle. Un 429 attend
+ * Retry-After puis réessaie ; après 3 réponses 429 consécutives, ou une attente
+ * demandée trop longue, le domaine est abandonné pour ce run.
+ */
+export function creerOuvreur({ envoyer = fetch, pause = attendre, maintenant = Date.now, intervalles = INTERVALLES_MS } = {}) {
+  const files = new Map();
+  const etats = new Map();
+  return (url) => {
+    const domaine = hote(url);
+    if (!etats.has(domaine)) etats.set(domaine, { pasAvant: -Infinity, consecutifs: 0, arrete: false });
+    const etat = etats.get(domaine);
+    const tache = async () => {
+      for (;;) {
+        if (etat.arrete) return { erreur: "domaine abandonné pour ce run (429)" };
+        const reste = etat.pasAvant - maintenant();
+        if (reste > 0) await pause(reste);
+        const debut = maintenant();
+        const reponse = await ouvrir(url, envoyer);
+        etat.pasAvant = debut + (intervalles[domaine] ?? INTERVALLE_DEFAUT_MS);
+        if (reponse.code !== 429) {
+          etat.consecutifs = 0;
+          return reponse;
+        }
+        etat.consecutifs++;
+        const attente = delaiRetryAfter(reponse.retryAfter, maintenant()) ?? ATTENTE_429_MS;
+        if (etat.consecutifs >= MAX_429 || attente > RETRY_AFTER_MAX_MS) etat.arrete = true;
+        else etat.pasAvant = Math.max(etat.pasAvant, maintenant() + attente);
+      }
+    };
+    const suite = (files.get(domaine) ?? Promise.resolve()).then(tache);
+    files.set(domaine, suite);
+    return suite;
+  };
+}
+
+/**
+ * Publiés actifs scrapés, avec lien : les candidats (plus anciens d'abord,
+ * plafonnés), le nombre d'actifs par source et les témoins possibles.
+ */
+export async function chargerCandidats(client) {
+  const { rows } = await client.query(
+    `with base as (
+       select d.id, d.public_id, d.titre, d.lien, d.vu_le, d.statut, (${SOURCE_SQL}) as source,
+              d.prix_promo, d.prix_normal, d.date_fin::text as date_fin,
+              d.submitter_id is not null as soumis,
+              extract(epoch from now() - d.vu_le)::float8 / 86400 as age
+         from deals d
+         left join enseignes e on e.id = d.enseigne_id
+        where d.statut = 'publie' and d.supprime_le is null
+          and (d.date_fin is null or d.date_fin >= public.jour_maroc())
+     )
+     select * from base where source = any($1::text[]) order by vu_le, id`,
+    [SOURCES_CRON]
+  );
+  return selectionner(rows.map((r) => ({ ...r, id: String(r.id), prix: Number(r.prix_promo) })));
+}
+
+/** Partie pure de la sélection : communauté, sans lien et domaine inattendu exclus. */
+export function selectionner(deals) {
+  const verifiables = deals.filter((d) => {
+    const regle = REGLES[d.source];
+    if (d.soumis || !d.lien || !regle) return false;
+    try {
+      return /^https?:$/.test(new URL(d.lien).protocol) && hote(d.lien) === regle.hote;
+    } catch {
+      return false;
+    }
+  });
+  const actifs = new Map();
+  for (const d of deals) if (!d.soumis) actifs.set(d.source, (actifs.get(d.source) ?? 0) + 1);
+  const candidats = verifiables
+    .filter((d) => d.age > JOURS_CANDIDAT)
+    .sort((a, b) => b.age - a.age);
+  const temoins = new Map();
+  for (const d of verifiables) {
+    if (d.age < 2) temoins.set(d.source, [...(temoins.get(d.source) ?? []), d]);
+  }
+  return { candidats: candidats.slice(0, PLAFOND_VERIFICATIONS), totalCandidats: candidats.length, actifs, temoins };
+}
+
+/** Tire `n` éléments au hasard, sans remise. */
+export function tirer(liste, n, hasard = Math.random) {
+  const copie = [...liste];
+  for (let i = 0; i < Math.min(n, copie.length); i++) {
+    const j = i + Math.floor(hasard() * (copie.length - i));
+    [copie[i], copie[j]] = [copie[j], copie[i]];
+  }
+  return copie.slice(0, n);
+}
+
+/** Garde-fou déclenché : plus de 25 % des actifs de la source expireraient. */
+export const depasseGardeFou = (expirations, actifs) => expirations > actifs * PART_MAX_EXPIRATIONS;
+
+/**
+ * Source bloquée si au moins 2 des 3 témoins ne répondent pas 200 sur leur
+ * page (stock et prix non regardés). Un témoin manquant compte comme un échec : sans preuve, on n'expire pas.
+ */
+export const temoinsKo = (decisions) => NB_TEMOINS - decisions.filter((d) => d === "page").length >= 2;
+
+/** Vérifie tous les candidats et applique le garde-fou. N'écrit rien. */
+export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasard = Math.random }) {
+  const verifications = await Promise.all(candidats.map((deal) => verifierDeal(deal, ouvrirUrl)));
+  const sources = {};
+  for (const source of new Set(verifications.map((v) => v.deal.source))) {
+    const lot = verifications.filter((v) => v.deal.source === source);
+    const prevues = lot.filter((v) => expire(v.decision)).length;
+    const bilan = {
+      actifs: actifs.get(source) ?? 0,
+      candidats: lot.length,
+      ...Object.fromEntries([...MOTIFS, "prix_mis_a_jour", "conserve", "inconclusif"].map((d) => [d, lot.filter((v) => v.decision === d).length])),
+      gardeFou: depasseGardeFou(prevues, actifs.get(source) ?? 0),
+      temoins: [],
+      bloquee: false,
+    };
+    if (bilan.gardeFou) {
+      for (const t of tirer(temoins.get(source) ?? [], NB_TEMOINS, hasard)) {
+        const reponse = await ouvrirUrl(t.lien);
+        bilan.temoins.push(classerLien({ source, url: t.lien, reponse }));
+      }
+      bilan.bloquee = temoinsKo(bilan.temoins);
+      if (bilan.bloquee) for (const v of lot) if (expire(v.decision)) v.decision = "bloque_garde_fou";
+    }
+    sources[source] = bilan;
+  }
+  return { verifications, sources };
+}
+
+/** Applique les décisions et trace chaque vérification. Dans la transaction de l'appelant. */
+export async function appliquer(client, verifications) {
+  const bilan = { expirations: 0, misesAJour: 0, revus: 0 };
+  for (const { deal, reponse, offre, decision, verifieLe } of verifications) {
+    let prix = [null, null, null, null];
+    if (expire(decision)) {
+      // `vu_le` relu : un deal revu pendant le run n'expire pas.
+      const { rowCount } = await client.query(
+        `update deals
+            set statut = 'expire', motif_expiration = $2, updated_at = now()
+          where id = $1 and statut = 'publie' and supprime_le is null and submitter_id is null
+            and vu_le < now() - make_interval(days => $3)`,
+        [deal.id, decision, JOURS_CANDIDAT]
+      );
+      bilan.expirations += rowCount;
+    } else if (decision === "prix_mis_a_jour") {
+      prix = [deal.prix_promo, offre.prix, deal.prix_normal, offre.barre];
+      // Même écriture que le scraper : prix, vu_le et trace dans journal_audit.
+      await ecrireAvecTrace(
+        client,
+        { ...deal },
+        { prix: offre.prix, prixNormal: offre.barre, dateFin: deal.date_fin },
+        deal.statut,
+        "maj_prix"
+      );
+      bilan.misesAJour++;
+    }
+    // Conservé SUR PREUVE (offre lue) : présent à la source, donc revu. Comme
+    // `marquerReleves`, seule vu_le change : ni le prix, ni updated_at.
+    else if (decision === "conserve" && offre) {
+      const { rowCount } = await client.query(
+        `update deals set vu_le = greatest(vu_le, $2::timestamptz)
+          where id = $1 and statut = 'publie' and supprime_le is null and submitter_id is null`,
+        [deal.id, verifieLe]
+      );
+      bilan.revus += rowCount;
+    }
+    await client.query(
+      `insert into verifications_liens
+         (deal_id, url, code_http, url_finale, decision, erreur, ancien_prix, nouveau_prix, ancien_prix_normal, nouveau_prix_normal,
+          ancien_vu_le)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [deal.id, deal.lien, reponse.code ?? null, reponse.urlFinale ?? null, decision, reponse.erreur ?? null, ...prix, deal.vu_le ?? null]
+    );
+  }
+  return bilan;
+}
+
+const expirees = (s) => (s.bloquee ? 0 : MOTIFS.reduce((n, m) => n + s[m], 0));
+const tropInconclusif = (s) => s.candidats > 0 && s.inconclusif / s.candidats > PART_MAX_INCONCLUSIFS;
+
+/** Message Discord, ou null si rien ne justifie une alerte. */
+export function messageAlerte(sources) {
+  const liste = Object.entries(sources);
+  const total = liste.reduce((n, [, s]) => n + expirees(s), 0);
+  const alerte =
+    total > SEUIL_ALERTE_EXPIRATIONS || liste.some(([, s]) => s.gardeFou || tropInconclusif(s));
+  if (!alerte) return null;
+  const lignes = liste.map(([nom, s]) => {
+    const taux = s.candidats ? Math.round((100 * s.inconclusif) / s.candidats) : 0;
+    const motifs = s.bloquee ? "0 expiration" : MOTIFS.filter((m) => s[m] > 0).map((m) => `${s[m]} ${m}`).join(", ") || "0 expiration";
+    const garde = s.bloquee ? " — SOURCE BLOQUÉE (témoins KO)" : s.gardeFou ? " — garde-fou déclenché, témoins OK" : "";
+    return `• ${nom} : ${motifs} ; inconclusifs ${taux} %${garde}`;
+  });
+  return [`⚠️ fidwastafid — deals disparus : ${total} expiration(s)`, ...lignes].join("\n").slice(0, 2000);
+}
+
+/** Lève si l'alerte ne part pas ; l'URL du webhook n'est jamais dans l'erreur. */
+export async function envoyerAlerte(message, webhook, envoyer = fetch) {
+  if (!webhook) throw new Error("DISCORD_ALERTE_WEBHOOK absent : alerte non envoyée.");
+  let res;
+  try {
+    res = await envoyer(webhook, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: message, allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new Error("Alerte Discord non envoyée (échec réseau).");
+  }
+  if (!res.ok) throw new Error(`Alerte Discord non envoyée (HTTP ${res.status}).`);
+}

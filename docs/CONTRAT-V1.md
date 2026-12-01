@@ -392,6 +392,31 @@ Supabase.
 - **pg_net est retirée** (migration 0037) : là où le vingt-neuvième amendement la cite, lire `http`.
 - **Aucun secret persisté en base hors Vault.**
 
+**Amendement du 01/12/2026 — expiration automatique des deals disparus (trente et unième amendement
+conscient de la liste fermée).** Fait générateur : lot SEO-2f. **Remplace les règles d'expiration et
+le garde-fou par validation humaine du vingt-troisième amendement.**
+
+- **Périmètre** : deals publiés actifs issus du scraping. Communauté et catalogue exclus.
+- **Candidat** : `vu_le` de plus de 3 jours.
+- **Vérification du lien produit** : 404 ou 410, ou redirection finale vers l'accueil ou une page
+  catégorie → expiré (`disparu_enseigne`).
+- **Vérification de l'offre** : un deal n'est conservé que si la page répond 200, que le produit est
+  **en stock** et que le prix affiché est **égal au nôtre** (tolérance 1 %) ; son `vu_le` est alors
+  actualisé à l'heure de la vérification ;
+  - rupture affichée → expiré (`rupture`) ;
+  - prix différent sans prix barré → expiré (`promo_terminee`) ;
+  - prix différent avec prix barré → prix et prix d'origine mis à jour, `vu_le` actualisé, si la
+    remise reste dans la plage 20-80 % de la fiche produit ; sinon expiré (`promo_terminee`) ;
+  - source déclarée sans extraction fiable du prix d'un produit (liste vide à ce jour) → expiré si
+    `vu_le` a plus de 7 jours (`non_revu_7j`) ;
+  - réponse non concluante → conservé, expiré à 21 jours (`non_revu_21j`).
+- **Garde-fou automatique**, sans validation humaine : si les expirations prévues dépassent 25 % des
+  publiés actifs d'une source, 3 témoins de la même source vus dans les 48 h sont contrôlés ; si au
+  moins 2 ne répondent pas 200, aucune expiration pour cette source dans ce run, et alerte.
+- Le garde-fou de 25 % du vingt-cinquième amendement (prix hors critères) est inchangé.
+- Le **motif de rejet admin reste obligatoire** (déjà en place, §3). L'**URL en 200 à vie** et le
+  traitement des fiches expirées sont inchangés (§1).
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

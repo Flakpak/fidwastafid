@@ -43,7 +43,7 @@ try {
   // d'origine » (POST .../restaurer) cesserait d'être vraie pour ce cas.
   const { rows } = await client.query(
     `update deals
-       set statut = 'expire', updated_at = now()
+       set statut = 'expire', motif_expiration = 'brouillon_ancien', updated_at = now()
      where statut = 'auto_draft'
        and supprime_le is null
        and vu_le < now() - make_interval(days => $1)

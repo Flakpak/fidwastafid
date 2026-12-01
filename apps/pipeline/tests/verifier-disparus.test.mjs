@@ -1,0 +1,296 @@
+import { lireBringo, lireCarrefour, lireKiabi, lireUniversPara, lireWoo, memePrix, SOURCES_SANS_EXTRACTION } from "../_lib/lecteursProduit.mjs";
+import {
+  classerLien,
+  creerOuvreur,
+  deciderOffre,
+  delaiRetryAfter,
+  depasseGardeFou,
+  enVigueur,
+  envoyerAlerte,
+  evaluer,
+  messageAlerte,
+  MOTIFS,
+  ouvrir,
+  plafonner,
+  PLAFOND_VERIFICATIONS,
+  REGLES,
+  selectionner,
+  temoinsKo,
+  tirer,
+  verifierDeal,
+} from "../_lib/verifierDisparus.mjs";
+
+let pass = 0;
+let fail = 0;
+function check(label, condition) {
+  if (condition) {
+    pass++;
+    console.log(`  ok  - ${label}`);
+  } else {
+    fail++;
+    console.log(`FAIL  - ${label}`);
+  }
+}
+
+const URLS = {
+  "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/blender-tefal/21187359",
+  kiabi: "https://kiabi.ma/products/robe-1",
+  carrefour: "https://carrefour.ma/produits/four-lucky",
+  "ab-maroc": "https://ab-maroc.com/produit/tuyau-3-4%e2%80%b3/",
+  aswakassalam: "https://aswakassalam.com/produit/fer-taurus/",
+  universparadiscount: "https://universparadiscount.ma/coffrets/30298-elseve-routine.html",
+};
+const c = (reponse, { source = "kiabi", url = URLS[source] } = {}) =>
+  classerLien({ source, url, reponse: { urlFinale: url, ...reponse } });
+
+console.log("deals disparus — classement du lien");
+check("200 → page", c({ code: 200 }) === "page");
+check("404 → disparu", c({ code: 404 }) === "disparu_enseigne");
+check("410 → disparu", c({ code: 410 }) === "disparu_enseigne");
+for (const code of [403, 429, 500, 503]) check(`${code} → inconclusif`, c({ code }) === "inconclusif");
+check("délai dépassé → inconclusif", c({ erreur: "délai dépassé" }) === "inconclusif");
+check("redirection vers un autre site → inconclusif", c({ code: 200, urlFinale: "https://login.exemple.ma/" }) === "inconclusif");
+check("inconclusif à 21 jours → conservé tel quel", plafonner("inconclusif", 21) === "inconclusif");
+check("inconclusif à 21,1 jours → non_revu_21j", plafonner("inconclusif", 21.1) === "non_revu_21j");
+check("offre confirmée à 30 jours → conservée", plafonner("conserve", 30) === "conserve");
+
+console.log("deals disparus — décision sur l'offre");
+const o = (offre, prix = 100) => deciderOffre({ prix, offre });
+check("en stock, même prix → conservé", o({ disponible: true, prix: 100, barre: 200 }) === "conserve");
+check("rupture → rupture, même sans prix", o({ disponible: false, prix: null, barre: null }) === "rupture");
+check("1 % d'écart → même prix", o({ disponible: true, prix: 101, barre: 200 }) === "conserve" && memePrix(99, 100));
+check("1,1 % d'écart → prix différent", o({ disponible: true, prix: 101.1, barre: 200 }) === "prix_mis_a_jour");
+check("prix différent, prix barré, remise conforme → mis à jour", o({ disponible: true, prix: 120, barre: 200 }) === "prix_mis_a_jour");
+check("prix différent sans prix barré → promo terminée", o({ disponible: true, prix: 200, barre: null }) === "promo_terminee");
+check("prix barré égal au prix → promo terminée", o({ disponible: true, prix: 200, barre: 200 }) === "promo_terminee");
+check("remise de 20 % pile après changement → mis à jour", o({ disponible: true, prix: 160, barre: 200 }) === "prix_mis_a_jour");
+check("remise de 19 % après changement → promo terminée", o({ disponible: true, prix: 162, barre: 200 }) === "promo_terminee");
+check("remise de 80 % pile → mis à jour", o({ disponible: true, prix: 40, barre: 200 }) === "prix_mis_a_jour");
+check("remise de 81 % → promo terminée", o({ disponible: true, prix: 38, barre: 200 }) === "promo_terminee");
+check("offre illisible → inconclusif", o(null) === "inconclusif");
+check("prix absent → inconclusif", o({ disponible: true, prix: null, barre: null }) === "inconclusif");
+check("prix nul → inconclusif", o({ disponible: true, prix: 0, barre: null }) === "inconclusif");
+check("prix barré inférieur au prix → inconclusif", o({ disponible: true, prix: 120, barre: 110 }) === "inconclusif");
+check("prix différent, prix barré inconnu → inconclusif", o({ disponible: true, prix: 120, barre: undefined }) === "inconclusif");
+check("même prix, prix barré inconnu → conservé", o({ disponible: true, prix: 100, barre: undefined }) === "conserve");
+
+console.log("deals disparus — lecteurs par source");
+const egal = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
+const woo = (o2) => JSON.stringify([{ prices: { price: "9900", regular_price: "19900", currency_minor_unit: 2 }, on_sale: true, is_in_stock: true, ...o2 }]);
+check("Woo : promo en cours", egal(lireWoo(woo({}), ""), { disponible: true, prix: 99, barre: 199 }));
+check("Woo : promo finie → pas de prix barré", lireWoo(woo({ on_sale: false }), "").barre === null);
+check("Woo : rupture", lireWoo(woo({ is_in_stock: false }), "").disponible === false);
+const ld = (dispo) => `<script type="application/ld+json">{"@type":"Product","offers":[{"price":"279.00","availability":"https://schema.org/${dispo}"}]}</script>`;
+check("Woo : masqué par l'API → données structurées", egal(lireWoo("[]", ld("OutOfStock")), { disponible: false, prix: 279 }));
+check("Woo : ni API ni données structurées → illisible", lireWoo("[]", "<html></html>") === null);
+const kiabi = (...variants) => JSON.stringify({ variants });
+check("Kiabi : centimes, prix barré", egal(lireKiabi(kiabi({ available: true, price: 8500, compare_at_price: 17500 }), 85), { disponible: true, prix: 85, barre: 175 }));
+check("Kiabi : une taille porte encore notre prix", lireKiabi(kiabi({ available: true, price: 5000, compare_at_price: 17500 }, { available: true, price: 8500, compare_at_price: 17500 }), 85).prix === 85);
+check("Kiabi : toutes les tailles épuisées → rupture", lireKiabi(kiabi({ available: false, price: 8500 }), 85).disponible === false);
+check("Kiabi : compare_at_price égal au prix → pas de prix barré", lireKiabi(kiabi({ available: true, price: 17500, compare_at_price: 17500 }), 85).barre === null);
+check("Kiabi : page HTML au lieu du JSON → illisible", lireKiabi("<!DOCTYPE html>", 85) === null);
+check("Carrefour : en stock", egal(lireCarrefour('{"slug":"x","price":699,"crossedPrice":1399,"status":"in_stock","isActive":true}'), { disponible: true, prix: 699, barre: 1399 }));
+check("Carrefour : rupture", lireCarrefour('{"slug":"x","price":699,"status":"out_of_stock"}').disponible === false);
+const upd = (o2) => `<div data-product="${JSON.stringify({ price_amount: 98.01, price_without_reduction: 148.5, has_discount: true, quantity: 6, available_for_order: "1", availability: "available", ...o2 }).replace(/"/g, "&quot;")}"></div>`;
+check("Univers Para : promo en cours", egal(lireUniversPara(upd({})), { disponible: true, prix: 98.01, barre: 148.5 }));
+check("Univers Para : quantité 0 → rupture", lireUniversPara(upd({ quantity: 0 })).disponible === false);
+check("Univers Para : sans remise → pas de prix barré", lireUniversPara(upd({ has_discount: false })).barre === null);
+check("Univers Para : page sans data-product → illisible", lireUniversPara("<html></html>") === null);
+
+console.log("deals disparus — vérification complète d'un deal");
+const reponses = (table) => async (url) => table[url] ?? { code: 500, urlFinale: url };
+const v = (d2, table) => verifierDeal({ source: "kiabi", lien: URLS.kiabi, prix: 85, age: 5, ...d2 }, reponses(table));
+const page = { code: 200, urlFinale: URLS.kiabi, texte: "" };
+check("page 200 + offre identique → conservé", (await v({}, { [URLS.kiabi]: page, [`${URLS.kiabi}.js`]: { code: 200, texte: kiabi({ available: true, price: 8500 }) } })).decision === "conserve");
+check("page 200 + API en 429 → inconclusif", (await v({}, { [URLS.kiabi]: page, [`${URLS.kiabi}.js`]: { code: 429 } })).decision === "inconclusif");
+check("page 200 + API illisible à 22 jours → non_revu_21j", (await v({ age: 22 }, { [URLS.kiabi]: page, [`${URLS.kiabi}.js`]: { code: 200, texte: "<html>" } })).decision === "non_revu_21j");
+const bringo = { source: "bringo-casablanca", lien: URLS["bringo-casablanca"] };
+const pageBringo = { [bringo.lien]: { code: 200, urlFinale: bringo.lien, texte: "" } };
+// Aucune source réelle sans extraction : la règle est testée sur une liste FACTICE.
+const SANS = new Set(["bringo-casablanca"]);
+const vs = (d2, table) => verifierDeal({ prix: 85, age: 5, ...bringo, ...d2 }, reponses(table), SANS);
+check("liste des sources sans extraction : vide", SOURCES_SANS_EXTRACTION.size === 0);
+check("source sans extraction : 7 jours → conservé", (await vs({ age: 7 }, pageBringo)).decision === "conserve");
+check("source sans extraction : 7,1 jours → non_revu_7j", (await vs({ age: 7.1 }, pageBringo)).decision === "non_revu_7j");
+check("source sans extraction : 404 → disparu", (await vs({}, { [bringo.lien]: { code: 404, urlFinale: bringo.lien } })).decision === "disparu_enseigne");
+check("source sans extraction : 429 à 10 jours → inconclusif", (await vs({ age: 10 }, { [bringo.lien]: { code: 429 } })).decision === "inconclusif");
+check("source sans extraction, conservé sans offre lue : vu_le ne sera pas touché", (await vs({ age: 7 }, pageBringo)).offre === null);
+
+console.log("deals disparus — Bringo, bloc principal");
+const SIMILAIRE = '<div class="similaires"><div class="bringo-product-price">85,00 MAD</div></div>';
+const bringoHtml = (bloc) => `<div class="row"><div class="col"><h1 id="sylius-product-name">Verre</h1>${bloc}</div></div>${SIMILAIRE}`;
+check("en stock, prix barré", egal(lireBringo(bringoHtml('<div class="product-price-discount">34,90 MAD</div><div class="product-price">\n 20,00 MAD </div>')), { disponible: true, prix: 20, barre: 34.9 }));
+check("en stock, sans prix barré", egal(lireBringo(bringoHtml('<div class="product-price">20,00 MAD</div>')), { disponible: true, prix: 20, barre: null }));
+check("séparateur de milliers", lireBringo(bringoHtml('<div class="product-price">1.399,00 MAD</div>')).prix === 1399);
+check("rupture", lireBringo(bringoHtml('<div id="sylius-product-out-of-stock">Rupture de stock</div>')).disponible === false);
+check("bloc principal absent → illisible", lireBringo(SIMILAIRE) === null);
+check(".bringo-product-price seul → jamais lu comme prix", lireBringo(bringoHtml("")) === null);
+check(".bringo-product-price dans le bloc → jamais lu", lireBringo(bringoHtml('<div class="bringo-product-price">85,00 MAD</div>')) === null);
+check("prix illisible → prix null", lireBringo(bringoHtml('<div class="product-price">Prix sur demande</div>')).prix === null);
+check("prix barré illisible → illisible", lireBringo(bringoHtml('<div class="product-price">20,00 MAD</div><div class="product-price-discount">?</div>')) === null);
+check("deux prix dans le bloc → illisible", lireBringo(bringoHtml('<div class="product-price">20,00 MAD</div><div class="product-price">30,00 MAD</div>')) === null);
+const vb = async (bloc, d2 = {}) => (await v({ ...bringo, ...d2 }, { [bringo.lien]: { code: 200, urlFinale: bringo.lien, texte: bloc } })).decision;
+check("Bringo en stock au même prix à 8 jours → conservé", (await vb(bringoHtml('<div class="product-price">85,00 MAD</div>'), { age: 8 })) === "conserve");
+check("Bringo en rupture → rupture", (await vb(bringoHtml('<div id="sylius-product-out-of-stock"></div>'))) === "rupture");
+check("Bringo sans bloc principal → inconclusif", (await vb(SIMILAIRE)) === "inconclusif");
+check("Bringo, prix illisible → inconclusif", (await vb(bringoHtml('<div class="product-price">?</div>'))) === "inconclusif");
+
+const CATEGORIES = {
+  "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/categories/maison",
+  kiabi: "https://kiabi.ma/collections/robes",
+  carrefour: "https://carrefour.ma/categories/maison",
+  "ab-maroc": "https://ab-maroc.com/categorie-produit/jardin/",
+  aswakassalam: "https://aswakassalam.com/categorie-produit/maison/",
+  universparadiscount: "https://universparadiscount.ma/910-coffrets",
+};
+const AUTRES = {
+  "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/autre/99",
+  kiabi: "https://kiabi.ma/products/jupe-2",
+  carrefour: "https://carrefour.ma/produits/autre",
+  "ab-maroc": "https://ab-maroc.com/produit/autre/",
+  aswakassalam: "https://aswakassalam.com/produit/autre/",
+  universparadiscount: "https://universparadiscount.ma/coffrets/1-autre.html",
+};
+for (const source of Object.keys(REGLES)) {
+  const accueil = new URL("/", URLS[source]).toString();
+  check(`${source} : redirigé vers l'accueil → disparu`, c({ code: 200, urlFinale: accueil }, { source }) === "disparu_enseigne");
+  check(`${source} : redirigé vers une catégorie → disparu`, c({ code: 200, urlFinale: CATEGORIES[source] }, { source }) === "disparu_enseigne");
+  check(`${source} : redirigé vers un autre produit → inconclusif`, c({ code: 200, urlFinale: AUTRES[source] }, { source }) === "inconclusif");
+}
+check(
+  "universparadiscount : même id, slug changé → conservé",
+  c({ code: 200, urlFinale: "https://universparadiscount.ma/coffrets/30298-nouveau-nom.html" }, { source: "universparadiscount" }) === "page"
+);
+check(
+  "ab-maroc : encodage du slug différent → conservé",
+  c({ code: 200, urlFinale: "https://ab-maroc.com/produit/tuyau-3-4%E2%80%B3/" }, { source: "ab-maroc" }) === "page"
+);
+
+check("avant le 02/12/2026 → étape ignorée", !enVigueur("2026-12-01") && enVigueur("2026-12-02") && enVigueur("2027-01-01"));
+
+console.log("deals disparus — sélection");
+const deal = (o = {}) => ({ id: "1", public_id: "a", source: "kiabi", lien: URLS.kiabi, soumis: false, age: 5, ...o });
+const sel = selectionner([deal(), deal({ soumis: true }), deal({ lien: null }), deal({ age: 3 }), deal({ age: 1 }), deal({ lien: "https://autre.ma/products/x" })]);
+check("communauté, sans lien, domaine inattendu et ≤ 3 jours exclus", sel.candidats.length === 1);
+check("communauté absente du nombre d'actifs", sel.actifs.get("kiabi") === 5);
+check("témoin : vu dans les 48 h", sel.temoins.get("kiabi").length === 1);
+check("inwi (sans règle) jamais candidat", selectionner([deal({ source: "inwi", lien: null })]).candidats.length === 0);
+const beaucoup = selectionner(Array.from({ length: 350 }, (_, i) => deal({ id: String(i), age: 4 + i })));
+check("plafond de 300, plus anciens d'abord", beaucoup.candidats.length === PLAFOND_VERIFICATIONS && beaucoup.candidats[0].age === 353 && beaucoup.totalCandidats === 350);
+
+console.log("deals disparus — garde-fou");
+check("25 % pile → pas de garde-fou", !depasseGardeFou(25, 100));
+check("plus de 25 % → garde-fou", depasseGardeFou(26, 100));
+check("3 témoins OK → non bloquée", !temoinsKo(["page", "page", "page"]));
+check("1 témoin KO → non bloquée", !temoinsKo(["page", "page", "inconclusif"]));
+check("2 témoins KO → bloquée", temoinsKo(["page", "inconclusif", "disparu_enseigne"]));
+check("témoins manquants → bloquée", temoinsKo([]) && temoinsKo(["page"]));
+check("tirage sans remise", new Set(tirer([1, 2, 3, 4, 5], 3)).size === 3);
+
+const lot = {
+  candidats: [1, 2, 3].map((i) => deal({ id: String(i), lien: `https://kiabi.ma/products/mort-${i}` })),
+  actifs: new Map([["kiabi", 10]]),
+  temoins: new Map([["kiabi", [1, 2, 3].map((i) => deal({ id: `t${i}`, lien: `https://kiabi.ma/products/temoin-${i}`, age: 1 }))]]),
+};
+const simuler = (codeTemoin) =>
+  evaluer(lot, { ouvrirUrl: async (url) => ({ code: url.includes("mort") ? 404 : codeTemoin, urlFinale: url, texte: "" }) });
+const temoinsOk = await simuler(200);
+check("30 % et témoins OK → expirés", temoinsOk.sources.kiabi.gardeFou && temoinsOk.verifications.every((v) => v.decision === "disparu_enseigne"));
+const temoinsMorts = await simuler(403);
+check("30 % et témoins KO → aucune expiration", temoinsMorts.sources.kiabi.bloquee && temoinsMorts.verifications.every((v) => v.decision === "bloque_garde_fou"));
+
+const bilanTest = (o2) => ({ actifs: 100, candidats: 20, ...Object.fromEntries(MOTIFS.map((m) => [m, 0])), inconclusif: 0, gardeFou: false, bloquee: false, ...o2 });
+
+console.log("deals disparus — requêtes");
+const appels = [];
+check("message : nombre par motif", messageAlerte({ kiabi: bilanTest({ rupture: 7, promo_terminee: 5 }) })?.includes("7 rupture, 5 promo_terminee") === true);
+const ok = await ouvrir("https://kiabi.ma/products/x", async (url, o) => {
+  appels.push(o);
+  return { status: 200, url, text: async () => "contenu" };
+});
+check("GET, redirections suivies, User-Agent de scraper", ok.code === 200 && ok.texte === "contenu" && appels[0].method === "GET" && appels[0].redirect === "follow" && appels[0].headers["User-Agent"].startsWith("Mozilla/5.0"));
+const delai = await ouvrir("https://kiabi.ma/x", async () => {
+  throw Object.assign(new Error("x"), { name: "TimeoutError" });
+});
+check("délai → erreur, jamais d'exception", delai.erreur === "délai dépassé");
+let horloge = 0;
+const departs = [];
+const ouvrirUrl = creerOuvreur({
+  maintenant: () => horloge,
+  pause: async (ms) => void (horloge += ms),
+  envoyer: async (url) => {
+    departs.push([new URL(url).hostname, horloge]);
+    return { status: 200, url, text: async () => "" };
+  },
+});
+await Promise.all(["https://carrefour.ma/1", "https://www.carrefour.ma/2", "https://carrefour.ma/3"].map((u) => ouvrirUrl(u)));
+check("au plus 1 requête par seconde et par domaine (www compris)", departs[1][1] - departs[0][1] >= 1000 && departs[2][1] - departs[1][1] >= 1000);
+
+departs.length = 0;
+await Promise.all(["https://kiabi.ma/1", "https://kiabi.ma/2"].map((u) => ouvrirUrl(u)));
+check("Kiabi : 3 secondes entre deux requêtes", departs[1][1] - departs[0][1] >= 3000);
+
+check("Retry-After en secondes", delaiRetryAfter("7", 0) === 7000);
+check("Retry-After en date HTTP", delaiRetryAfter("Thu, 01 Jan 1970 00:00:10 GMT", 4000) === 6000);
+check("Retry-After absent ou illisible", delaiRetryAfter(null, 0) === null && delaiRetryAfter("bientôt", 0) === null);
+const limite = (reponsesHttp) => {
+  let h = 0;
+  const envois = [];
+  const f = creerOuvreur({
+    maintenant: () => h,
+    pause: async (ms) => void (h += ms),
+    envoyer: async (url) => {
+      envois.push(h);
+      const [status, retryAfter] = reponsesHttp.shift() ?? [200];
+      return { status, url, headers: new Headers(retryAfter ? { "retry-after": retryAfter } : {}), body: null, text: async () => "" };
+    },
+  });
+  return { f, envois };
+};
+{
+  const { f, envois } = limite([[429, "30"], [200]]);
+  check("429 puis 200 : réessayé après Retry-After", (await f("https://kiabi.ma/1")).code === 200 && envois[1] - envois[0] >= 30_000);
+}
+{
+  const { f, envois } = limite([[429], [429], [429]]);
+  const r = await f("https://kiabi.ma/1");
+  const suivant = await f("https://kiabi.ma/2");
+  check("3 réponses 429 consécutives → domaine abandonné", Boolean(r.erreur) && Boolean(suivant.erreur) && envois.length === 3);
+  check("deal d'un domaine abandonné → inconclusif", c({ code: undefined, erreur: suivant.erreur }) === "inconclusif");
+  check("les autres domaines continuent", (await f("https://carrefour.ma/1")).code === 200);
+}
+{
+  const { f, envois } = limite([[429], [429], [200], [429], [429], [200]]);
+  await f("https://kiabi.ma/1");
+  check("un 200 remet le compteur à zéro", (await f("https://kiabi.ma/2")).code === 200 && envois.length === 6);
+}
+{
+  const { f, envois } = limite([[429, "3600"]]);
+  check("Retry-After trop long → domaine abandonné sans attendre", Boolean((await f("https://kiabi.ma/1")).erreur) && envois.length === 1);
+}
+
+console.log("deals disparus — alerte");
+const bilan = (o = {}) => ({ actifs: 100, candidats: 20, ...Object.fromEntries(MOTIFS.map((m) => [m, 0])), conserve: 20, inconclusif: 0, gardeFou: false, bloquee: false, ...o });
+check("10 expirations → pas d'alerte", messageAlerte({ kiabi: bilan({ disparu_enseigne: 10 }) }) === null);
+check("11 expirations → alerte", messageAlerte({ kiabi: bilan({ disparu_enseigne: 6 }), carrefour: bilan({ non_revu_21j: 5 }) })?.includes("11 expiration(s)") === true);
+check("25 % d'inconclusifs pile → pas d'alerte", messageAlerte({ kiabi: bilan({ inconclusif: 5 }) }) === null);
+check("plus de 25 % d'inconclusifs → alerte, taux cité", messageAlerte({ kiabi: bilan({ inconclusif: 6 }) })?.includes("inconclusifs 30 %") === true);
+check("garde-fou → alerte, source bloquée citée", messageAlerte({ kiabi: bilan({ gardeFou: true, bloquee: true }) })?.includes("SOURCE BLOQUÉE") === true);
+check("source bloquée : ses expirations ne comptent pas", messageAlerte({ kiabi: bilan({ disparu_enseigne: 40, gardeFou: true, bloquee: true }) })?.includes("0 expiration(s)") === true);
+const leve = async (f) => {
+  try {
+    await f();
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+};
+const FACTICE = "https://webhook-factice.invalid/x";
+check("envoi 204 → succès", (await leve(() => envoyerAlerte("m", FACTICE, async () => ({ ok: true, status: 204 })))) === null);
+check("envoi 500 → échec visible", (await leve(() => envoyerAlerte("m", FACTICE, async () => ({ ok: false, status: 500 }))))?.includes("500") === true);
+const reseau = await leve(() => envoyerAlerte("m", FACTICE, async () => Promise.reject(new Error(FACTICE))));
+check("échec réseau → échec visible, sans l'URL", Boolean(reseau) && !reseau.includes(FACTICE));
+check("secret absent → échec visible", (await leve(() => envoyerAlerte("m", "")))?.includes("absent") === true);
+
+console.log(`\n${pass} passés, ${fail} échoués`);
+if (fail > 0) process.exit(1);

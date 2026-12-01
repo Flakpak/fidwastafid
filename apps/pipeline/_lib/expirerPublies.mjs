@@ -28,7 +28,7 @@
 export async function expirerPublies(client, instant, jour) {
   const { rows } = await client.query(
     `update deals
-        set statut = 'expire', updated_at = $1::timestamptz
+        set statut = 'expire', motif_expiration = 'date_fin_depassee', updated_at = $1::timestamptz
       where statut = 'publie'
         and supprime_le is null
         and date_fin < $2::date
