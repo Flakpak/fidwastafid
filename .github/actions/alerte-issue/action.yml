@@ -10,8 +10,10 @@
 # le dépôt, mais chaque nouvelle occurrence se commente sur l'issue existante —
 # le silence n'est jamais l'option.
 #
-# L'alerte part AUSSI sur le webhook Discord privé (lot CRON-1), même si l'issue
-# a échoué. Un envoi Discord en échec fait échouer le job : jamais silencieux.
+# L'ouverture (ou réouverture) d'une issue part AUSSI sur le webhook Discord privé
+# (lot CRON-1), même si l'étape issue a échoué ; un simple commentaire n'y part
+# pas, sauf `discord-toujours`. Un envoi Discord en échec fait échouer le job :
+# jamais silencieux. Règle et tests : alerte-discord.mjs.
 #
 # GH_TOKEN (permissions: issues: write) et DISCORD_ALERTE_WEBHOOK doivent être
 # fournis par l'appelant.
@@ -49,11 +51,16 @@ inputs:
       Ne servent jamais au dédoublonnage, seulement à la lecture et au filtrage.
     required: false
     default: ""
+  discord-toujours:
+    description: "\"true\" : envoie sur Discord même pour un commentaire sur une issue déjà ouverte."
+    required: false
+    default: "false"
 
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: issue
+      shell: bash
       env:
         LABEL: ${{ inputs.label }}
         COULEUR: ${{ inputs.couleur-label }}
@@ -81,10 +88,12 @@ runs:
         if [ -n "$OUVERTE" ]; then
           gh issue comment "$OUVERTE" -R "$DEPOT" --body-file alerte-corps.md
           NUMERO="$OUVERTE"
+          echo "etat=commentee" >> "$GITHUB_OUTPUT"
           echo "Issue #$NUMERO complétée (occurrence répétée)."
         else
           URL=$(gh issue create -R "$DEPOT" --title "$TITRE" --label "$LABEL" --body-file alerte-corps.md | tail -n 1)
           NUMERO="${URL##*/}"
+          echo "etat=ouverte" >> "$GITHUB_OUTPUT"
           echo "Issue #$NUMERO ouverte."
         fi
 
@@ -120,22 +129,8 @@ runs:
       if: always()
       shell: bash
       env:
+        ETAT_ISSUE: ${{ steps.issue.outputs.etat }}
+        DISCORD_TOUJOURS: ${{ inputs.discord-toujours }}
         TITRE: ${{ inputs.titre }}
         RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      run: |
-        set -euo pipefail
-        if [ -z "${DISCORD_ALERTE_WEBHOOK:-}" ]; then
-          echo "::error::DISCORD_ALERTE_WEBHOOK absent : alerte Discord non envoyée."
-          exit 1
-        fi
-        # URL passée par fichier de configuration sur l'entrée standard : jamais
-        # dans les arguments du processus. Aucune mention (@) n'est interprétée.
-        # jq hors de la capture : son échec arrête l'étape avant tout envoi.
-        jq -n --arg c "⚠️ fidwastafid — ${TITRE}"$'
-'"${RUN}"           '{content: $c[0:2000], allowed_mentions: {parse: []}}' > alerte-discord.json
-        CODE=$(printf 'url = "%s"
-' "$DISCORD_ALERTE_WEBHOOK"           | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 20               -H 'Content-Type: application/json' --data @alerte-discord.json) || CODE="échec réseau"
-        case "$CODE" in
-          2??) echo "Alerte Discord envoyée (HTTP $CODE)." ;;
-          *) echo "::error::Alerte Discord non envoyée (HTTP $CODE)."; exit 1 ;;
-        esac
+      run: node "$GITHUB_ACTION_PATH/alerte-discord.mjs"

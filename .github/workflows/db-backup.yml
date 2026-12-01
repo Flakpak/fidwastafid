@@ -253,6 +253,8 @@ jobs:
           # Aucune dépendance nouvelle : même action locale que le pipeline.
           assignes: Flakpak
           labels-supplementaires: urgent
+          # Une sauvegarde manquée sonne à chaque échec, issue déjà ouverte ou non.
+          discord-toujours: "true"
           titre: "Backup de la base en échec"
           corps: |
             Le workflow **Backup base de données (pg_dump quotidien)** a **échoué**.
