@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-01, sur `main` à `9ef2baa`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-01, sur `main` à `aff1b6c`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -311,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| EV-1a — calendrier des promos, exclusion alcool et porc | #235 | 01/12 | Trente-quatrième amendement, migration 0040. Page `/bons-plans`, lien dynamique (ligne mobile de 44 px, en-tête dès 1024 px), carte d'événement sur l'accueil, fil d'Ariane par le calendrier. Bandeau cookies corrigé (un refus est durable). Exclusion alcool et porc sur tout le site (`contenuExclu.ts`, `public.contenu_exclu`) : 30 deals rejetés (24 expirés, 5 publiés, 1 programmé), fiches en 404. |
 | FIX-CARREFOUR — liens produit carrefour.ma | #233 | 01/12 | `/produits/<slug>` (404) remplacé par `/produit/?produit=<slug>`. Période concernée : du 13/08/2026 (`187ccdd`) au 01/12/2026, 25 deals publiés avec un lien cassé. 16 deals corrigés (6 publiés, 10 programmés), 0 laissé à SEO-2f. Une fiche expirée à l'ancien lien reste reconnue. La page répondant toujours 200, SEO-2f ne s'appuie plus que sur l'API pour cette source, et son garde-fou par témoins n'y vaut rien. |
 | CLS-1 — classement automatique des « Autre » | #231 | 01/12 | Table unique des catégories d'origine (`_lib/categories-origine.mjs`, carrefour.ma, Bringo, Aswak), mots-clés du titre complétés, origines inconnues dans le log du run et le résumé Discord du dimanche (au-delà de 10). Simulation Bringo : 314 « Autre » → 5 (accessoires pour chiens). 27 brouillons reclassés et programmés le 01/12. |
 | SRC-2 — rayons Bringo, plafond et vagues | #228 | 01/12 | Trente-troisième amendement, migration 0039 appliquée. Bringo : première page de 60 rayons (530 inventoriés, 331 en promotion), 678 promotions par run, inventaire le dimanche à 09:00 UTC (`bringo-inventaire.yml`). 100 nouveaux deals par enseigne et par run, disjoncteur à 1 500 actifs, pré-alerte à 1 200, résumé Discord. Statut `programme`, publication en 4 vagues mélangées (08, 12, 17, 21 h UTC, pg_cron). Index `journal_audit`, `commentaires`, `deals(statut, categorie)`. `/img` limitée aux publiés et expirés. Diffusion inchangée : manuelle. Aucun run réel lancé. |
@@ -498,6 +499,9 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
   aujourd'hui. À traiter **avant** tout câblage du changement d'e-mail, pas après.
 - **Catégorie « Animaux »** (01/12/2026) — option écartée pour le moment (5 deals Bringo sur 314 en
   simulation) ; à réexaminer si le volume augmente avec le lot SRC-3.
+- **Exclusion alcool et porc à l'insertion par le pipeline** (EV-1a, 01/12/2026) — à faire au lot de
+  nettoyage ; d'ici là, `publier_vague()` rejette à la publication.
+- **Éditions Ramadan et Aïd** (EV-2/EV-3) — à faire avant le 18/01/2027 (J-21 de Ramadan).
 - **Retrait du code de date d'effet SEO-2f** (01/12/2026) — à faire : `verifierDisparus.mjs:29-30`
   (`PREMIER_JOUR`, `enVigueur`) et liés, après le 02/12 à 06:10 UTC.
 - **Rotation des produits revisités** (01/12/2026) : Kiabi atteint son plafond à chaque run ; Bringo
