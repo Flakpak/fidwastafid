@@ -1,7 +1,7 @@
 import { hubParSlug, hubParCategorie, robotsCategorie, robotsEnseigne, noteEdition, estCategorieIndexable, titreCategorie, descriptionCategorie, evenementParSlug, etatEvenement, anneeEdition, anneeProchaineEdition, textesEvenement, breadcrumbJsonLd } from "../src/lib/hubs.js";
 import { ageVuLe, formatPrix } from "../src/lib/format.js";
 import { HUBS_CATEGORIES } from "../content/hubs.js";
-import { CATEGORIE_SLUGS } from "@fidwastafid/schemas";
+import { CAS_CONTENU_EXCLU, CATEGORIE_SLUGS, contenuExclu, termeExclu } from "@fidwastafid/schemas";
 import { indexXml, plusRecent } from "../src/lib/sitemap.js";
 import { isPrivateOrReservedIp, assertPublicUrl, SsrfGuardError } from "../src/app/api/v1/_lib/ssrf.js";
 import { extractImageUrl } from "../src/app/api/v1/_lib/ogImage.js";
@@ -1325,6 +1325,12 @@ void runAsyncChecks();
  * Friday, sitemap index.
  */
 function checkHubs() {
+  console.log("\nContenu exclu — alcool et porc (mêmes cas en SQL, tests/integration.ts)");
+  for (const c of CAS_CONTENU_EXCLU) {
+    check(`${c.exclu ? "exclu" : "admis"} : ${c.titre}${c.origine ? ` [${c.origine}]` : ""} (${c.categorie ?? "-"})`, contenuExclu(c.titre, c.origine, c.categorie) === c.exclu);
+  }
+  check("terme déclencheur", termeExclu("Verre à Bierre Dunkel", null, "Maison") === "bierre" && termeExclu("Produit", "Vins", null) === "origine : vins");
+  check("titre, origine et catégorie absents → admis", !contenuExclu(null, undefined, null));
   console.log("\nPages hub — slugs, seuil d'indexation, fenêtre Black Friday, sitemap index");
 
   check("/categorie/inconnu → aucun hub (404)", hubParSlug("inconnu") === null);
