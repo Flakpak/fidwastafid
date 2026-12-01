@@ -52,6 +52,7 @@ import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter } from "./robots.mjs";
 import { pathToFileURL } from "node:url";
+import { SEPARATEUR_ORIGINES } from "./_lib/categories-origine.mjs";
 import { mapCategorie } from "./_lib/categoriser.mjs";
 
 const URL_BASE = "https://backend.carrefour.ma/api/products";
@@ -141,17 +142,18 @@ export function parseProduits(payload) {
     // Multimédia") passé comme repli à mapCategorie() — fonction déjà
     // partagée avec bringo (_lib/categoriser.mjs), pas une seconde copie
     // qui dériverait. Le champ legacy `primaryCategory` (majuscules,
-    // hérité de la synchro Bringo) n'est pas utilisé ici : le titre suffit
-    // dans la grande majorité des cas mesurés (mots-clés alimentaire/
-    // beauté/high-tech déjà couverts par mapCategorie).
+    // hérité de la synchro Bringo) passe par la table categories-origine.mjs.
     const rayon = p?.category?.name || "";
-    const categorie = mapCategorie("", titre, rayon);
+    // `primaryCategory` est souvent la seule origine renseignée (lot CLS-1).
+    const origines = [p?.category?.name, p?.primaryCategory].filter((o) => typeof o === "string" && o);
+    const categorie = mapCategorie("", titre, rayon, { source: "carrefour", origines });
 
     deals.push({
       titre,
       prix_promo: prixPromo,
       prix_normal: prixNormal,
       categorie,
+      rayon: origines.join(SEPARATEUR_ORIGINES) || null,
       description: null, // pas d'extraction de description ici (cf. bringo/fiche-produit.mjs, hors périmètre)
       photo_url: p?.mainImageUrl || null,
       lien: `https://carrefour.ma/produits/${p.slug}`,

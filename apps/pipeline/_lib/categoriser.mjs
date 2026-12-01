@@ -3,6 +3,8 @@
 // avec recategoriser-autre.mjs (passe rétroactive sur le stock existant) —
 // une seule fonction, jamais deux copies qui dérivent.
 
+import { categorieOrigine } from "./categories-origine.mjs";
+
 // Extrait le rayon depuis l'URL de listing (dernier segment de chemin avant
 // la query, ex. ".../tout-pour-votre-cuisine-4?limit=100" → "tout-pour-votre-cuisine-4").
 // mapCategorie() ne recevait jusqu'ici que item_list_name, un champ de
@@ -20,7 +22,10 @@ export function rayonDepuisUrl(url = "") {
 // ("Service Boisson…") dont le titre porte un mot-clé alimentaire sans être
 // de la nourriture — mesuré sur les 713 titres réels classés "Autre"
 // (docs/SUIVI.md, mesure du 08/08/2026).
-export function mapCategorie(listName = "", titre = "", rayon = "") {
+//
+// Dans l'ordre : mots-clés du titre, table des catégories d'origine (lot CLS-1,
+// si `origine` est fournie : { source, origines }), motifs du rayon.
+export function mapCategorie(listName = "", titre = "", rayon = "", origine = null) {
   const l = `${listName} ${titre}`.toLowerCase();
 
   if (
@@ -64,6 +69,25 @@ export function mapCategorie(listName = "", titre = "", rayon = "") {
     )
   )
     return "Enfants & Jouets";
+
+  // Lot CLS-1 : après tous les mots-clés historiques, donc sans changer un titre
+  // qu'ils classaient déjà. Vérifiés contre les 2 881 titres en base (01/12/2026).
+  // Les exclusions visent des homonymes réels : poêlée, poêle à bois, serviette
+  // hygiénique, valise de bricolage ou de coloriage, porte-bagages.
+  if (/surligneur/.test(l)) return "Fournitures scolaires";
+  if (/d[eé]odorant/.test(l)) return "Beauté";
+  if (/fers? (?:à|a) repasser|lisseurs?(?!\p{L})|s[eè]che[- ]cheveux/u.test(l)) return "Électroménager";
+  if (/(?<!\p{L})led(?!\p{L}).*\d{2} ?(?:"|''|”|″|pouces)|\d{2} ?(?:"|''|”|″|pouces).*(?<!\p{L})led(?!\p{L})/u.test(l)) return "High-Tech";
+  if (/(?<!\p{L})valises?(?!\p{L})(?!.*(?:bricolage|coloriage|outil|maquillage|secours))|(?<!porte[- ])(?<!\p{L})bagages?(?!\p{L})/u.test(l)) return "Mode";
+  if (
+    /(?<!\p{L})(?:sapins?|guirlandes?|draps?)(?!\p{L})|boules? de no[eë]l|(?<!\p{L})couvertures?(?!\p{L})(?! (?:de |pour )?(?:livre|cahier|chocolat|survie))|(?<!\p{L})serviettes?(?!\p{L})(?!.*(?:hygi[eé]ni|intime))|(?<!\p{L})po[eêë]les?(?!\p{L})(?! (?:à|a) (?:bois|granul|pellet|p[eé]trole|mazout|gaz))|papiers? (?:toilette|hygi[eé]nique)/u.test(
+      l
+    )
+  )
+    return "Maison";
+
+  const parOrigine = origine ? categorieOrigine(origine.source, origine.origines) : null;
+  if (parOrigine) return parOrigine;
 
   // Le rayon scrapé sert de dernier repli, pas de premier critère : un mot-clé
   // trouvé dans le titre est toujours plus précis qu'une catégorie déduite du

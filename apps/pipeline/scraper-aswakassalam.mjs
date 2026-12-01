@@ -40,6 +40,7 @@ import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter } from "./robots.mjs";
 import { pathToFileURL } from "node:url";
 import { prixDepuisCentimes, dateFinDepuisISO } from "./_lib/wooStoreApi.mjs";
+import { SEPARATEUR_ORIGINES } from "./_lib/categories-origine.mjs";
 import { mapCategorie } from "./_lib/categoriser.mjs";
 
 const URL_BASE = "https://aswakassalam.com/wp-json/wc/store/v1/products";
@@ -120,14 +121,16 @@ export function parseProduits(produits) {
     // le plus spécifique (ex. "BOUCHERIE") comme le plus générique
     // (ex. "ÉPICERIE") sont passés, mapCategorie() teste ses motifs sur
     // l'ensemble sans distinction d'ordre.
-    const rayon = (p?.categories || []).map((c) => c?.name || "").join(" ");
-    const categorie = mapCategorie("", titre, rayon);
+    const origines = (p?.categories || []).map((c) => c?.name || "").filter(Boolean);
+    const rayon = origines.join(" ");
+    const categorie = mapCategorie("", titre, rayon, { source: "aswakassalam", origines });
 
     deals.push({
       titre,
       prix_promo: prixPromo,
       prix_normal: prixNormal,
       categorie,
+      rayon: origines.join(SEPARATEUR_ORIGINES) || null,
       description: null,
       photo_url: p?.images?.[0]?.src || null,
       lien: p.permalink,

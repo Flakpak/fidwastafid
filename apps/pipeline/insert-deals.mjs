@@ -35,6 +35,8 @@ import { sourceDepuisFichier, classifierCause, enregistrerRun } from "./_lib/pip
 import { lireTrace } from "./_lib/traceScraper.mjs";
 import { marquerReleves } from "./_lib/vuLe.mjs";
 import { jourMarocSql, retirerPromosTerminees } from "./_lib/promoTerminee.mjs";
+import { compterOrigines } from "./_lib/categories-origine.mjs";
+import { reclasser } from "./_lib/reclasser.mjs";
 import { compterActifs, creerBudget, parRemise } from "./_lib/plafondInsertion.mjs";
 import { noterResume } from "./_lib/resumeRun.mjs";
 import { estPurgeSql } from "./_lib/rejetPurge.mjs";
@@ -227,6 +229,7 @@ try {
     imagesActivees,
   });
   let reactives = 0;
+  let reclasses = 0;
   let rejetsDoublon = 0;
   // Un produit inséré sur ce run n'est pas dans `fiches`, chargé avant la boucle.
   const empreintesInserees = new Set();
@@ -306,6 +309,9 @@ try {
     // produit qui a déjà une fiche non rejetée.
     const lignesFiche = (fiches.parEmpreinte.get(empreinte.rows[0].empreinte) ?? []).filter((l) => l.statut !== "rejete");
     if (lignesFiche.some((l) => l.statut !== "expire")) {
+      // Brouillon « Autre » devenu classable (lot CLS-1).
+      const autre = d.categorie === "Autre" ? null : lignesFiche.find((l) => l.statut === "auto_draft" && l.categorie === "Autre");
+      if (autre && (await reclasser(client, { id: autre.id, categorie: d.categorie, rayon: d.rayon }))) reclasses++;
       doublons++;
       continue;
     }
@@ -319,6 +325,9 @@ try {
         imagesActivees
       );
       reactives++;
+      if (d.categorie !== "Autre" && aReactiver.categorie === "Autre") {
+        if (await reclasser(client, { id: aReactiver.id, categorie: d.categorie, rayon: d.rayon })) reclasses++;
+      }
       continue;
     }
     if (lignesFiche.length > 0) {
@@ -429,6 +438,12 @@ try {
   );
   console.log(`🗂️  Catégorie « Autre » (repli) : ${inseresAutre.length} inséré(s) sur ${inseres}.`);
   for (const titre of inseresAutre.slice(0, 5)) console.log(`   - ${titre}`);
+
+  if (reclasses > 0) console.log(`🗂️  ${reclasses} brouillon(s) « Autre » reclassé(s).`);
+  const inconnues = compterOrigines(
+    dealsEnCours.filter((d) => d.categorie === "Autre").map((d) => ({ source, rayon: d.rayon }))
+  );
+  for (const o of inconnues) console.log(`🗂️  Origine absente de la table : ${o.libelle} (${o.source}) — ${o.nombre} « Autre »`);
 
   // Supervision du pipeline (lot du 12/08/2026) — les quatre chiffres qui
   // comptent pour distinguer « rien d'assez remisé » de « tout déjà en

@@ -686,6 +686,11 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: pnpm --filter pipeline run signaler-robots
 
+      # Lot CLS-1 : le dimanche, origines absentes de la table de correspondance.
+      - name: Résumé des « Autre » (dimanche)
+        if: always()
+        run: pnpm --filter pipeline run resumer-autre
+
       # Plafonds atteints, disjoncteur, vérifications reportées (lot SRC-2).
       # Muet s'il n'y a rien à signaler.
       - name: Résumé Discord du run
