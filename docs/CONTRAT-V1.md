@@ -401,13 +401,14 @@ le garde-fou par validation humaine du vingt-troisième amendement.**
 - **Vérification du lien produit** : 404 ou 410, ou redirection finale vers l'accueil ou une page
   catégorie → expiré (`disparu_enseigne`).
 - **Vérification de l'offre** : un deal n'est conservé que si la page répond 200, que le produit est
-  **en stock** et que le prix affiché est **égal au nôtre** (tolérance 1 %) ;
+  **en stock** et que le prix affiché est **égal au nôtre** (tolérance 1 %) ; son `vu_le` est alors
+  actualisé à l'heure de la vérification ;
   - rupture affichée → expiré (`rupture`) ;
   - prix différent sans prix barré → expiré (`promo_terminee`) ;
   - prix différent avec prix barré → prix et prix d'origine mis à jour, `vu_le` actualisé, si la
     remise reste dans la plage 20-80 % de la fiche produit ; sinon expiré (`promo_terminee`) ;
-  - source sans extraction fiable du prix d'un produit → expiré si `vu_le` a plus de 7 jours
-    (`non_revu_7j`) ;
+  - source déclarée sans extraction fiable du prix d'un produit (liste vide à ce jour) → expiré si
+    `vu_le` a plus de 7 jours (`non_revu_7j`) ;
   - réponse non concluante → conservé, expiré à 21 jours (`non_revu_21j`).
 - **Garde-fou automatique**, sans validation humaine : si les expirations prévues dépassent 25 % des
   publiés actifs d'une source, 3 témoins de la même source vus dans les 48 h sont contrôlés ; si au
