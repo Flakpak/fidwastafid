@@ -65,6 +65,7 @@ jobs:
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         with:
           label: alerte-purge-lignes
           depot: ${{ github.repository }}

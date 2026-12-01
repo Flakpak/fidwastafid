@@ -118,8 +118,8 @@ que de les interpréter lui-même.
 
 ## Automatisation — cron quotidien (Phase 7B)
 
-`.github/workflows/pipeline-quotidien.yml` est planifié chaque jour à 05:00 UTC
-(05:00 heure marocaine, heure de départ non garantie par GitHub), + `workflow_dispatch` pour un run manuel de test :
+`.github/workflows/pipeline-quotidien.yml` est déclenché chaque jour à 05:07 UTC
+(heure marocaine) par pg_cron (migration 0036), cron GitHub de 05:00 en secours, + `workflow_dispatch` pour un run manuel de test :
 `expirer-auto-draft` → `scraper-bringo` (Casablanca, `bringo-categories.txt`)
 → `insert-deals` → trois sources secondaires **isolées** (`scraper-inwi`,
 `scraper-universparadiscount`, `scraper-decathlon`, chacune suivie de son

@@ -1,17 +1,17 @@
 services:
   db:
-    image: postgres:16-alpine
+    # Même image que la CI : 0036 exige pg_cron, pg_net et Vault. Rôle et base
+    # `postgres`, les seuls où pg_cron s'installe.
+    image: supabase/postgres:17.6.1.141
     restart: unless-stopped
     environment:
-      POSTGRES_USER: fidwastafid
       POSTGRES_PASSWORD: fidwastafid
-      POSTGRES_DB: fidwastafid
     ports:
       - "5432:5432"
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data-17:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fidwastafid"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,7 +30,7 @@ services:
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://fidwastafid:fidwastafid@db:5432/fidwastafid
+      DATABASE_URL: postgres://postgres:fidwastafid@db:5432/postgres
       NODE_ENV: production
       # Lus depuis un .env à la racine (gitignoré, cf. apps/web/.env.local
       # pour les mêmes valeurs) — packages/auth en a besoin pour vérifier
@@ -59,5 +59,6 @@ services:
       db:
         condition: service_healthy
 
+# Nouveau nom : un volume de Postgres 16 est illisible par Postgres 17.
 volumes:
-  db-data:
+  db-data-17:

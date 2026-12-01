@@ -99,6 +99,7 @@ jobs:
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         with:
           label: source-reactivable-bestmark
           depot: ${{ github.repository }}
@@ -125,6 +126,7 @@ jobs:
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         with:
           label: source-reactivable-decathlon
           depot: ${{ github.repository }}
@@ -149,6 +151,7 @@ jobs:
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         with:
           label: alerte-sources-retirees-reexamen
           depot: ${{ github.repository }}

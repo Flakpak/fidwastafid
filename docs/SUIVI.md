@@ -298,6 +298,11 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 - **API** (`/api/v1/*`) — liste fermée, documentée au CONTRAT-V1 §4, spec générée
   (`apps/web/public/openapi.json`) et vérifiée en CI par `openapi-check`.
 
+### Opérations
+
+- Jeton github_dispatch_token (fine-grained, Actions RW, dépôt fidwastafid) : expire le 30/11/2027, à renouveler avant le 01/11/2027.
+- Crons GitHub de `db-backup.yml` et `pipeline-quotidien.yml` (secours de pg_cron, CRON-1) : retrait prévu le 08/12/2026 si 7 jours de déclenchements pg_cron réussis.
+
 ### Derniers lots livrés
 
 | Lot | PR | Fusionné | Contenu |
