@@ -3,6 +3,7 @@ import { generatePublicId, jourMaroc } from "@fidwastafid/schemas";
 import { purgerImages, DELAI_JOURS_PURGE_IMAGES, UTILISATEUR_SYSTEME_ID } from "../../pipeline/purger-images.mjs";
 import { purgerLignes, DELAI_JOURS_PURGE_LIGNES } from "../../pipeline/purger-lignes.mjs";
 import { expirerPublies } from "../../pipeline/_lib/expirerPublies.mjs";
+import { appliquer as appliquerDisparus, chargerCandidats } from "../../pipeline/_lib/verifierDisparus.mjs";
 import { marquerReleves } from "../../pipeline/_lib/vuLe.mjs";
 import { appliquerPublicationAuto, resumerParSource, VERSION_REGLES } from "../../pipeline/_lib/publicationAuto.mjs";
 import { ecrireArchiveEtTrace } from "../../pipeline/_lib/traceScraper.mjs";
@@ -3570,6 +3571,71 @@ async function main() {
     } finally {
       await client.query("rollback");
       await client.query("select http_prive.http_reset_curlopt()");
+      client.release();
+    }
+  }
+
+  // ----------------------------------------------------------------
+  // Deals disparus (lot SEO-2f, migration 0038) : sélection et écriture
+  // réelles, sans requête HTTP, dans une transaction annulée.
+  // ----------------------------------------------------------------
+  console.log("\ndeals disparus — sélection, expiration et trace");
+  {
+    const client = await getPool().connect();
+    try {
+      await client.query("begin");
+      await client.query("insert into enseignes (slug, nom) values ('kiabi', 'kiabi') on conflict (slug) do nothing");
+      const creer = async (jours: number, o: { statut?: string; soumis?: boolean; lien?: string | null } = {}) => {
+        const id = generatePublicId();
+        const { rows } = await client.query<{ id: string }>(
+          `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, statut, score, vu_le, submitter_id)
+           values ($1, 'Disparu — test', (select id from enseignes where slug = 'kiabi'), 'Mode', 'en_ligne', 50, 100, $2, $3, 0,
+                   now() - make_interval(days => $4), $5) returning id`,
+          [id, o.lien === undefined ? `https://kiabi.ma/products/${id}` : o.lien, o.statut ?? "publie", jours, o.soumis ? userId : null]
+        );
+        return { id: String(rows[0]!.id), publicId: id };
+      };
+      const ancien = await creer(5);
+      const frais = await creer(2);
+      const communaute = await creer(30, { soumis: true });
+      const sansLien = await creer(30, { lien: null });
+      const brouillon = await creer(30, { statut: "auto_draft" });
+      const { candidats } = await chargerCandidats(client);
+      const ids = candidats.map((c: { public_id: string }) => c.public_id);
+      check("publié non revu depuis 5 jours → candidat", ids.includes(ancien.publicId));
+      check(
+        "récent, communauté, sans lien, brouillon → jamais candidats",
+        [frais, communaute, sansLien, brouillon].every((x) => !ids.includes(x.publicId))
+      );
+      const v = (x: { id: string }, decision: string) => ({
+        deal: { id: x.id, lien: "https://kiabi.ma/products/x" },
+        reponse: { code: 404, urlFinale: "https://kiabi.ma/products/x" },
+        decision,
+      });
+      const n = await appliquerDisparus(client, [v(ancien, "disparu_enseigne"), v(frais, "disparu_enseigne"), v(communaute, "non_revu_21j")]);
+      const lire = async (id: string) =>
+        (await client.query<{ statut: string; motif: string | null }>("select statut, motif_expiration as motif from deals where id = $1", [id])).rows[0]!;
+      check("expiré avec son motif", n === 1 && (await lire(ancien.id)).statut === "expire" && (await lire(ancien.id)).motif === "disparu_enseigne");
+      check("revu entre-temps ou communautaire → jamais expiré, même décidé", (await lire(frais.id)).statut === "publie" && (await lire(communaute.id)).statut === "publie");
+      const { rows: traces } = await client.query("select 1 from verifications_liens where deal_id = any($1::bigint[])", [[ancien.id, frais.id, communaute.id]]);
+      check("chaque vérification est tracée", traces.length === 3);
+      const { rows: droits } = await client.query<{ rls: boolean; ok: boolean }>(
+        `select (select relrowsecurity from pg_class where oid = 'public.verifications_liens'::regclass) as rls,
+                not bool_or(has_table_privilege(r, 'public.verifications_liens', p)) as ok
+           from unnest(array['anon', 'authenticated']) r, unnest(array['select', 'insert', 'update', 'delete']) p`
+      );
+      check("verifications_liens : RLS active, aucun droit anon ni authenticated", droits[0]!.rls && droits[0]!.ok);
+      await client.query("savepoint motif");
+      let refuse = false;
+      try {
+        await client.query("update deals set motif_expiration = 'inconnu' where id = $1", [ancien.id]);
+      } catch {
+        refuse = true;
+      }
+      await client.query("rollback to savepoint motif");
+      check("motif hors liste refusé", refuse);
+    } finally {
+      await client.query("rollback");
       client.release();
     }
   }

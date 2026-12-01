@@ -654,6 +654,14 @@ jobs:
           curl -sf -X POST "https://fidwastafid.com/api/revalidate" \
             -H "x-revalidate-token: ${{ secrets.REVALIDATE_TOKEN }}"
 
+      # Lot SEO-2f (trente et unième amendement) : après toutes les insertions,
+      # donc avec un vu_le à jour. Après la revalidation : un échec ici fait
+      # échouer le job sans en priver le site.
+      - name: Expiration des deals disparus chez l'enseigne
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: pnpm --filter pipeline run verifier-disparus
+
       # Préserve l'acquis d'archivage (dossiers horodatés) sans rien stocker
       # dans le repo — artefact du run, pas un commit. `if: always()` :
       # archiver ce qui a été produit même si une étape suivante échoue.
