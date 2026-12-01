@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-01, sur `main` à `d4da127`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-01, sur `main` à `f5c4c70`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -11,6 +11,7 @@ SEO-2k, portée des rejets admin — SEO-2k, promos terminées à la source igno
 les **pages événement** (EV-0, 30/11), le **jour marocain à décalage fixe** (0035 — TZ-1, 01/12)
 et les **titres et données structurées** des fiches et enseignes (SEO-4a, 01/12),
 puis le **déclenchement à heure fixe** par pg_cron (0036/0037 — CRON-1, 01/12)
+et l'**expiration automatique des deals disparus** (0038 — SEO-2f, 01/12)
 — voir §1 et « Derniers lots livrés ». La section
 « Chiffres réels » date toujours du 05/08 et n'a pas été remesurée.*
 
@@ -310,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| SEO-2f — expiration des deals disparus | #224 | 01/12 | Trente et unième amendement ; chaque deal non revu depuis 3 jours est vérifié chez l'enseigne : disparu, rupture, promo terminée, mise à jour de prix, `vu_le` actualisé sur vérification, 21 jours en dernier recours ; garde-fou à témoins, sans validation humaine (0038). Première application le 02/12 à 05:07 UTC. Motif de rejet déjà obligatoire ; « doublons » Kiabi = produits disparus, traités par la règle. |
 | CRON-1 — déclenchement à heure fixe | #220, #222 | 01/12 | Vingt-neuvième et trentième amendements ; pg_cron (0036), http dans `http_prive` à la place de pg_net (0037), garde anti-doublon des crons GitHub, alertes Discord, CI et docker-compose sur `supabase/postgres`. |
 | SEO-4a — titres et données structurées | #218 | 01/12 | Titres nettoyés à l'affichage (`nettoyerTitre`), title et descriptions des fiches et enseignes, formateur unique des prix publics (`formatPrix`), pas de Product sur une offre terminée, WebSite sur l'accueil. |
 | TZ-1 — jour marocain | #217 | 01/12 | Vingt-huitième amendement ; `public.jour_maroc()` (0035) et `jourMaroc()`, UTC+0 fixe sans tzdata ; garde-fou CI si le décalage légal change. |
@@ -490,6 +492,8 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
 - **`/auth/confirm` ne distingue pas « jeton refusé » de « succès sans session »** — contrainte
   consignée le 02/08 dans `docs/INCIDENTS.md`. Latente : aucun e-mail n'emprunte ce chemin
   aujourd'hui. À traiter **avant** tout câblage du changement d'e-mail, pas après.
+- **SRC-1 — rotation des produits revisités** (à créer, 01/12/2026) : Bringo et Kiabi atteignent leur
+  plafond à chaque run, une partie de leur catalogue n'est jamais revue.
 - **Format des prix dans les messages de diffusion** (SEO-4a, 01/12/2026) — à faire :
   `diffusionMessage.ts` et `discord.ts` affichent encore le prix brut, hors de `formatPrix`.
 - **Titre nettoyé dans le bouton Partager** (SEO-4a, 01/12/2026) — à faire : `ShareButton` transmet
