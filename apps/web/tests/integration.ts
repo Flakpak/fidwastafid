@@ -3551,7 +3551,18 @@ async function main() {
           check(`fuites : redirection de fusion vers ${statut} → aucune`, (await fetchCibleFusion(fusionnee)) === null);
         }
         check("témoin : /img d'un publié → 200", (await getImgProxy(new Request("http://localhost/x"), ctx(temoin))).status === 200);
-        check("témoin : /img d'un expiré → 200", (await getImgProxy(new Request("http://localhost/x"), ctx(fusionnee))).status === 200);
+        const imgExpire = async () => (await getImgProxy(new Request("http://localhost/x"), ctx(fusionnee))).status;
+        check("fuites : /img d'un expiré jamais publié → 404", (await imgExpire()) === 404);
+        const ogExpire = await getOgImage(new Request("http://localhost/x"), {
+          params: Promise.resolve({ publicId: fusionnee, version: "1" }),
+        });
+        check("fuites : og.jpg d'un expiré jamais publié → 404", ogExpire.status === 404);
+        await query(
+          `insert into journal_audit (admin_id, action, cible_type, cible_id, details)
+           values ($1, 'update_deal', 'deal', $2, '{"statut":{"avant":"programme","apres":"publie"}}')`,
+          [UTILISATEUR_SYSTEME_ID, fusionnee]
+        );
+        check("témoin : /img d'un expiré après publication → 200", (await imgExpire()) === 200);
 
         const { rows: rls } = await getPool().query<{ ok: boolean }>(
           "select relrowsecurity and not exists (select 1 from pg_policies where tablename = 'deals') as ok from pg_class where oid = 'public.deals'::regclass"

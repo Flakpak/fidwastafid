@@ -1,5 +1,5 @@
 import { query } from "@fidwastafid/db";
-import { PUBLIC_STATUTS } from "../../../api/v1/_lib/deals.js";
+import { estActifSeo } from "../../../api/v1/_lib/deals.js";
 
 /**
  * Partagé par les deux routes de service d'image de deal
@@ -11,8 +11,8 @@ export const PUBLIC_ID_RE = /^[a-z0-9]{10}$/;
 
 /**
  * Retourne la clé d'image d'un deal, ou null si le public_id est invalide,
- * le deal introuvable, ou sans photo. Publiés et expirés seulement (URL vivante
- * à vie, CONTRAT-V1 §1) : l'image d'un deal non publié n'est pas exposée
+ * le deal introuvable, ou sans photo. Publiés, et expirés après l'avoir été,
+ * seulement (`estActifSeo`, même définition que le sitemap et la fiche ; URL vivante à vie, CONTRAT-V1 §1) : l'image d'un deal non publié n'est pas exposée
  * (trente-troisième amendement) ; l'admin passe par
  * /api/v1/admin/deals/:publicId/image.
  *
@@ -28,9 +28,13 @@ export const PUBLIC_ID_RE = /^[a-z0-9]{10}$/;
  */
 export async function resolveDealImageKey(publicId: string): Promise<string | null> {
   if (!PUBLIC_ID_RE.test(publicId)) return null;
-  const rows = await query<{ image_key: string | null }>(
-    "select image_key from deals where public_id = $1 and statut = any($2) and supprime_le is null and image_purgee_le is null",
-    [publicId, [...PUBLIC_STATUTS]]
+  const rows = await query<{ image_key: string | null; statut: string; protege: boolean }>(
+    `select d.image_key, d.statut, dp.protege
+       from deals d
+       join deals_protection dp on dp.public_id = d.public_id
+      where d.public_id = $1 and d.supprime_le is null and d.image_purgee_le is null`,
+    [publicId]
   );
-  return rows[0]?.image_key ?? null;
+  const deal = rows[0];
+  return deal && estActifSeo(deal.statut, deal.protege) ? deal.image_key : null;
 }
