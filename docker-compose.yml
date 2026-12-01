@@ -1,6 +1,6 @@
 services:
   db:
-    # Même image que la CI : 0036 exige pg_cron, pg_net et Vault. Rôle et base
+    # Même image que la CI : 0036 et 0037 exigent pg_cron, pg_net, http et Vault. Rôle et base
     # `postgres`, les seuls où pg_cron s'installe.
     image: supabase/postgres:17.6.1.141
     restart: unless-stopped

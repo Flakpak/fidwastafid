@@ -146,7 +146,7 @@ jobs:
 
     services:
       postgres:
-        # Même version que la prod (lot CRON-1) : pg_cron, pg_net et Vault n'existent
+        # Même version que la prod (lot CRON-1) : pg_cron, http et Vault n'existent
         # pas dans l'image postgres nue. Base `postgres` : la seule où pg_cron s'installe.
         image: supabase/postgres:17.6.1.141
         env:
