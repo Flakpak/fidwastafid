@@ -5,6 +5,7 @@ import { dealUrlSlug } from "@fidwastafid/schemas";
 import { SITE_URL } from "./siteUrl.js";
 import { estActifSeo } from "../app/api/v1/_lib/deals.js";
 import { HUBS_EVENEMENTS } from "../../content/hubs.js";
+import { CHEMIN_CALENDRIER } from "./calendrier.js";
 import { etatEvenement, estCategorieIndexable } from "./hubs.js";
 import {
   aujourdhuiMaroc,
@@ -167,6 +168,8 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
       changefreq: "daily",
       priority: "0.8",
     })),
+    // Calendrier des promos : dates de content/hubs.ts, sans source de fraîcheur en base.
+    { loc: abs(CHEMIN_CALENDRIER), changefreq: "weekly", priority: "0.6" },
     ...evenements,
     // Enseignes : même seuil que les catégories (lot SEO-3) — sous le seuil,
     // la page est `noindex, follow` et n'a rien à faire dans le sitemap.

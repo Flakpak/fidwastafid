@@ -2098,6 +2098,7 @@ async function main() {
       const hubsA8 = await lireXml(getSitemapHubs, "/sitemap-hubs.xml");
       check("8 deals actifs → /categorie/voyages dans sitemap-hubs", hubsA8.includes("/categorie/voyages</loc>"));
       check("sitemap-hubs contient l'accueil", hubsA8.includes("<loc>https://") && hubsA8.includes("<priority>1</priority>"));
+      check("sitemap-hubs contient /bons-plans (calendrier)", hubsA8.includes("/bons-plans</loc>"));
       check("sitemap-hubs contient /bons-plans/black-friday (édition configurée)", hubsA8.includes("/bons-plans/black-friday</loc>"));
       check("sitemap-hubs ne contient pas /bons-plans/ramadan (aucune édition → noindex)", !hubsA8.includes("/bons-plans/ramadan</loc>"));
       check("sitemap-hubs ne contient jamais /categorie/autre", !hubsA8.includes("/categorie/autre</loc>"));

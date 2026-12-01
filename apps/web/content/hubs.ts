@@ -130,11 +130,22 @@ export interface EditionEvenement {
   messagePeuDeDeals: string;
 }
 
+/** Jour J affiché au calendrier (trente-quatrième amendement). N'ouvre ni édition, ni page indexable. */
+export interface JourJ {
+  /** Nom propre à cette date ; absent = nom de l'événement. */
+  nom?: string;
+  date: string;
+  /** Date lunaire : affichée « vers le ». */
+  lunaire: boolean;
+}
+
 export interface HubEvenement {
   slug: SlugEvenement;
   nom: string;
   /** Éditions configurées. Vide = aucune édition : page en noindex. */
   editions: readonly EditionEvenement[];
+  /** Vide = aucune date connue : absent du calendrier. */
+  joursJ: readonly JourJ[];
   /** Textes propres à l'événement ; null = textes génériques. Années calculées dans lib/hubs.ts. */
   textes: TextesEvenement | null;
 }
@@ -157,6 +168,7 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
   {
     slug: "black-friday",
     nom: "Black Friday",
+    joursJ: [{ date: "2027-11-26", lunaire: false }],
     editions: [
       {
         debut: "2026-11-01",
@@ -179,9 +191,18 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
       },
     },
   },
-  { slug: "ramadan", nom: "Ramadan", editions: [], textes: null },
-  { slug: "aid", nom: "Aïd", editions: [], textes: null },
-  { slug: "rentree", nom: "Rentrée", editions: [], textes: null },
-  { slug: "soldes-ete", nom: "Soldes d'été", editions: [], textes: null },
-  { slug: "soldes-hiver", nom: "Soldes d'hiver", editions: [], textes: null },
+  { slug: "ramadan", nom: "Ramadan", editions: [], joursJ: [{ date: "2027-02-08", lunaire: true }], textes: null },
+  {
+    slug: "aid",
+    nom: "Aïd",
+    editions: [],
+    joursJ: [
+      { nom: "Aïd el-Fitr", date: "2027-03-09", lunaire: true },
+      { nom: "Aïd al-Adha", date: "2027-05-16", lunaire: true },
+    ],
+    textes: null,
+  },
+  { slug: "rentree", nom: "Rentrée", editions: [], joursJ: [], textes: null },
+  { slug: "soldes-ete", nom: "Soldes d'été", editions: [], joursJ: [], textes: null },
+  { slug: "soldes-hiver", nom: "Soldes d'hiver", editions: [], joursJ: [], textes: null },
 ];

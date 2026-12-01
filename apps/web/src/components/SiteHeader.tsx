@@ -2,7 +2,11 @@ import Link from "next/link";
 import { resolveCurrentUser } from "../lib/currentUser.js";
 import { deconnexionAction } from "../lib/authActions.js";
 import { buttonClasses } from "./Button.js";
+import { jourMaroc } from "@fidwastafid/schemas";
+import { lienDynamique } from "../lib/calendrier.js";
 import { Brand } from "./Brand.js";
+import { LienEvenement } from "./LienEvenement.js";
+import { NavigationEvenement } from "./NavigationEvenement.js";
 
 /**
  * État connecté/pseudo/lien admin résolu CÔTÉ SERVEUR (doctrine CONTRAT-V1
@@ -28,8 +32,10 @@ import { Brand } from "./Brand.js";
  */
 export async function SiteHeader({ collant = true }: { collant?: boolean } = {}) {
   const user = await resolveCurrentUser();
+  const lien = lienDynamique(jourMaroc());
 
   return (
+    <>
     <header
       className={`bg-surface border-b border-border h-[60px] px-4 sm:px-6 flex items-center justify-between gap-3 ${
         collant ? "sticky top-0 z-10" : ""
@@ -40,6 +46,14 @@ export async function SiteHeader({ collant = true }: { collant?: boolean } = {})
         <Brand forme="wordmark" hauteur={30} alt="" className="hidden sm:block" />
       </Link>
       <nav className="flex items-center gap-2 sm:gap-3">
+        <LienEvenement
+          href={lien.href}
+          evenement={lien.evenement}
+          emplacement="en-tete"
+          className="hidden lg:inline-flex min-h-11 items-center px-2 text-sm font-medium text-ink-muted hover:text-ink"
+        >
+          {lien.libelle}
+        </LienEvenement>
         <Link href="/soumettre" className={buttonClasses({ variant: "primary", size: "sm" })}>
           <span className="sm:hidden" aria-hidden="true">
             +
@@ -50,7 +64,9 @@ export async function SiteHeader({ collant = true }: { collant?: boolean } = {})
         {user ? (
           <details className="relative">
             <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-ink-muted hover:text-ink">
-              {user.pseudo}
+              <span className="max-w-28 truncate sm:max-w-40">
+                {user.pseudo}
+              </span>
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -88,5 +104,7 @@ export async function SiteHeader({ collant = true }: { collant?: boolean } = {})
         )}
       </nav>
     </header>
+    <NavigationEvenement {...lien} />
+    </>
   );
 }

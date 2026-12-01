@@ -9,6 +9,7 @@ import {
   LIMITE_DEALS_HORS_SAISON,
   textesEvenement,
 } from "../../../lib/hubs.js";
+import { maillonsEvenement } from "../../../lib/calendrier.js";
 import {
   aujourdhuiMaroc,
   categoriesIndexables,
@@ -65,7 +66,7 @@ export default async function EvenementPage({ params }: PageParams) {
 
   return (
     <HubPage
-      maillons={[{ nom: "Accueil", chemin: "/" }, { nom: evenement.nom }]}
+      maillons={maillonsEvenement(evenement.nom)}
       h1={titre}
       intro={intro}
       darija={edition ? edition.darija : null}
