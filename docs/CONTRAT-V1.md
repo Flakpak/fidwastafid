@@ -366,6 +366,20 @@ encore UTC+1 à Africa/Casablanca.
   le calcul du vingt-quatrième amendement et toute mention équivalente.
 - La CI compare le décalage fixe à celui du tzdata de Node et échoue en cas d'écart.
 
+**Amendement du 01/12/2026 — déclenchement à heure fixe (vingt-neuvième amendement conscient de la
+liste fermée).** Fait générateur : lot CRON-1. En novembre 2026, les crons GitHub sont partis avec
+6 h 30 à 13 h de retard.
+
+- **Déclenchement.** La sauvegarde est déclenchée à 03:07 UTC et le pipeline à 05:07 UTC par pg_cron,
+  via l'API GitHub `workflow_dispatch` (migration 0036). Le cron GitHub est conservé en secours
+  7 jours, avec une garde anti-doublon.
+- **Contrôle** à 06:00 UTC, avec alerte explicite sur un webhook Discord privé. Les secrets vivent
+  dans Vault, jamais dans le dépôt ; un secret absent lève une exception.
+- **Portabilité (modifie le quinzième amendement et le §7).** 0036 exige pg_cron, pg_net et Vault :
+  elle ne s'applique pas à un Postgres nu. La CI utilise `supabase/postgres`, à la version de la
+  prod. La porte de sortie `pg_dump` reste inchangée pour les données ; sur un autre hébergeur, le
+  déclenchement est à remplacer.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
