@@ -283,8 +283,8 @@ export const REMISE_EXPR = `case when d.prix_normal is not null and d.prix_norma
  */
 export async function lockDealIdByPublicId(client: PoolClient, publicId: string): Promise<string | null> {
   const result = await client.query<{ id: string }>(
-    "select id from deals where public_id = $1 and supprime_le is null for update",
-    [publicId]
+    "select id from deals where public_id = $1 and statut = any($2) and supprime_le is null for update",
+    [publicId, [...PUBLIC_STATUTS]]
   );
   return result.rows[0]?.id ?? null;
 }
@@ -340,8 +340,9 @@ export async function fetchCibleFusion(publicId: string): Promise<{ publicId: st
     `select c.public_id, c.titre
        from deals d
        join deals c on c.public_id = d.fusionne_dans
-      where d.public_id = $1 and d.supprime_le is null and c.supprime_le is null and c.fusionne_dans is null`,
-    [publicId]
+      where d.public_id = $1 and d.supprime_le is null and c.supprime_le is null and c.fusionne_dans is null
+        and c.statut = any($2)`,
+    [publicId, [...PUBLIC_STATUTS]]
   );
   const cible = rows[0];
   return cible ? { publicId: cible.public_id, titre: cible.titre } : null;

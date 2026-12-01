@@ -48,14 +48,9 @@ export function AdminDealSupprime({
   return (
     <li className="bg-surface border border-border rounded-xl p-4 flex items-center gap-3">
       <input type="checkbox" checked={checked} onChange={onToggle} className="accent-accent flex-shrink-0" />
-      {/* `opacity-60` : cette photo n'est plus servie par le proxy public
-          (lookup.ts exclut supprime_le is not null) — elle ne s'affiche
-          donc que tant que le cache navigateur/CDN la garde. Pas un bug :
-          la ligne est en cours de suppression, pas encore d'image dédiée
-          à ce statut. */}
       {deal.imageKey && (
         <img
-          src={`/img/deals/${deal.publicId}`}
+          src={`/api/v1/admin/deals/${deal.publicId}/image`}
           alt=""
           className="w-14 h-14 object-cover rounded-lg border border-border flex-shrink-0 opacity-60"
         />

@@ -1,22 +1,24 @@
 import { withTransaction, closePool, query, getPool, type PoolClient } from "@fidwastafid/db";
-import { generatePublicId, jourMaroc } from "@fidwastafid/schemas";
+import { generatePublicId, jourMaroc, type Deal } from "@fidwastafid/schemas";
 import { purgerImages, DELAI_JOURS_PURGE_IMAGES, UTILISATEUR_SYSTEME_ID } from "../../pipeline/purger-images.mjs";
 import { purgerLignes, DELAI_JOURS_PURGE_LIGNES } from "../../pipeline/purger-lignes.mjs";
 import { expirerPublies } from "../../pipeline/_lib/expirerPublies.mjs";
 import { appliquer as appliquerDisparus, chargerCandidats } from "../../pipeline/_lib/verifierDisparus.mjs";
 import { marquerReleves } from "../../pipeline/_lib/vuLe.mjs";
-import { appliquerPublicationAuto, resumerParSource, VERSION_REGLES } from "../../pipeline/_lib/publicationAuto.mjs";
+import { appliquerPublicationAuto, VERSION_REGLES } from "../../pipeline/_lib/publicationAuto.mjs";
 import { ecrireArchiveEtTrace } from "../../pipeline/_lib/traceScraper.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
+import { lireResume } from "../../pipeline/_lib/resumeRun.mjs";
 import { enregistrerRun } from "../../pipeline/_lib/pipelineRuns.mjs";
 import { GET as getSitemapIndex } from "../src/app/sitemap.xml/route.js";
 import { GET as getSitemapHubs } from "../src/app/sitemap-hubs.xml/route.js";
 import { GET as getSitemapDeals } from "../src/app/sitemap-deals.xml/route.js";
-import { fetchDealsEvenement, categoriesFiltre } from "../src/app/api/v1/_lib/hubs.js";
-import { fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
+import { fetchDealsEvenement, categoriesFiltre, compterCategories, compterEnseignes } from "../src/app/api/v1/_lib/hubs.js";
+import { fetchDealsLies } from "../src/app/api/v1/_lib/dealsLies.js";
+import { DEAL_FROM, DEAL_SELECT, fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
 import { annuler, diffuser } from "../src/app/api/v1/_lib/diffusion.js";
 import { PUBLIC_IDS_FIXTURES, PUBLIC_ID_INEXISTANT } from "./fixtures.js";
 import { POST as postDeal, GET as getDealsList } from "../src/app/api/v1/deals/route.js";
@@ -37,8 +39,9 @@ import { GET as getAdminDeals } from "../src/app/api/v1/admin/deals/route.js";
 import { GET as getAdminDealsCompte } from "../src/app/api/v1/admin/deals/compte/route.js";
 import { POST as postBulk } from "../src/app/api/v1/admin/deals/bulk/route.js";
 import { POST as postImageDepuisLien } from "../src/app/api/v1/admin/deals/[publicId]/image-depuis-lien/route.js";
-import { POST as postDealImage } from "../src/app/api/v1/admin/deals/[publicId]/image/route.js";
+import { GET as getDealImage, POST as postDealImage } from "../src/app/api/v1/admin/deals/[publicId]/image/route.js";
 import { GET as getImgProxy } from "../src/app/img/deals/[publicId]/route.js";
+import { GET as getOgImage } from "../src/app/img/deals/[publicId]/[version]/og.jpg/route.js";
 
 /**
  * Tests d'intégration (plan v2, Phase 3 : "soumission, validation, vote") —
@@ -487,12 +490,16 @@ async function main() {
   if (!photoPublicId) throw new Error("publicId manquant après soumission avec photo.");
   check("soumission avec photo valide -> imageKey peuplé", photoBody.imageKey === `deals/${photoPublicId}.webp`);
 
-  const photoProxyRes = await getImgProxy(new Request(`http://localhost/img/deals/${photoPublicId}`), {
+  const photoPublique = await getImgProxy(new Request(`http://localhost/img/deals/${photoPublicId}`), {
     params: Promise.resolve({ publicId: photoPublicId }),
   });
-  check("photo soumise servie par le proxy -> 200", photoProxyRes.status === 200);
+  check("photo d'une soumission en attente : non exposée par /img -> 404", photoPublique.status === 404);
+  const photoProxyRes = await getDealImage(authedRequest(`http://localhost/api/v1/admin/deals/${photoPublicId}/image`, token), {
+    params: Promise.resolve({ publicId: photoPublicId }),
+  });
+  check("photo soumise servie à l'admin -> 200", photoProxyRes.status === 200);
   check(
-    "photo soumise servie par le proxy -> content-type webp",
+    "photo soumise servie à l'admin -> content-type webp",
     photoProxyRes.headers.get("content-type") === "image/webp"
   );
 
@@ -904,7 +911,7 @@ async function main() {
   check("upload image valide -> 200", uploadRes.status === 200);
   check("upload image valide -> imageKey peuplé", uploadBody.imageKey === `deals/${terrainPublicId}.webp`);
 
-  const proxyRes = await getImgProxy(new Request(`http://localhost/img/deals/${terrainPublicId}`), {
+  const proxyRes = await getDealImage(authedRequest(`http://localhost/api/v1/admin/deals/${terrainPublicId}/image`, token), {
     params: Promise.resolve({ publicId: terrainPublicId }),
   });
   check("image uploadée servie par le proxy -> 200", proxyRes.status === 200);
@@ -2679,7 +2686,7 @@ async function main() {
           [expirePublie]
         );
         const decisions = await appliquerPublicationAuto(client);
-        check("publié puis expiré → de nouveau publié, même URL", decisions.find((d) => d.publicId === expirePublie)?.publie === true);
+        check("publié puis expiré → de nouveau publié, même URL", decisions.find((d) => d.publicId === expirePublie)?.programme === true);
       } finally {
         await client.query("rollback");
         client.release();
@@ -2963,10 +2970,10 @@ async function main() {
       try {
         await client.query("begin");
         const decisions = await appliquerPublicationAuto(client);
-        check("publication auto : produit purgé réinséré → publié", decisions.find((d) => d.publicId === nouveau?.public_id)?.publie === true);
-        check("publication auto : produit purgé réactivé → publié", decisions.find((d) => d.publicId === expiree)?.publie === true);
+        check("publication auto : produit purgé réinséré → publié", decisions.find((d) => d.publicId === nouveau?.public_id)?.programme === true);
+        check("publication auto : produit purgé réactivé → publié", decisions.find((d) => d.publicId === expiree)?.programme === true);
         const b = decisions.find((d) => d.publicId === brouillon);
-        check("publication auto : Purge avec une autre fiche publiée → écarté", b?.publie === false && b.motifs.includes("deja_rejete"));
+        check("publication auto : Purge avec une autre fiche publiée → écarté", b?.programme === false && b.motifs.includes("deja_rejete"));
       } finally {
         await client.query("rollback");
         client.release();
@@ -3096,9 +3103,9 @@ async function main() {
       try {
         await client.query("begin");
         const decisions = await appliquerPublicationAuto(client);
-        check("publication auto : doublon rejeté → fiche conservée publiée", decisions.find((d) => d.publicId === expire)?.publie === true);
+        check("publication auto : doublon rejeté → fiche conservée publiée", decisions.find((d) => d.publicId === expire)?.programme === true);
         const b = decisions.find((d) => d.publicId === brouillonRejete);
-        check("publication auto : jamais publié et rejeté → écarté", b?.publie === false && b.motifs.includes("deja_rejete"));
+        check("publication auto : jamais publié et rejeté → écarté", b?.programme === false && b.motifs.includes("deja_rejete"));
       } finally {
         await client.query("rollback");
         client.release();
@@ -3329,13 +3336,13 @@ async function main() {
         "select admin_id, action, details from journal_audit where cible_type = 'deal' and cible_id = $1",
         [id]
       );
-      check("deal valide → publié", decision?.publie === true && deal[0]?.statut === "publie");
-      check("publication → indexable (deals_protection)", deal[0]?.protege === true);
+      check("deal valide → programmé, jamais publié directement", decision?.programme === true && deal[0]?.statut === "programme" && decision.vague !== null);
+      check("programmé → pas encore indexable (deals_protection)", deal[0]?.protege === false);
       check("une seule trace, même action qu'une publication manuelle", audit.length === 1 && audit[0]?.action === "update_deal");
       check("trace : utilisateur système", audit[0]?.admin_id === UTILISATEUR_SYSTEME_ID);
       check(
         "trace : statut, acteur et version des règles",
-        JSON.stringify(audit[0]?.details.statut) === JSON.stringify({ apres: "publie", avant: "auto_draft" }) &&
+        JSON.stringify(audit[0]?.details.statut) === JSON.stringify({ apres: "programme", avant: "auto_draft" }) &&
           audit[0]?.details.acteur === "publication-auto" &&
           audit[0]?.details.versionRegles === VERSION_REGLES
       );
@@ -3367,7 +3374,7 @@ async function main() {
       ["Bringo (domaine, enseigne Carrefour)", { enseigne: "carrefour", lien: "https://www.bringo.ma/p/1" }],
       ["inwi sans lien", { enseigne: "inwi", lien: null }],
     ] as [string, CasBrouillon][]) {
-      check(`${label} → publié`, (await casSimple(cas)).statut === "publie");
+      check(`${label} → programmé`, (await casSimple(cas)).statut === "programme");
     }
 
     await dansTransaction(async (client) => {
@@ -3378,22 +3385,318 @@ async function main() {
         [id, userId]
       );
       const [decision] = await appliquerPublicationAuto(client);
-      check("empreinte rejetée par l'admin → jamais publié", decision?.publie === false && decision.motifs.includes("deja_rejete"));
+      check("empreinte rejetée par l'admin → jamais publié", decision?.programme === false && decision.motifs.includes("deja_rejete"));
+    });
+
+
+    // --------------------------------------------------------------
+    // Vagues (lot SRC-2) : tour de rôle, tailles, publication, fuites.
+    // --------------------------------------------------------------
+    await dansTransaction(async (client) => {
+      const vagues = ["2026-12-02T08:00:00.000Z", "2026-12-02T12:00:00.000Z", "2026-12-02T17:00:00.000Z", "2026-12-02T21:00:00.000Z"];
+      const parEnseigne = { kiabi: 9, "ab-maroc": 5, inwi: 2 };
+      const enseigneDe = new Map<string, string>();
+      const prixDe = new Map<string, number>();
+      for (const [enseigne, n] of Object.entries(parEnseigne)) {
+        for (let i = 0; i < n; i++) {
+          const prixPromo = 30 + i * 5;
+          const id = await insererBrouillon(client, { enseigne, prixPromo });
+          enseigneDe.set(id, enseigne);
+          prixDe.set(id, prixPromo);
+        }
+      }
+      const decisions = (await appliquerPublicationAuto(client, vagues)).filter((d) => d.programme);
+      const tailles = vagues.map((v) => decisions.filter((d) => d.vague === v).length);
+      check("vagues : tous les éligibles programmés, aucun plafond de publication", decisions.length === 16);
+      check("vagues : 4 vagues de taille équivalente", tailles.join() === "4,4,4,4");
+      const kiabi = vagues.map((v) => decisions.filter((d) => d.vague === v && enseigneDe.get(d.publicId) === "kiabi"));
+      check("vagues : une grosse enseigne répartie sur les 4", kiabi.every((l) => l.length >= 2));
+      check(
+        "vagues : la meilleure remise de chaque vague vient des meilleures de l'enseigne",
+        kiabi.map((l) => Math.min(...l.map((d) => prixDe.get(d.publicId) ?? 999))).sort((a, b) => a - b).join() === "30,35,40,45"
+      );
+
+      // Toutes dans une seule vague : l'ordre de publication est le tour de rôle.
+      await client.query("update deals set publication_prevue = now() - interval '1 minute' where statut = 'programme'");
+      const { rows: res } = await client.query<{ n: number }>("select public.publier_vague() as n");
+      check("publier_vague : renvoie le nombre publié", res[0]?.n === 16);
+      const { rows: publies } = await client.query<{ public_id: string; retard: string }>(
+        `select public_id, extract(epoch from now() - created_at)::text as retard from deals
+          where public_id = any($1::text[]) and statut = 'publie' order by created_at desc`,
+        [[...enseigneDe.keys()]]
+      );
+      const ordre = publies.map((p) => enseigneDe.get(p.public_id) ?? "");
+      check("tour de rôle : les 3 premières places aux 3 enseignes", new Set(ordre.slice(0, 3)).size === 3);
+      check("tour de rôle : les 6 premières, deux par enseigne", ordre.slice(0, 6).filter((e) => e === "inwi").length === 2);
+      check("tour de rôle : la plus petite enseigne épuisée, les autres alternent", new Set(ordre.slice(6, 12)).size === 2);
+      const prixKiabi = publies.filter((p) => enseigneDe.get(p.public_id) === "kiabi").map((p) => prixDe.get(p.public_id) ?? 0);
+      check("remise décroissante dans chaque enseigne", prixKiabi.join() === [...prixKiabi].sort((a, b) => a - b).join());
+      check("date de publication = heure de la vague", publies.every((p) => Number(p.retard) < 1));
+      const { rows: traces } = await client.query<{ n: number }>(
+        `select count(*)::int as n from journal_audit where cible_id = any($1::text[]) and action = 'update_deal'
+          and details -> 'statut' ->> 'apres' = 'publie' and details ->> 'acteur' = 'publier-vague' and details ? 'insereLe'`,
+        [[...enseigneDe.keys()]]
+      );
+      check("publier_vague : une trace par deal", traces[0]?.n === 16);
+      const { rows: encore } = await client.query<{ n: number }>("select public.publier_vague() as n");
+      check("publier_vague : rejouée, ne publie rien", encore[0]?.n === 0);
     });
 
     await dansTransaction(async (client) => {
-      const faible = await insererBrouillon(client, { enseigne: "ab-maroc", prixPromo: 79 });
-      for (let i = 0; i < 30; i++) await insererBrouillon(client, { enseigne: "ab-maroc", prixPromo: 50 });
-      const autreSource = await insererBrouillon(client, { enseigne: "kiabi" });
-      const decisions = await appliquerPublicationAuto(client);
-      const abMaroc = decisions.filter((d) => d.source === "ab-maroc");
-      check("plafond : 30 publiés par source", abMaroc.filter((d) => d.publie).length === 30);
-      const ecarte = decisions.find((d) => d.publicId === faible);
-      check("plafond : la plus faible remise reste en brouillon", ecarte?.publie === false && ecarte.motifs[0] === "plafond_source");
-      check("plafond : par source, l'autre source n'est pas touchée", decisions.find((d) => d.publicId === autreSource)?.publie === true);
-      const resume = resumerParSource(decisions).find((l) => l.source === "ab-maroc");
-      check("résumé par source et par motif", resume?.publies === 30 && resume.ecartes === 1 && resume.motifs.plafond_source === 1);
+      const cas = {
+        aVenir: await insererBrouillon(client),
+        termine: await insererBrouillon(client),
+        supprime: await insererBrouillon(client),
+        expire: await insererBrouillon(client),
+      };
+      await appliquerPublicationAuto(client, ["2026-12-02T08:00:00.000Z"]);
+      await client.query("update deals set publication_prevue = now() + interval '1 hour' where public_id = $1", [cas.aVenir]);
+      await client.query(
+        "update deals set publication_prevue = now() - interval '1 minute' where public_id = any($1::text[])",
+        [[cas.termine, cas.supprime, cas.expire]]
+      );
+      await client.query("update deals set date_fin = public.jour_maroc() - 1 where public_id = $1", [cas.termine]);
+      await client.query("update deals set supprime_le = now() where public_id = $1", [cas.supprime]);
+      await client.query("update deals set statut = 'expire' where public_id = $1", [cas.expire]);
+      const { rows } = await client.query<{ n: number }>("select public.publier_vague() as n");
+      check("avant l'heure, date passée, supprimé, expiré avant sa vague → non publiés", rows[0]?.n === 0);
+      const expires = await expirerPublies(client, "2026-12-02T06:00:00Z", "2099-01-01");
+      check("expirer-publies expire un programmé à date passée", expires.includes(cas.termine));
     });
+
+    {
+      const refus = await withTransaction((client) =>
+        client.query("update deals set statut = 'programme' where id = (select min(id) from deals)")
+      ).then(() => null, (err: Error) => err.message);
+      check("programme sans vague → refusé par la base", refus?.includes("deals_programme_vague_check") === true);
+      const { rows: droits } = await getPool().query<{ r: string; ok: boolean }>(
+        `select r, has_function_privilege(r, 'public.publier_vague()', 'execute') as ok
+           from unnest(array['anon', 'authenticated', 'service_role']) r`
+      );
+      check("publier_vague : aucun droit pour anon, authenticated, service_role", droits.length === 3 && droits.every((d) => !d.ok));
+      const { rows: jobs } = await getPool().query<{ jobname: string; schedule: string }>(
+        "select jobname, schedule from cron.job where jobname like 'fws-publier-vague-%' order by jobname"
+      );
+      check("4 jobs pg_cron", jobs.map((j) => j.schedule).join() === "0 8 * * *,0 12 * * *,0 17 * * *,0 21 * * *");
+    }
+
+    // Fuites : un deal de chaque statut non public, réellement en base (les
+    // routes ouvrent leur propre connexion), puis chaque surface publique.
+    {
+      const SLUG = "test-fuites";
+      const statuts = ["auto_draft", "programme", "rejete", "en_attente"];
+      const caches = new Map(statuts.map((s) => [s, generatePublicId()]));
+      const temoin = generatePublicId();
+      const fusionnee = generatePublicId();
+      const tous = [...caches.values(), temoin, fusionnee];
+      const inserer = (id: string, statut: string) =>
+        query(
+          `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, image_key, statut, score, publication_prevue)
+           values ($1, 'Fuite ' || $1, (select id from enseignes where slug = $2), 'Sport', 'en_ligne', 40, 100,
+                   'https://exemple.test/fuite/' || $1, $4, $3, 0, now() + interval '1 day')`,
+          [id, SLUG, statut, `deals/${photoPublicId}.webp`]
+        );
+      const surfaces = async () => {
+        const texte = async (r: Response | Promise<Response>) => (await r).text();
+        const req = (chemin: string) => new Request(`http://localhost${chemin}`);
+        return {
+          "liste (accueil, enseigne, catégorie)": await texte(getDealsList(req(`/api/v1/deals?enseigne=${SLUG}&limit=50`))),
+          "liste, tri récent": await texte(getDealsList(req(`/api/v1/deals?enseigne=${SLUG}&tri=recent&limit=50`))),
+          "recherche": await texte(getDealsList(req(`/api/v1/deals?q=Fuite&limit=50`))),
+          "page événement": JSON.stringify(await fetchDealsEvenement(500)),
+          "sitemap des fiches": await texte(getSitemapDeals(req("/sitemap-deals.xml"))),
+          "sitemap des hubs": await texte(getSitemapHubs(req("/sitemap-hubs.xml"))),
+          "index des sitemaps": await texte(getSitemapIndex(req("/sitemap.xml"))),
+        };
+      };
+      const comptes = async () =>
+        JSON.stringify([
+          await (await getCompte(new Request(`http://localhost/api/v1/deals/compte?enseigne=${SLUG}`))).json(),
+          (await compterCategories()).sort((a, b) => a.categorie.localeCompare(b.categorie)),
+          (await compterEnseignes()).find((e) => e.slug === SLUG)?.nombre,
+          await categoriesFiltre(),
+        ]);
+      try {
+        await query("insert into enseignes (slug, nom) values ($1, 'Test fuites')", [SLUG]);
+        const avant = await comptes();
+        for (const [statut, id] of caches) await inserer(id, statut);
+        check("fuites : compteurs inchangés (liste, catégories, enseignes, filtres)", (await comptes()) === avant);
+        await inserer(temoin, "publie");
+        await query(
+          `insert into journal_audit (admin_id, action, cible_type, cible_id, details)
+           values ($1, 'update_deal', 'deal', $2, '{"statut":{"avant":"programme","apres":"publie"}}')`,
+          [UTILISATEUR_SYSTEME_ID, temoin]
+        );
+        for (const [nom, contenu] of Object.entries(await surfaces())) {
+          for (const [statut, id] of caches) check(`fuites : ${nom} → pas de ${statut}`, !contenu.includes(id));
+          if (!nom.includes("hubs") && !nom.includes("index")) check(`fuites : ${nom} → le publié témoin y est`, contenu.includes(temoin));
+        }
+        const ctx = (id: string) => ({ params: Promise.resolve({ publicId: id }) });
+        const lies = await fetchDealsLies({ publicId: temoin, enseigneSlug: SLUG, categorie: "Sport" } as Deal);
+        await inserer(fusionnee, "expire");
+        for (const [statut, id] of caches) {
+          const url = `http://localhost/api/v1/deals/${id}`;
+          check(`fuites : fiche ${statut} → 404`, (await getDeal(new Request(url), ctx(id))).status === 404);
+          check(`fuites : commentaires ${statut} → 404`, (await getComments(new Request(`${url}/commentaires`), ctx(id))).status === 404);
+          const vote = await postVote(authedRequest(`${url}/votes`, token, { method: "POST", body: JSON.stringify({ sens: "chaud" }) }), ctx(id));
+          check(`fuites : vote sur ${statut} → 404, sans contenu`, vote.status === 404 && !(await vote.text()).includes("Fuite"));
+          const img = await getImgProxy(new Request(`http://localhost/img/deals/${id}`), ctx(id));
+          check(`fuites : /img ${statut} → 404`, img.status === 404);
+          const og = await getOgImage(new Request(`http://localhost/img/deals/${id}/1/og.jpg`), {
+            params: Promise.resolve({ publicId: id, version: "1" }),
+          });
+          check(`fuites : og.jpg ${statut} → 404`, og.status === 404);
+          check(`fuites : deals liés → pas de ${statut}`, !lies.some((d) => d.publicId === id));
+          await query("update deals set fusionne_dans = $1 where public_id = $2", [id, fusionnee]);
+          check(`fuites : redirection de fusion vers ${statut} → aucune`, (await fetchCibleFusion(fusionnee)) === null);
+        }
+        check("témoin : /img d'un publié → 200", (await getImgProxy(new Request("http://localhost/x"), ctx(temoin))).status === 200);
+        check("témoin : /img d'un expiré → 200", (await getImgProxy(new Request("http://localhost/x"), ctx(fusionnee))).status === 200);
+
+        const { rows: rls } = await getPool().query<{ ok: boolean }>(
+          "select relrowsecurity and not exists (select 1 from pg_policies where tablename = 'deals') as ok from pg_class where oid = 'public.deals'::regclass"
+        );
+        check("fuites : API Supabase fermée (RLS sans règle)", rls[0]?.ok === true);
+
+        // « Autre » : en base, hors de la file de modération et de ses comptes.
+        const listeAdmin = async () =>
+          (await getAdminDeals(authedRequest(`http://localhost/api/v1/admin/deals?statut=auto_draft&enseigne=${SLUG}&limit=50`, token), noParams)).text();
+        const compteAdmin = async () =>
+          ((await (await getAdminDealsCompte(authedRequest("http://localhost/api/v1/admin/deals/compte", token), noParams)).json()) as {
+            comptes: Record<string, number>;
+          }).comptes;
+        const brouillon = caches.get("auto_draft") ?? "";
+        const compteAvant = (await compteAdmin()).auto_draft ?? -1;
+        check("file de modération : le brouillon y est", (await listeAdmin()).includes(brouillon));
+        await query("update deals set categorie = 'Autre' where public_id = $1", [brouillon]);
+        check("« Autre » : hors file de modération", !(await listeAdmin()).includes(brouillon));
+        check("« Autre » : hors compte", (await compteAdmin()).auto_draft === compteAvant - 1);
+        check("programmés : comptés à part", ((await compteAdmin()).programme ?? 0) >= 1);
+        const pose = await patchAdminDeal(
+          authedRequest(`http://localhost/api/v1/admin/deals/${brouillon}`, token, { method: "PATCH", body: JSON.stringify({ statut: "programme" }) }),
+          ctx(brouillon)
+        );
+        check("un admin ne pose pas « programme »", pose.status === 400);
+      } finally {
+        await query("delete from journal_audit where cible_id = any($1::text[])", [tous]);
+        await query("delete from deals where public_id = any($1::text[])", [tous]);
+        await query("delete from enseignes where slug = $1", [SLUG]);
+      }
+    }
+
+    // Plafond de 100, de bout en bout avec le VRAI insert-deals.mjs.
+    {
+      const SLUG = "test-plafond";
+      const dossier = mkdtempSync(nodePath.join(tmpdir(), "plafond-"));
+      try {
+        await query("insert into enseignes (slug, nom) values ($1, 'Test plafond')", [SLUG]);
+        const element = (i: number) => ({
+          titre: `Plafond produit numéro ${i}`,
+          prix_promo: 20 + (i % 110) / 10 + i / 1000,
+          prix_normal: 100,
+          categorie: i % 10 === 0 ? "Autre" : "Maison",
+          description: null,
+          photo_url: null,
+          lien: `https://exemple.test/plafond/${i}`,
+          date_fin: null,
+          enseigne: SLUG,
+          ville: "National",
+          statut: "auto_draft",
+        });
+        const elements = Array.from({ length: 130 }, (_, i) => element(i));
+        const lancer = (run: string) => {
+          const temp = nodePath.join(dossier, run);
+          mkdirSync(temp);
+          const archive = nodePath.join(dossier, `2026-12-01_05-00_test-plafond.json`);
+          ecrireArchiveEtTrace(archive, elements, {
+            lus: elements.length,
+            plafondAtteint: false,
+            interrompu: false,
+            enseigne: SLUG,
+            releves: elements.map((e) => ({ titre: e.titre, prix: e.prix_promo, prixNormal: 100, lien: e.lien, dateFin: null, photoUrl: null })),
+          });
+          const sortie = execFileSync(process.execPath, ["--import", "tsx", "insert-deals.mjs", archive], {
+            cwd: nodePath.resolve(process.cwd(), "../pipeline"),
+            env: { ...process.env, RUNNER_TEMP: temp },
+            stdio: "pipe",
+          }).toString();
+          const resume = JSON.parse(sortie.match(/^RESUME_JSON=(.*)$/m)?.[1] ?? "{}") as Record<string, number>;
+          return { sortie, resume, discord: Object.values(lireResume(temp)).join("\n") };
+        };
+        const un = lancer("un");
+        check("plafond : 100 insérés, 30 reportés", un.resume.inseres === 100 && un.resume.reportesPlafond === 30);
+        check("plafond : signalé dans le résumé Discord", un.discord.includes("30 reporté"));
+        const enBase = await query<{ titre: string }>(
+          "select titre from deals where enseigne_id = (select id from enseignes where slug = $1)",
+          [SLUG]
+        );
+        const meilleurs = [...elements].sort((a, b) => a.prix_promo - b.prix_promo).slice(0, 100).map((e) => e.titre);
+        check("plafond : les 100 plus fortes remises", meilleurs.every((t) => enBase.some((d) => d.titre === t)));
+        check("« Autre » : comptés dans le log, 5 exemples", (un.resume.autre ?? 0) > 5 && (un.sortie.match(/^ {3}- Plafond/gm) ?? []).length === 5);
+        const deux = lancer("deux");
+        check(
+          "run suivant : les 100 déjà en base hors plafond, les 30 reportés insérés",
+          deux.resume.doublons === 100 && deux.resume.inseres === 30 && deux.resume.reportesPlafond === 0 && deux.discord === ""
+        );
+
+        // Disjoncteur : 1 500 publiés actifs, supprimés à la fin.
+        await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
+        await query(
+          `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, statut, score)
+           select translate(lpad(i::text, 10, '0'), '01', 'xy'), 'Disjoncteur ' || i, (select id from enseignes where slug = $1), 'Maison', 'en_ligne', 10, 'publie', 0
+             from generate_series(1, 1500) i`,
+          [SLUG]
+        );
+        const coupe = lancer("coupe");
+        check("disjoncteur : aucune insertion", coupe.resume.inseres === 0 && coupe.resume.reportesDisjoncteur === 130);
+        check("disjoncteur : alerte Discord", coupe.discord.includes("Disjoncteur"));
+      } finally {
+        rmSync(dossier, { recursive: true, force: true });
+        await query("delete from pipeline_runs where source = 'test-plafond'");
+        await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
+        await query("delete from enseignes where slug = $1", [SLUG]);
+      }
+    }
+
+    // Plans d'exécution, au volume de la production (4 000 deals, 4 000 lignes
+    // d'audit dont 759 publications, 326 diffusions, 7 cas de doute).
+    await dansTransaction(async (client) => {
+      await client.query(
+        `insert into deals (public_id, titre, categorie, type, prix_promo, prix_normal, statut, score, enseigne_id)
+         select translate(lpad(i::text, 10, '0'), '01', 'xy'), 'Plan ' || i, case when i % 3 = 0 then 'Maison' else 'Mode' end, 'en_ligne', 50, 100,
+                case when i <= 650 then 'publie' when i <= 1800 then 'expire' else 'rejete' end, 0, (select min(id) from enseignes)
+           from generate_series(1, 4000) i`
+      );
+      await client.query(
+        `insert into journal_audit (admin_id, action, cible_type, cible_id, details)
+         select $1, case when i <= 326 then 'diffuser_telegram' when i <= 333 then 'action_inconnue' else 'update_deal' end, 'deal',
+                translate(lpad(i::text, 10, '0'), '01', 'xy'),
+                case when i between 334 and 1092 then '{"statut":{"avant":"auto_draft","apres":"publie"}}'::jsonb
+                     else '{"statut":{"avant":"auto_draft","apres":"rejete"}}'::jsonb end
+           from generate_series(1, 4000) i`,
+        [UTILISATEUR_SYSTEME_ID]
+      );
+      await client.query("analyze deals");
+      await client.query("analyze journal_audit");
+      const plans: Record<string, string> = {
+        sitemap: `select d.public_id, d.titre, d.updated_at, d.statut, dp.protege from deals d
+                    join deals_protection dp on dp.public_id = d.public_id
+                   where d.supprime_le is null and d.fusionne_dans is null and d.statut = any(array['publie', 'expire'])
+                   order by d.updated_at desc`,
+        fiche: `select protege from deals_protection where public_id = translate(lpad('700', 10, '0'), '01', 'xy')`,
+        accueil: `select ${DEAL_SELECT} ${DEAL_FROM} where d.statut = 'publie' and d.supprime_le is null
+                   order by ((d.score + 1) / power((extract(epoch from (now() - d.created_at)) / 3600.0) + 2, 1.3)) desc, d.public_id desc limit 25`,
+        categorie: `select ${DEAL_SELECT} ${DEAL_FROM} where d.statut = 'publie' and d.supprime_le is null and d.categorie = 'Maison'
+                   order by ((d.score + 1) / power((extract(epoch from (now() - d.created_at)) / 3600.0) + 2, 1.3)) desc, d.public_id desc limit 25`,
+      };
+      for (const [nom, sql] of Object.entries(plans)) {
+        const { rows } = await client.query<{ "QUERY PLAN": string }>(`explain (analyze, costs off, timing off) ${sql}`);
+        const plan = rows.map((l) => l["QUERY PLAN"]).join("\n");
+        console.log(`\nPLAN ${nom}\n${plan}`);
+        check(`plan ${nom} : aucun parcours complet de journal_audit`, !plan.includes("Seq Scan on journal_audit"));
+      }
+    });
+
 
     await dansTransaction(async (client) => {
       const id = await insererBrouillon(client, { submitter: userId });
@@ -3559,7 +3862,7 @@ async function main() {
       );
       check("declenchements : RLS active, aucune policy", rls[0]!.rls && rls[0]!.n === 0);
       const { rows: jobs } = await client.query<{ j: string }>(
-        "select jobname || ' ' || schedule || ' ' || command as j from cron.job where jobname like 'fws-%' order by jobname"
+        "select jobname || ' ' || schedule || ' ' || command as j from cron.job where jobname like 'fws-%' and jobname not like 'fws-publier-vague-%' order by jobname"
       );
       check(
         "trois jobs pg_cron inchangés",

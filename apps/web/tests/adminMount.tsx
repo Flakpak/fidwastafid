@@ -73,7 +73,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
   if (url.includes("/admin/deals/compte")) {
     return new Response(
       JSON.stringify({
-        comptes: { auto_draft: 0, en_attente: 0, publie: 0, rejete: 0, expire: 0 },
+        comptes: { auto_draft: 0, en_attente: 0, programme: 0, publie: 0, rejete: 0, expire: 0 },
         supprimes: 0,
       }),
       { status: 200, headers: { "content-type": "application/json" } }
@@ -225,7 +225,7 @@ console.log("\nAdminPipeline — Valider une ligne : retrait local, pas de refet
     appels.push(`${method} ${url}`);
     if (url.includes("/admin/deals/compte-filtre")) return reponseJson({ total: 2 });
     if (url.includes("/admin/deals/compte")) {
-      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
+      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, programme: 0, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
     }
     if (method === "PATCH" && url.includes("/admin/deals/aaaaaaaaaa")) return reponseJson({});
     if (url.includes("/admin/deals?")) return reponseJson({ data: [dealA, dealB], nextCursor: null });
@@ -288,7 +288,7 @@ console.log("\nAdminPipeline — rejet en masse (sélection multiple) : retrait 
     appels.push(`${method} ${url}`);
     if (url.includes("/admin/deals/compte-filtre")) return reponseJson({ total: 2 });
     if (url.includes("/admin/deals/compte")) {
-      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
+      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, programme: 0, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
     }
     // Le serveur ignore silencieusement tout id périmé (route bulk) — ici
     // les deux id demandés sont réellement appliqués, `updated` les reflète.
@@ -362,7 +362,7 @@ console.log("\nAdminPipeline — « Tout sélectionner (visible) » : périmètr
     const method = init?.method ?? "GET";
     if (url.includes("/admin/deals/compte-filtre")) return reponseJson({ total: 2 });
     if (url.includes("/admin/deals/compte")) {
-      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
+      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, programme: 0, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
     }
     if (method === "POST" && url.includes("/admin/deals/bulk")) {
       corpsBulk = init?.body ? JSON.parse(init.body as string) : null;
@@ -449,7 +449,7 @@ console.log("\nAdminPipeline — filtre appliqué au changement, sans clic « Ap
     const url = typeof input === "string" ? input : input.toString();
     if (url.includes("/admin/deals/compte-filtre")) return reponseJson({ total: 2 });
     if (url.includes("/admin/deals/compte")) {
-      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
+      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, programme: 0, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
     }
     if (url.includes("/admin/deals?") && url.includes("statut=")) {
       appelsListe.push(url);
@@ -537,7 +537,7 @@ console.log("\nAdminPipeline — rejet du résultat filtré (niveau 2) : retrait
     const method = init?.method ?? "GET";
     if (url.includes("/admin/deals/compte-filtre")) return reponseJson({ total: 2 });
     if (url.includes("/admin/deals/compte")) {
-      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
+      return reponseJson({ comptes: { auto_draft: 0, en_attente: 2, programme: 0, publie: 0, rejete: 0, expire: 0 }, supprimes: 0 });
     }
     // `bulk-filtre` vérifié AVANT `bulk` seul (préfixe partagé).
     if (method === "POST" && url.includes("/admin/deals/bulk-filtre")) {

@@ -1,10 +1,66 @@
-# FIDWASTAFID — Pages Bringo à lire (une URL par ligne), SANS AUCUN PARAMÈTRE :
-# robots.txt de bringo.ma interdit ?limit, ?page=, ?sorting et ?store-details
-# (lot SRC-1, CONTRAT-V1 §3, trente-deuxième amendement).
-#
-# Pages promotions : les 46 du sitemap (/stores/carrefour-hypermarket/ et
-# /stores/carrefour-supermarket/) ont été lues le 01/12/2026, toutes
-# affichent « aucun résultat ». Aucune n'est retenue.
+# FIDWASTAFID — Rayons Bringo à lire, première page seule (une URL par ligne),
+# SANS AUCUN PARAMÈTRE : robots.txt de bringo.ma interdit ?limit, ?page=, ?sorting.
+# Généré par inventaire-bringo.mjs : rayons ayant au moins une promotion sur leur
+# première page. Rejoué chaque semaine (bringo-inventaire.yml).
+# Inventaire : 2026-12-01
 
-https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/high-tech-multimedia
-https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/tout-pour-votre-cuisine-4
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/accessoires-de-maison
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/accessoires-pour-chiens-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/accessoires-salle-de-bain-4
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/ambiance-cadeaux-de-fete-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/appareils-de-coiffure-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/appareils-de-cuisson-35
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/aspirateurs-5
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/bagagerie-25
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/beurre-doux-smen-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/bougies-parfums-dinterieur-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/bouilloires-9
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/boules-eclats-de-noel-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/cadeaux-looks-de-fete-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/confiseries-chocolatees-20
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/cremes-gels-tout-usage-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/decoration-70
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/demaquillants-nettoyants-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/deodorants-femmes-15
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/deodorants-hommes-12
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/dodot
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/draps-couettes-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/draps-peignoirs-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/eaux-gazeuses-4
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/fer-a-repasser-defroisseurs-5
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/friteuses-9
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/fromage-fondu-en-portions-9
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/gateaux-tartes-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/glacieres-conteneurs-isothermes-5
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/grille-pain-9
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/guirlandes-couronnes-festives-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/jardinage
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/jouets-filles-18
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/jouets-garcons-18
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/kasa-by-carrefour-6
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/lessives-liquide-12
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/lessives-poudre-8
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/linge-de-maison-97
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/lumieres-scintillantes-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/margarine-10
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/masques-huiles-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/mixeurs-batteurs-hachoirs-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/mousse-gel-a-raser-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/oreillers-parures-de-lit-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/pampers
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/parures-accessoires-du-sapin-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/personnages-deco-de-noel-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/petit-dejeuner-130
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/piles-alcalines-12
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/produits-nettoyants-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/robots-de-cuisine-9
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/sacs-poubelles-8
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/sapins-enchantes-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/seche-cheveux-17
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/serviettes-gants-1
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/sous-vetement-chaussettes-10
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/sous-vetement-chaussettes-11
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/sous-vetement-chaussettes-9
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/thes-boissons-glacees-4
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/verrerie-12
+https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/yaourts-a-la-cuillere-8

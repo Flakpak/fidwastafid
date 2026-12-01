@@ -298,7 +298,7 @@ registry.registerPath({
   request: {
     query: z.object({
       statut: z.string().optional().openapi({
-        description: "auto_draft|en_attente|publie|rejete|expire — requis sauf si supprime=true",
+        description: "auto_draft|en_attente|programme|publie|rejete|expire — requis sauf si supprime=true",
       }),
       supprime: z
         .string()
@@ -322,6 +322,7 @@ const CompteAdminDeals = registry.register(
     comptes: z.object({
       auto_draft: z.number().int(),
       en_attente: z.number().int(),
+      programme: z.number().int(),
       publie: z.number().int(),
       rejete: z.number().int(),
       expire: z.number().int(),
@@ -415,6 +416,20 @@ registry.registerPath({
     400: errorResponse("Deal sans lien, lien non autorisé (SSRF), page sans og:image, image invalide"),
     403: errorResponse("Accès refusé (non-admin)"),
     404: errorResponse("Deal introuvable"),
+  },
+  tags: ["admin"],
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/admin/deals/{publicId}/image",
+  summary: "Aperçu de l'image d'un deal, quel que soit son statut (trente-troisième amendement)",
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: z.object({ publicId: z.string() }) },
+  responses: {
+    200: { description: "Image WebP" },
+    403: errorResponse("Accès refusé (non-admin)"),
+    404: errorResponse("Image introuvable"),
   },
   tags: ["admin"],
 });

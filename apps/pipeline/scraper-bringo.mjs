@@ -27,8 +27,33 @@ import { mapCategorie, rayonDepuisUrl } from "./_lib/categoriser.mjs";
 import { requeter } from "./robots.mjs";
 
 const BASE = "https://www.bringo.ma";
-export const MAX_PAGES = 60; // plafond de pages par run
+/** Magasin lu (rayons), et page de navigation qui liste ses rayons. */
+export const MAGASIN = `${BASE}/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/`;
+export const NAVIGATION = `${BASE}/fr_MA/stores/carrefour-hypermarket`;
+export const MAX_PAGES = 60; // plafond de rayons par run
+/** Durée du parcours au-delà de laquelle il est signalé (lot SRC-2). */
+export const DUREE_MAX_MS = 5 * 60_000;
 const THROTTLE_MS = 2000; // politesse : 2 s entre pages
+
+/** Au-delà, le réexamen hebdomadaire ne tourne plus : signalé. */
+const MAX_AGE_JOURS = 15;
+
+export const urlRayon = (slug) => MAGASIN + slug;
+
+/** URL d'une liste : un rayon du magasin par ligne, sans paramètre. */
+export function lireListe(texte) {
+  const urls = texte.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  for (const u of urls) {
+    if (!u.startsWith(MAGASIN) || !/^[a-z0-9-]+$/.test(u.slice(MAGASIN.length))) throw new Error(`rayon Bringo invalide : ${u}`);
+  }
+  return urls;
+}
+
+/** Âge en jours de l'inventaire daté en tête de liste, ou null. */
+export function ageInventaire(texte, maintenant = Date.now()) {
+  const date = texte.match(/^# Inventaire : (\d{4}-\d{2}-\d{2})/m)?.[1];
+  return date ? Math.floor((maintenant - Date.parse(date)) / 86_400_000) : null;
+}
 
 /** Parcours : URL sans aucun paramètre, sans doublon, plafonné. */
 export function preparerParcours(urls) {
@@ -126,7 +151,7 @@ export async function parcourir(urls, { lirePage = fetchPage, pause = (ms) => ne
 }
 
 /** Filtre deals : uniquement les produits remisés. */
-const estRemise = (p) => p.discount > 0 || Boolean(p.prix_normal && p.prix_normal > p.prix_promo);
+export const estRemise = (p) => p.discount > 0 || Boolean(p.prix_normal && p.prix_normal > p.prix_promo);
 
 async function main() {
   const [, , URL_LISTING, VILLE, FLAG] = process.argv;
@@ -138,13 +163,19 @@ async function main() {
 
   let listings = [URL_LISTING];
   if (URL_LISTING.endsWith(".txt")) {
-    listings = readFileSync(URL_LISTING, "utf8")
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith("#"));
+    const texte = readFileSync(URL_LISTING, "utf8");
+    listings = lireListe(texte);
+    const age = ageInventaire(texte);
+    if (age === null || age > MAX_AGE_JOURS) {
+      console.log(`::warning::Inventaire Bringo ${age === null ? "non daté" : `vieux de ${age} jours`} : le réexamen hebdomadaire ne tourne plus.`);
+    }
   }
 
+  const debut = Date.now();
   const { tous, lus, plafondAtteint, interrompu } = await parcourir(listings);
+  const secondes = Math.round((Date.now() - debut) / 1000);
+  console.log(`⏱ Parcours : ${secondes} s`);
+  if (secondes * 1000 > DUREE_MAX_MS) console.log(`::warning::Parcours Bringo : ${secondes} s, au-delà de 5 min.`);
   const remises = tous.filter(estRemise);
   const retenus = GARDER_TOUT ? tous : remises;
 

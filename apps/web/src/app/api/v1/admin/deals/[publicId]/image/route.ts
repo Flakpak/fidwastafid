@@ -3,6 +3,7 @@ import { query } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
 import { apiError, withAuthErrors } from "../../../../_lib/errors.js";
 import { DEAL_ADMIN_SELECT, DEAL_FROM, toDealAdmin, type DealAdminRow } from "../../../../_lib/deals.js";
+import { fetchDealImageBytes } from "../../../../../../../lib/dealImageStorage.js";
 import { logAudit } from "../../../../_lib/audit.js";
 import { processAndStoreDealImage, InvalidImageError, ImageProcessingError } from "../../../../_lib/dealImage.js";
 
@@ -11,6 +12,26 @@ export const runtime = "nodejs";
 type Context = { params: Promise<{ publicId: string }> };
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+/**
+ * GET /api/v1/admin/deals/:publicId/image — requireAdmin. Aperçu de modération :
+ * la route publique /img ne sert que les deals publiés ou expirés
+ * (trente-troisième amendement). Jamais en cache partagé.
+ */
+export const GET = withAuthErrors<Context>(async (request, { params }) => {
+  await requireAdmin(request);
+  const { publicId } = await params;
+  const rows = await query<{ image_key: string | null }>(
+    "select image_key from deals where public_id = $1 and image_purgee_le is null",
+    [publicId]
+  );
+  const cle = rows[0]?.image_key;
+  const octets = cle ? await fetchDealImageBytes(cle) : null;
+  if (!octets) return apiError("NOT_FOUND", "Image introuvable.");
+  return new NextResponse(new Uint8Array(octets), {
+    headers: { "Content-Type": "image/webp", "Cache-Control": "private, no-store" },
+  });
+});
 
 /**
  * POST /api/v1/admin/deals/:publicId/image — requireAdmin, multipart/form-data

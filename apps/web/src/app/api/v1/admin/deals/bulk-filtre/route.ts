@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { query, withTransaction } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
-import { dealStatutSchema } from "@fidwastafid/schemas";
+import { dealStatutModerationSchema, dealStatutSchema } from "@fidwastafid/schemas";
 import { apiError, withAuthErrors } from "../../../_lib/errors.js";
 import { parseJsonBody } from "../../../_lib/validation.js";
 import { DEAL_FROM } from "../../../_lib/deals.js";
@@ -43,7 +43,7 @@ const MAX_LOT = 2000;
 
 const bulkFiltreSchema = z
   .object({
-    verbe: dealStatutSchema,
+    verbe: dealStatutModerationSchema,
     motifRejet: z.string().trim().min(3).max(500).optional(),
   })
   .superRefine((val, ctx) => {

@@ -3,6 +3,9 @@
 # "code inchangé", le pipeline continue de les écrire au même endroit).
 extractions/
 
+# Liste des rayons Bringo restaurée du cache GitHub Actions (lot SRC-2).
+bringo-rayons.txt
+
 # Artefacts de sortie/diagnostic ponctuels (discover-site.mjs, runs manuels)
 # — jamais committés.
 *-api-log.json

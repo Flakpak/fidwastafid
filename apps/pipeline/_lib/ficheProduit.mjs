@@ -74,12 +74,12 @@ export function porteeRejet(fiches, empreinte) {
  * @returns {{ action: "aucune" } | { action: "maj" | "expirer", ligne: object }}
  */
 export function deciderLigneActive(lignes, produit) {
-  const actives = lignes.filter((l) => (l.statut === "publie" || l.statut === "auto_draft") && !l.soumis);
+  const actives = lignes.filter((l) => ["publie", "programme", "auto_draft"].includes(l.statut) && !l.soumis);
   if (actives.length === 0) return { action: "aucune" };
   const prix = centimes(produit.prix);
   if (actives.some((l) => centimes(l.prix_promo) === prix)) return { action: "aucune" };
   const triees = [...actives].sort(plusRecente);
-  const ligne = triees.find((l) => l.statut === "publie") ?? triees[0];
+  const ligne = triees.find((l) => l.statut === "publie") ?? triees.find((l) => l.statut === "programme") ?? triees[0];
   if (ligne.statut === "auto_draft" || remiseConforme(produit.prix, produit.prixNormal)) {
     return { action: "maj", ligne };
   }

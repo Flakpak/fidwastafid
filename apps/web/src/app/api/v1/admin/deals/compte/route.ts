@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
 import { dealStatutSchema, type DealStatut } from "@fidwastafid/schemas";
+import { HORS_FILE_AUTRE } from "../../../_lib/adminDealsFilters.js";
 import { withAuthErrors } from "../../../_lib/errors.js";
 
 export const runtime = "nodejs";
@@ -23,7 +24,7 @@ const STATUTS = dealStatutSchema.options;
  * page ne peut pas se compter lui-même sans mentir sur ce qu'il n'a pas
  * encore chargé.
  *
- * Les cinq statuts sont toujours présents dans la réponse, à 0 s'il n'y a
+ * Tous les statuts sont toujours présents dans la réponse, à 0 s'il n'y a
  * aucune ligne — un onglet ne doit pas deviner l'absence d'une clé.
  *
  * Segment statique sous `/admin/deals` : il prime sur `[publicId]` dans le
@@ -41,7 +42,7 @@ export const GET = withAuthErrors(async (request: Request): Promise<NextResponse
 
   const [parStatut, supprimesRows] = await Promise.all([
     query<{ statut: string; total: number }>(
-      "select statut, count(*)::int as total from deals where supprime_le is null group by statut"
+      `select d.statut, count(*)::int as total from deals d where d.supprime_le is null and ${HORS_FILE_AUTRE} group by d.statut`
     ),
     query<{ total: number }>("select count(*)::int as total from deals where supprime_le is not null"),
   ]);

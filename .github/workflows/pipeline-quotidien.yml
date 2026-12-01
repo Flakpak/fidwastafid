@@ -137,7 +137,7 @@ jobs:
     needs: garde
     if: ${{ !cancelled() && needs.garde.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     # `issues: write` pour la seule étape d'alerte en fin de job (le réglage
     # par défaut du dépôt est en lecture seule).
@@ -200,11 +200,26 @@ jobs:
       # un autre : il avalerait AUSSI un fichier annoncé suivi d'une erreur
       # sans rapport avec le réseau (bug après écriture) — le code réel est
       # donc capturé dans `code` et revérifié juste après le premier `if`.
+      # Liste tenue par l'inventaire hebdomadaire (bringo-inventaire.yml, lot
+      # SRC-2) : la lire ici chaque jour empêche aussi GitHub de l'évincer.
+      # Absente (aucun inventaire encore, cache perdu) : liste du dépôt.
+      - name: Liste des rayons Bringo
+        uses: actions/cache/restore@v6
+        with:
+          path: apps/pipeline/bringo-rayons.txt
+          key: bringo-rayons-${{ github.run_id }}
+          restore-keys: bringo-rayons-
+
       - name: Scraping Bringo (Casablanca)
         id: scraping
         run: |
           set -o pipefail
-          sortie=$(pnpm --filter pipeline run scraper-bringo bringo-categories.txt Casablanca | tee /dev/stderr) && code=0 || code=$?
+          liste=bringo-rayons.txt
+          if [ ! -f "apps/pipeline/$liste" ]; then
+            liste=bringo-categories.txt
+            echo "::notice::Aucun inventaire Bringo en cache : liste du dépôt ($liste)."
+          fi
+          sortie=$(pnpm --filter pipeline run scraper-bringo "$liste" Casablanca | tee /dev/stderr) && code=0 || code=$?
 
           fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
           if [ -z "$fichier_relatif" ]; then
@@ -670,6 +685,15 @@ jobs:
           DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: pnpm --filter pipeline run signaler-robots
+
+      # Plafonds atteints, disjoncteur, vérifications reportées (lot SRC-2).
+      # Muet s'il n'y a rien à signaler.
+      - name: Résumé Discord du run
+        if: always()
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run signaler-run
 
       # Préserve l'acquis d'archivage (dossiers horodatés) sans rien stocker
       # dans le repo — artefact du run, pas un commit. `if: always()` :
