@@ -191,7 +191,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm --filter @fidwastafid/db migrate
-      - run: pnpm --filter @fidwastafid/web test:integration
+      - run: bash .github/preuve-http.sh
 
   migrations-check:
     runs-on: ubuntu-latest
