@@ -1,5 +1,5 @@
 import { withTransaction, closePool, query, getPool, type PoolClient } from "@fidwastafid/db";
-import { generatePublicId, jourMaroc, type Deal } from "@fidwastafid/schemas";
+import { CAS_CONTENU_EXCLU, contenuExclu, generatePublicId, jourMaroc, MOTIF_CONTENU_EXCLU, type Deal } from "@fidwastafid/schemas";
 import { purgerImages, DELAI_JOURS_PURGE_IMAGES, UTILISATEUR_SYSTEME_ID } from "../../pipeline/purger-images.mjs";
 import { purgerLignes, DELAI_JOURS_PURGE_LIGNES } from "../../pipeline/purger-lignes.mjs";
 import { expirerPublies } from "../../pipeline/_lib/expirerPublies.mjs";
@@ -2098,6 +2098,7 @@ async function main() {
       const hubsA8 = await lireXml(getSitemapHubs, "/sitemap-hubs.xml");
       check("8 deals actifs → /categorie/voyages dans sitemap-hubs", hubsA8.includes("/categorie/voyages</loc>"));
       check("sitemap-hubs contient l'accueil", hubsA8.includes("<loc>https://") && hubsA8.includes("<priority>1</priority>"));
+      check("sitemap-hubs contient /bons-plans (calendrier)", hubsA8.includes("/bons-plans</loc>"));
       check("sitemap-hubs contient /bons-plans/black-friday (édition configurée)", hubsA8.includes("/bons-plans/black-friday</loc>"));
       check("sitemap-hubs ne contient pas /bons-plans/ramadan (aucune édition → noindex)", !hubsA8.includes("/bons-plans/ramadan</loc>"));
       check("sitemap-hubs ne contient jamais /categorie/autre", !hubsA8.includes("/categorie/autre</loc>"));
@@ -3479,6 +3480,100 @@ async function main() {
         "select jobname, schedule from cron.job where jobname like 'fws-publier-vague-%' order by jobname"
       );
       check("4 jobs pg_cron", jobs.map((j) => j.schedule).join() === "0 8 * * *,0 12 * * *,0 17 * * *,0 21 * * *");
+    }
+
+    // Contenu exclu (migration 0040) : la fonction SQL et le module TS décident pareil.
+    {
+      for (const c of CAS_CONTENU_EXCLU) {
+        const { rows } = await getPool().query<{ x: boolean }>("select public.contenu_exclu($1, $2, $3) as x", [c.titre, c.origine ?? null, c.categorie ?? null]);
+        check(`SQL ${c.exclu ? "exclu" : "admis"} : ${c.titre}${c.origine ? ` [${c.origine}]` : ""}`, rows[0]?.x === c.exclu && contenuExclu(c.titre, c.origine, c.categorie) === c.exclu);
+      }
+      const { rows: vide } = await getPool().query<{ x: boolean }>("select public.contenu_exclu(null, null, null) as x");
+      check("SQL : tout absent → admis", vide[0]?.x === false);
+      const { rows: acces } = await getPool().query<{ ok: boolean }>(
+        "select has_function_privilege(r, 'public.contenu_exclu(text,text,text)', 'execute') as ok from unnest(array['anon', 'authenticated', 'service_role']) r"
+      );
+      check("contenu_exclu : aucun droit pour anon, authenticated, service_role", acces.length === 3 && acces.every((a) => !a.ok));
+    }
+    await dansTransaction(async (client) => {
+      const admis = await insererBrouillon(client, { titre: "Verres à eau, lot de six" });
+      const alcool = await insererBrouillon(client, { titre: "Verres à vin, lot de six" });
+      const parRayon = await insererBrouillon(client, { titre: "Produit sans mot clé" });
+      await appliquerPublicationAuto(client, ["2026-12-02T08:00:00.000Z"]);
+      await client.query("update deals set rayon = 'Vins & spiritueux' where public_id = $1", [parRayon]);
+      await client.query("update deals set publication_prevue = now() - interval '1 minute' where statut = 'programme'");
+      const { rows } = await client.query<{ n: number }>("select public.publier_vague() as n");
+      check("publier_vague : seul l'admis est publié", rows[0]?.n === 1);
+      const { rows: etats } = await client.query<{ public_id: string; statut: string; motif_rejet: string | null; trace: boolean }>(
+        `select d.public_id, d.statut, d.motif_rejet,
+                exists (select 1 from journal_audit ja where ja.cible_id = d.public_id and ja.details -> 'statut' ->> 'apres' = d.statut and ja.details ->> 'acteur' = 'publier-vague') as trace
+           from deals d where d.public_id = any($1::text[])`,
+        [[admis, alcool, parRayon]]
+      );
+      const de = (id: string) => etats.find((e) => e.public_id === id);
+      check("admis → publié", de(admis)?.statut === "publie" && de(admis)?.motif_rejet === null);
+      check("titre exclu → rejeté, motif, trace", de(alcool)?.statut === "rejete" && de(alcool)?.motif_rejet === MOTIF_CONTENU_EXCLU && de(alcool)?.trace === true);
+      check("rayon exclu → rejeté, motif, trace", de(parRayon)?.statut === "rejete" && de(parRayon)?.motif_rejet === MOTIF_CONTENU_EXCLU && de(parRayon)?.trace === true);
+      const { rows: encore } = await client.query<{ n: number }>("select public.publier_vague() as n");
+      check("publier_vague rejouée : rien", encore[0]?.n === 0);
+    });
+
+    // Script rétroactif, réel : publié et expiré (dont fusionné) → rejetés, 404 partout.
+    {
+      const SLUG = "test-exclu";
+      const ids = { publie: generatePublicId(), expire: generatePublicId(), fusionne: generatePublicId(), sain: generatePublicId() };
+      const tousIds = Object.values(ids);
+      const lancerRejet = (...args: string[]) =>
+        execFileSync(process.execPath, ["--import", "tsx", "src/rejeterContenuExclu.ts", ...args], {
+          cwd: nodePath.resolve(process.cwd(), "../../packages/db"),
+          env: process.env,
+          stdio: "pipe",
+        }).toString();
+      try {
+        await query("insert into enseignes (slug, nom) values ($1, 'Test exclu')", [SLUG]);
+        for (const [cle, statut, titre] of [
+          ["publie", "publie", "Verres à vin test exclu"],
+          ["sain", "publie", "Verres à eau test exclu"],
+          ["expire", "expire", "Tire-bouchon test exclu"],
+          ["fusionne", "expire", "Décanteur test exclu"],
+        ] as const) {
+          await query(
+            `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, image_key, statut, score)
+             values ($1, $2, (select id from enseignes where slug = $3), 'Maison', 'en_ligne', 40, 100, 'https://exemple.test/exclu/' || $1, $4, $5, 0)`,
+            [ids[cle], titre, SLUG, `deals/${photoPublicId}.webp`, statut]
+          );
+          await query(
+            `insert into journal_audit (admin_id, action, cible_type, cible_id, details) values ($1, 'update_deal', 'deal', $2, '{"statut":{"avant":"programme","apres":"publie"}}')`,
+            [UTILISATEUR_SYSTEME_ID, ids[cle]]
+          );
+        }
+        await query("update deals set fusionne_dans = $1 where public_id = $2", [ids.sain, ids.fusionne]);
+        const liste = lancerRejet("publie,expire");
+        check("rétroactif : liste avec le terme, sans écrire", liste.includes(`${ids.publie} | Verres à vin test exclu | ${SLUG} | publie | vin`) && !liste.includes(ids.sain));
+        const avant = await query<{ n: number }>("select count(*)::int as n from deals where public_id = any($1::text[]) and statut = 'rejete'", [tousIds]);
+        check("rétroactif : liste seule → rien d'écrit", avant[0]?.n === 0);
+        lancerRejet("publie,expire", "--ecrire");
+        const apres = await query<{ public_id: string; statut: string; motif_rejet: string | null }>("select public_id, statut, motif_rejet from deals where public_id = any($1::text[])", [tousIds]);
+        const de = (id: string) => apres.find((d) => d.public_id === id);
+        for (const cle of ["publie", "expire", "fusionne"] as const) {
+          check(`rétroactif : ${cle} → rejeté, motif`, de(ids[cle])?.statut === "rejete" && de(ids[cle])?.motif_rejet === MOTIF_CONTENU_EXCLU);
+        }
+        check("rétroactif : deal sain inchangé", de(ids.sain)?.statut === "publie");
+        const sitemap = await (await getSitemapDeals(new Request("http://localhost/sitemap-deals.xml"))).text();
+        const liens = await (await getDealsList(new Request(`http://localhost/api/v1/deals?enseigne=${SLUG}&limit=50`))).text();
+        const liensExpires = await (await getDealsList(new Request(`http://localhost/api/v1/deals?enseigne=${SLUG}&statut=expire&limit=50`))).text();
+        for (const cle of ["publie", "expire", "fusionne"] as const) {
+          const ctx = { params: Promise.resolve({ publicId: ids[cle] }) };
+          check(`contenu exclu (${cle}) : fiche 404`, (await getDeal(new Request(`http://localhost/api/v1/deals/${ids[cle]}`), ctx)).status === 404);
+          check(`contenu exclu (${cle}) : /img 404`, (await getImgProxy(new Request("http://localhost/x"), ctx)).status === 404);
+          check(`contenu exclu (${cle}) : absent du sitemap et des listes`, !sitemap.includes(ids[cle]) && !liens.includes(ids[cle]) && !liensExpires.includes(ids[cle]));
+        }
+        check("compteur : seul le sain compte", ((await (await getCompte(new Request(`http://localhost/api/v1/deals/compte?enseigne=${SLUG}`))).json()) as { total: number }).total === 1);
+      } finally {
+        await query("delete from journal_audit where cible_id = any($1::text[])", [tousIds]);
+        await query("delete from deals where public_id = any($1::text[])", [tousIds]);
+        await query("delete from enseignes where slug = $1", [SLUG]);
+      }
     }
 
     // Fuites : un deal de chaque statut non public, réellement en base (les

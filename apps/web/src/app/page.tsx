@@ -7,8 +7,10 @@ import { Feed } from "./Feed.js";
 import { lireFiltresUrl } from "../lib/filtresFeed.js";
 import { resolveCurrentUser } from "../lib/currentUser.js";
 import { fetchFeed, fetchTotal, versSearchParams } from "../lib/feedServeur.js";
-import { evenementParSlug, etatEvenement } from "../lib/hubs.js";
-import { aujourdhuiMaroc, categoriesFiltre } from "./api/v1/_lib/hubs.js";
+import { evenementParSlug, etatEvenement, LIMITE_DEALS_EVENEMENT_EN_COURS } from "../lib/hubs.js";
+import { CarteEvenement } from "../components/CarteEvenement.js";
+import { evenementEnVue, texteCarte } from "../lib/calendrier.js";
+import { aujourdhuiMaroc, categoriesFiltre, fetchDealsEvenement } from "./api/v1/_lib/hubs.js";
 
 
 const DESCRIPTION = "Les meilleurs bons plans et promotions au Maroc, votés par la communauté : alimentaire, high-tech, mode et plus.";
@@ -55,6 +57,14 @@ async function lienBlackFriday() {
   return edition ? { href: `/bons-plans/${evenement.slug}`, libelle: evenement.nom } : null;
 }
 
+/** Carte d'événement (lot EV-1a) : null hors de ses fenêtres, rien n'est alors rendu. */
+async function carteEvenement() {
+  const e = evenementEnVue(await aujourdhuiMaroc());
+  if (!e) return null;
+  const nombre = e.etat === "en-cours" ? (await fetchDealsEvenement(LIMITE_DEALS_EVENEMENT_EN_COURS)).length : 0;
+  return { texte: texteCarte(e, nombre), href: e.chemin };
+}
+
 export default async function Home({ searchParams }: PageParams) {
   const brut = await searchParams;
   // Les DEUX appels (liste et compteur) partent des mêmes filtres, lus dans
@@ -64,12 +74,13 @@ export default async function Home({ searchParams }: PageParams) {
   // dédupliqué par requête (cache(), React) : ce troisième appel ne coûte
   // rien de plus. Seul un booléen part vers Feed (CONTRAT-V1 §4, seizième
   // amendement conscient) — jamais l'identité elle-même.
-  const [premierePage, total, utilisateurCourant, liensCategories, lienEvenement] = await Promise.all([
+  const [premierePage, total, utilisateurCourant, liensCategories, lienEvenement, carte] = await Promise.all([
     fetchFeed(filtres),
     fetchTotal(filtres),
     resolveCurrentUser(),
     categoriesFiltre(),
     lienBlackFriday(),
+    carteEvenement(),
   ]);
 
   const compte = typeof brut.compte === "string" ? brut.compte : undefined;
@@ -97,6 +108,7 @@ export default async function Home({ searchParams }: PageParams) {
         </div>
       )}
       <Ticker />
+      {carte && <CarteEvenement {...carte} />}
       <Feed
         hero={<HeroBand />}
         liensCategories={liensCategories}

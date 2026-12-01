@@ -65,6 +65,7 @@ une page qui a existé publiquement, potentiellement partagée — pas un brouil
                                §3 vingt-deuxième amendement ; « Autre » sans page → 404)
 /categorie/[slug]/[sous-slug]  sous-catégorie  (réservé, non actif — amendement ultérieur sur
                                données Search Console)
+/bons-plans                    calendrier des promos (indexable ; §3 trente-quatrième amendement)
 /bons-plans/[evenement]        page événement  (actif depuis le lot SEO-3 — liste fermée :
                                black-friday, ramadan, aid, rentree, soldes-ete, soldes-hiver ;
                                URL sans année, 200 hors saison ; noindex tant qu'aucune
@@ -448,6 +449,37 @@ amendement conscient de la liste fermée).** Fait générateur : lot SRC-2. Modi
   `GET /api/v1/admin/deals/:publicId/image` (admin).
 - **« Autre »** : inséré en brouillon (dans le plafond), jamais dans la file de modération, en attente
   du classement automatique (lot CLS-1).
+
+**Amendement du 01/12/2026 — calendrier des promos (trente-quatrième amendement conscient de la liste
+fermée).** Fait générateur : lot EV-1a.
+
+- **Date du jour J** par événement, avec un indicateur « date lunaire » (`content/hubs.ts`). Distincte
+  des éditions : elle n'ouvre ni période, ni page indexable. Un hub peut en porter plusieurs, chacune
+  avec son nom (les deux Aïd, hub `aid`).
+- **`/bons-plans`** : page « Calendrier des promos », indexable, au sitemap, JSON-LD `BreadcrumbList`
+  seul. Rubriques « En ce moment » et « Prochainement », masquées si vides. Title « Calendrier des
+  promos au Maroc {année} : Ramadan, Aïd, Black Friday » ; H1 « Calendrier des promos {année} » ; meta
+  description « Les dates des grands moments de promos au Maroc, Ramadan, Aïd, soldes, Black Friday, et
+  les offres repérées pour chacun. » ; {année} = année du prochain événement listé.
+- **Fenêtres** : « en cours » = édition en cours ; « bientôt » = date de début (édition, sinon jour J)
+  dans 21 jours ou moins. Priorité à « en cours », puis au plus proche.
+- **Lien dynamique** (ligne de navigation de 44 px sous l'en-tête en mobile, non collante ; en-tête en
+  desktop) : nom de l'événement en cours ou bientôt, sinon « Calendrier des promos ». Présent aussi au
+  pied de page (« Calendrier des promos »). Aucun autre élément de menu.
+- **Carte d'événement** sur l'accueil : « {Événement} commence vers le {jour mois} » (lunaire),
+  « {Événement} commence le {jour mois} » (fixe) ou « {Événement} : {n} promos en ce moment », bouton
+  « Voir les promos ». Aucune carte hors de ces fenêtres.
+- **Fil d'Ariane** des pages événement : Accueil › Calendrier des promos › {Événement}.
+- **Consentement** : un refus est mémorisé et respecté aussi durablement qu'une acceptation ; le bandeau
+  ne revient pas, et aucune mesure ne part après un refus. Aucun clic n'est mesuré.
+- **Contenu exclu** (décision de Kamel du 01/12/2026) : aucun produit lié à l'alcool ou au porc n'est
+  publié, sur aucune page. Règle fermée sur le titre et la catégorie d'origine, jamais la description
+  (`packages/schemas/src/contenuExclu.ts` et `public.contenu_exclu`, migration 0040, mêmes cas de
+  test). Appliquée à la publication (`public.publier_vague()` rejette au lieu de publier) et
+  rétroactivement, expirés compris : statut `rejete`, motif « contenu exclu ». **Exception au §1** : la
+  fiche d'un deal rejeté pour ce motif répond 404, même si elle a été publiée, et sort du sitemap, des
+  pages, des compteurs, de l'API et de `/img`. Aucun rejet manuel : tout passe par la règle.
+  L'exclusion à l'insertion par le pipeline viendra au lot de nettoyage.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au

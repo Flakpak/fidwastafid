@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Brand } from "./Brand.js";
 import { GererConsentement } from "./GererConsentement.js";
+import { CHEMIN_CALENDRIER, NOM_CALENDRIER } from "../lib/calendrier.js";
 import { categoriesIndexables } from "../app/api/v1/_lib/hubs.js";
 
 /** Chrome minimal — CONTRAT-V1 §8. Exception consciente (espace membre,
@@ -42,6 +43,11 @@ export async function SiteFooter() {
           <li>
             <Link href="/bons-plans/black-friday" className="font-bold hover:text-ink">
               Black Friday
+            </Link>
+          </li>
+          <li>
+            <Link href={CHEMIN_CALENDRIER} className="font-bold hover:text-ink">
+              {NOM_CALENDRIER}
             </Link>
           </li>
         </ul>

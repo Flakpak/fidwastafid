@@ -1,25 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Analytics } from "@vercel/analytics/next";
+import { Analytics, type BeforeSendEvent } from "@vercel/analytics/next";
 import { Button } from "./Button.js";
 import {
   EVENEMENT_OUVRIR_CONSENTEMENT,
+  abonnerConsentement,
   ecrireConsentement,
   lireConsentement,
-  type Consentement as ConsentementRecord,
+  lireConsentementBrut,
+  mesureAutorisee,
 } from "../lib/consentement.js";
 
 /**
- * `useState(lireConsentement)` — initialiseur PARESSEUX : il s'exécute
- * pendant le rendu lui-même, jamais dans un effet après coup. Côté serveur
- * `window` n'existe pas (`lireConsentement` renvoie `null`), donc le HTML
- * envoyé ne monte jamais `<Analytics />`. Côté client, ce même rendu est
- * celui de l'hydratation : le `localStorage` est relu AVANT toute peinture,
- * pas après un aller-retour d'effet. Il n'existe donc aucune fenêtre où
- * `<Analytics />` serait monté — et donc aucune requête envoyée — avant que
- * ce composant ait lu un consentement déjà donné.
+ * Le choix vit en `localStorage`, que le serveur ne lit pas. Le serveur et le
+ * rendu d'hydratation ne montrent donc rien (`undefined` : choix inconnu) ; le
+ * choix est lu juste après. Rendre le bandeau côté serveur le laissait dans la
+ * page après un refus : React ne retire pas un nœud que l'hydratation ne
+ * connaît pas, et ses boutons n'avaient plus d'effet (défaut constaté le
+ * 01/12/2026).
+ *
+ * `<Analytics />` n'est monté que sur acceptation, et `beforeSend` relit le
+ * choix à chaque envoi : le script, une fois chargé, resterait actif après un
+ * refus ultérieur.
  *
  * Script (même origine, cf. `/confidentialite` pour le détail technique) et
  * endpoint de collecte — déjà couverts par le CSP existant
@@ -30,24 +34,29 @@ import {
  * le rôle de `/confidentialite` d'être exhaustive, pas celui d'un bandeau
  * qu'on lit en une seconde.
  */
+const choixInconnu = (): string | null | undefined => undefined;
+const filtrerEnvoi = (envoi: BeforeSendEvent) => (mesureAutorisee() ? envoi : null);
+
 export function Consentement() {
-  const [consentement, setConsentement] = useState<ConsentementRecord | null>(lireConsentement);
-  const [ouvert, setOuvert] = useState(() => lireConsentement() === null);
+  const brut = useSyncExternalStore(abonnerConsentement, lireConsentementBrut, choixInconnu);
+  const [rouvert, setRouvert] = useState(false);
+  const consentement = brut === undefined ? undefined : lireConsentement();
+  const ouvert = consentement === null || (consentement !== undefined && rouvert);
 
   useEffect(() => {
-    const ouvrir = () => setOuvert(true);
+    const ouvrir = () => setRouvert(true);
     window.addEventListener(EVENEMENT_OUVRIR_CONSENTEMENT, ouvrir);
     return () => window.removeEventListener(EVENEMENT_OUVRIR_CONSENTEMENT, ouvrir);
   }, []);
 
   function choisir(mesureAudience: boolean) {
-    setConsentement(ecrireConsentement({ mesureAudience }));
-    setOuvert(false);
+    ecrireConsentement({ mesureAudience });
+    setRouvert(false);
   }
 
   return (
     <>
-      {consentement?.finalites.mesureAudience && <Analytics />}
+      {consentement?.finalites.mesureAudience && <Analytics beforeSend={filtrerEnvoi} />}
       {ouvert && (
         <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center p-4">
           <div
