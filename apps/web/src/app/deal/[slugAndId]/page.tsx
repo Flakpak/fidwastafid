@@ -51,7 +51,12 @@ async function fetchDeal(publicId: string): Promise<Deal | null> {
     params: Promise.resolve({ publicId }),
   });
   if (response.status === 404) return null;
-  return (await response.json()) as Deal;
+  const deal = (await response.json()) as Deal;
+  // Expiré sans jamais avoir été publié : /img ne sert pas sa photo.
+  if (deal.imageKey && !estActifSeo(deal.statut, deal.statut === "publie" || (await fetchProtege(publicId)))) {
+    return { ...deal, imageKey: undefined };
+  }
+  return deal;
 }
 
 function fetchCommentaires(publicId: string): Promise<ResultatCommentaires> {
