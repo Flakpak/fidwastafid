@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-01, sur `main` à `bd82369`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-01, sur `main` à `cd75fb2`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -311,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| CLS-1 — classement automatique des « Autre » | #231 | 01/12 | Table unique des catégories d'origine (`_lib/categories-origine.mjs`, carrefour.ma, Bringo, Aswak), mots-clés du titre complétés, origines inconnues dans le log du run et le résumé Discord du dimanche (au-delà de 10). Simulation Bringo : 314 « Autre » → 5 (accessoires pour chiens). 27 brouillons reclassés et programmés le 01/12. |
 | SRC-2 — rayons Bringo, plafond et vagues | #228 | 01/12 | Trente-troisième amendement, migration 0039 appliquée. Bringo : première page de 60 rayons (530 inventoriés, 331 en promotion), 678 promotions par run, inventaire le dimanche à 09:00 UTC (`bringo-inventaire.yml`). 100 nouveaux deals par enseigne et par run, disjoncteur à 1 500 actifs, pré-alerte à 1 200, résumé Discord. Statut `programme`, publication en 4 vagues mélangées (08, 12, 17, 21 h UTC, pg_cron). Index `journal_audit`, `commentaires`, `deals(statut, categorie)`. `/img` limitée aux publiés et expirés. Diffusion inchangée : manuelle. Aucun run réel lancé. |
 | SRC-1 — conformité de la collecte | #226 | 01/12 | Trente-deuxième amendement ; robots.txt vérifié avant chaque requête, User-Agent `FidwastafidBot/1.0` déclaré, Bringo sans paramètre (2 rayons, 9 promotions au lieu de 582 ; les 46 pages promotions du sitemap sont vides), garde-fou 5 témoins / 3 échecs, incidents signalés sur Discord. Décision de Kamel du 01/12 : collecte maintenue pour toutes les sources malgré les clauses de Bringo, carrefour.ma et Kiabi, à réexaminer sur demande d'une enseigne. Simulé, aucun run réel lancé. |
 | SEO-2f — expiration des deals disparus | #224 | 01/12 | Trente et unième amendement ; chaque deal non revu depuis 3 jours est vérifié chez l'enseigne : disparu, rupture, promo terminée, mise à jour de prix, `vu_le` actualisé sur vérification, 21 jours en dernier recours ; garde-fou à témoins, sans validation humaine (0038). Première application le 02/12 à 05:07 UTC. Motif de rejet déjà obligatoire ; « doublons » Kiabi = produits disparus, traités par la règle. |
@@ -494,8 +495,10 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
 - **`/auth/confirm` ne distingue pas « jeton refusé » de « succès sans session »** — contrainte
   consignée le 02/08 dans `docs/INCIDENTS.md`. Latente : aucun e-mail n'emprunte ce chemin
   aujourd'hui. À traiter **avant** tout câblage du changement d'e-mail, pas après.
-- **CLS-1 — classement automatique des « Autre »** (01/12/2026) — à faire : 44 des 100 premiers Bringo
-  insérés sont « Autre », en brouillon hors file de modération.
+- **Catégorie « Animaux »** (CLS-1, 01/12/2026) — option à décider par Kamel : les accessoires pour
+  animaux restent « Autre », jamais publiés.
+- **Liens carrefour.ma faux** (constaté le 01/12/2026, antérieur) : `/produits/<slug>` répond 404 et
+  affiche l'accueil ; la fiche est à `/produit/?produit=<slug>`. SEO-2f les verrait disparus.
 - **Retrait du code de date d'effet SEO-2f** (01/12/2026) — à faire : `verifierDisparus.mjs:29-30`
   (`PREMIER_JOUR`, `enVigueur`) et liés, après le 02/12 à 06:10 UTC.
 - **Rotation des produits revisités** (01/12/2026) : Kiabi atteint son plafond à chaque run ; Bringo
