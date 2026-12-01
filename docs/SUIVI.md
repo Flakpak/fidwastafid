@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-11-30, sur `main` à `30a7b61`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-01, sur `main` à `9a6efbf`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -8,7 +8,8 @@ taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (
 **publication automatique** des deals scrapés (0029 — SEO-2g, réinsertion — SEO-2h), et
 **un produit, une fiche** (0030 — SEO-2i, fusion des doublons 0031/0032/0033 — SEO-2j et
 SEO-2k, portée des rejets admin — SEO-2k, promos terminées à la source ignorées, 0034 — SEO-2l, une Purge ne bloque pas — SEO-2m),
-ainsi que les **pages événement** (EV-0, 30/11)
+les **pages événement** (EV-0, 30/11), le **jour marocain à décalage fixe** (0035 — TZ-1, 01/12)
+et les **titres et données structurées** des fiches et enseignes (SEO-4a, 01/12)
 — voir §1 et « Derniers lots livrés ». La section
 « Chiffres réels » date toujours du 05/08 et n'a pas été remesurée.*
 
@@ -163,8 +164,8 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
   - **Expiration des deals publiés** (lot SEO-2b, 22/11/2026) : `expirer-publies.mjs`
     (requête dans `_lib/expirerPublies.mjs`, jour calculé par Postgres, testée en intégration),
     étape du cron juste après `expirer-auto-draft`. Passe en `expire` tout deal `publie`
-    dont la `date_fin` (type `date`) est strictement antérieure au jour de
-    **Africa/Casablanca**. Le jour de fin reste publié. Avant ce lot, aucun code ne faisait
+    dont la `date_fin` (type `date`) est strictement antérieure au **jour
+    marocain** (`public.jour_maroc()`, décalage fixe depuis TZ-1). Le jour de fin reste publié. Avant ce lot, aucun code ne faisait
     cette transition : 18 deals Carrefour restaient affichés comme actifs, certains depuis
     avril. Un deal expiré ainsi reste dans le sitemap, sans `noindex` (`deals_protection`
     le garde protégé par son historique de publication, CONTRAT-V1 §1). Toute erreur fait
@@ -301,6 +302,8 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| SEO-4a — titres et données structurées | #218 | 01/12 | Titres nettoyés à l'affichage (`nettoyerTitre`), title et descriptions des fiches et enseignes, formateur unique des prix publics (`formatPrix`), pas de Product sur une offre terminée, WebSite sur l'accueil. |
+| TZ-1 — jour marocain | #217 | 01/12 | Vingt-huitième amendement ; `public.jour_maroc()` (0035) et `jourMaroc()`, UTC+0 fixe sans tzdata ; garde-fou CI si le décalage légal change. |
 | EV-0 — pages événement | #215 | 30/11 | Vingt-septième amendement ; sélection commune en et hors saison, remise de 80 % max, âge depuis `vu_le`, sans description, textes Black Friday à années calculées. |
 | SEO-2m — une Purge ne bloque pas | #213 | 23/11 | Seul un autre motif sur un produit jamais publié bloque ; 118 réactivés, 126 insérés, 64 publiés, 47 refus réels ; 450 deals publiés. |
 | SEO-2l — promo terminée à la source | #211 | 23/11 | Élément à date de fin passée ignoré avant toute étape ; 0034 expire les 13 fiches Carrefour réactivées à tort ; 282 ignorés chez Carrefour au run de contrôle. |
@@ -478,6 +481,10 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
 - **`/auth/confirm` ne distingue pas « jeton refusé » de « succès sans session »** — contrainte
   consignée le 02/08 dans `docs/INCIDENTS.md`. Latente : aucun e-mail n'emprunte ce chemin
   aujourd'hui. À traiter **avant** tout câblage du changement d'e-mail, pas après.
+- **Format des prix dans les messages de diffusion** (SEO-4a, 01/12/2026) — à faire :
+  `diffusionMessage.ts` et `discord.ts` affichent encore le prix brut, hors de `formatPrix`.
+- **Titre nettoyé dans le bouton Partager** (SEO-4a, 01/12/2026) — à faire : `ShareButton` transmet
+  encore le titre brut.
 - **Un avertissement eslint** préexistant dans `apps/web/src/app/soumettre/SoumettreForm.tsx:137`
   (directive `eslint-disable` devenue inutile). Sans conséquence, jamais traité.
 
