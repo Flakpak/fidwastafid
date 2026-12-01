@@ -10,6 +10,7 @@ import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import { compterEnseignes } from "../../api/v1/_lib/hubs.js";
 import { robotsEnseigne } from "../../../lib/hubs.js";
+import { avecSuffixe } from "../../../lib/titre.js";
 
 /** SSR par requête — mêmes raisons que le feed (voir app/page.tsx). */
 export const dynamic = "force-dynamic";
@@ -39,20 +40,21 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const enseigne = await fetchEnseigne(slug);
   if (!enseigne) return { title: "Enseigne introuvable" };
 
-  const description = `Tous les bons plans et promotions ${enseigne.nom} au Maroc, votés par la communauté.`;
-  const canonical = `/enseigne/${enseigne.slug}`;
-
   // Même seuil que les catégories (lot SEO-3, vingt-deuxième amendement) :
   // sous 8 deals publiés actifs, `noindex, follow` et hors sitemap-hubs.
   const comptes = await compterEnseignes();
   const nombre = comptes.find((c) => c.slug === enseigne.slug)?.nombre ?? 0;
 
+  const titre = `Promos ${enseigne.nom} Maroc : les bons plans du moment`;
+  const description = `Les promos ${enseigne.nom} du moment au Maroc : ${nombre} bons plans repérés chez l'enseigne, mis à jour chaque jour.`;
+  const canonical = `/enseigne/${enseigne.slug}`;
+
   return {
-    title: enseigne.nom,
+    title: { absolute: avecSuffixe(titre) },
     description,
     alternates: { canonical },
     ...robotsEnseigne(nombre),
-    openGraph: { title: enseigne.nom, description, url: canonical, type: "website" },
+    openGraph: { title: titre, description, url: canonical, type: "website" },
   };
 }
 
@@ -77,7 +79,7 @@ export default async function EnseignePage({ params }: PageParams) {
       <SiteHeader />
 
       <main className="max-w-2xl mx-auto p-4 flex flex-col gap-3">
-        <h1 className="text-xl font-black">{enseigne.nom}</h1>
+        <h1 className="text-xl font-black">{`Promos ${enseigne.nom}`}</h1>
         {deals.length === 0 && (
           <p className="text-center text-ink-muted py-16">Aucun bon plan pour {enseigne.nom} pour l&apos;instant.</p>
         )}

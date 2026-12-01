@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { dealUrlSlug, type Deal, type VoteSens } from "@fidwastafid/schemas";
-import { ageVuLe, relativeDate, shortDate } from "../lib/format.js";
+import { ageVuLe, formatPrix, relativeDate, shortDate } from "../lib/format.js";
 import { urgence } from "../lib/urgence.js";
 import { SEUIL_CHAUD } from "../lib/score.js";
+import { nettoyerTitre } from "../lib/titre.js";
 import { CardVote } from "./CardVote.js";
 import { UrgenceCountdown } from "./UrgenceCountdown.js";
 import { ShareButton } from "./ShareButton.js";
@@ -67,6 +68,7 @@ export function DealCard({
   const age = evenement ? (vuLe ? ageVuLe(vuLe) : null) : relativeDate(deal.createdAt);
   const pct = reduction(deal);
   const gain = economie(deal);
+  const titre = nettoyerTitre(deal.titre, deal.enseigneNom);
   const dealHref = `/deal/${dealUrlSlug(deal.titre, deal.publicId)}`;
   const isHot = deal.score >= SEUIL_CHAUD;
   const urg = urgence(deal);
@@ -95,7 +97,7 @@ export function DealCard({
           // sa taille naturelle, jamais agrandie.
           <img
             src={`/img/deals/${deal.publicId}`}
-            alt={deal.titre}
+            alt={titre}
             loading="lazy"
             className="max-w-full max-h-28 w-auto h-auto object-contain"
           />
@@ -160,7 +162,7 @@ export function DealCard({
               Sans le second, l'affordance disparaîtrait pour qui navigue au
               clavier, où l'ombre de la carte ne dit rien. */}
           <h2 className="font-bold text-base leading-snug line-clamp-2 text-ink transition-colors duration-[130ms] motion-reduce:transition-none group-hover:text-accent group-focus-visible/lien:text-accent">
-            {deal.titre}
+            {titre}
           </h2>
 
           {/* c. Prix + confiance. Le prix reste en ENCRE : dans ce système
@@ -170,12 +172,12 @@ export function DealCard({
               la teinte. La pastille de remise, elle, est l'ancre colorée. */}
           <div className="flex items-center gap-2 flex-wrap text-xs">
             <span className="text-[30px] font-bold text-ink tabular-nums leading-none tracking-[-0.035em]">
-              {deal.prixPromo}
+              {formatPrix(deal.prixPromo)}
               <span className="text-[15px] font-medium tracking-normal text-ink-subtle"> DH</span>
             </span>
             {deal.prixNormal && (
               <span className="text-[15px] font-medium text-ink-subtle line-through tabular-nums">
-                {deal.prixNormal} DH
+                {formatPrix(deal.prixNormal)} DH
               </span>
             )}
             {pct !== null && (
@@ -220,7 +222,7 @@ export function DealCard({
               dépasse le prix courant (cf. `economie`) : jamais de zéro, jamais
               de tiret, rien du tout. */}
           {gain !== null && (
-            <p className="text-[11.5px] font-medium text-accent">Tu économises {gain} DH</p>
+            <p className="text-[11.5px] font-medium text-accent">Tu économises {formatPrix(gain)} DH</p>
           )}
 
           {/* d. Description. */}

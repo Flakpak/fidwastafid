@@ -21,8 +21,8 @@ import { hubParCategorie } from "../../../lib/hubs.js";
 import { CommentForm } from "./CommentForm.js";
 import { CommentairesErreur } from "./CommentairesErreur.js";
 import { lireCommentaires, type ResultatCommentaires } from "./commentaires.js";
-import { dealDescription, dealJsonLd, dealOgDescription, truncateOgTitle } from "./seo.js";
-import { dealTypeLabel, relativeDate, shortDate } from "../../../lib/format.js";
+import { dealJsonLd, dealMetaDescription, dealOgDescription, dealOgTitle, dealTitle, offreTerminee, titreAffiche } from "./seo.js";
+import { dealTypeLabel, formatPrix, relativeDate, shortDate } from "../../../lib/format.js";
 import { urgence } from "../../../lib/urgence.js";
 import { SITE_URL } from "../../../lib/siteUrl.js";
 import { fetchDealImageBytes } from "../../../lib/dealImageStorage.js";
@@ -118,7 +118,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   if (!deal) return { title: "Deal introuvable" };
 
   const canonical = `/deal/${dealUrlSlug(deal.titre, deal.publicId)}`;
-  const description = dealDescription(deal);
+  const description = dealMetaDescription(deal);
 
   // CONTRAT-V1 §1, dix-huitième amendement conscient : un `expire` jamais
   // publié (auto_draft expiré automatiquement, jamais passé par `publie`)
@@ -129,13 +129,13 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const indexable = estActifSeo(deal.statut, protege);
 
   return {
-    title: deal.titre,
+    title: { absolute: dealTitle(deal) },
     description,
     alternates: { canonical },
     ...(indexable ? {} : { robots: { index: false, follow: false } }),
     openGraph: {
       siteName: "Fidwastafid",
-      title: truncateOgTitle(deal.titre),
+      title: dealOgTitle(deal),
       description: dealOgDescription(deal),
       url: canonical,
       type: "website",
@@ -196,12 +196,12 @@ export default async function DealPage({ params }: PageParams) {
   // de casser hors du <script> (ex. "</script><script>...") — JSON.stringify
   // seul n'échappe pas les chevrons, nécessaires ici car le JSON est injecté
   // tel quel dans du HTML, pas juste parsé en JS.
-  const jsonLd = JSON.stringify(dealJsonLd(deal, dealHref)).replace(/</g, "\\u003c");
+  const jsonLd = offreTerminee(deal) ? null : JSON.stringify(dealJsonLd(deal, dealHref)).replace(/</g, "\\u003c");
 
   return (
     <div className="min-h-screen bg-surface-base text-ink">
       <SiteHeader />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <main className="max-w-6xl mx-auto p-4 flex flex-col gap-4">
         {/* Fil d'Ariane (lot SEO-3) : Accueil › Catégorie › Deal. Le maillon
             catégorie est omis pour « Autre » (pas de page). Il remplace le
@@ -210,7 +210,7 @@ export default async function DealPage({ params }: PageParams) {
           maillons={[
             { nom: "Accueil", chemin: "/" },
             ...(hubCategorie ? [{ nom: hubCategorie.categorie, chemin: `/categorie/${hubCategorie.slug}` }] : []),
-            { nom: deal.titre },
+            { nom: titreAffiche(deal) },
           ]}
         />
 
@@ -240,7 +240,7 @@ export default async function DealPage({ params }: PageParams) {
                 // jamais agrandie au-delà de ses pixels d'origine.
                 <img
                   src={`/img/deals/${deal.publicId}`}
-                  alt={deal.titre}
+                  alt={titreAffiche(deal)}
                   loading="lazy"
                   className="max-w-full max-h-[380px] w-auto h-auto object-contain"
                 />
@@ -295,15 +295,15 @@ export default async function DealPage({ params }: PageParams) {
               </div>
 
               {/* c. Titre — pièce centrale. */}
-              <h1 className="text-3xl md:text-4xl font-black leading-tight">{deal.titre}</h1>
+              <h1 className="text-3xl md:text-4xl font-black leading-tight">{titreAffiche(deal)}</h1>
 
               {/* d. Prix — en encre, sa taille le hiérarchise (charte Tadelakt). */}
               <div className="flex items-baseline gap-3 flex-wrap">
                 <span className={`text-[38px] font-black tabular-nums leading-none ${expire ? "text-ink-subtle line-through" : "text-ink"}`}>
-                  {deal.prixPromo} DH
+                  {formatPrix(deal.prixPromo)} DH
                 </span>
                 {deal.prixNormal && (
-                  <span className="text-lg text-ink-subtle line-through font-bold tabular-nums">{deal.prixNormal} DH</span>
+                  <span className="text-lg text-ink-subtle line-through font-bold tabular-nums">{formatPrix(deal.prixNormal)} DH</span>
                 )}
                 {pct !== null && (
                   <span className="text-sm font-bold bg-accent-soft text-accent rounded-full px-3 py-1 tabular-nums">-{pct}%</span>

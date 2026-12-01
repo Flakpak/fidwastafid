@@ -5,6 +5,16 @@ export function joinMeta(...parts: (string | null | undefined)[]): string {
   return parts.filter((p): p is string => Boolean(p)).join(" · ");
 }
 
+/**
+ * Formateur unique des prix affichés au public (lot SEO-4a) : milliers séparés
+ * par une espace insécable fine (U+202F), virgule, 2 décimales sauf prix entier.
+ */
+export function formatPrix(prix: number): string {
+  const [entier, decimales] = prix.toFixed(2).split(".");
+  const milliers = entier!.replace(/\B(?=(\d{3})+$)/g, "\u202f");
+  return decimales === "00" ? milliers : `${milliers},${decimales}`;
+}
+
 /** Date relative courte ("il y a Xmin/h/j") — porté tel quel depuis le
  *  DealCard de v1 (index.html racine). */
 export function relativeDate(iso: string): string {
