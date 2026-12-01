@@ -11,19 +11,15 @@
 // place de l'offre = illisible. Jamais de prix deviné.
 // ============================================================
 
+import * as cheerio from "cheerio";
 import { choisirVariante } from "../scraper-kiabi.mjs";
 import { prixDepuisCentimes } from "./wooStoreApi.mjs";
 
 /**
  * Sources SANS extraction fiable du prix d'UN produit : leurs deals expirent à
- * 7 jours sans être revus, si leur page répond 200.
- *
- * - bringo-casablanca : pas d'API produit publique. La passerelle du site
- *   (apigw-ma-live.bringo.ro) exige un jeton client (/customer/get-token) ; la
- *   page HTML mêle le prix du produit à ceux de dix produits similaires, et
- *   n'affiche plus aucun prix propre en rupture.
+ * 7 jours sans être revus, si leur page répond 200. Aucune à ce jour.
  */
-export const SOURCES_SANS_EXTRACTION = new Set(["bringo-casablanca"]);
+export const SOURCES_SANS_EXTRACTION = new Set();
 
 const nombre = (v) => {
   if (v === null || v === undefined || v === "") return null;
@@ -122,6 +118,33 @@ export function lireUniversPara(html) {
     prix: nombre(p.price_amount),
     barre: p.has_discount === true ? nombre(p.price_without_reduction) : null,
   };
+}
+
+/** « 1.399,00 MAD » → 1399 ; tout autre texte → null. */
+function prixBringo(texte) {
+  const m = /^(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})\s*MAD$/.exec(texte.replace(/\s+/g, " ").trim());
+  return m ? nombre(`${m[1].replace(/\./g, "")}.${m[2]}`) : null;
+}
+
+/**
+ * Bringo : pas d'API produit publique (la passerelle exige un jeton client).
+ * Lecture du BLOC PRINCIPAL de la page, l'élément qui porte le nom du produit :
+ * rupture = #sylius-product-out-of-stock, prix = .product-price, prix barré =
+ * .product-price-discount. Les produits similaires sont hors de ce bloc, avec
+ * d'autres classes (.bringo-product-price) : jamais lues.
+ */
+export function lireBringo(html) {
+  const $ = cheerio.load(html);
+  const bloc = $("#sylius-product-name").first().parent();
+  if (bloc.length === 0) return null;
+  if (bloc.find("#sylius-product-out-of-stock").length > 0) return { disponible: false, prix: null, barre: null };
+  const prix = bloc.find(".product-price");
+  const barre = bloc.find(".product-price-discount");
+  // Deux prix dans le bloc : lequel est le bon n'est pas su, rien n'est deviné.
+  if (prix.length !== 1 || barre.length > 1) return null;
+  const valeurBarre = barre.length === 1 ? prixBringo(barre.text()) : null;
+  if (barre.length === 1 && valeurBarre === null) return null;
+  return { disponible: true, prix: prixBringo(prix.text()), barre: valeurBarre };
 }
 
 /** Égalité à 1 % près du prix de la fiche. */

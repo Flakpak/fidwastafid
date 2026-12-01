@@ -1,10 +1,11 @@
-import { lireCarrefour, lireKiabi, lireUniversPara, lireWoo, memePrix } from "../_lib/lecteursProduit.mjs";
+import { lireBringo, lireCarrefour, lireKiabi, lireUniversPara, lireWoo, memePrix, SOURCES_SANS_EXTRACTION } from "../_lib/lecteursProduit.mjs";
 import {
   classerLien,
   creerOuvreur,
   deciderOffre,
   delaiRetryAfter,
   depasseGardeFou,
+  enVigueur,
   envoyerAlerte,
   evaluer,
   messageAlerte,
@@ -105,10 +106,34 @@ check("page 200 + API en 429 → inconclusif", (await v({}, { [URLS.kiabi]: page
 check("page 200 + API illisible à 22 jours → non_revu_21j", (await v({ age: 22 }, { [URLS.kiabi]: page, [`${URLS.kiabi}.js`]: { code: 200, texte: "<html>" } })).decision === "non_revu_21j");
 const bringo = { source: "bringo-casablanca", lien: URLS["bringo-casablanca"] };
 const pageBringo = { [bringo.lien]: { code: 200, urlFinale: bringo.lien, texte: "" } };
-check("source sans extraction : 7 jours → conservé", (await v({ ...bringo, age: 7 }, pageBringo)).decision === "conserve");
-check("source sans extraction : 7,1 jours → non_revu_7j", (await v({ ...bringo, age: 7.1 }, pageBringo)).decision === "non_revu_7j");
-check("source sans extraction : 404 → disparu", (await v({ ...bringo, age: 5 }, { [bringo.lien]: { code: 404, urlFinale: bringo.lien } })).decision === "disparu_enseigne");
-check("source sans extraction : 429 à 10 jours → inconclusif", (await v({ ...bringo, age: 10 }, { [bringo.lien]: { code: 429 } })).decision === "inconclusif");
+// Aucune source réelle sans extraction : la règle est testée sur une liste FACTICE.
+const SANS = new Set(["bringo-casablanca"]);
+const vs = (d2, table) => verifierDeal({ prix: 85, age: 5, ...bringo, ...d2 }, reponses(table), SANS);
+check("liste des sources sans extraction : vide", SOURCES_SANS_EXTRACTION.size === 0);
+check("source sans extraction : 7 jours → conservé", (await vs({ age: 7 }, pageBringo)).decision === "conserve");
+check("source sans extraction : 7,1 jours → non_revu_7j", (await vs({ age: 7.1 }, pageBringo)).decision === "non_revu_7j");
+check("source sans extraction : 404 → disparu", (await vs({}, { [bringo.lien]: { code: 404, urlFinale: bringo.lien } })).decision === "disparu_enseigne");
+check("source sans extraction : 429 à 10 jours → inconclusif", (await vs({ age: 10 }, { [bringo.lien]: { code: 429 } })).decision === "inconclusif");
+check("source sans extraction, conservé sans offre lue : vu_le ne sera pas touché", (await vs({ age: 7 }, pageBringo)).offre === null);
+
+console.log("deals disparus — Bringo, bloc principal");
+const SIMILAIRE = '<div class="similaires"><div class="bringo-product-price">85,00 MAD</div></div>';
+const bringoHtml = (bloc) => `<div class="row"><div class="col"><h1 id="sylius-product-name">Verre</h1>${bloc}</div></div>${SIMILAIRE}`;
+check("en stock, prix barré", egal(lireBringo(bringoHtml('<div class="product-price-discount">34,90 MAD</div><div class="product-price">\n 20,00 MAD </div>')), { disponible: true, prix: 20, barre: 34.9 }));
+check("en stock, sans prix barré", egal(lireBringo(bringoHtml('<div class="product-price">20,00 MAD</div>')), { disponible: true, prix: 20, barre: null }));
+check("séparateur de milliers", lireBringo(bringoHtml('<div class="product-price">1.399,00 MAD</div>')).prix === 1399);
+check("rupture", lireBringo(bringoHtml('<div id="sylius-product-out-of-stock">Rupture de stock</div>')).disponible === false);
+check("bloc principal absent → illisible", lireBringo(SIMILAIRE) === null);
+check(".bringo-product-price seul → jamais lu comme prix", lireBringo(bringoHtml("")) === null);
+check(".bringo-product-price dans le bloc → jamais lu", lireBringo(bringoHtml('<div class="bringo-product-price">85,00 MAD</div>')) === null);
+check("prix illisible → prix null", lireBringo(bringoHtml('<div class="product-price">Prix sur demande</div>')).prix === null);
+check("prix barré illisible → illisible", lireBringo(bringoHtml('<div class="product-price">20,00 MAD</div><div class="product-price-discount">?</div>')) === null);
+check("deux prix dans le bloc → illisible", lireBringo(bringoHtml('<div class="product-price">20,00 MAD</div><div class="product-price">30,00 MAD</div>')) === null);
+const vb = async (bloc, d2 = {}) => (await v({ ...bringo, ...d2 }, { [bringo.lien]: { code: 200, urlFinale: bringo.lien, texte: bloc } })).decision;
+check("Bringo en stock au même prix à 8 jours → conservé", (await vb(bringoHtml('<div class="product-price">85,00 MAD</div>'), { age: 8 })) === "conserve");
+check("Bringo en rupture → rupture", (await vb(bringoHtml('<div id="sylius-product-out-of-stock"></div>'))) === "rupture");
+check("Bringo sans bloc principal → inconclusif", (await vb(SIMILAIRE)) === "inconclusif");
+check("Bringo, prix illisible → inconclusif", (await vb(bringoHtml('<div class="product-price">?</div>'))) === "inconclusif");
 
 const CATEGORIES = {
   "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/categories/maison",
@@ -140,6 +165,8 @@ check(
   "ab-maroc : encodage du slug différent → conservé",
   c({ code: 200, urlFinale: "https://ab-maroc.com/produit/tuyau-3-4%E2%80%B3/" }, { source: "ab-maroc" }) === "page"
 );
+
+check("avant le 02/12/2026 → étape ignorée", !enVigueur("2026-12-01") && enVigueur("2026-12-02") && enVigueur("2027-01-01"));
 
 console.log("deals disparus — sélection");
 const deal = (o = {}) => ({ id: "1", public_id: "a", source: "kiabi", lien: URLS.kiabi, soumis: false, age: 5, ...o });

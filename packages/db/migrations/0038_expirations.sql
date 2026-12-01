@@ -44,6 +44,7 @@ create table public.verifications_liens (
   nouveau_prix numeric,
   ancien_prix_normal numeric,
   nouveau_prix_normal numeric,
+  ancien_vu_le timestamptz,
   verifie_le timestamptz not null default now()
 );
 

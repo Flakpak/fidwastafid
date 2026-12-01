@@ -3620,6 +3620,30 @@ async function main() {
       check("revu entre-temps ou communautaire → jamais expiré, même décidé", (await lire(frais.id)).statut === "publie" && (await lire(communaute.id)).statut === "publie");
       const { rows: traces } = await client.query("select 1 from verifications_liens where deal_id = any($1::bigint[])", [[ancien.id, frais.id, communaute.id]]);
       check("chaque vérification est tracée", traces.length === 3);
+      const conserve = await creer(6);
+      const inconclusif = await creer(6);
+      const sansPreuve = await creer(6);
+      const verifieLe = new Date(Date.now() - 60_000).toISOString();
+      const ancienVuLe = new Date(Date.now() - 6 * 86_400_000).toISOString();
+      const avecVuLe = (x: { id: string; publicId: string }, decision: string) => {
+        const w = v(x, decision);
+        return { ...w, verifieLe, deal: { ...w.deal, vu_le: ancienVuLe } };
+      };
+      const revus = await appliquerDisparus(client, [
+        avecVuLe(conserve, "conserve"),
+        { ...avecVuLe(inconclusif, "inconclusif"), offre: null },
+        { ...avecVuLe(sansPreuve, "conserve"), offre: null },
+      ]);
+      const vuLe = async (id: string) =>
+        (await client.query<{ egal: boolean; vieux: boolean }>("select vu_le = $2::timestamptz as egal, vu_le < now() - interval '5 days' as vieux from deals where id = $1", [id, verifieLe])).rows[0]!;
+      check("conservé → vu_le = heure de la vérification", revus.revus === 1 && (await vuLe(conserve.id)).egal);
+      check("inconclusif → vu_le inchangé", (await vuLe(inconclusif.id)).vieux);
+      check("conservé sans offre lue → vu_le inchangé", (await vuLe(sansPreuve.id)).vieux);
+      const { rows: traceVuLe } = await client.query<{ decision: string; ok: boolean }>(
+        "select decision, ancien_vu_le = $2::timestamptz as ok from verifications_liens where deal_id = $1",
+        [conserve.id, ancienVuLe]
+      );
+      check("décision et ancien vu_le tracés", traceVuLe.length === 1 && traceVuLe[0]!.decision === "conserve" && traceVuLe[0]!.ok);
       const aMettreAJour = await creer(5);
       const maj = await appliquerDisparus(client, [v(aMettreAJour, "prix_mis_a_jour")]);
       const { rows: apres } = await client.query<{ p: string; n: string; frais: boolean; statut: string }>(

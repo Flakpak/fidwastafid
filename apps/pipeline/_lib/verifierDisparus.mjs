@@ -5,7 +5,7 @@
 // Un deal publié, scrapé, non revu depuis plus de 3 jours : son lien produit
 // est ouvert. Disparu (404/410, ou redirection hors d'une page produit) :
 // expiré. Sinon l'offre est lue (_lib/lecteursProduit.mjs) : conservé seulement
-// si elle est en stock au même prix. Ce qui ne prouve rien est conservé, 21
+// si elle est en stock au même prix, et son vu_le est actualisé. Ce qui ne prouve rien est conservé, 21
 // jours au plus.
 //
 // Les soumissions communautaires et les deals sans lien (catalogue, inwi) ne
@@ -14,6 +14,7 @@
 
 import { ecrireAvecTrace, remiseConforme } from "./ficheProduit.mjs";
 import {
+  lireBringo,
   lireCarrefour,
   lireKiabi,
   lireUniversPara,
@@ -22,6 +23,10 @@ import {
   SOURCES_SANS_EXTRACTION,
 } from "./lecteursProduit.mjs";
 import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
+
+/** Premier jour marocain d'application : avant, seul --dry-run s'exécute. */
+export const PREMIER_JOUR = "2026-12-02";
+export const enVigueur = (jour) => jour >= PREMIER_JOUR;
 
 export const JOURS_CANDIDAT = 3;
 export const JOURS_SANS_EXTRACTION = 7;
@@ -78,7 +83,7 @@ export const REGLES = {
       const dernier = s.at(-1) ?? "";
       return s.includes("products") && /^\d+$/.test(dernier) ? dernier : null;
     },
-    // Pas de lecteur : SOURCES_SANS_EXTRACTION.
+    lire: ({ html }) => lireBringo(html),
   },
   // /products/<handle> (Shopify). /collections/… est une catégorie.
   kiabi: {
@@ -162,18 +167,20 @@ export const MOTIFS = ["disparu_enseigne", "rupture", "promo_terminee", "non_rev
 export const expire = (decision) => MOTIFS.includes(decision);
 
 /** Vérifie un deal : lien, puis offre. Ne lève jamais. */
-export async function verifierDeal(deal, ouvrirUrl) {
+export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SANS_EXTRACTION) {
   const regle = REGLES[deal.source];
   const reponse = await ouvrirUrl(deal.lien);
+  const verifieLe = new Date().toISOString();
   const lien = classerLien({ source: deal.source, url: deal.lien, reponse });
   const rendre = (decision, offre = null, erreur = reponse.erreur) => ({
     deal,
+    verifieLe,
     reponse: { ...reponse, erreur },
     offre,
     decision: plafonner(decision, deal.age),
   });
   if (lien !== "page") return rendre(lien);
-  if (SOURCES_SANS_EXTRACTION.has(deal.source)) {
+  if (sansExtraction.has(deal.source)) {
     return rendre(deal.age > JOURS_SANS_EXTRACTION ? "non_revu_7j" : "conserve");
   }
   let api;
@@ -352,8 +359,8 @@ export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasar
 
 /** Applique les décisions et trace chaque vérification. Dans la transaction de l'appelant. */
 export async function appliquer(client, verifications) {
-  const bilan = { expirations: 0, misesAJour: 0 };
-  for (const { deal, reponse, offre, decision } of verifications) {
+  const bilan = { expirations: 0, misesAJour: 0, revus: 0 };
+  for (const { deal, reponse, offre, decision, verifieLe } of verifications) {
     let prix = [null, null, null, null];
     if (expire(decision)) {
       // `vu_le` relu : un deal revu pendant le run n'expire pas.
@@ -377,11 +384,22 @@ export async function appliquer(client, verifications) {
       );
       bilan.misesAJour++;
     }
+    // Conservé SUR PREUVE (offre lue) : présent à la source, donc revu. Comme
+    // `marquerReleves`, seule vu_le change : ni le prix, ni updated_at.
+    else if (decision === "conserve" && offre) {
+      const { rowCount } = await client.query(
+        `update deals set vu_le = greatest(vu_le, $2::timestamptz)
+          where id = $1 and statut = 'publie' and supprime_le is null and submitter_id is null`,
+        [deal.id, verifieLe]
+      );
+      bilan.revus += rowCount;
+    }
     await client.query(
       `insert into verifications_liens
-         (deal_id, url, code_http, url_finale, decision, erreur, ancien_prix, nouveau_prix, ancien_prix_normal, nouveau_prix_normal)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [deal.id, deal.lien, reponse.code ?? null, reponse.urlFinale ?? null, decision, reponse.erreur ?? null, ...prix]
+         (deal_id, url, code_http, url_finale, decision, erreur, ancien_prix, nouveau_prix, ancien_prix_normal, nouveau_prix_normal,
+          ancien_vu_le)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [deal.id, deal.lien, reponse.code ?? null, reponse.urlFinale ?? null, decision, reponse.erreur ?? null, ...prix, deal.vu_le ?? null]
     );
   }
   return bilan;

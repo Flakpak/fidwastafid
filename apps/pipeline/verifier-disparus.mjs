@@ -13,16 +13,25 @@
 // ============================================================
 
 import pg from "pg";
+import { jourMaroc } from "@fidwastafid/schemas";
 import {
   appliquer,
   chargerCandidats,
   creerOuvreur,
+  enVigueur,
   envoyerAlerte,
   evaluer,
   messageAlerte,
+  PREMIER_JOUR,
 } from "./_lib/verifierDisparus.mjs";
 
 const aBlanc = process.argv.includes("--dry-run");
+
+// Le cron GitHub de secours peut lancer le pipeline le jour de la fusion.
+if (!aBlanc && !enVigueur(jourMaroc())) {
+  console.log(`::notice::Expiration des deals disparus en vigueur à partir du ${PREMIER_JOUR} : étape ignorée.`);
+  process.exit(0);
+}
 
 if (!process.env.DATABASE_URL) {
   console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
@@ -63,9 +72,9 @@ try {
     console.log(`DECISIONS_JSON=${JSON.stringify(decisions)}`);
   } else {
     await client.query("begin");
-    const { expirations, misesAJour } = await appliquer(client, verifications);
+    const { expirations, misesAJour, revus } = await appliquer(client, verifications);
     await client.query("commit");
-    console.log(`✅ ${expirations} deal(s) expiré(s), ${misesAJour} prix mis à jour, ${verifications.length} vérification(s) tracée(s).`);
+    console.log(`✅ ${expirations} deal(s) expiré(s), ${misesAJour} prix mis à jour, ${revus} revu(s), ${verifications.length} vérification(s) tracée(s).`);
     const message = messageAlerte(sources);
     if (message) await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
   }
