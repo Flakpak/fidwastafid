@@ -32,6 +32,7 @@
 
 import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
+import { requeter } from "./robots.mjs";
 import { pathToFileURL } from "node:url";
 import * as cheerio from "cheerio";
 
@@ -41,11 +42,9 @@ const ENSEIGNE = "inwi";
 const VILLE = "National"; // offres nationales, pas de ville précise
 
 async function fetchPage(url) {
-  const res = await fetch(url, {
-    // redirect suivi par défaut (fetch: "follow") — la page 307 vers /fr/.
+  const res = await requeter(url, {
+    // redirection suivie par le client — la page 307 vers /fr/.
     headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
       "Accept-Language": "fr-FR,fr;q=0.9",
     },
   });

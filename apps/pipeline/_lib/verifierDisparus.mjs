@@ -12,6 +12,7 @@
 // sont jamais candidats : leur vu_le n'a pas de sens, ou rien n'est vérifiable.
 // ============================================================
 
+import { requeter } from "../robots.mjs";
 import { ecrireAvecTrace, remiseConforme } from "./ficheProduit.mjs";
 import {
   lireBringo,
@@ -43,12 +44,9 @@ export const ATTENTE_429_MS = 10_000;
 export const RETRY_AFTER_MAX_MS = 120_000;
 export const PART_MAX_EXPIRATIONS = 0.25;
 export const PART_MAX_INCONCLUSIFS = 0.25;
-export const NB_TEMOINS = 3;
+export const NB_TEMOINS = 5;
+export const TEMOINS_KO = 3;
 export const SEUIL_ALERTE_EXPIRATIONS = 10;
-
-/** User-Agent des scrapers : identique dans les sept (scraper-*.mjs). */
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
 const segments = (url) =>
   new URL(url).pathname
@@ -198,13 +196,11 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
   }
 }
 
-/** Un GET, redirections suivies. Ne lève jamais : toute panne devient `erreur`. */
-export async function ouvrir(url, envoyer = fetch) {
+/** Un GET par le client unique (robots.txt, User-Agent), redirections suivies. Ne lève jamais : toute panne devient `erreur`. */
+export async function ouvrir(url, envoyer = requeter) {
   try {
     const res = await envoyer(url, {
       method: "GET",
-      redirect: "follow",
-      headers: { "User-Agent": USER_AGENT },
       signal: AbortSignal.timeout(DELAI_MS),
     });
     const retryAfter = res.headers?.get?.("retry-after") ?? null;
@@ -234,7 +230,7 @@ export function delaiRetryAfter(valeur, maintenant) {
  * Retry-After puis réessaie ; après 3 réponses 429 consécutives, ou une attente
  * demandée trop longue, le domaine est abandonné pour ce run.
  */
-export function creerOuvreur({ envoyer = fetch, pause = attendre, maintenant = Date.now, intervalles = INTERVALLES_MS } = {}) {
+export function creerOuvreur({ envoyer = requeter, pause = attendre, maintenant = Date.now, intervalles = INTERVALLES_MS } = {}) {
   const files = new Map();
   const etats = new Map();
   return (url) => {
@@ -324,10 +320,10 @@ export function tirer(liste, n, hasard = Math.random) {
 export const depasseGardeFou = (expirations, actifs) => expirations > actifs * PART_MAX_EXPIRATIONS;
 
 /**
- * Source bloquée si au moins 2 des 3 témoins ne répondent pas 200 sur leur
+ * Source bloquée si au moins 3 des 5 témoins ne répondent pas 200 sur leur
  * page (stock et prix non regardés). Un témoin manquant compte comme un échec : sans preuve, on n'expire pas.
  */
-export const temoinsKo = (decisions) => NB_TEMOINS - decisions.filter((d) => d === "page").length >= 2;
+export const temoinsKo = (decisions) => NB_TEMOINS - decisions.filter((d) => d === "page").length >= TEMOINS_KO;
 
 /** Vérifie tous les candidats et applique le garde-fou. N'écrit rien. */
 export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasard = Math.random }) {

@@ -181,16 +181,16 @@ check("plafond de 300, plus anciens d'abord", beaucoup.candidats.length === PLAF
 console.log("deals disparus — garde-fou");
 check("25 % pile → pas de garde-fou", !depasseGardeFou(25, 100));
 check("plus de 25 % → garde-fou", depasseGardeFou(26, 100));
-check("3 témoins OK → non bloquée", !temoinsKo(["page", "page", "page"]));
-check("1 témoin KO → non bloquée", !temoinsKo(["page", "page", "inconclusif"]));
-check("2 témoins KO → bloquée", temoinsKo(["page", "inconclusif", "disparu_enseigne"]));
-check("témoins manquants → bloquée", temoinsKo([]) && temoinsKo(["page"]));
+check("5 témoins OK → non bloquée", !temoinsKo(Array(5).fill("page")));
+check("2 témoins KO sur 5 → non bloquée", !temoinsKo(["page", "page", "page", "inconclusif", "disparu_enseigne"]));
+check("3 témoins KO sur 5 → bloquée", temoinsKo(["page", "page", "inconclusif", "disparu_enseigne", "inconclusif"]));
+check("témoins manquants → bloquée", temoinsKo([]) && temoinsKo(["page", "page"]) && !temoinsKo(["page", "page", "page"]));
 check("tirage sans remise", new Set(tirer([1, 2, 3, 4, 5], 3)).size === 3);
 
 const lot = {
   candidats: [1, 2, 3].map((i) => deal({ id: String(i), lien: `https://kiabi.ma/products/mort-${i}` })),
   actifs: new Map([["kiabi", 10]]),
-  temoins: new Map([["kiabi", [1, 2, 3].map((i) => deal({ id: `t${i}`, lien: `https://kiabi.ma/products/temoin-${i}`, age: 1 }))]]),
+  temoins: new Map([["kiabi", [1, 2, 3, 4, 5].map((i) => deal({ id: `t${i}`, lien: `https://kiabi.ma/products/temoin-${i}`, age: 1 }))]]),
 };
 const simuler = (codeTemoin) =>
   evaluer(lot, { ouvrirUrl: async (url) => ({ code: url.includes("mort") ? 404 : codeTemoin, urlFinale: url, texte: "" }) });
@@ -208,7 +208,7 @@ const ok = await ouvrir("https://kiabi.ma/products/x", async (url, o) => {
   appels.push(o);
   return { status: 200, url, text: async () => "contenu" };
 });
-check("GET, redirections suivies, User-Agent de scraper", ok.code === 200 && ok.texte === "contenu" && appels[0].method === "GET" && appels[0].redirect === "follow" && appels[0].headers["User-Agent"].startsWith("Mozilla/5.0"));
+check("GET par le client unique, sans User-Agent propre", ok.code === 200 && ok.texte === "contenu" && appels[0].method === "GET" && !appels[0].headers && !appels[0].redirect);
 const delai = await ouvrir("https://kiabi.ma/x", async () => {
   throw Object.assign(new Error("x"), { name: "TimeoutError" });
 });

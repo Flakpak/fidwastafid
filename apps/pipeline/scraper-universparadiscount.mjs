@@ -32,6 +32,7 @@
 
 import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
+import { requeter } from "./robots.mjs";
 import { pathToFileURL } from "node:url";
 import * as cheerio from "cheerio";
 
@@ -41,10 +42,8 @@ const ENSEIGNE = "universparadiscount";
 const VILLE = "National"; // catalogue national, pas de ville précise
 
 async function fetchPage(url) {
-  const res = await fetch(url, {
+  const res = await requeter(url, {
     headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
       "Accept-Language": "fr-FR,fr;q=0.9",
     },
   });
