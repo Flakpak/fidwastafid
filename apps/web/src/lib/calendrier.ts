@@ -82,15 +82,15 @@ export function evenementEnVue(
   return prochain && jours(aujourdhui, prochain.debut) <= JOURS_BIENTOT ? { etat: "bientot", ...prochain } : null;
 }
 
-/** Lien dynamique ; `evenement` est la valeur mesurée (« calendrier » par défaut). */
+/** Lien dynamique : l'événement en vue, sinon le calendrier. */
 export function lienDynamique(
   aujourdhui: string,
   evenements: readonly HubEvenement[] = HUBS_EVENEMENTS
-): { libelle: string; href: string; evenement: string } {
+): { libelle: string; href: string } {
   const e = evenementEnVue(aujourdhui, evenements);
   return e
-    ? { libelle: e.nom, href: e.chemin, evenement: e.nom }
-    : { libelle: NOM_CALENDRIER, href: CHEMIN_CALENDRIER, evenement: "calendrier" };
+    ? { libelle: e.nom, href: e.chemin }
+    : { libelle: NOM_CALENDRIER, href: CHEMIN_CALENDRIER };
 }
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];

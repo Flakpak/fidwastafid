@@ -1,21 +1,19 @@
-import { LienEvenement } from "./LienEvenement.js";
+import Link from "next/link";
 
 /**
  * Ligne de navigation sous l'en-tête, sous 1024 px (lot EV-1a) : 44 px, pleine
  * largeur, un seul lien. Hors de l'en-tête, donc jamais collante et
  * indépendante de la longueur du pseudo.
  */
-export function NavigationEvenement({ href, libelle, evenement }: { href: string; libelle: string; evenement: string }) {
+export function NavigationEvenement({ href, libelle }: { href: string; libelle: string }) {
   return (
     <div data-navigation-evenement className="h-11 bg-surface lg:hidden">
-      <LienEvenement
+      <Link
         href={href}
-        evenement={evenement}
-        emplacement="ligne-mobile"
         className="flex h-11 w-full items-center border-b border-border justify-center px-4 text-sm font-bold text-accent hover:text-accent-hi"
       >
         <span className="truncate">{libelle}</span>
-      </LienEvenement>
+      </Link>
     </div>
   );
 }

@@ -62,7 +62,7 @@ async function carteEvenement() {
   const e = evenementEnVue(await aujourdhuiMaroc());
   if (!e) return null;
   const nombre = e.etat === "en-cours" ? (await fetchDealsEvenement(LIMITE_DEALS_EVENEMENT_EN_COURS)).length : 0;
-  return { texte: texteCarte(e, nombre), href: e.chemin, evenement: e.nom };
+  return { texte: texteCarte(e, nombre), href: e.chemin };
 }
 
 export default async function Home({ searchParams }: PageParams) {

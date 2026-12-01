@@ -39,9 +39,9 @@ const carte = (jour: string, nombre = 0, evenements: readonly HubEvenement[] = H
 };
 
 console.log("\nCalendrier — lien dynamique");
-check("événement en cours (Black Friday 15/11/2026)", JSON.stringify(lienDynamique("2026-11-15")) === JSON.stringify({ libelle: "Black Friday", href: "/bons-plans/black-friday", evenement: "Black Friday" }));
+check("événement en cours (Black Friday 15/11/2026)", JSON.stringify(lienDynamique("2026-11-15")) === JSON.stringify({ libelle: "Black Friday", href: "/bons-plans/black-friday" }));
 check("J-21 avant Ramadan (18/01/2027)", lienDynamique("2027-01-18").libelle === "Ramadan" && lienDynamique("2027-01-18").href === "/bons-plans/ramadan");
-check("J-22 (17/01/2027) → calendrier", JSON.stringify(lienDynamique("2027-01-17")) === JSON.stringify({ libelle: "Calendrier des promos", href: "/bons-plans", evenement: "calendrier" }));
+check("J-22 (17/01/2027) → calendrier", JSON.stringify(lienDynamique("2027-01-17")) === JSON.stringify({ libelle: "Calendrier des promos", href: "/bons-plans" }));
 check("aucun (01/12/2026) → calendrier", lienDynamique("2026-12-01").libelle === "Calendrier des promos");
 check("jour J (08/02/2027) → Ramadan", lienDynamique("2027-02-08").libelle === "Ramadan");
 check("lendemain du jour J, sans édition → plus Ramadan", lienDynamique("2027-02-09").libelle === "Calendrier des promos");
@@ -70,7 +70,7 @@ check("en cours, {n}", carte("2026-11-15", 42) === "Black Friday : 42 promos en 
 check("aucune : 01/12/2026", carte("2026-12-01") === null);
 check("aucune : 15/02/2027", carte("2027-02-15") === null);
 check("après le dernier événement", carte("2027-12-15") === null);
-const htmlCarte = renderToStaticMarkup(<CarteEvenement texte="T" href="/bons-plans/ramadan" evenement="Ramadan" />);
+const htmlCarte = renderToStaticMarkup(<CarteEvenement texte="T" href="/bons-plans/ramadan" />);
 check("toute la carte est un seul lien, bouton « Voir les promos »", (htmlCarte.match(/<a /g) ?? []).length === 1 && htmlCarte.includes('href="/bons-plans/ramadan"') && htmlCarte.includes(">Voir les promos<"));
 check("zone tactile de la carte ≥ 44 px", htmlCarte.includes("min-h-[76px]"));
 
@@ -100,14 +100,16 @@ for (const e of HUBS_EVENEMENTS) {
 }
 check("BreadcrumbList à trois niveaux", breadcrumbJsonLd(maillonsEvenement("Ramadan")).itemListElement.length === 3);
 
+check("aucun clic mesuré", !["CarteEvenement", "NavigationEvenement", "SiteHeader"].some((f) => /track\(|@vercel\/analytics/.test(readFileSync(new URL(`../src/components/${f}.tsx`, import.meta.url), "utf8"))));
+
 console.log("\nCalendrier — ligne mobile");
-const ligne = renderToStaticMarkup(<NavigationEvenement href="/bons-plans" libelle="Calendrier des promos" evenement="calendrier" />);
-check("44 px, masquée à partir de 1024 px, un seul lien pleine largeur", ligne.includes("h-11") && ligne.includes("lg:hidden") && ligne.includes("w-full") && (ligne.match(/<a /g) ?? []).length === 1);
+const ligne = renderToStaticMarkup(<NavigationEvenement href="/bons-plans" libelle="Calendrier des promos" />);
+check("44 px, masquée à partir de 1024 px, un seul lien pleine largeur", (ligne.match(/h-11/g) ?? []).length === 2 && ligne.includes("lg:hidden") && ligne.includes("w-full") && (ligne.match(/<a /g) ?? []).length === 1);
 check("libellé tronqué plutôt que débordant", ligne.includes("truncate"));
 const entete = readFileSync(new URL("../src/components/SiteHeader.tsx", import.meta.url), "utf8");
 check("ligne hors de l'en-tête : indépendante du pseudo", entete.indexOf("<NavigationEvenement") > entete.indexOf("</header>"));
 check("pseudo de 40 caractères borné dans l'en-tête", /max-w-28 truncate sm:max-w-40[^>]*>\s*\{user\.pseudo\}/.test(entete));
-check("lien d'en-tête réservé au desktop", /emplacement="en-tete"\s+className="hidden lg:/.test(entete));
+check("lien d'en-tête réservé au desktop", /href=\{lien\.href\}\s+className="hidden lg:/.test(entete));
 
 console.log(`\n${pass} passés, ${fail} échoués`);
 if (fail > 0) process.exit(1);

@@ -470,7 +470,8 @@ fermée).** Fait générateur : lot EV-1a.
   « {Événement} commence le {jour mois} » (fixe) ou « {Événement} : {n} promos en ce moment », bouton
   « Voir les promos ». Aucune carte hors de ces fenêtres.
 - **Fil d'Ariane** des pages événement : Accueil › Calendrier des promos › {Événement}.
-- Les clics sur la carte et le lien dynamique sont mesurés si la mesure d'audience est consentie.
+- **Consentement** : un refus est mémorisé et respecté aussi durablement qu'une acceptation ; le bandeau
+  ne revient pas, et aucune mesure ne part après un refus. Aucun clic n'est mesuré.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au

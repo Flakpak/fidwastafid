@@ -22,6 +22,36 @@ export const CONSENTEMENT_VERSION = 2;
 export const CONSENTEMENT_STORAGE_KEY = "fid_consentement";
 export const EVENEMENT_OUVRIR_CONSENTEMENT = "fid:ouvrir-consentement";
 
+/** Émis après chaque choix : les composants relisent l'enregistrement. */
+export const EVENEMENT_CONSENTEMENT_CHANGE = "fid:consentement-change";
+
+/** Choix de cette page, si le stockage est indisponible (navigation privée stricte). */
+let memoire: string | null = null;
+
+/** Enregistrement brut, ou null : la valeur que suit l'interface. */
+export function lireConsentementBrut(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(CONSENTEMENT_STORAGE_KEY) ?? memoire;
+  } catch {
+    return memoire;
+  }
+}
+
+export function abonnerConsentement(rappel: () => void): () => void {
+  window.addEventListener(EVENEMENT_CONSENTEMENT_CHANGE, rappel);
+  window.addEventListener("storage", rappel);
+  return () => {
+    window.removeEventListener(EVENEMENT_CONSENTEMENT_CHANGE, rappel);
+    window.removeEventListener("storage", rappel);
+  };
+}
+
+/** Seule une acceptation enregistrée, relue à l'instant de l'envoi, autorise une mesure. */
+export function mesureAutorisee(): boolean {
+  return lireConsentement()?.finalites.mesureAudience === true;
+}
+
 export type Finalites = Record<string, boolean>;
 
 export interface Consentement {
@@ -35,7 +65,7 @@ export interface Consentement {
 export function lireConsentement(): Consentement | null {
   if (typeof window === "undefined") return null;
   try {
-    const brut = window.localStorage.getItem(CONSENTEMENT_STORAGE_KEY);
+    const brut = lireConsentementBrut();
     if (!brut) return null;
     const valeur = JSON.parse(brut) as Partial<Consentement>;
     if (valeur.version !== CONSENTEMENT_VERSION) return null;
@@ -52,6 +82,14 @@ export function ecrireConsentement(finalites: Finalites): Consentement {
     finalites,
     horodatage: new Date().toISOString(),
   };
-  window.localStorage.setItem(CONSENTEMENT_STORAGE_KEY, JSON.stringify(consentement));
+  const brut = JSON.stringify(consentement);
+  try {
+    window.localStorage.setItem(CONSENTEMENT_STORAGE_KEY, brut);
+    memoire = null;
+  } catch {
+    memoire = brut;
+    // Stockage refusé par le navigateur : le choix vaut pour cette page.
+  }
+  window.dispatchEvent(new Event(EVENEMENT_CONSENTEMENT_CHANGE));
   return consentement;
 }

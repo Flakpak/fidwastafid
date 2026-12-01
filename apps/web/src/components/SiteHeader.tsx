@@ -5,7 +5,6 @@ import { buttonClasses } from "./Button.js";
 import { jourMaroc } from "@fidwastafid/schemas";
 import { lienDynamique } from "../lib/calendrier.js";
 import { Brand } from "./Brand.js";
-import { LienEvenement } from "./LienEvenement.js";
 import { NavigationEvenement } from "./NavigationEvenement.js";
 
 /**
@@ -46,14 +45,12 @@ export async function SiteHeader({ collant = true }: { collant?: boolean } = {})
         <Brand forme="wordmark" hauteur={30} alt="" className="hidden sm:block" />
       </Link>
       <nav className="flex items-center gap-2 sm:gap-3">
-        <LienEvenement
+        <Link
           href={lien.href}
-          evenement={lien.evenement}
-          emplacement="en-tete"
           className="hidden lg:inline-flex min-h-11 items-center px-2 text-sm font-medium text-ink-muted hover:text-ink"
         >
           {lien.libelle}
-        </LienEvenement>
+        </Link>
         <Link href="/soumettre" className={buttonClasses({ variant: "primary", size: "sm" })}>
           <span className="sm:hidden" aria-hidden="true">
             +
