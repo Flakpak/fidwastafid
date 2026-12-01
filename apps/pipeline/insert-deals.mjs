@@ -321,7 +321,7 @@ try {
       await reactiverLigne(
         client,
         aReactiver,
-        { prix: d.prix_promo, prixNormal: d.prix_normal ?? null, dateFin: d.date_fin ?? null, photoUrl: d.photo_url },
+        { prix: d.prix_promo, prixNormal: d.prix_normal ?? null, dateFin: d.date_fin ?? null, photoUrl: d.photo_url, lien: d.lien },
         imagesActivees
       );
       reactives++;

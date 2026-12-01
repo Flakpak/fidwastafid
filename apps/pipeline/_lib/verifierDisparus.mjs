@@ -13,6 +13,7 @@
 // ============================================================
 
 import { requeter } from "../robots.mjs";
+import { apiCarrefour, slugCarrefour } from "./lienCarrefour.mjs";
 import { ecrireAvecTrace, remiseConforme } from "./ficheProduit.mjs";
 import {
   lireBringo,
@@ -90,11 +91,12 @@ export const REGLES = {
     api: (url) => `https://kiabi.ma/products/${encodeURIComponent(apres("products")(url))}.js`,
     lire: ({ api, deal }) => lireKiabi(api, deal.prix),
   },
-  // /produits/<slug>.
+  // /produit/?produit=<slug>. La page répond 200 quel que soit le slug : seule
+  // l'API dit si le produit existe (absent : inconclusif, 21 jours au plus).
   carrefour: {
     hote: "carrefour.ma",
-    identifiant: apres("produits"),
-    api: (url) => `https://backend.carrefour.ma/api/products/slug/${encodeURIComponent(apres("produits")(url))}`,
+    identifiant: slugCarrefour,
+    api: (url) => apiCarrefour(slugCarrefour(url)),
     lire: ({ api }) => lireCarrefour(api),
   },
   // /produit/<slug>/ (WooCommerce). /categorie-produit/… est une catégorie.

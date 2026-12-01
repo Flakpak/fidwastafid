@@ -11,6 +11,7 @@ import * as cheerio from "cheerio";
 import pg from "pg";
 import { mapCategorie } from "./_lib/categoriser.mjs";
 import { SEPARATEUR_ORIGINES } from "./_lib/categories-origine.mjs";
+import { apiCarrefour, slugCarrefour } from "./_lib/lienCarrefour.mjs";
 import { appliquerPublicationAuto, SOURCE_SQL } from "./_lib/publicationAuto.mjs";
 import { reclasser } from "./_lib/reclasser.mjs";
 import { requeter } from "./robots.mjs";
@@ -20,7 +21,7 @@ const pause = (ms) => new Promise((f) => setTimeout(f, ms));
 
 const LECTEURS = {
   carrefour: async (lien) => {
-    const res = await requeter(`https://backend.carrefour.ma/api/products/slug/${lien.split("/").pop()}`);
+    const res = await requeter(apiCarrefour(slugCarrefour(lien)));
     const p = JSON.parse(await res.text());
     return [p.category?.name, p.primaryCategory];
   },

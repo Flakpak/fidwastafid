@@ -53,7 +53,7 @@ console.log("\nparseProduits — un produit remisé donne un deal");
   check("prix promo = price", deals[0]?.prix_promo === 34.95);
   check("prix normal = crossedPrice", deals[0]?.prix_normal === 45.5);
   check("date_fin extraite", deals[0]?.date_fin === "2026-08-19");
-  check("lien construit depuis le slug", deals[0]?.lien === "https://carrefour.ma/produits/shampooing-ultra-doux-400ml");
+  check("lien construit depuis le slug", deals[0]?.lien === "https://carrefour.ma/produit/?produit=shampooing-ultra-doux-400ml");
   check("photo reprise de mainImageUrl", deals[0]?.photo_url === "https://storage.googleapis.com/img.jpg");
   check("catégorie Beauté (mot-clé shampooing)", deals[0]?.categorie === "Beauté");
 }

@@ -35,7 +35,7 @@ function check(label, condition) {
 const URLS = {
   "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/blender-tefal/21187359",
   kiabi: "https://kiabi.ma/products/robe-1",
-  carrefour: "https://carrefour.ma/produits/four-lucky",
+  carrefour: "https://carrefour.ma/produit/?produit=four-lucky",
   "ab-maroc": "https://ab-maroc.com/produit/tuyau-3-4%e2%80%b3/",
   aswakassalam: "https://aswakassalam.com/produit/fer-taurus/",
   universparadiscount: "https://universparadiscount.ma/coffrets/30298-elseve-routine.html",
@@ -146,7 +146,7 @@ const CATEGORIES = {
 const AUTRES = {
   "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/autre/99",
   kiabi: "https://kiabi.ma/products/jupe-2",
-  carrefour: "https://carrefour.ma/produits/autre",
+  carrefour: "https://carrefour.ma/produit/?produit=autre",
   "ab-maroc": "https://ab-maroc.com/produit/autre/",
   aswakassalam: "https://aswakassalam.com/produit/autre/",
   universparadiscount: "https://universparadiscount.ma/coffrets/1-autre.html",
@@ -167,6 +167,18 @@ check(
 );
 
 check("avant le 02/12/2026 → étape ignorée", !enVigueur("2026-12-01") && enVigueur("2026-12-02") && enVigueur("2027-01-01"));
+
+check("carrefour : l'API est interrogée avec le slug du nouveau lien", REGLES.carrefour.api(URLS.carrefour) === "https://backend.carrefour.ma/api/products/slug/four-lucky");
+{
+  const ouverts = [];
+  const dC = { source: "carrefour", lien: URLS.carrefour, prix: 699, age: 5 };
+  const r = await verifierDeal(dC, async (url) => {
+    ouverts.push(url);
+    return url === URLS.carrefour ? { code: 200, urlFinale: url, texte: "" } : { code: 404, urlFinale: url };
+  });
+  check("carrefour : ouvre le nouveau lien, puis l'API", ouverts[0] === URLS.carrefour && ouverts[1].startsWith("https://backend.carrefour.ma/"));
+  check("carrefour : produit absent de l'API → inconclusif, jamais expiré sur la seule page", r.decision === "inconclusif");
+}
 
 console.log("deals disparus — sélection");
 const deal = (o = {}) => ({ id: "1", public_id: "a", source: "kiabi", lien: URLS.kiabi, soumis: false, age: 5, ...o });
