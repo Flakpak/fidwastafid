@@ -103,7 +103,7 @@ export async function chargerFiches(client, { paires, enseigneId }) {
   const distinctes = [...new Set(empreintes)];
   const { rows: lignes } = await client.query(
     `select d.id, d.public_id, d.statut, d.prix_promo, d.prix_normal, d.date_fin, d.created_at,
-            d.image_key, d.image_source, d.image_purgee_le,
+            d.image_key, d.image_source, d.image_purgee_le, d.categorie,
             d.submitter_id is not null as soumis, dp.protege,
             exists (
               select 1 from journal_audit ja

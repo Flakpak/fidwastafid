@@ -103,7 +103,7 @@ export function parseProducts(html, rayon = "") {
       prix_normal: prixNormalCts != null ? prixNormalCts / 100 : null,
       discount,
       discount_rate: data.discount_rate || "0%",
-      categorie: mapCategorie(data.item_list_name, titre, rayon),
+      categorie: mapCategorie(data.item_list_name, titre, rayon, { source: "bringo", origines: [data.item_list_name, rayon] }),
       // Stocké en base (migration 0018) : sans lui, la prochaine amélioration
       // du mapping devrait re-scraper pour retrouver ce que cette page vient
       // de donner gratuitement.
