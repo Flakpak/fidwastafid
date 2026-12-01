@@ -662,6 +662,15 @@ jobs:
           DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         run: pnpm --filter pipeline run verifier-disparus
 
+      # Requêtes refusées par robots.txt, robots.txt injoignables, domaines
+      # suspendus, sur tout le job (lot SRC-1). Muette s'il n'y en a pas.
+      - name: Alerte — conformité de la collecte
+        if: always()
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run signaler-robots
+
       # Préserve l'acquis d'archivage (dossiers horodatés) sans rien stocker
       # dans le repo — artefact du run, pas un commit. `if: always()` :
       # archiver ce qui a été produit même si une étape suivante échoue.

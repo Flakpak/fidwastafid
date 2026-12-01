@@ -33,6 +33,7 @@
 
 import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
+import { requeter } from "./robots.mjs";
 import { pathToFileURL } from "node:url";
 
 const URL_GRAPHQL = "https://www.bestmark.ma/graphql";
@@ -77,12 +78,10 @@ export function requetePage(page) {
 }
 
 async function fetchPage(page) {
-  const res = await fetch(URL_GRAPHQL, {
+  const res = await requeter(URL_GRAPHQL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
       "Accept-Language": "fr-FR,fr;q=0.9",
     },
     body: JSON.stringify(requetePage(page)),

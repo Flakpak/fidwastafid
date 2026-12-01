@@ -11,6 +11,7 @@
 
 import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { autorise, USER_AGENT } from "./robots.mjs";
 
 const [, , PAGE_CIBLE, NOM] = process.argv;
 if (!PAGE_CIBLE || !NOM) {
@@ -22,7 +23,15 @@ const apiLog = [];
 
 console.log("🚀 Lancement du navigateur (FENÊTRE VISIBLE — observe ce que le site affiche)…");
 const browser = await chromium.launch({ headless: false });
-const page = await browser.newPage();
+const page = await browser.newPage({ userAgent: USER_AGENT });
+
+// robots.txt et User-Agent déclaré, comme tout le pipeline (lot SRC-1).
+await page.route(/^https?:/, async (route) => {
+  const url = route.request().url();
+  if (await autorise(url)) return route.continue();
+  console.error(`  ⛔ refusé par robots.txt : ${url}`);
+  return route.abort();
+});
 
 // Intercepter TOUS les appels réseau applicatifs (JSON ou non)
 page.on("response", async (response) => {

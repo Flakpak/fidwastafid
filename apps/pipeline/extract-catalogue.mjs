@@ -9,6 +9,7 @@
 // dans un script séparé (insert-deals.mjs) via DATABASE_URL.
 // ============================================================
 
+import { requeter } from "./robots.mjs";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const [, , source, enseigne] = process.argv;
@@ -27,7 +28,7 @@ if (!API_KEY) {
 async function loadSource(src) {
   let buffer, contentType;
   if (src.startsWith("http")) {
-    const res = await fetch(src);
+    const res = await requeter(src);
     if (!res.ok) throw new Error(`Téléchargement échoué : ${res.status}`);
     contentType = res.headers.get("content-type") || "";
     buffer = Buffer.from(await res.arrayBuffer());

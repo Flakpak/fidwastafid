@@ -417,6 +417,16 @@ le garde-fou par validation humaine du vingt-troisième amendement.**
 - Le **motif de rejet admin reste obligatoire** (déjà en place, §3). L'**URL en 200 à vie** et le
   traitement des fiches expirées sont inchangés (§1).
 
+**Amendement du 01/12/2026 — conformité de la collecte (trente-deuxième amendement conscient de la
+liste fermée).** Fait générateur : lot SRC-1.
+
+- **robots.txt** : toute requête vers une enseigne respecte son `robots.txt`, vérifié avant chaque
+  requête.
+- **User-Agent** unique et déclaré, « FidwastafidBot/1.0 (+https://fidwastafid.com) », jamais déguisé.
+- **Blocage** : une source qui bloque ce robot est suspendue, pas contournée.
+- **Maintien de la collecte** malgré les clauses de Bringo, carrefour.ma et Kiabi : décision prise par
+  Kamel le 01/12/2026, à réexaminer sur demande d'une enseigne.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

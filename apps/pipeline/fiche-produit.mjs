@@ -13,9 +13,7 @@
 // ============================================================
 
 import * as cheerio from "cheerio";
-
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+import { requeter } from "./robots.mjs";
 
 const TIMEOUT_MS = 10_000;
 const MAX_LONGUEUR = 1000;
@@ -88,8 +86,8 @@ export async function extraireDescription(lienFiche) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      res = await fetch(lienFiche, {
-        headers: { "User-Agent": USER_AGENT, "Accept-Language": "fr-FR,fr;q=0.9" },
+      res = await requeter(lienFiche, {
+        headers: { "Accept-Language": "fr-FR,fr;q=0.9" },
         signal: controller.signal,
       });
     } finally {

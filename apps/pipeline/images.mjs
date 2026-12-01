@@ -19,6 +19,7 @@
 // ============================================================
 
 import sharp from "sharp";
+import { requeter } from "./robots.mjs";
 
 const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 10 * 1024 * 1024; // 10 Mo
@@ -47,7 +48,7 @@ async function telechargerImage(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await requeter(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
     const contentType = res.headers.get("content-type") || "";

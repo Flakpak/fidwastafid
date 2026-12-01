@@ -51,51 +51,22 @@ jobs:
           echo "::error::Échec simulé — test du chemin d'alerte. Aucune requête réseau."
           exit 1
 
-      # bestmark — retirée le 13/08/2026 (docs/IDEES.md, « Bestmark — retrait
-      # du cron ») sur 10 échecs `fetch failed` consécutifs. Même requête
-      # minimale que scraper-bestmark.mjs (pageSize=1), jamais le balayage
-      # complet.
-      - name: bestmark.ma — une requête GraphQL
-        id: bestmark
-        run: |
-          set -o pipefail
-          code=$(curl -s -o /tmp/bestmark.json -w "%{http_code}" --max-time 15 \
-            -X POST "https://www.bestmark.ma/graphql" \
-            -H "Content-Type: application/json" \
-            -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36" \
-            -H "Accept-Language: fr-FR,fr;q=0.9" \
-            -d '{"query":"{ products(filter: {price: {from: \"1\"}}, pageSize: 1, currentPage: 1) { total_count } }"}') || code="000"
-          echo "bestmark.ma -> HTTP $code"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          if [ "$code" = "200" ] && grep -q "total_count" /tmp/bestmark.json 2>/dev/null; then
-            echo "joignable=oui" >> "$GITHUB_OUTPUT"
-          else
-            echo "joignable=non" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
 
-      # decathlon — retirée le 15/08/2026 (docs/IDEES.md, « Decathlon retiré
-      # (cause indéterminée) »). Une requête sur la page promo réelle ;
-      # « joignable » exige à la fois un 200 ET l'absence de la page de
-      # challenge Cloudflare — un 200 sur la page de challenge elle-même ne
-      # prouve rien.
-      - name: decathlon.ma — une requête HTML
-        id: decathlon
-        run: |
-          set -o pipefail
-          code=$(curl -s -o /tmp/decathlon.html -w "%{http_code}" --max-time 15 \
-            -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36" \
-            -H "Accept-Language: fr-FR,fr;q=0.9" \
-            "https://www.decathlon.ma/5080-promotions") || code="000"
-          echo "decathlon.ma -> HTTP $code"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          if [ "$code" = "200" ] && ! grep -q "Just a moment" /tmp/decathlon.html 2>/dev/null; then
-            echo "joignable=oui" >> "$GITHUB_OUTPUT"
-          else
-            echo "joignable=non" >> "$GITHUB_OUTPUT"
-          fi
+      # bestmark (retirée le 13/08/2026) et decathlon (retirée le 15/08/2026),
+      # voir docs/IDEES.md. Une requête par source, par le client unique du
+      # pipeline : robots.txt vérifié, User-Agent déclaré (lot SRC-1).
+      - name: Une requête par source retirée
+        id: reexamen
+        run: pnpm --filter pipeline run reexaminer-sources
 
       - name: Alerte — bestmark.ma redevenue joignable
-        if: steps.bestmark.outputs.joignable == 'oui'
+        if: steps.reexamen.outputs.bestmark_joignable == 'oui'
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,7 +78,7 @@ jobs:
           titre: "bestmark.ma répond de nouveau depuis un runner GitHub Actions"
           corps: |
             Vérification hebdomadaire (une requête, aucune insertion) : bestmark.ma a répondu
-            `${{ steps.bestmark.outputs.code }}` avec un contenu exploitable, depuis le run
+            `${{ steps.reexamen.outputs.bestmark_code }}` avec un contenu exploitable, depuis le run
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}.
 
             Retirée du cron le 13/08/2026 sur 10 échecs `fetch failed` consécutifs — cause jamais
@@ -122,7 +93,7 @@ jobs:
             Cette issue se referme manuellement une fois traitée.
 
       - name: Alerte — decathlon.ma redevenue joignable
-        if: steps.decathlon.outputs.joignable == 'oui'
+        if: steps.reexamen.outputs.decathlon_joignable == 'oui'
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -134,7 +105,7 @@ jobs:
           titre: "decathlon.ma ne renvoie plus de challenge Cloudflare depuis un runner GitHub Actions"
           corps: |
             Vérification hebdomadaire (une requête, aucune insertion) : decathlon.ma a répondu
-            `${{ steps.decathlon.outputs.code }}` sans page de challenge Cloudflare, depuis le run
+            `${{ steps.reexamen.outputs.decathlon_code }}` sans page de challenge Cloudflare, depuis le run
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}.
 
             Retirée du cron le 15/08/2026 — cause du challenge jamais déterminée avec certitude
