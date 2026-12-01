@@ -472,6 +472,14 @@ fermée).** Fait générateur : lot EV-1a.
 - **Fil d'Ariane** des pages événement : Accueil › Calendrier des promos › {Événement}.
 - **Consentement** : un refus est mémorisé et respecté aussi durablement qu'une acceptation ; le bandeau
   ne revient pas, et aucune mesure ne part après un refus. Aucun clic n'est mesuré.
+- **Contenu exclu** (décision de Kamel du 01/12/2026) : aucun produit lié à l'alcool ou au porc n'est
+  publié, sur aucune page. Règle fermée sur le titre et la catégorie d'origine, jamais la description
+  (`packages/schemas/src/contenuExclu.ts` et `public.contenu_exclu`, migration 0040, mêmes cas de
+  test). Appliquée à la publication (`public.publier_vague()` rejette au lieu de publier) et
+  rétroactivement, expirés compris : statut `rejete`, motif « contenu exclu ». **Exception au §1** : la
+  fiche d'un deal rejeté pour ce motif répond 404, même si elle a été publiée, et sort du sitemap, des
+  pages, des compteurs, de l'API et de `/img`. Aucun rejet manuel : tout passe par la règle.
+  L'exclusion à l'insertion par le pipeline viendra au lot de nettoyage.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
