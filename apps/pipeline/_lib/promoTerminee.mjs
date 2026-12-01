@@ -6,15 +6,15 @@
 // jour vu_le, ne réactive rien, ne modifie aucune fiche et n'est pas inséré.
 // Le jour de fin lui-même reste une promo en cours.
 //
-// Le jour courant à Casablanca vient de Postgres, jamais de Node (PR #190).
+// Le jour marocain vient de public.jour_maroc() (lot TZ-1).
 // ============================================================
 
-export async function jourCasablanca(client) {
+export async function jourMarocSql(client) {
   const { rows } = await client.query(
-    "select (now() at time zone 'Africa/Casablanca')::date::text as jour"
+    "select public.jour_maroc()::text as jour"
   );
   const jour = rows[0]?.jour;
-  if (!jour) throw new Error("jourCasablanca : Postgres n'a renvoyé aucune ligne.");
+  if (!jour) throw new Error("jourMarocSql : Postgres n'a renvoyé aucune ligne.");
   return jour;
 }
 

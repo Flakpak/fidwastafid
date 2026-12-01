@@ -9,16 +9,14 @@ import { hubParCategorie, estCategorieIndexable, REMISE_MIN_EVENEMENT, REMISE_MA
  * Accès base des pages hub (lot SEO-3). Règles pures : src/lib/hubs.ts.
  *
  * « Deal publié actif » : `publie`, non supprimé, et date de fin absente ou
- * pas encore passée au jour de Casablanca. Le jour est calculé par Postgres,
- * jamais par Node (PR #190 : les deux ne s'accordent pas sur
- * Africa/Casablanca). `expirer-publies.mjs` passe chaque matin en `expire`
- * les deals échus ; cette condition couvre l'intervalle entre l'échéance et
+ * pas encore passée au jour marocain (`public.jour_maroc()`, décalage fixe,
+ * lot TZ-1). `expirer-publies.mjs` passe chaque jour en `expire` les deals échus ; cette condition couvre l'intervalle entre l'échéance et
  * ce passage.
  */
 export const CONDITION_ACTIF = `
   d.statut = 'publie'
   and d.supprime_le is null
-  and (d.date_fin is null or d.date_fin >= (now() at time zone 'Africa/Casablanca')::date)
+  and (d.date_fin is null or d.date_fin >= public.jour_maroc())
 `;
 
 /** Remise en fraction (0,35 = −35 %) ; null sans prix d'origine exploitable. */
@@ -27,11 +25,11 @@ const REMISE_SQL = `case when d.prix_normal > d.prix_promo and d.prix_normal > 0
 
 const ORDRE_REMISE = `order by ${REMISE_SQL} desc nulls last, d.score desc, d.created_at desc`;
 
-/** Jour courant à Casablanca (AAAA-MM-JJ), calculé par Postgres. */
-export const aujourdhuiCasablanca = cache(async (): Promise<string> => {
-  const rows = await query<{ jour: string }>("select (now() at time zone 'Africa/Casablanca')::date::text as jour");
+/** Jour marocain courant (AAAA-MM-JJ), public.jour_maroc(). */
+export const aujourdhuiMaroc = cache(async (): Promise<string> => {
+  const rows = await query<{ jour: string }>("select public.jour_maroc()::text as jour");
   const jour = rows[0]?.jour;
-  if (!jour) throw new Error("aujourdhuiCasablanca : Postgres n'a renvoyé aucune ligne.");
+  if (!jour) throw new Error("aujourdhuiMaroc : Postgres n'a renvoyé aucune ligne.");
   return jour;
 });
 

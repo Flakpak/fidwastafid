@@ -29,7 +29,7 @@ name: Backup base de données (pg_dump quotidien)
 
 on:
   schedule:
-    - cron: '0 3 * * *'      # 03:00 UTC chaque jour (~04:00 heure du Maroc)
+    - cron: '0 3 * * *'      # 03:00 UTC = heure marocaine ; départ réel non garanti par GitHub
   workflow_dispatch:          # bouton "Run workflow" pour tester à la main
     inputs:
       simuler_echec:

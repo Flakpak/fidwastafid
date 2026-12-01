@@ -139,7 +139,7 @@ export function DealCard({
             {/* État expiré : registre glacé (maquette). `cold` sort ici de la
                 seule température de vote — usage signalé (cf. rapport). */}
             {urg?.mode === "expiree" && <Badge variant="cold">Expiré</Badge>}
-            {urg?.mode === "compte-a-rebours" && <UrgenceCountdown dateFin={deal.dateFin!} />}
+            {urg?.mode === "compte-a-rebours" && <UrgenceCountdown finUtc={urg.finUtc} />}
             {urg?.mode === "lointaine" && (
               <span className="flex items-center gap-1 text-xs text-ink-subtle">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true" className="w-3 h-3">

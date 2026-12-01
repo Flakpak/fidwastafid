@@ -34,7 +34,7 @@ import { resoudreFichierArgument } from "./argv.mjs";
 import { sourceDepuisFichier, classifierCause, enregistrerRun } from "./_lib/pipelineRuns.mjs";
 import { lireTrace } from "./_lib/traceScraper.mjs";
 import { marquerReleves } from "./_lib/vuLe.mjs";
-import { jourCasablanca, retirerPromosTerminees } from "./_lib/promoTerminee.mjs";
+import { jourMarocSql, retirerPromosTerminees } from "./_lib/promoTerminee.mjs";
 import { estPurgeSql } from "./_lib/rejetPurge.mjs";
 import { chargerFiches, choisirLigneReactivable, porteeRejet, reactiverLigne, reconcilierActives } from "./_lib/ficheProduit.mjs";
 
@@ -169,7 +169,7 @@ try {
   // étape : ni vu_le, ni réactivation, ni mise à jour, ni insertion.
   const { dealsEnCours, relevesEnCours, ignores: ignoresDateFin, ignoresArchive } = retirerPromosTerminees(
     { deals, releves: trace.releves },
-    await jourCasablanca(client)
+    await jourMarocSql(client)
   );
   console.log(`⏭️  Ignorés : date de fin passée : ${ignoresDateFin} élément(s) lu(s).`);
   console.log("🔌 Connecté à la base.");

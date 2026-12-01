@@ -8,7 +8,7 @@ import { lireFiltresUrl } from "../lib/filtresFeed.js";
 import { resolveCurrentUser } from "../lib/currentUser.js";
 import { fetchFeed, fetchTotal, versSearchParams } from "../lib/feedServeur.js";
 import { evenementParSlug, etatEvenement } from "../lib/hubs.js";
-import { aujourdhuiCasablanca, categoriesFiltre } from "./api/v1/_lib/hubs.js";
+import { aujourdhuiMaroc, categoriesFiltre } from "./api/v1/_lib/hubs.js";
 
 
 const DESCRIPTION = "Les meilleurs bons plans et promotions au Maroc, votés par la communauté : alimentaire, high-tech, mode et plus.";
@@ -51,7 +51,7 @@ type PageParams = { searchParams: Promise<Record<string, string | string[] | und
 async function lienBlackFriday() {
   const evenement = evenementParSlug("black-friday");
   if (!evenement) return null;
-  const { edition } = etatEvenement(evenement, await aujourdhuiCasablanca());
+  const { edition } = etatEvenement(evenement, await aujourdhuiMaroc());
   return edition ? { href: `/bons-plans/${evenement.slug}`, libelle: evenement.nom } : null;
 }
 

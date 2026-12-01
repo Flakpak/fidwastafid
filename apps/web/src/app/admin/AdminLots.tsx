@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { dateHeureMaroc } from "@fidwastafid/schemas";
 
 export interface LotResume {
   lot: string;
@@ -59,7 +60,7 @@ function LigneLot({
             {VERBE_LABEL[resume.verbe] ?? resume.verbe} — {resume.deals} deal{resume.deals > 1 ? "s" : ""}
           </span>
           <span className="text-xs text-ink-muted">
-            {new Date(resume.debuteLe).toLocaleString("fr-FR")}
+            {dateHeureMaroc(resume.debuteLe)}
             {resume.motifRejet ? ` — motif : ${resume.motifRejet}` : ""}
           </span>
           <code className="text-[11px] text-ink-subtle font-mono">{resume.lot}</code>
