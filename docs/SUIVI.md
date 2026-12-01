@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-01, sur `main` à `9a6efbf`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-01, sur `main` à `ed1e584`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -9,7 +9,8 @@ taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (
 **un produit, une fiche** (0030 — SEO-2i, fusion des doublons 0031/0032/0033 — SEO-2j et
 SEO-2k, portée des rejets admin — SEO-2k, promos terminées à la source ignorées, 0034 — SEO-2l, une Purge ne bloque pas — SEO-2m),
 les **pages événement** (EV-0, 30/11), le **jour marocain à décalage fixe** (0035 — TZ-1, 01/12)
-et les **titres et données structurées** des fiches et enseignes (SEO-4a, 01/12)
+et les **titres et données structurées** des fiches et enseignes (SEO-4a, 01/12),
+puis le **déclenchement à heure fixe** par pg_cron (0036 — CRON-1, 01/12)
 — voir §1 et « Derniers lots livrés ». La section
 « Chiffres réels » date toujours du 05/08 et n'a pas été remesurée.*
 
@@ -301,12 +302,14 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 ### Opérations
 
 - Jeton github_dispatch_token (fine-grained, Actions RW, dépôt fidwastafid) : expire le 30/11/2027, à renouveler avant le 01/11/2027.
+- CRON-1 (#220, 0036) en service le 01/12/2026 : sauvegarde à 03:07 UTC et pipeline à 05:07 UTC par pg_cron, contrôle à 06:00 UTC avec alerte Discord. Premier contrôle le 02/12/2026.
 - Crons GitHub de `db-backup.yml` et `pipeline-quotidien.yml` (secours de pg_cron, CRON-1) : retrait prévu le 08/12/2026 si 7 jours de déclenchements pg_cron réussis.
 
 ### Derniers lots livrés
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| CRON-1 — déclenchement à heure fixe | #220 | 01/12 | Vingt-neuvième amendement ; pg_cron et pg_net (0036), garde anti-doublon des crons GitHub, alertes Discord, CI et docker-compose sur `supabase/postgres`. |
 | SEO-4a — titres et données structurées | #218 | 01/12 | Titres nettoyés à l'affichage (`nettoyerTitre`), title et descriptions des fiches et enseignes, formateur unique des prix publics (`formatPrix`), pas de Product sur une offre terminée, WebSite sur l'accueil. |
 | TZ-1 — jour marocain | #217 | 01/12 | Vingt-huitième amendement ; `public.jour_maroc()` (0035) et `jourMaroc()`, UTC+0 fixe sans tzdata ; garde-fou CI si le décalage légal change. |
 | EV-0 — pages événement | #215 | 30/11 | Vingt-septième amendement ; sélection commune en et hors saison, remise de 80 % max, âge depuis `vu_le`, sans description, textes Black Friday à années calculées. |
