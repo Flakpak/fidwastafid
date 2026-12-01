@@ -427,6 +427,28 @@ liste fermée).** Fait générateur : lot SRC-1.
 - **Maintien de la collecte** malgré les clauses de Bringo, carrefour.ma et Kiabi : décision prise par
   Kamel le 01/12/2026, à réexaminer sur demande d'une enseigne.
 
+**Amendement du 01/12/2026 — plafond d'insertion et publication par vagues (trente-troisième
+amendement conscient de la liste fermée).** Fait générateur : lot SRC-2. Modifie le vingt-quatrième.
+
+- **Plafond unique** : 100 nouveaux deals par enseigne et par run (insertions et réactivations),
+  choisis par remise décroissante. Les non retenus sont repris au run suivant s'ils sont toujours en
+  promotion. Plafond atteint : signalé dans le résumé Discord. Un deal actif déjà en base (`vu_le`,
+  prix) ne compte pas.
+- **Plafonds supprimés** : 30 publications par source et par jour, et tout plafond justifié par la
+  modération manuelle. Tout deal inséré qui satisfait les règles de publication automatique est publié
+  dans la journée.
+- **Disjoncteur** : au-delà de 1 500 deals publiés actifs (programmés compris), plus aucune insertion
+  ni réactivation, et alerte Discord. Pré-alerte à 1 200.
+- **Vagues** : statut `programme` et `publication_prevue` ; publication à 08:00, 12:00, 17:00 et
+  21:00 UTC (heure marocaine) par pg_cron (`public.publier_vague()`). Deals répartis à tour de rôle
+  entre enseignes, par remise décroissante dans chaque enseigne. Date de publication affichée = heure
+  réelle de la vague (`created_at` réécrit, ancienne valeur dans `journal_audit`).
+- **Non exposé** : un deal non publié (brouillon, programmé, rejeté) n'est exposé nulle part, images
+  comprises. `/img` ne sert que les deals publiés ou expirés ; l'aperçu de modération passe par
+  `GET /api/v1/admin/deals/:publicId/image` (admin).
+- **« Autre »** : inséré en brouillon (dans le plafond), jamais dans la file de modération, en attente
+  du classement automatique (lot CLS-1).
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
