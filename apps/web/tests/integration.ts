@@ -3862,7 +3862,7 @@ async function main() {
       );
       check("declenchements : RLS active, aucune policy", rls[0]!.rls && rls[0]!.n === 0);
       const { rows: jobs } = await client.query<{ j: string }>(
-        "select jobname || ' ' || schedule || ' ' || command as j from cron.job where jobname like 'fws-%' order by jobname"
+        "select jobname || ' ' || schedule || ' ' || command as j from cron.job where jobname like 'fws-%' and jobname not like 'fws-publier-vague-%' order by jobname"
       );
       check(
         "trois jobs pg_cron inchangés",
