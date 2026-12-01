@@ -29,7 +29,10 @@ name: Backup base de données (pg_dump quotidien)
 
 on:
   schedule:
-    - cron: '0 3 * * *'      # 03:00 UTC = heure marocaine ; départ réel non garanti par GitHub
+    # Secours (lot CRON-1) : le déclenchement normal est pg_cron à 03:07 UTC
+    # (heure marocaine), migration 0036. GitHub ne garantit pas l'heure de départ
+    # de ce cron ; la garde l'ignore si pg_cron a déjà déclenché.
+    - cron: '0 3 * * *'
   workflow_dispatch:          # bouton "Run workflow" pour tester à la main
     inputs:
       simuler_echec:
@@ -46,7 +49,31 @@ concurrency:
   cancel-in-progress: false   # ne jamais couper un backup en cours
 
 jobs:
+  # Garde anti-doublon (lot CRON-1) : pg_cron déclenche ce workflow par
+  # workflow_dispatch ; le cron GitHub ne sert plus que de secours. Seul un
+  # run planifié est concerné. Garde en échec : les jobs s'exécutent quand même.
+  garde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      executer: ${{ steps.garde.outputs.executer }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run déjà déclenché par pg_cron ?
+        id: garde
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPOT: ${{ github.repository }}
+          WORKFLOW: db-backup.yml
+          EVENEMENT: ${{ github.event_name }}
+        run: node .github/scripts/garde-cron.mjs
+
   backup:
+    needs: garde
+    if: ${{ !cancelled() && needs.garde.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -215,6 +242,7 @@ jobs:
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         with:
           label: alerte-backup
           depot: ${{ github.repository }}
@@ -260,6 +288,8 @@ jobs:
   # planifié après 60 jours d'inactivité du dépôt).
   # ----------------------------------------------------------------------
   surveillance-pipeline:
+    needs: garde
+    if: ${{ !cancelled() && needs.garde.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -304,6 +334,7 @@ jobs:
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         with:
           label: alerte-pipeline
           depot: ${{ github.repository }}

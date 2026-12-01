@@ -3432,6 +3432,125 @@ async function main() {
     }
   }
 
+  // ----------------------------------------------------------------
+  // Déclenchement par pg_cron (lot CRON-1, migration 0036). Tout se passe dans
+  // une transaction annulée : pg_net n'envoie qu'après COMMIT, donc aucune
+  // requête ne part. Secrets FACTICES, propres à ce test.
+  // ----------------------------------------------------------------
+  console.log("\ndéclenchement des workflows — pg_cron, pg_net, Vault");
+  {
+    const WEBHOOK_FACTICE = "https://webhook-factice-ci.invalid/alerte";
+    const JETON_FACTICE = "jeton-factice-ci";
+    const client = await getPool().connect();
+    const leve = async (sql: string): Promise<string | null> => {
+      await client.query("savepoint essai");
+      try {
+        await client.query(sql);
+        await client.query("release savepoint essai");
+        return null;
+      } catch (err) {
+        await client.query("rollback to savepoint essai");
+        return err instanceof Error ? err.message : String(err);
+      }
+    };
+    const messages = async () =>
+      (
+        await client.query<{ contenu: string }>(
+          "select (convert_from(body, 'UTF8')::jsonb) ->> 'content' as contenu from net.http_request_queue where url = $1 order by id",
+          [WEBHOOK_FACTICE]
+        )
+      ).rows.map((r) => r.contenu);
+    try {
+      await client.query("begin");
+      await client.query("delete from public.declenchements");
+      await client.query("delete from public.pipeline_runs");
+      const { rows: jours } = await client.query<{ jour: string }>("select public.jour_maroc()::text as jour");
+      const jour = jours[0]!.jour;
+
+      check("webhook absent de Vault → exception", (await leve("select public.verifier_declenchements()"))?.includes("discord_alerte_webhook absent") === true);
+      check("jeton absent de Vault → exception", (await leve("select public.declencher_workflow('db-backup.yml')"))?.includes("github_dispatch_token absent") === true);
+      check("workflow hors liste blanche → exception", (await leve("select public.declencher_workflow('autre.yml')"))?.includes("non autorisé") === true);
+      check("workflow null → exception", (await leve("select public.declencher_workflow(null)"))?.includes("non autorisé") === true);
+
+      await client.query("select vault.create_secret($1, 'discord_alerte_webhook', 'FACTICE — test CI')", [WEBHOOK_FACTICE]);
+      await client.query("select vault.create_secret($1, 'github_dispatch_token', 'FACTICE — test CI')", [JETON_FACTICE]);
+
+      const { rows: r1 } = await client.query<{ n: number }>("select public.verifier_declenchements() as n");
+      const sans = await messages();
+      check("aucun déclenchement du jour → 3 écarts, 3 requêtes vers l'URL de test", r1[0]!.n === 3 && sans.length === 3);
+      check(
+        "message exact : déclenchement absent",
+        sans[0] === `⚠️ fidwastafid — db-backup.yml : aucun déclenchement pg_cron aujourd'hui (${jour})`
+      );
+      check("pipeline absent de pipeline_runs signalé", sans[2]?.includes("pipeline_runs depuis 05:07 UTC") === true);
+
+      await client.query("delete from net.http_request_queue");
+      for (const w of ["db-backup.yml", "pipeline-quotidien.yml"]) {
+        await client.query("select public.declencher_workflow($1)", [w]);
+      }
+      const { rows: file } = await client.query<{ url: string; headers: Record<string, string>; body: string; method: string }>(
+        "select url, headers, convert_from(body, 'UTF8') as body, method::text from net.http_request_queue order by id"
+      );
+      check(
+        "requête GitHub : URL, méthode, corps et en-têtes",
+        file.length === 2 &&
+          file[0]!.url === "https://api.github.com/repos/Flakpak/fidwastafid/actions/workflows/db-backup.yml/dispatches" &&
+          file[0]!.method === "POST" &&
+          JSON.parse(file[0]!.body).ref === "main" &&
+          file[0]!.headers["Authorization"] === `Bearer ${JETON_FACTICE}` &&
+          file[0]!.headers["X-GitHub-Api-Version"] === "2022-11-28" &&
+          file[0]!.headers["User-Agent"] === "fidwastafid-pgcron"
+      );
+      const { rows: traces } = await client.query<{ workflow: string; request_id: string }>(
+        "select workflow, request_id from public.declenchements order by id"
+      );
+      check("deux lignes dans declenchements, avec request_id", traces.length === 2 && traces.every((t) => t.request_id !== null));
+
+      await client.query("delete from net.http_request_queue");
+      await client.query("select public.verifier_declenchements()");
+      check("réponse HTTP absente → signalée", (await messages())[0]?.includes("aucune réponse HTTP de GitHub") === true);
+
+      await client.query("delete from net.http_request_queue");
+      await client.query("insert into net._http_response (id, status_code, timed_out) values ($1, 401, false), ($2, 204, false)", [
+        traces[0]!.request_id,
+        traces[1]!.request_id,
+      ]);
+      await client.query(
+        "insert into public.pipeline_runs (source, run_id, cause, extraits, retenus, inseres, doublons, cree_le) values ('kiabi', 1, 'ok', 1, 1, 1, 0, (public.jour_maroc() + time '05:10') at time zone 'UTC')"
+      );
+      const { rows: r2 } = await client.query<{ n: number }>("select public.verifier_declenchements() as n");
+      const avec401 = await messages();
+      check("code 401 → un seul écart, code cité", r2[0]!.n === 1 && avec401[0]?.includes("code HTTP 401 au lieu de 204") === true);
+
+      await client.query("update net._http_response set status_code = 204 where id = $1", [traces[0]!.request_id]);
+      await client.query("delete from net.http_request_queue");
+      const { rows: r3 } = await client.query<{ n: number }>("select public.verifier_declenchements() as n");
+      check("tout conforme → 0 écart, aucune requête", r3[0]!.n === 0 && (await messages()).length === 0);
+
+      const { rows: droits } = await client.query<{ ok: boolean }>(
+        `select not bool_or(has_function_privilege(r, f, 'execute')) as ok
+           from unnest(array['anon', 'authenticated']) r,
+                unnest(array['public.declencher_workflow(text)', 'public.verifier_declenchements()']) f`
+      );
+      check("anon et authenticated ne peuvent exécuter aucune des deux fonctions", droits[0]!.ok);
+      const { rows: rls } = await client.query<{ rls: boolean; n: number }>(
+        "select relrowsecurity as rls, (select count(*)::int from pg_policies where tablename = 'declenchements') as n from pg_class where oid = 'public.declenchements'::regclass"
+      );
+      check("declenchements : RLS active, aucune policy", rls[0]!.rls && rls[0]!.n === 0);
+      const { rows: jobs } = await client.query<{ j: string }>(
+        "select jobname || ' ' || schedule as j from cron.job where jobname like 'fws-%' order by jobname"
+      );
+      check(
+        "trois jobs pg_cron aux horaires prévus",
+        jobs.map((x) => x.j).join(" | ") ===
+          "fws-declencher-db-backup 7 3 * * * | fws-declencher-pipeline 7 5 * * * | fws-verifier-declenchements 0 6 * * *"
+      );
+    } finally {
+      await client.query("rollback");
+      client.release();
+    }
+  }
+
   console.log("\nexpiration des deals publiés — jour marocain");
   {
     async function casExpiration(

@@ -93,6 +93,7 @@ jobs:
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         with:
           label: alerte-suivi-perime
           depot: ${{ github.repository }}
@@ -125,6 +126,7 @@ jobs:
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         with:
           label: alerte-suivi-perime
           depot: ${{ github.repository }}

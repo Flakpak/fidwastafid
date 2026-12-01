@@ -10,7 +10,11 @@
 # le dépôt, mais chaque nouvelle occurrence se commente sur l'issue existante —
 # le silence n'est jamais l'option.
 #
-# GH_TOKEN doit être fourni par l'appelant (permissions: issues: write).
+# L'alerte part AUSSI sur le webhook Discord privé (lot CRON-1), même si l'issue
+# a échoué. Un envoi Discord en échec fait échouer le job : jamais silencieux.
+#
+# GH_TOKEN (permissions: issues: write) et DISCORD_ALERTE_WEBHOOK doivent être
+# fournis par l'appelant.
 
 name: Alerte par issue GitHub
 description: Ouvre une issue, ou commente celle déjà ouverte portant le même label.
@@ -111,3 +115,27 @@ runs:
               "⚠️ Assignation automatique **échouée** (assignés: \`${ASSIGNES:-aucun}\`, labels: \`${LABELS_SUPP:-aucun}\`). L'alerte ci-dessus reste valide : personne n'a été notifié par e-mail, il faut la traiter à la main." || true
           fi
         fi
+
+    - name: Alerte Discord
+      if: always()
+      shell: bash
+      env:
+        TITRE: ${{ inputs.titre }}
+        RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        if [ -z "${DISCORD_ALERTE_WEBHOOK:-}" ]; then
+          echo "::error::DISCORD_ALERTE_WEBHOOK absent : alerte Discord non envoyée."
+          exit 1
+        fi
+        # URL passée par fichier de configuration sur l'entrée standard : jamais
+        # dans les arguments du processus. Aucune mention (@) n'est interprétée.
+        CODE=$(jq -n --arg c "⚠️ fidwastafid — ${TITRE}"$'\n'"${RUN}" \
+            '{content: $c[0:2000], allowed_mentions: {parse: []}}' > alerte-discord.json
+          printf 'url = "%s"\n' "$DISCORD_ALERTE_WEBHOOK" \
+            | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 20 \
+                -H 'Content-Type: application/json' --data @alerte-discord.json) || CODE="échec réseau"
+        case "$CODE" in
+          2??) echo "Alerte Discord envoyée (HTTP $CODE)." ;;
+          *) echo "::error::Alerte Discord non envoyée (HTTP $CODE)."; exit 1 ;;
+        esac
