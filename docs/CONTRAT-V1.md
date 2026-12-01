@@ -380,6 +380,18 @@ liste fermée).** Fait générateur : lot CRON-1. En novembre 2026, les crons Gi
   prod. La porte de sortie `pg_dump` reste inchangée pour les données ; sur un autre hébergeur, le
   déclenchement est à remplacer.
 
+**Amendement du 01/12/2026 — appels HTTP sortants de la base (trentième amendement conscient de la
+liste fermée).** Fait générateur : lot CRON-1. Modifie le vingt-neuvième amendement : pg_net gardait
+les en-têtes en clair dans une file lisible par tout rôle LOGIN, aux droits non révocables sur
+Supabase.
+
+- Les appels HTTP sortants de la base passent par l'**extension `http`**, installée dans le schéma
+  privé **`http_prive`** (USAGE réservé à `postgres` ; les rôles d'infrastructure Supabase membres de
+  `pg_read_all_data` et le superutilisateur y accèdent par nature). Appels **synchrones**, **HTTPS
+  uniquement**, vérification des certificats jamais désactivée.
+- **pg_net est retirée** (migration 0037) : là où le vingt-neuvième amendement la cite, lire `http`.
+- **Aucun secret persisté en base hors Vault.**
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
