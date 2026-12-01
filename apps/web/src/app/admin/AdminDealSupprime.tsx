@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { DealAdmin } from "@fidwastafid/schemas";
+import { dateHeureMaroc, type DealAdmin } from "@fidwastafid/schemas";
 import { joinMeta } from "../../lib/format.js";
 import { STATUT_LABEL } from "./AdminDealItem.js";
 
@@ -66,7 +66,7 @@ export function AdminDealSupprime({
           {joinMeta(deal.enseigneSlug ?? deal.nomVendeur, deal.ville, deal.categorie)}
         </div>
         <div className="text-xs text-ink-subtle">
-          Supprimé le {deal.supprimeLe ? new Date(deal.supprimeLe).toLocaleString("fr-FR") : "date inconnue"} —
+          Supprimé le {deal.supprimeLe ? dateHeureMaroc(deal.supprimeLe) : "date inconnue"} —
           reviendra en « {STATUT_LABEL[deal.statut]} »
         </div>
         {erreur && <p className="text-warn text-xs font-bold">{erreur}</p>}

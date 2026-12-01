@@ -76,7 +76,7 @@ export async function appliquerPublicationAuto(client) {
                 case when d.categorie = 'Autre' then 'categorie_autre' end,
                 case when d.image_key is null or d.image_purgee_le is not null then 'image_absente' end,
                 case when char_length(trim(d.titre)) < 10 then 'titre_trop_court' end,
-                case when d.date_fin < (now() at time zone 'Africa/Casablanca')::date then 'date_fin_passee' end,
+                case when d.date_fin < public.jour_maroc() then 'date_fin_passee' end,
                 case when (
                   exists (
                     select 1 from memoire_curation m

@@ -6,6 +6,11 @@ import {
   authUserSchema,
   slugify,
   dealUrlSlug,
+  MAROC_UTC_OFFSET_MIN,
+  jourMaroc,
+  debutJourMaroc,
+  finJourMaroc,
+  dateHeureMaroc,
 } from "./index.js";
 
 let pass = 0;
@@ -129,6 +134,37 @@ check(
   "dealUrlSlug replie sur le public_id si slug vide",
   dealUrlSlug("فيدوستافيد", "x7k2p9qa23") === "x7k2p9qa23"
 );
+
+console.log("jour marocain");
+check("23:59:59 UTC → même jour", jourMaroc(new Date("2026-11-30T23:59:59Z")) === "2026-11-30");
+check("23:00 UTC → même jour (GMT, pas GMT+1)", jourMaroc(new Date("2026-11-30T23:00:00Z")) === "2026-11-30");
+check("00:00 UTC → jour suivant", jourMaroc(new Date("2026-12-01T00:00:00Z")) === "2026-12-01");
+check("début de jour", debutJourMaroc("2026-11-30") === "2026-11-30T00:00:00.000Z");
+check("fin de jour", finJourMaroc("2026-11-30") === "2026-11-30T23:59:59.999Z");
+check("date et heure affichées", dateHeureMaroc("2026-11-30T23:30:00Z") === "30/11/2026 23:30:00");
+
+// Garde-fou (lot TZ-1) : seul le Node de la CI fait foi, son tzdata est à
+// jour. Un poste local au tzdata périmé ne doit pas faire échouer les tests.
+{
+  const maintenant = new Date();
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Africa/Casablanca", hourCycle: "h23",
+      year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+    }).formatToParts(maintenant).map((x) => [x.type, Number(x.value)])
+  );
+  const local = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
+  const decalage = Math.round((local - maintenant.getTime()) / 60_000);
+  console.log(`Décalage Africa/Casablanca : ${decalage} min (Node ${process.version}, tzdata ${process.versions.tz})`);
+  if (process.env.CI) {
+    check(
+      "Le décalage légal du Maroc a changé selon le tzdata Node : mettre à jour MAROC_UTC_OFFSET_MIN et public.jour_maroc()",
+      decalage === MAROC_UTC_OFFSET_MIN
+    );
+  } else if (decalage !== MAROC_UTC_OFFSET_MIN) {
+    console.log("  (hors CI : écart non bloquant, tzdata local possiblement périmé)");
+  }
+}
 
 console.log(`\n${pass} passés, ${fail} échoués`);
 if (fail > 0) process.exit(1);

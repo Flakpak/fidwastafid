@@ -1,5 +1,5 @@
 import { withTransaction, closePool, query, getPool, type PoolClient } from "@fidwastafid/db";
-import { generatePublicId } from "@fidwastafid/schemas";
+import { generatePublicId, jourMaroc } from "@fidwastafid/schemas";
 import { purgerImages, DELAI_JOURS_PURGE_IMAGES, UTILISATEUR_SYSTEME_ID } from "../../pipeline/purger-images.mjs";
 import { purgerLignes, DELAI_JOURS_PURGE_LIGNES } from "../../pipeline/purger-lignes.mjs";
 import { expirerPublies } from "../../pipeline/_lib/expirerPublies.mjs";
@@ -2048,7 +2048,7 @@ async function main() {
   // ----------------------------------------------------------------
   // Expiration des deals publiés (lot SEO-2b) — même requête que la prod
   // (`expirerPublies`, apps/pipeline/_lib/expirerPublies.mjs), instants
-  // fixes, jour calculé par CE Postgres à Africa/Casablanca. Chaque cas
+  // fixes, jour marocain à décalage fixe (jourMaroc()). Chaque cas
   // tourne dans sa propre transaction, annulée à la fin : la requête touche
   // TOUS les `publie` de la base, les fixtures des autres blocs ne doivent
   // pas en garder la trace.
@@ -2074,7 +2074,7 @@ async function main() {
     const deja = await query<{ n: number }>(
       `select count(*)::int as n from deals
         where categorie = 'Voyages' and statut = 'publie' and supprime_le is null
-          and (date_fin is null or date_fin >= (now() at time zone 'Africa/Casablanca')::date)`
+          and (date_fin is null or date_fin >= public.jour_maroc())`
     );
     const aCreer = Math.max(0, 8 - (deja[0]?.n ?? 0));
     const idsVoyages = Array.from({ length: aCreer }, () => generatePublicId());
@@ -2184,7 +2184,7 @@ async function main() {
     const actifsGaming = await query<{ n: number }>(
       `select count(*)::int as n from deals
         where categorie = 'Gaming' and statut = 'publie' and supprime_le is null
-          and (date_fin is null or date_fin >= (now() at time zone 'Africa/Casablanca')::date)`
+          and (date_fin is null or date_fin >= public.jour_maroc())`
     );
     if ((actifsGaming[0]?.n ?? 0) === 0) {
       const avant = await categoriesFiltre();
@@ -2728,7 +2728,7 @@ async function main() {
   // ----------------------------------------------------------------
   // ----------------------------------------------------------------
   // Promo terminée à la source (lot SEO-2l), de bout en bout avec le VRAI
-  // insert-deals.mjs. Jours calculés par Postgres, à Casablanca.
+  // insert-deals.mjs. Jours marocains, public.jour_maroc().
   // ----------------------------------------------------------------
   console.log("\npromo terminée à la source — ignorée avant toute étape");
   {
@@ -2754,8 +2754,8 @@ async function main() {
     try {
       await query("insert into enseignes (slug, nom) values ('kiabi', 'kiabi') on conflict (slug) do nothing");
       const jours = await query<{ hier: string; jour: string }>(
-        `select ((now() at time zone 'Africa/Casablanca')::date - 1)::text as hier,
-                (now() at time zone 'Africa/Casablanca')::date::text as jour`
+        `select (public.jour_maroc() - 1)::text as hier,
+                public.jour_maroc()::text as jour`
       );
       const { hier, jour } = jours[0]!;
       for (const [cle, statut] of [
@@ -3277,7 +3277,7 @@ async function main() {
          values ($1, $2, (select id from enseignes where slug = $3), $4, 'en_ligne', $5, $6, $7, $8, 'auto_draft', 0,
                  now() - make_interval(hours => $9::int),
                  case when $10::int is null then null
-                      else (now() at time zone 'Africa/Casablanca')::date + $10::int end,
+                      else public.jour_maroc() + $10::int end,
                  $11)`,
         [
           id,
@@ -3432,7 +3432,7 @@ async function main() {
     }
   }
 
-  console.log("\nexpiration des deals publiés — jour de Casablanca calculé par Postgres");
+  console.log("\nexpiration des deals publiés — jour marocain");
   {
     async function casExpiration(
       instant: string,
@@ -3449,7 +3449,7 @@ async function main() {
             [ids[i], d.statut, d.dateFin]
           );
         }
-        const expires = await expirerPublies(client, instant);
+        const expires = await expirerPublies(client, instant, jourMaroc(new Date(instant)));
         const { rows } = await client.query<{ public_id: string; statut: string }>(
           "select public_id, statut from deals where public_id = any($1::text[])",
           [ids]
@@ -3462,10 +3462,17 @@ async function main() {
       }
     }
 
-    // Instants volontairement éloignés de minuit : le décalage UTC de
-    // Africa/Casablanca diffère entre les données de fuseau du Postgres de
-    // CI et celles de la prod (docs/IDEES.md, 22/11/2026) — un cas à 23:30
-    // UTC testerait la base de fuseaux, pas la requête.
+    const { 0: sql } = await query<{ jour: string; jour_utc: string }>(
+      "select public.jour_maroc()::text as jour, (now() at time zone 'UTC')::date::text as jour_utc"
+    );
+    check("public.jour_maroc() = jour UTC = jourMaroc()", sql?.jour === sql?.jour_utc && sql?.jour === jourMaroc());
+
+    // Bascule de jour elle-même (lot TZ-1) : minuit marocain = minuit UTC.
+    const finDeJour = await casExpiration("2026-11-22T23:59:59Z", [{ statut: "publie", dateFin: "2026-11-22" }]);
+    check("23:59:59 UTC le 22, date_fin 22 → reste publie", finDeJour.statuts[0] === "publie");
+    const minuit = await casExpiration("2026-11-23T00:00:00Z", [{ statut: "publie", dateFin: "2026-11-22" }]);
+    check("00:00 UTC le 23, date_fin 22 → expire", minuit.statuts[0] === "expire");
+
     const lendemain = await casExpiration("2026-11-23T12:00:00Z", [{ statut: "publie", dateFin: "2026-11-22" }]);
     check("12:00 UTC le 23, date_fin 22 → expire", lendemain.statuts[0] === "expire" && lendemain.expires.length === 1);
 
@@ -3473,7 +3480,7 @@ async function main() {
     check("12:00 UTC le 22, date_fin 22 → reste publie (le jour de fin reste publié)", memeJour.statuts[0] === "publie" && memeJour.expires.length === 0);
 
     const veille = await casExpiration("2026-11-22T22:30:00Z", [{ statut: "publie", dateFin: "2026-11-22" }]);
-    check("22:30 UTC (23:30 le 22 à Casablanca), date_fin 22 → reste publie", veille.statuts[0] === "publie" && veille.expires.length === 0);
+    check("22:30 UTC le 22, date_fin 22 → reste publie", veille.statuts[0] === "publie" && veille.expires.length === 0);
 
     const avant = await casExpiration("2026-11-22T10:00:00Z", [{ statut: "publie", dateFin: "2026-11-23" }]);
     check("10:00 UTC le 22, date_fin 23 → reste publie", avant.statuts[0] === "publie" && avant.expires.length === 0);

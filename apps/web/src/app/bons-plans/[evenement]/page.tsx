@@ -10,7 +10,7 @@ import {
   textesEvenement,
 } from "../../../lib/hubs.js";
 import {
-  aujourdhuiCasablanca,
+  aujourdhuiMaroc,
   categoriesIndexables,
   fetchDealsEvenement,
 } from "../../api/v1/_lib/hubs.js";
@@ -25,7 +25,7 @@ import {
  *   l'annonce (page toujours indexable) ;
  * - hors fenêtre : annonce de la prochaine édition, 12 max ;
  * - aucune édition configurée : idem, mais `noindex, follow` (et hors sitemap).
- * Le jour courant vient de Postgres (Africa/Casablanca), jamais de Node.
+ * Le jour courant est le jour marocain (public.jour_maroc(), lot TZ-1).
  */
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const evenement = evenementParSlug(slug);
   if (!evenement) return { title: "Événement introuvable" };
 
-  const aujourdhui = await aujourdhuiCasablanca();
+  const aujourdhui = await aujourdhuiMaroc();
   const { indexable } = etatEvenement(evenement, aujourdhui);
   const { titre: title, intro: description } = textesEvenement(evenement, aujourdhui);
   const canonical = `/bons-plans/${evenement.slug}`;
@@ -55,7 +55,7 @@ export default async function EvenementPage({ params }: PageParams) {
   const evenement = evenementParSlug(slug);
   if (!evenement) notFound();
 
-  const aujourdhui = await aujourdhuiCasablanca();
+  const aujourdhui = await aujourdhuiMaroc();
   const { edition } = etatEvenement(evenement, aujourdhui);
   const { titre, intro } = textesEvenement(evenement, aujourdhui);
   const [deals, indexables] = await Promise.all([

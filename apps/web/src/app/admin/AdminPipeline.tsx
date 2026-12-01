@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CATEGORIES, type DealAdmin, type DealStatut, type Enseigne } from "@fidwastafid/schemas";
+import { CATEGORIES, debutJourMaroc, finJourMaroc, type DealAdmin, type DealStatut, type Enseigne } from "@fidwastafid/schemas";
 import type { DoublonInfo } from "../api/v1/_lib/deals.js";
 import {
   AdminDealItem,
@@ -141,14 +141,13 @@ function ongletDepuisParams(params: URLSearchParams): Onglet {
   return "en_attente";
 }
 
-/** Fin de journée LOCALE (pas UTC) — `<input type=date>` renvoie une date
- *  sans heure, la comparer telle quelle à `created_at` (`timestamptz`)
- *  exclurait la quasi-totalité de la journée choisie (minuit UTC ≠ minuit
- *  local, et une comparaison à minuit pile exclut de toute façon tout ce
- *  qui a été inséré plus tard ce jour-là). */
-function finDeJournee(dateStr: string): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 23, 59, 59, 999).toISOString();
+/** Bornes en heure MAROCAINE (lot TZ-1), quel que soit le fuseau du
+ *  navigateur — `<input type=date>` renvoie une date sans heure, la comparer
+ *  telle quelle à `created_at` (`timestamptz`) exclurait tout ce qui a été
+ *  inséré plus tard le jour de fin. */
+function poserBornes(params: URLSearchParams, f: Filtres): void {
+  if (f.dateMin) params.set("dateMin", debutJourMaroc(f.dateMin));
+  if (f.dateMax) params.set("dateMax", finJourMaroc(f.dateMax));
 }
 
 /** Paramètres d'URL communs à un chargement (onglet + filtres + tri) —
@@ -254,14 +253,14 @@ export function AdminPipeline({ enseignes }: { enseignes: Enseigne[] }) {
   const [pending, setPending] = useState(false);
 
   /** URL d'appel API pour un (onglet, filtres, tri) donné — `dateMax` étendu
-   *  à la fin de journée locale (voir `finDeJournee`), pour que le jour
+   *  à la fin de journée marocaine (voir `poserBornes`), pour que le jour
    *  choisi soit inclus plutôt qu'exclu par une comparaison à minuit. */
   function urlApi(o: Onglet, f: Filtres, t: string): string {
     if (o === "supprime") return "/api/v1/admin/deals?supprime=true";
     const params = paramsCommuns(o, f, t);
     params.delete("onglet"); // c'est `statut` côté API, pas `onglet`.
     params.set("statut", o);
-    if (f.dateMax) params.set("dateMax", finDeJournee(f.dateMax));
+    poserBornes(params, f);
     return `/api/v1/admin/deals?${params.toString()}`;
   }
 
@@ -278,7 +277,7 @@ export function AdminPipeline({ enseignes }: { enseignes: Enseigne[] }) {
     params.delete("tri");
     if (o === "supprime") params.set("supprime", "true");
     else params.set("statut", o);
-    if (f.dateMax) params.set("dateMax", finDeJournee(f.dateMax));
+    poserBornes(params, f);
     return params;
   }
 

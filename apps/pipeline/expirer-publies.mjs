@@ -44,12 +44,12 @@ try {
   await client.query("begin");
   // now()::text : la valeur reste celle de Postgres, transmise telle quelle,
   // sans passer par un objet Date Node.
-  const { rows } = await client.query("select now()::text as instant");
-  const instant = rows[0].instant;
-  const expires = await expirerPublies(client, instant);
+  const { rows } = await client.query("select now()::text as instant, public.jour_maroc()::text as jour");
+  const { instant, jour } = rows[0];
+  const expires = await expirerPublies(client, instant, jour);
   await client.query("commit");
 
-  console.log(`✅ ${expires.length} deal(s) publié(s) expiré(s) (instant de référence ${instant}, jour calculé à Africa/Casablanca par Postgres).`);
+  console.log(`✅ ${expires.length} deal(s) publié(s) expiré(s) (instant de référence ${instant}, jour marocain ${jour}).`);
   for (const publicId of expires) console.log(`   - ${publicId}`);
 } catch (err) {
   await client.query("rollback").catch(() => {});
