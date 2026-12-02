@@ -93,7 +93,7 @@ check("Kiabi : page HTML au lieu du JSON → illisible", lireKiabi("<!DOCTYPE ht
 check("Carrefour : en stock", egal(lireCarrefour('{"slug":"x","price":699,"crossedPrice":1399,"status":"in_stock","isActive":true}'), { disponible: true, prix: 699, barre: 1399 }));
 check("Carrefour : rupture", lireCarrefour('{"slug":"x","price":699,"status":"out_of_stock"}').disponible === false);
 const upd = (o2) => `<div data-product="${JSON.stringify({ price_amount: 98.01, price_without_reduction: 148.5, has_discount: true, quantity: 6, available_for_order: "1", availability: "available", ...o2 }).replace(/"/g, "&quot;")}"></div>`;
-check("Univers Para : promo en cours", egal(lireUniversPara(upd({})), { disponible: true, prix: 98.01, barre: 148.5 }));
+check("Univers Para : promo en cours", egal(lireUniversPara(upd({})), { disponible: true, prix: 98.01, barre: 148.5, ean: null, sku: null }));
 check("Univers Para : quantité 0 → rupture", lireUniversPara(upd({ quantity: 0 })).disponible === false);
 check("Univers Para : sans remise → pas de prix barré", lireUniversPara(upd({ has_discount: false })).barre === null);
 check("Univers Para : page sans data-product → illisible", lireUniversPara("<html></html>") === null);

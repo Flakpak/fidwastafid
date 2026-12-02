@@ -37,6 +37,7 @@ import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter } from "./robots.mjs";
 import { pathToFileURL } from "node:url";
 import { prixDepuisCentimes, dateFinDepuisISO } from "./_lib/wooStoreApi.mjs";
+import { SEPARATEUR_ORIGINES } from "./_lib/categories-origine.mjs";
 
 const URL_BASE = "https://ab-maroc.com/wp-json/wc/store/v1/products";
 const ENSEIGNE = "ab-maroc";
@@ -88,6 +89,11 @@ export function parseProduits(produits) {
         lien: p?.permalink || null,
         dateFin: dateFinDepuisISO(p?.date_on_sale_to),
         photoUrl: p?.images?.[0]?.src || null,
+        // Historique des prix (lot SEO-5a) : ce que la réponse porte déjà.
+        categorie: CATEGORIE,
+        origine: (p?.categories || []).map((c) => c?.name).filter(Boolean).join(SEPARATEUR_ORIGINES) || null,
+        sku: p?.sku || null,
+        marque: p?.brands?.[0]?.name || null,
       });
     }
     if (prixPromo === null || prixPromo <= 0) {

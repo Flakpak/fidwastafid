@@ -294,7 +294,7 @@ export function creerOuvreur({ envoyer = requeter, pause = attendre, maintenant 
 export async function chargerCandidats(client) {
   const { rows } = await client.query(
     `with base as (
-       select d.id, d.public_id, d.titre, d.lien, d.vu_le, d.statut, (${SOURCE_SQL}) as source,
+       select d.id, d.public_id, d.enseigne_id, d.titre, d.lien, d.vu_le, d.statut, (${SOURCE_SQL}) as source,
               d.prix_promo, d.prix_normal, d.date_fin::text as date_fin,
               d.submitter_id is not null as soumis,
               extract(epoch from now() - d.vu_le)::float8 / 86400 as age
@@ -378,6 +378,30 @@ export async function trancherAbsentsApi(source, lot, temoins, { ouvrirUrl, hasa
     }
   }
   return etats;
+}
+
+/**
+ * Relevés de prix tirés des offres lues (lot SEO-5a), par source : rien de plus
+ * que ce que la vérification a lu. Une offre sans prix n'est pas un relevé.
+ */
+export function relevesVerification(verifications) {
+  const parSource = new Map();
+  for (const { deal, offre } of verifications) {
+    if (!(offre?.prix > 0) || !deal.lien || !deal.enseigne_id) continue;
+    const lot = parSource.get(deal.source) ?? { enseigneId: Number(deal.enseigne_id), releves: [] };
+    lot.releves.push({
+      titre: deal.titre,
+      prix: offre.prix,
+      prixNormal: offre.barre ?? null,
+      disponible: offre.disponible !== false,
+      lien: deal.lien,
+      ean: offre.ean ?? null,
+      sku: offre.sku ?? null,
+      marque: offre.marque ?? null,
+    });
+    parSource.set(deal.source, lot);
+  }
+  return parSource;
 }
 
 /** Vérifie tous les candidats et applique le garde-fou. N'écrit rien. */

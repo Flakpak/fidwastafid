@@ -123,6 +123,12 @@ export function parseProduits(payload) {
         dateFin: null,
         photoUrl: produit.images?.[0]?.src || null,
         principal,
+        // Historique des prix (lot SEO-5a) : ce que la réponse porte déjà.
+        categorie: CATEGORIE,
+        origine: produit.product_type || null,
+        sku: v.sku || null,
+        ean: v.barcode || null,
+        marque: produit.vendor || null,
       });
     }
 
