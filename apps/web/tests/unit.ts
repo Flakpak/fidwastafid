@@ -1,6 +1,8 @@
 import { hubParSlug, hubParCategorie, robotsCategorie, robotsEnseigne, noteEdition, estCategorieIndexable, titreCategorie, descriptionCategorie, evenementParSlug, etatEvenement, anneeEdition, anneeProchaineEdition, textesEvenement, breadcrumbJsonLd } from "../src/lib/hubs.js";
 import { ageVuLe, formatPrix } from "../src/lib/format.js";
-import { HUBS_CATEGORIES } from "../content/hubs.js";
+import { HUBS_CATEGORIES, HUBS_EVENEMENTS } from "../content/hubs.js";
+import { readFileSync } from "node:fs";
+import { BOM, cellule, formaterValeur, ligneCsv, ligneEntetes, type ColonneExport } from "../src/lib/exportCsv.js";
 import { CAS_CONTENU_EXCLU, CATEGORIE_SLUGS, contenuExclu, termeExclu } from "@fidwastafid/schemas";
 import { indexXml, plusRecent } from "../src/lib/sitemap.js";
 import { isPrivateOrReservedIp, assertPublicUrl, SsrfGuardError } from "../src/app/api/v1/_lib/ssrf.js";
@@ -169,6 +171,8 @@ async function runAsyncChecks() {
   await checkCommentaires();
   await checkCurseurFiltres();
   checkHubs();
+  checkExportCsv();
+  checkCalendrierAnalytique();
 
   console.log(`\n${pass} passés, ${fail} échoués`);
   if (fail > 0) process.exit(1);
@@ -1422,4 +1426,44 @@ function checkHubs() {
     "plusRecent : date maximale, ignore les absentes",
     plusRecent(["2026-11-01T00:00:00Z", undefined, "2026-11-20T00:00:00Z"]) === "2026-11-20T00:00:00.000Z"
   );
+}
+
+/** Export CSV admin (lot DATA-1) : séparateur, virgule décimale, échappement, accents. */
+function checkExportCsv() {
+  console.log("\nExport CSV — format");
+  const colonnes: ColonneExport[] = [
+    { cle: "titre", entete: "Produit", type: "texte" },
+    { cle: "prix", entete: "Prix (MAD)", type: "nombre" },
+    { cle: "disponible", entete: "Disponible", type: "booleen" },
+    { cle: "jour", entete: "Dernier relevé", type: "date" },
+  ];
+  check("BOM UTF-8", BOM === "﻿");
+  check("en-têtes en français, séparés par « ; »", ligneEntetes(colonnes) === "Produit;Prix (MAD);Disponible;Dernier relevé\r\n");
+  check(
+    "ligne : accents gardés, virgule décimale, oui/non, date JJ/MM/AAAA",
+    ligneCsv({ titre: "Crème hydratante", prix: "1299.50", disponible: true, jour: "02/12/2026" }, colonnes) ===
+      "Crème hydratante;1299,50;oui;02/12/2026\r\n"
+  );
+  check("cellule avec « ; » ou guillemets → entre guillemets, guillemets doublés", cellule('Lot "2" ; noir') === '"Lot ""2"" ; noir"');
+  check("cellule avec retour à la ligne → entre guillemets", cellule("a\nb") === '"a\nb"');
+  check("valeur nulle → cellule vide", formaterValeur(null, "nombre") === "" && formaterValeur(undefined, "texte") === "");
+  check("booléen faux → non", formaterValeur(false, "booleen") === "non");
+}
+
+/** analytique.calendrier_evenements (migration 0045) = éditions et jours J de content/hubs.ts, rien d'inventé. */
+function checkCalendrierAnalytique() {
+  console.log("\nCalendrier analytique — concordance avec content/hubs.ts");
+  const sql = readFileSync(new URL("../../../packages/db/migrations/0045_analytique.sql", import.meta.url), "utf8");
+  const bloc = sql.split("insert into analytique.calendrier_evenements")[1]!.split(";")[0]!;
+  const lignes = [...bloc.matchAll(/\('((?:[^']|'')*)', '([^']+)', '(\d{4}-\d{2}-\d{2})', '(\d{4}-\d{2}-\d{2})', (true|false), (\d{4})\)/g)]
+    .map((m) => [m[1]!.replace(/''/g, "'"), m[2], m[3], m[4], m[5], m[6]].join("|"))
+    .sort();
+  const attendu: string[] = [];
+  for (const ev of HUBS_EVENEMENTS) {
+    const lunaire = ev.joursJ[0]?.lunaire ?? false;
+    for (const ed of ev.editions) attendu.push([ev.nom, ev.slug, ed.debut, ed.fin, String(lunaire), ed.debut.slice(0, 4)].join("|"));
+    for (const j of ev.joursJ) attendu.push([j.nom ?? ev.nom, ev.slug, j.date, j.date, String(j.lunaire), j.date.slice(0, 4)].join("|"));
+  }
+  attendu.sort();
+  check(`${attendu.length} lignes, identiques à hubs.ts`, lignes.length === attendu.length && lignes.join("\n") === attendu.join("\n"));
 }

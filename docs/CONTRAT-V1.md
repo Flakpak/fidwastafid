@@ -530,6 +530,27 @@ la liste fermée).** Fait générateur : lot SEO-5a (modèle validé par Kamel l
 - **Aucune collecte ni lecture automatisée sur un site concurrent** (bch7al.ma, Dealabs, Hmizate et
   tout autre), même ponctuelle.
 
+**Amendement du 02/12/2026 — couche de consultation des données (trente-huitième amendement
+conscient de la liste fermée).** Fait générateur : lot DATA-1 (migration 0045).
+
+- **Schéma `analytique`, consultation interne seulement** : vues sur les produits et relevés
+  (prix actuel et historique, baisses, fausses promos, fraîcheur et qualité des sources), table
+  `indicateurs_quotidiens` conservée sans limite, recherche `rechercher_produits`, calendrier des
+  événements recopié de `content/hubs.ts`. Jamais exposé par l'API PostgREST, aucun droit pour
+  anon, authenticated et service_role ; aucun texte visible par les visiteurs.
+- **Définitions uniques des indicateurs** (remise, prix habituel, baisse de prix, fausse promo,
+  produit suivi, nouveau, expiré) : `docs/DONNEES.md`, source unique. Toute vue, tout export et
+  tout résumé les reprend sans les redéfinir.
+- **Export réservé à l'administrateur et tracé** : `GET /api/v1/admin/export` (§4), CSV UTF-8 avec
+  BOM, séparateur « ; », virgule décimale, dates JJ/MM/AAAA, plafond 100 000 lignes ; chaque export
+  écrit une ligne `journal_audit` (compte, vue, filtres, nombre de lignes). Sous `/api/v1` comme
+  toute route qui appelle le module auth (§5).
+- **Rôle de lecture analytique** `lecture_analytique` : NOLOGIN tant qu'aucun outil de BI n'est
+  branché ; USAGE et SELECT sur le schéma `analytique` seul, aucun droit sur `public`.
+- **Résumé hebdomadaire sur le Discord privé** (webhook d'alerte existant, Vault) : le lundi à
+  07:17 UTC par pg_cron et l'extension http, comme le contrôle des déclenchements (trentième
+  amendement) ; un envoi en échec fait échouer le job.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
@@ -937,6 +958,12 @@ POST   /api/v1/admin/deals/:publicId/partage-whatsapp
                                              à coller et journalise sa génération, jamais un état
                                              « diffusé » — ajouté le 15/08/2026, vingt-et-unième
                                              amendement conscient
+GET    /api/v1/admin/export?vue=…           export CSV de la couche analytique (produits, evolution,
+                                             baisses, fausses_promos, indicateurs, qualite, recherche),
+                                             filtres de `analytique.rechercher_produits` ; en flux,
+                                             plafond 100 000 lignes (au-delà : 400 explicite), tracé
+                                             dans journal_audit — ajouté le 02/12/2026,
+                                             trente-huitième amendement conscient (voir §3)
 ```
 
 **Amendement du 15/08/2026 — diffusion en masse (dix-neuvième amendement conscient,
