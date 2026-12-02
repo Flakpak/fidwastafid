@@ -505,6 +505,31 @@ liste fermée).** Fait générateur : lot CLS-2 réduit.
   refroidisseur à champagne (migration 0043, mêmes cas de test en TS et en SQL). « champagne » seul
   reste exclu seulement en catégorie Alimentaire (trente-cinquième amendement).
 
+**Amendement du 02/12/2026 — produits et historique des prix (trente-septième amendement conscient de
+la liste fermée).** Fait générateur : lot SEO-5a (modèle validé par Kamel le 02/12/2026).
+
+- **Produit** : entité distincte du deal (`produits`). Identité : enseigne + lien canonique, sinon SKU
+  propre à l'enseigne. Porte EAN (somme de contrôle vérifiée), SKU, marque normalisée, catégorie
+  d'origine et catégorie Fidwastafid (règles CLS-1, recalculée à chaque passage ; « exclu » pour le
+  contenu exclu, jamais lié à un deal). Un deal porte son `produit_id`.
+- **Relevés de prix** : le prix de tout produit lu pendant un run (publié ou non, en promo ou non) est
+  relevé une fois par jour marocain, dernier relevé du jour retenu ; relevés aussi tirés de la
+  vérification des disparus. **Aucune requête supplémentaire** : on n'enregistre que ce qui est déjà lu.
+- **Rétention** : relevés quotidiens pendant 13 mois, puis résumé mensuel par produit (min, max, moyenne,
+  nombre) ; produit non revu depuis 18 mois supprimé avec ses relevés et résumés
+  (`public.retention_releves()`, pg_cron le 1er du mois).
+- **Qualité** : prix nul, négatif ou illisible : relevé non écrit, compté comme rejeté. Prix barré
+  inférieur au prix (ancien prix plus bas chez l'enseigne) : relevé écrit avec le prix, prix barré vide,
+  non suspect, compté à part (`prix_barre_incoherent`, hors du taux de rejet ; corrections validées par
+  Kamel le 02/12/2026). Produit sans identité (ni lien canonique ni SKU, ex. inwi) : aucun relevé,
+  compté à part (`sans_identite`, hors du taux de rejet). Prix variant d'un facteur supérieur à 5 avec le relevé précédent : écrit, marqué suspect,
+  exclu des calculs. Médiane d'une source variant de plus de 50 % d'un run à l'autre : alerte Discord.
+  Une ligne de qualité par source et par run (`runs_qualite`), le même résumé dans le log.
+- **Aucun accès public aux relevés bruts** : RLS sans policy, aucun droit pour anon, authenticated et
+  service_role ; le site n'exposera que des valeurs calculées (lot SEO-5b).
+- **Aucune collecte ni lecture automatisée sur un site concurrent** (bch7al.ma, Dealabs, Hmizate et
+  tout autre), même ponctuelle.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

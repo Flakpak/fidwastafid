@@ -105,6 +105,15 @@ export function parseProduits(payload) {
 
     const prixPromo = Number(p?.price);
     const prixNormal = Number(p?.crossedPrice);
+    // Nom de rayon carrefour.ma (nouvelle taxonomie, ex. "High-Tech &
+    // Multimédia") passé comme repli à mapCategorie() — fonction déjà
+    // partagée avec bringo (_lib/categoriser.mjs), pas une seconde copie
+    // qui dériverait. Le champ legacy `primaryCategory` (majuscules,
+    // hérité de la synchro Bringo) passe par la table categories-origine.mjs.
+    const rayon = p?.category?.name || "";
+    // `primaryCategory` est souvent la seule origine renseignée (lot CLS-1).
+    const origines = [p?.category?.name, p?.primaryCategory].filter((o) => typeof o === "string" && o);
+    const categorie = mapCategorie("", titre, rayon, { source: "carrefour", origines });
     if (Number.isFinite(prixPromo) && prixPromo > 0) {
       releves.push({
         titre,
@@ -113,6 +122,12 @@ export function parseProduits(payload) {
         lien: p?.slug ? lienCarrefour(p.slug) : null,
         dateFin: dateFinDepuisISO(p?.promotionEndDate),
         photoUrl: p?.mainImageUrl || null,
+        // Historique des prix (lot SEO-5a) : ce que la réponse porte déjà.
+        categorie,
+        origine: origines.join(SEPARATEUR_ORIGINES) || null,
+        sku: p?.sku ?? p?.reference ?? null,
+        ean: p?.ean ?? p?.barcode ?? p?.gtin ?? null,
+        marque: typeof p?.brand === "string" ? p.brand : (p?.brand?.name ?? null),
       });
     }
     if (!Number.isFinite(prixPromo) || prixPromo <= 0) {
@@ -138,16 +153,6 @@ export function parseProduits(payload) {
 
     const dateFin = dateFinDepuisISO(p?.promotionEndDate);
     if (dateFin === null) dateFinManquante++;
-
-    // Nom de rayon carrefour.ma (nouvelle taxonomie, ex. "High-Tech &
-    // Multimédia") passé comme repli à mapCategorie() — fonction déjà
-    // partagée avec bringo (_lib/categoriser.mjs), pas une seconde copie
-    // qui dériverait. Le champ legacy `primaryCategory` (majuscules,
-    // hérité de la synchro Bringo) passe par la table categories-origine.mjs.
-    const rayon = p?.category?.name || "";
-    // `primaryCategory` est souvent la seule origine renseignée (lot CLS-1).
-    const origines = [p?.category?.name, p?.primaryCategory].filter((o) => typeof o === "string" && o);
-    const categorie = mapCategorie("", titre, rayon, { source: "carrefour", origines });
 
     deals.push({
       titre,

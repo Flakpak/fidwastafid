@@ -37,6 +37,7 @@ import { marquerReleves } from "./_lib/vuLe.mjs";
 import { jourMarocSql, retirerPromosTerminees } from "./_lib/promoTerminee.mjs";
 import { compterOrigines, ligneAutre } from "./_lib/categories-origine.mjs";
 import { creerFiltreExclusion } from "./_lib/exclusionInsertion.mjs";
+import { ecrireQualite, enregistrerReleves, ligneQualite, lierDeals } from "./_lib/produits.mjs";
 import { reclasser } from "./_lib/reclasser.mjs";
 import { compterActifs, creerBudget, parRemise } from "./_lib/plafondInsertion.mjs";
 import { noterResume } from "./_lib/resumeRun.mjs";
@@ -237,6 +238,16 @@ try {
   // Un produit inséré sur ce run n'est pas dans `fiches`, chargé avant la boucle.
   const empreintesInserees = new Set();
   const idsVus = await marquerReleves(client, { releves: relevesEnCours, enseigneId: enseigneTrace });
+
+  // Historique des prix (lot SEO-5a) : TOUT ce qui a été lu, publié ou non, en
+  // promo ou non, sans requête supplémentaire. Jamais bloquant pour les deals :
+  // une panne est signalée (log et résumé Discord), le run continue.
+  let prixReleves = null;
+  try {
+    prixReleves = await enregistrerReleves(client, { source, enseigneId: enseigneTrace, releves: trace.releves });
+  } catch (err) {
+    noterResume({ [`releves-${source}`]: `⚠️ Relevés de prix ${source} non écrits : ${err.message}`.slice(0, 300) });
+  }
   console.log(`📉 Seuil de remise minimum : ${SEUIL_REMISE_MIN_PCT} % (règle partagée, remise.mjs).`);
 
   // Plafond par enseigne et disjoncteur (lot SRC-2) : les plus fortes remises
@@ -444,6 +455,21 @@ try {
   console.log(`🗂️  Catégorie « Autre » (repli) : ${inseresAutre.length} inséré(s) sur ${inseres}.`);
   for (const autre of inseresAutre.slice(0, 5)) console.log(ligneAutre(source, autre));
   for (const ligne of exclusion.lignes()) console.log(ligne);
+
+  if (prixReleves) {
+    try {
+      const { lies, delies } = await lierDeals(client, enseigneTrace, [
+        ...prixReleves.liens,
+        ...dealsEnCours.map((x) => [x.lien, prixReleves.produitDe(x.lien)]).filter(([lien, id]) => lien && id),
+      ]);
+      console.log(ligneQualite(source, prixReleves.bilan));
+      console.log(`🔗 Deals rattachés à leur produit : ${lies}${delies ? `, ${delies} détaché(s) (produit exclu)` : ""}.`);
+      const alerte = await ecrireQualite(client, { runId: Number(process.env.GITHUB_RUN_ID) || 0, source, bilan: prixReleves.bilan });
+      if (alerte) noterResume({ [`mediane-${source}`]: alerte });
+    } catch (err) {
+      noterResume({ [`qualite-${source}`]: `⚠️ Qualité des relevés ${source} non écrite : ${err.message}`.slice(0, 300) });
+    }
+  }
 
   if (reclasses > 0) console.log(`🗂️  ${reclasses} brouillon(s) « Autre » reclassé(s).`);
   const inconnues = compterOrigines(

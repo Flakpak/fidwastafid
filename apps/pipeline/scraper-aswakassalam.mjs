@@ -86,6 +86,13 @@ export function parseProduits(produits) {
 
     const prixPromo = prixDepuisCentimes(p?.prices?.sale_price, p?.prices?.currency_minor_unit);
     const prixNormal = prixDepuisCentimes(p?.prices?.regular_price, p?.prices?.currency_minor_unit);
+    // Rayon = tous les noms de catégorie WooCommerce du produit, joints —
+    // le plus spécifique (ex. "BOUCHERIE") comme le plus générique
+    // (ex. "ÉPICERIE") sont passés, mapCategorie() teste ses motifs sur
+    // l'ensemble sans distinction d'ordre.
+    const origines = (p?.categories || []).map((c) => c?.name || "").filter(Boolean);
+    const rayon = origines.join(" ");
+    const categorie = mapCategorie("", titre, rayon, { source: "aswakassalam", origines });
     if (prixPromo !== null && prixPromo > 0) {
       releves.push({
         titre,
@@ -94,6 +101,11 @@ export function parseProduits(produits) {
         lien: p?.permalink || null,
         dateFin: dateFinDepuisISO(p?.date_on_sale_to),
         photoUrl: p?.images?.[0]?.src || null,
+        // Historique des prix (lot SEO-5a) : ce que la réponse porte déjà.
+        categorie,
+        origine: origines.join(SEPARATEUR_ORIGINES) || null,
+        sku: p?.sku || null,
+        marque: p?.brands?.[0]?.name || null,
       });
     }
     if (prixPromo === null || prixPromo <= 0) {
@@ -116,14 +128,6 @@ export function parseProduits(produits) {
 
     const dateFin = dateFinDepuisISO(p?.date_on_sale_to);
     if (dateFin === null) dateFinManquante++;
-
-    // Rayon = tous les noms de catégorie WooCommerce du produit, joints —
-    // le plus spécifique (ex. "BOUCHERIE") comme le plus générique
-    // (ex. "ÉPICERIE") sont passés, mapCategorie() teste ses motifs sur
-    // l'ensemble sans distinction d'ordre.
-    const origines = (p?.categories || []).map((c) => c?.name || "").filter(Boolean);
-    const rayon = origines.join(" ");
-    const categorie = mapCategorie("", titre, rayon, { source: "aswakassalam", origines });
 
     deals.push({
       titre,

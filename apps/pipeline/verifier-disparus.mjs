@@ -14,6 +14,7 @@
 
 import pg from "pg";
 import { noterResume } from "./_lib/resumeRun.mjs";
+import { enregistrerReleves, ligneQualite } from "./_lib/produits.mjs";
 import {
   appliquer,
   chargerCandidats,
@@ -22,6 +23,7 @@ import {
   evaluer,
   messageAlerte,
   messageReportees,
+  relevesVerification,
 } from "./_lib/verifierDisparus.mjs";
 
 const aBlanc = process.argv.includes("--dry-run");
@@ -71,6 +73,15 @@ try {
     const { expirations, misesAJour, revus } = await appliquer(client, verifications);
     await client.query("commit");
     console.log(`✅ ${expirations} deal(s) expiré(s), ${misesAJour} prix mis à jour, ${revus} revu(s), ${verifications.length} vérification(s) tracée(s).`);
+    // Historique des prix (lot SEO-5a) : les offres lues, jamais bloquant.
+    try {
+      for (const [source, lot] of relevesVerification(verifications)) {
+        const { bilan } = await enregistrerReleves(client, { source, enseigneId: lot.enseigneId, releves: lot.releves, sourceReleve: "verification" });
+        console.log(ligneQualite(`${source}, vérification`, bilan));
+      }
+    } catch (err) {
+      noterResume({ "releves-verification": `⚠️ Relevés de prix de la vérification non écrits : ${err.message}`.slice(0, 300) });
+    }
     const message = messageAlerte(sources);
     if (message) await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
   }

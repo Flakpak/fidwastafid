@@ -117,6 +117,9 @@ export function lireUniversPara(html) {
     disponible: p.availability !== "unavailable" && String(p.available_for_order) === "1" && Number(p.quantity) > 0,
     prix: nombre(p.price_amount),
     barre: p.has_discount === true ? nombre(p.price_without_reduction) : null,
+    // Historique des prix (lot SEO-5a) : identifiants de la fiche déjà lue.
+    ean: p.ean13 || null,
+    sku: p.reference || null,
   };
 }
 

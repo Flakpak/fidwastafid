@@ -209,6 +209,9 @@ async function main() {
       lien: p.lien,
       dateFin: null,
       photoUrl: p.photo_url,
+      // Historique des prix (lot SEO-5a) : catégorie du deal, rayon d'origine.
+      categorie: p.categorie,
+      origine: p.rayon ?? null,
     })),
   });
 

@@ -134,6 +134,9 @@ export function parseProduits(json) {
         lien: item.url_key ? `${BASE_SITE}/${item.url_key}${item.url_suffix || ".html"}` : null,
         dateFin: null,
         photoUrl: item.small_image?.url || null,
+        // Historique des prix (lot SEO-5a) : ce que la réponse porte déjà.
+        categorie: CATEGORIE,
+        sku: item.sku || null,
       });
     }
     if (prixNormal === null || prixPromo === null) {

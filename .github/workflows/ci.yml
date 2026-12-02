@@ -192,6 +192,8 @@ jobs:
 
       - run: pnpm --filter @fidwastafid/db migrate
       - run: pnpm --filter @fidwastafid/web test:integration
+      # Produits et relevés de prix (lot SEO-5a) : écritures, rétention, droits.
+      - run: pnpm --filter pipeline run test:db
 
   migrations-check:
     runs-on: ubuntu-latest
