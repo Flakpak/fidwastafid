@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-02, sur `main` à `ccba812`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-02, sur `main` à `d695dd6`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -311,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| SEO-5a — produits et historique des prix | #243 | 02/12 | Trente-septième amendement, migration 0044 (appliquée en prod le 02/12) : `produits`, `releves_prix` (un relevé par produit lu et par jour, sans requête supplémentaire), `releves_prix_mensuels`, `runs_qualite`, `deals.produit_id` ; RLS sans policy, aucun droit anon/authenticated/service_role ; rétention 13 mois puis résumé mensuel, purge à 18 mois (job `fws-retention-releves`, 1er du mois 02:17 UTC). Reprise : 3 066 produits (36 « exclu »), 4 188 relevés, 4 208 deals sur 4 270 rattachés (7 inwi sans identité). Simulation : ≈ 3 900 relevés par run, ≈ 1 s ajoutée, 0 rejet ; prix barrés incohérents (Kiabi 47, Carrefour 7) et produits sans identité (inwi 6) comptés à part. **EAN absent des listes lues** (0 % sur toutes les sources) : disponible seulement par les vérifications SEO-2f (fiche Univers Para). |
 | CLS-2 réduit — règle « à champagne » | #241 | 02/12 | Trente-sixième amendement, migration 0043 : « à champagne » toujours exclu (seau, flûte, coupe, verre, refroidisseur) ; « champagne » seul exclu seulement en Alimentaire. Aucun deal publié ou programmé concerné. « Autre » Aswak anciens (97, août à octobre, expirés ou rejetés, invisibles) non reclassés : décision de Kamel du 02/12 (63 absents de l'API, 3 sans catégorie). |
 | Nettoyage du 02/12 | #239 | 02/12 | Trente-cinquième amendement, migration 0042. Pipeline : aucun deal exclu (alcool, porc) inséré ni réactivé, compté dans le log. « champagne » seul n'exclut qu'en Alimentaire ; « Oiseau sur Pince Champagne Koopman » remis en file (vague du 02/12 à 21:00, journalisé). SEO-2f : date d'effet retirée ; carrefour.ma absent de l'API → expiré si l'API trouve 3 témoins sur 5, inconclusif sinon. Logs CLS-1 : chaque « Autre » inséré cité avec sa source et son origine. |
 | Contrôle du premier run (02/12) | — | 02/12 | Conforme : 129 expirations SEO-2f (≈128 attendues), CRON-1 à l'heure (03:07 et 05:07, écart nul). Note : run de secours GitHub du 01/12 à 23:28 (cas unique, aucun déclenchement pg_cron ce jour-là), d'où 200 insertions Bringo au lieu de 100. |
@@ -720,9 +721,16 @@ reclic sur la flèche déjà active -> `DELETE`, sinon -> `POST` (upsert, couvre
 opposé, déjà fonctionnel, non cassé). Retrait redondant (vote déjà inexistant) testé
 explicitement : `200`, jamais une erreur visible, aucune ligne fantôme.
 
+### 3.6 — Historique des prix : DATA-1, puis SEO-5b
+
+- **DATA-1, à suivre** : la base est prête (produits, EAN, SKU, marque, catégorie, relevés quotidiens, `runs_qualite`, vue interne `fraicheur_releves`).
+- **SEO-5b** (affichage de valeurs calculées, jamais des relevés bruts) : seulement quand l'historique couvre **au moins 14 jours** de relevés (premier relevé de scraping attendu au run du 03/12).
+
 ---
 
 ## 4 — Ce qu'il faut savoir avant de toucher au code
+
+- **Aucune collecte chez un concurrent** (bch7al.ma, Dealabs, Hmizate et tout autre) : ni scraping, ni lecture automatisée, même ponctuelle (trente-septième amendement).
 
 - **Les identifiants publics** (`public_id`) sont des nanoid de 10 caractères sur un alphabet
   restreint **sans `0`, `1`, `l` ni `o`** (anti-confusion). Une contrainte `CHECK` en base le fait
