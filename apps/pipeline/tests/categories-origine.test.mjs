@@ -4,6 +4,7 @@ import { mapCategorie } from "../_lib/categoriser.mjs";
 import {
   CATEGORIES_ORIGINE,
   compterOrigines,
+  ligneAutre,
   messageOrigines,
   normaliserOrigine,
   origineASignaler,
@@ -118,6 +119,12 @@ const comptes = compterOrigines(autres);
 check("comptés par source et libellé", comptes.length === 2 && comptes[0].nombre === 8);
 check("11 → résumé", /: 11\./.test(messageOrigines(comptes)) && messageOrigines(comptes).includes("X (carrefour) 8"));
 check("10 → rien", messageOrigines(compterOrigines(autres.slice(1))) === null);
+
+console.log("Log du run : un « Autre » inséré porte sa vraie source et son origine");
+check("Bringo : source et rayon d'origine", ligneAutre("bringo-casablanca", { titre: "Gamelle", rayon: "accessoires-pour-chiens-1" }) === "   - Gamelle — bringo-casablanca, origine « accessoires-pour-chiens-1 »");
+check("Aswak sans origine : dit « (sans origine) »", ligneAutre("aswakassalam", { titre: "Fer", rayon: null }).endsWith("aswakassalam, origine « (sans origine) »"));
+check("origine absente de la table : attribuée à la source du run, jamais à une autre",
+  compterOrigines([{ source: "aswakassalam", rayon: null }, { source: "bringo-casablanca", rayon: "rayon-inconnu-3" }]).every((o) => (o.source === "aswakassalam") === (o.libelle === "(sans origine)")));
 
 if (echecs) {
   console.error(`\n${echecs} échec(s)`);

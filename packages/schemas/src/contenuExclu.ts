@@ -3,18 +3,18 @@
  * lié à l'alcool ou au porc n'est publié (décision de Kamel, 01/12/2026).
  *
  * Titre et catégorie d'origine seulement, jamais la description. Mots entiers,
- * sans casse ni accents. Jumelle SQL : public.contenu_exclu (migrations 0040 et 0041),
+ * sans casse ni accents. Jumelle SQL : public.contenu_exclu (migrations 0040, 0041 et 0042),
  * mêmes listes et mêmes cas de test : toute modification se fait des deux côtés.
  */
 export const MOTIF_CONTENU_EXCLU = "contenu exclu";
-export const VERSION_CONTENU_EXCLU = "2026-12-01.2";
+export const VERSION_CONTENU_EXCLU = "2026-12-02.1";
 
 /** Listes déjà normalisées. */
 export const REGLE_CONTENU_EXCLU = {
   /** Toujours exclus. « alcool » et « flute » ont leur propre règle. */
   toujours: [
     "biere", "bieres", "bierre", "bierres", "vin", "vins", "whisky", "vodka", "rhum", "gin", "tequila", "cognac",
-    "champagne", "aperitif", "liqueur", "cidre", "spiritueux", "sangria", "heineken",
+    "aperitif", "liqueur", "cidre", "spiritueux", "sangria", "heineken",
     // Accessoires.
     "tire bouchon", "verre a biere", "verres a biere", "verre a vin", "verres a vin", "flute a champagne",
     "flutes a champagne", "seau a champagne", "carafe a vin", "cave a vin", "decanteur", "shaker a cocktail",
@@ -24,6 +24,8 @@ export const REGLE_CONTENU_EXCLU = {
   ],
   /** Exclus si le titre porte aussi « cocktail », dans n'importe quel ordre. */
   avecCocktail: ["shaker", "verre", "verres"],
+  /** Exclus seulement en catégorie Alimentaire (« Rideau couleur champagne » est admis). */
+  alimentaire: ["champagne"],
   /** Exclus seulement en catégorie Maison (vaisselle). */
   maison: ["flute", "flutes"],
   /** Charcuterie : exclue, sauf si le titre porte aussi un mot de `viandesAdmises`. */
@@ -65,6 +67,10 @@ export function termeExclu(
     const accessoire = trouver(R.avecCocktail, t);
     if (accessoire) return `${accessoire} + cocktail`;
   }
+  if (categorie === "Alimentaire") {
+    const boisson = trouver(R.alimentaire, t);
+    if (boisson) return boisson;
+  }
   if (categorie === "Maison") {
     const maison = trouver(R.maison, t);
     if (maison) return maison;
@@ -94,6 +100,11 @@ export const CAS_CONTENU_EXCLU: readonly { titre: string; origine?: string; cate
   { titre: "Savon mousseux", categorie: "Maison", exclu: false },
   { titre: "Savon mousseux", categorie: "Beauté", exclu: false },
   { titre: "Verrerie, cocktail de couleurs", categorie: "Maison", exclu: false },
+  { titre: "Oiseau sur Pince Champagne Koopman 2 pièces", categorie: "Maison", exclu: false },
+  { titre: "Rideau couleur champagne", categorie: "Maison", exclu: false },
+  { titre: "Champagne brut 75 cl", categorie: "Alimentaire", exclu: true },
+  { titre: "Seau à champagne", categorie: "Maison", exclu: true },
+  { titre: "Flûtes à champagne", categorie: "Maison", exclu: true },
   { titre: "Flûte traversière", categorie: "Enfants & Jouets", exclu: false },
   { titre: "Verres à eau", categorie: "Maison", exclu: false },
   { titre: "Boîte", origine: "Verrerie", categorie: "Maison", exclu: false },

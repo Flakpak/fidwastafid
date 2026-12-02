@@ -162,6 +162,12 @@ export function origineASignaler(source, rayon) {
   return origines.some((o) => normaliserOrigine(o) in table(source)) ? null : origines.join(SEPARATEUR_ORIGINES);
 }
 
+/** Ligne du log pour un « Autre » inséré : titre, source et libellé d'origine. */
+export function ligneAutre(source, { titre, rayon }) {
+  const origine = (rayon ?? "").trim() || "(sans origine)";
+  return `   - ${titre} — ${source}, origine « ${origine} »`;
+}
+
 /** [{ source, libelle, nombre }] des « Autre » à signaler, par nombre décroissant. */
 export function compterOrigines(deals) {
   const comptes = new Map();

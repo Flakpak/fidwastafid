@@ -26,10 +26,6 @@ import {
 } from "./lecteursProduit.mjs";
 import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
 
-/** Premier jour marocain d'application : avant, seul --dry-run s'exécute. */
-export const PREMIER_JOUR = "2026-12-02";
-export const enVigueur = (jour) => jour >= PREMIER_JOUR;
-
 export const JOURS_CANDIDAT = 3;
 export const JOURS_SANS_EXTRACTION = 7;
 export const JOURS_NON_REVU = 21;
@@ -48,6 +44,10 @@ export const PART_MAX_INCONCLUSIFS = 0.25;
 export const NB_TEMOINS = 5;
 export const TEMOINS_KO = 3;
 export const SEUIL_ALERTE_EXPIRATIONS = 10;
+/** Témoins que l'API doit trouver pour qu'une absence de l'API vaille disparition. */
+export const TEMOINS_API_OK = 3;
+/** Décision provisoire : absent de l'API, en attente des témoins (jamais écrite). */
+export const ABSENT_API = "absent_api";
 
 const segments = (url) =>
   new URL(url).pathname
@@ -92,12 +92,14 @@ export const REGLES = {
     lire: ({ api, deal }) => lireKiabi(api, deal.prix),
   },
   // /produit/?produit=<slug>. La page répond 200 quel que soit le slug : seule
-  // l'API dit si le produit existe (absent : inconclusif, 21 jours au plus).
+  // l'API dit si le produit existe. Absent de l'API : expiré si l'API trouve au
+  // moins 3 témoins sur 5, inconclusif sinon (trente-cinquième amendement).
   carrefour: {
     hote: "carrefour.ma",
     identifiant: slugCarrefour,
     api: (url) => apiCarrefour(slugCarrefour(url)),
     lire: ({ api }) => lireCarrefour(api),
+    absenceParApi: (corps) => !corps?.slug,
   },
   // /produit/<slug>/ (WooCommerce). /categorie-produit/… est une catégorie.
   "ab-maroc": {
@@ -159,6 +161,24 @@ export function deciderOffre({ prix, offre }) {
   return barre && remiseConforme(offre.prix, offre.barre) ? "prix_mis_a_jour" : "promo_terminee";
 }
 
+/**
+ * Réponse de l'API produit d'une source à `absenceParApi` : « trouve », « absent »
+ * (404, 410, ou 200 sans produit) ou « erreur » (panne, autre code, JSON illisible).
+ */
+export function classerApi(regle, reponse) {
+  const { code, erreur, texte } = reponse;
+  if (erreur || code === undefined) return "erreur";
+  if (code === 404 || code === 410) return "absent";
+  if (code !== 200) return "erreur";
+  let corps;
+  try {
+    corps = JSON.parse(texte ?? "");
+  } catch {
+    return "erreur";
+  }
+  return regle.absenceParApi(corps) ? "absent" : "trouve";
+}
+
 /** Un inconclusif n'est conservé que 21 jours. */
 export const plafonner = (decision, age) =>
   decision === "inconclusif" && age > JOURS_NON_REVU ? "non_revu_21j" : decision;
@@ -186,7 +206,11 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
   let api;
   if (regle.api) {
     const r = await ouvrirUrl(regle.api(deal.lien));
-    if (r.code !== 200) return rendre("inconclusif", null, `API produit : ${r.erreur ?? `HTTP ${r.code}`}`);
+    if (regle.absenceParApi) {
+      const etat = classerApi(regle, r);
+      if (etat === "absent") return rendre(ABSENT_API, null, "absent de l'API produit");
+      if (etat === "erreur") return rendre("inconclusif", null, `API produit : ${r.erreur ?? `HTTP ${r.code}`}`);
+    } else if (r.code !== 200) return rendre("inconclusif", null, `API produit : ${r.erreur ?? `HTTP ${r.code}`}`);
     api = r.texte;
   }
   try {
@@ -335,12 +359,34 @@ export const depasseGardeFou = (expirations, actifs) => expirations > actifs * P
  */
 export const temoinsKo = (decisions) => NB_TEMOINS - decisions.filter((d) => d === "page").length >= TEMOINS_KO;
 
+/**
+ * Absents de l'API (ABSENT_API) : disparu_enseigne si l'API trouve au moins 3 des
+ * 5 témoins, inconclusif sinon. Rend les états des témoins. Modifie `lot`.
+ */
+export async function trancherAbsentsApi(source, lot, temoins, { ouvrirUrl, hasard = Math.random }) {
+  const absents = lot.filter((v) => v.decision === ABSENT_API);
+  if (absents.length === 0) return [];
+  const regle = REGLES[source];
+  const etats = [];
+  for (const t of tirer(temoins, NB_TEMOINS, hasard)) etats.push(classerApi(regle, await ouvrirUrl(regle.api(t.lien))));
+  const apiFiable = etats.filter((e) => e === "trouve").length >= TEMOINS_API_OK;
+  for (const v of absents) {
+    if (apiFiable) v.decision = "disparu_enseigne";
+    else {
+      v.decision = plafonner("inconclusif", v.deal.age);
+      v.reponse = { ...v.reponse, erreur: "API produit : témoins non trouvés" };
+    }
+  }
+  return etats;
+}
+
 /** Vérifie tous les candidats et applique le garde-fou. N'écrit rien. */
 export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasard = Math.random }) {
   const verifications = await Promise.all(candidats.map((deal) => verifierDeal(deal, ouvrirUrl)));
   const sources = {};
   for (const source of new Set(verifications.map((v) => v.deal.source))) {
     const lot = verifications.filter((v) => v.deal.source === source);
+    const temoinsApi = await trancherAbsentsApi(source, lot, temoins.get(source) ?? [], { ouvrirUrl, hasard });
     const prevues = lot.filter((v) => expire(v.decision)).length;
     const bilan = {
       actifs: actifs.get(source) ?? 0,
@@ -348,6 +394,7 @@ export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasar
       ...Object.fromEntries([...MOTIFS, "prix_mis_a_jour", "conserve", "inconclusif"].map((d) => [d, lot.filter((v) => v.decision === d).length])),
       gardeFou: depasseGardeFou(prevues, actifs.get(source) ?? 0),
       temoins: [],
+      ...(temoinsApi.length > 0 ? { temoinsApi } : {}),
       bloquee: false,
     };
     if (bilan.gardeFou) {

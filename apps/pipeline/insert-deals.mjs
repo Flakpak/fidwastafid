@@ -35,7 +35,8 @@ import { sourceDepuisFichier, classifierCause, enregistrerRun } from "./_lib/pip
 import { lireTrace } from "./_lib/traceScraper.mjs";
 import { marquerReleves } from "./_lib/vuLe.mjs";
 import { jourMarocSql, retirerPromosTerminees } from "./_lib/promoTerminee.mjs";
-import { compterOrigines } from "./_lib/categories-origine.mjs";
+import { compterOrigines, ligneAutre } from "./_lib/categories-origine.mjs";
+import { creerFiltreExclusion } from "./_lib/exclusionInsertion.mjs";
 import { reclasser } from "./_lib/reclasser.mjs";
 import { compterActifs, creerBudget, parRemise } from "./_lib/plafondInsertion.mjs";
 import { noterResume } from "./_lib/resumeRun.mjs";
@@ -200,6 +201,8 @@ try {
   // Repli « Autre » (lot SEO-2c) : toujours possible, jamais muet — compté
   // et listé à chaque run, parmi les deals réellement insérés.
   const inseresAutre = [];
+  // Contenu exclu (alcool, porc) : jamais inséré ni réactivé.
+  const exclusion = creerFiltreExclusion();
 
   // « Revu » = présent à la source (lot SEO-2e-bis) : AVANT tout filtre, sur
   // TOUT ce que le scraper a lu, en UNE requête. Les filtres ci-dessous ne
@@ -258,6 +261,8 @@ try {
       console.log(`  ⤫ Rejeté (validation) : ${d.titre || raw.titre || "sans titre"} — ${validation.message}`);
       continue;
     }
+
+    if (exclusion.ecarter(d)) continue;
 
     // Seuil de remise (remise.mjs) — règle ÉDITORIALE, appliquée ici parce
     // que c'est le seul point de passage commun à toutes les sources. Une
@@ -417,7 +422,7 @@ try {
     );
     inseres++;
     empreintesInserees.add(empreinte.rows[0].empreinte);
-    if (d.categorie === "Autre") inseresAutre.push(d.titre);
+    if (d.categorie === "Autre") inseresAutre.push({ titre: d.titre, rayon: d.rayon });
 
     // Après insertion réussie uniquement — jamais sur un doublon (cf. le
     // `continue` plus haut, qui saute cette section). Périmètre Bringo
@@ -437,13 +442,14 @@ try {
       `${reconciliation.expires} expirée(s) (prix hors critères) | ${reconciliation.expirationsBloquees} expiration(s) bloquée(s)`
   );
   console.log(`🗂️  Catégorie « Autre » (repli) : ${inseresAutre.length} inséré(s) sur ${inseres}.`);
-  for (const titre of inseresAutre.slice(0, 5)) console.log(`   - ${titre}`);
+  for (const autre of inseresAutre.slice(0, 5)) console.log(ligneAutre(source, autre));
+  for (const ligne of exclusion.lignes()) console.log(ligne);
 
   if (reclasses > 0) console.log(`🗂️  ${reclasses} brouillon(s) « Autre » reclassé(s).`);
   const inconnues = compterOrigines(
     dealsEnCours.filter((d) => d.categorie === "Autre").map((d) => ({ source, rayon: d.rayon }))
   );
-  for (const o of inconnues) console.log(`🗂️  Origine absente de la table : ${o.libelle} (${o.source}) — ${o.nombre} « Autre »`);
+  for (const o of inconnues) console.log(`🗂️  Origine absente de la table : ${o.libelle} (${o.source}) — ${o.nombre} « Autre » lu(s) sur ce run`);
 
   // Supervision du pipeline (lot du 12/08/2026) — les quatre chiffres qui
   // comptent pour distinguer « rien d'assez remisé » de « tout déjà en
@@ -453,7 +459,7 @@ try {
   // rejetesEnseigne - rejetesMemoire. inseres + reactives +
   // doublons + reportes = retenus, toujours.
   const extraits = deals.length;
-  const retenus = extraits - ignoresArchive - rejetes - rejetesRemise - rejetesEnseigne - rejetesMemoire;
+  const retenus = extraits - ignoresArchive - rejetes - exclusion.nombre - rejetesRemise - rejetesEnseigne - rejetesMemoire;
   // Une réactivation est un produit qui revient : pas un « déjà en base ».
   const { reportesPlafond, reportesDisjoncteur } = budget.bilan;
   const reportes = reportesPlafond + reportesDisjoncteur;
@@ -474,7 +480,7 @@ try {
   console.log(`👁️  Passage : ${relevesEnCours.length} relevé(s), ${idsVus.length} deal(s) revu(s) (vu_le mis à jour).`);
   // Ligne structurée, capturée par le workflow après cette étape — pour que
   // l'annotation du run reflète la CAUSE réelle plutôt qu'un succès muet.
-  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees })}`);
+  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees })}`);
   if (remisesNonMesurables > 0) {
     console.log(
       `📉 ${remisesNonMesurables} deal(s) insérable(s) sans remise mesurable (prix barré absent) — ` +
