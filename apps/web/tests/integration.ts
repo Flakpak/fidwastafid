@@ -4014,10 +4014,11 @@ async function main() {
       );
       check("declenchements : RLS active, aucune policy", rls[0]!.rls && rls[0]!.n === 0);
       const { rows: jobs } = await client.query<{ j: string }>(
-        "select jobname || ' ' || schedule || ' ' || command as j from cron.job where jobname like 'fws-%' and jobname not like 'fws-publier-vague-%' order by jobname"
+        "select jobname || ' ' || schedule || ' ' || command as j from cron.job where jobname like 'fws-%' and jobname not like 'fws-publier-vague-%' and jobname <> 'fws-retention-releves' order by jobname"
       );
+      // fws-retention-releves (SEO-5a) est vérifié par apps/pipeline/tests/produits-db.test.mjs.
       check(
-        "trois jobs pg_cron inchangés",
+        "trois jobs pg_cron de déclenchement inchangés",
         jobs.map((x) => x.j).join(" | ") ===
           "fws-declencher-db-backup 7 3 * * * select public.declencher_workflow('db-backup.yml') | " +
             "fws-declencher-pipeline 7 5 * * * select public.declencher_workflow('pipeline-quotidien.yml') | " +
