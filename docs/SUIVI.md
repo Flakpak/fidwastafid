@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-02, sur `main` à `5b265ad`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-02, sur `main` à `ccba812`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -311,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| CLS-2 réduit — règle « à champagne » | #241 | 02/12 | Trente-sixième amendement, migration 0043 : « à champagne » toujours exclu (seau, flûte, coupe, verre, refroidisseur) ; « champagne » seul exclu seulement en Alimentaire. Aucun deal publié ou programmé concerné. « Autre » Aswak anciens (97, août à octobre, expirés ou rejetés, invisibles) non reclassés : décision de Kamel du 02/12 (63 absents de l'API, 3 sans catégorie). |
 | Nettoyage du 02/12 | #239 | 02/12 | Trente-cinquième amendement, migration 0042. Pipeline : aucun deal exclu (alcool, porc) inséré ni réactivé, compté dans le log. « champagne » seul n'exclut qu'en Alimentaire ; « Oiseau sur Pince Champagne Koopman » remis en file (vague du 02/12 à 21:00, journalisé). SEO-2f : date d'effet retirée ; carrefour.ma absent de l'API → expiré si l'API trouve 3 témoins sur 5, inconclusif sinon. Logs CLS-1 : chaque « Autre » inséré cité avec sa source et son origine. |
 | Contrôle du premier run (02/12) | — | 02/12 | Conforme : 129 expirations SEO-2f (≈128 attendues), CRON-1 à l'heure (03:07 et 05:07, écart nul). Note : run de secours GitHub du 01/12 à 23:28 (cas unique, aucun déclenchement pg_cron ce jour-là), d'où 200 insertions Bringo au lieu de 100. |
 | EV-1a bis — règle d'exclusion ajustée | #237 | 01/12 | Migration 0041 : « mousseux » seul n'exclut plus (aucun deal concerné) ; shaker ou verre(s) avec « cocktail » excluent. 1 deal publié de plus rejeté (31 au total). |
