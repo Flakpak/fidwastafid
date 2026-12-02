@@ -38,6 +38,8 @@ import { GET as getMemoireCuration } from "../src/app/api/v1/admin/memoire-curat
 import { POST as postLeverMemoire } from "../src/app/api/v1/admin/memoire-curation/[id]/lever/route.js";
 import { GET as getAdminDeals } from "../src/app/api/v1/admin/deals/route.js";
 import { GET as getAdminDealsCompte } from "../src/app/api/v1/admin/deals/compte/route.js";
+import { GET as getAdminExport } from "../src/app/api/v1/admin/export/route.js";
+import { exporterCsv, PLAFOND_EXPORT } from "../src/app/api/v1/_lib/export.js";
 import { POST as postBulk } from "../src/app/api/v1/admin/deals/bulk/route.js";
 import { POST as postImageDepuisLien } from "../src/app/api/v1/admin/deals/[publicId]/image-depuis-lien/route.js";
 import { GET as getDealImage, POST as postDealImage } from "../src/app/api/v1/admin/deals/[publicId]/image/route.js";
@@ -4014,9 +4016,10 @@ async function main() {
       );
       check("declenchements : RLS active, aucune policy", rls[0]!.rls && rls[0]!.n === 0);
       const { rows: jobs } = await client.query<{ j: string }>(
-        "select jobname || ' ' || schedule || ' ' || command as j from cron.job where jobname like 'fws-%' and jobname not like 'fws-publier-vague-%' and jobname <> 'fws-retention-releves' order by jobname"
+        "select jobname || ' ' || schedule || ' ' || command as j from cron.job where jobname like 'fws-%' and jobname not like 'fws-publier-vague-%' and jobname not in ('fws-retention-releves', 'fws-indicateurs', 'fws-resume-hebdo') order by jobname"
       );
-      // fws-retention-releves (SEO-5a) est vérifié par apps/pipeline/tests/produits-db.test.mjs.
+      // fws-retention-releves (SEO-5a), fws-indicateurs et fws-resume-hebdo (DATA-1) sont
+      // vérifiés par apps/pipeline/tests/produits-db.test.mjs et analytique-db.test.mjs.
       check(
         "trois jobs pg_cron de déclenchement inchangés",
         jobs.map((x) => x.j).join(" | ") ===
@@ -4193,6 +4196,70 @@ async function main() {
       "auto_draft et rejete à date_fin passée → non touchés",
       autres.statuts[0] === "auto_draft" && autres.statuts[1] === "rejete" && autres.expires.length === 0
     );
+  }
+
+  console.log("\nexport CSV admin — GET /api/v1/admin/export (lot DATA-1)");
+  {
+    const LIEN_EXPORT = "https://test-integration.ma/produit/creme-export-data1";
+    const [ens] = await query<{ id: number }>("select id from enseignes where slug = $1", [ENSEIGNE_SLUG]);
+    const [prod] = await query<{ id: number }>(
+      `insert into produits (enseigne_id, lien_canonique, titre, marque, categorie)
+       values ($1, $2, 'Crème « éclat » ; lot "duo"', 'Nivéa', 'Beauté') returning id`,
+      [ens!.id, LIEN_EXPORT]
+    );
+    try {
+      await query(
+        `insert into releves_prix (produit_id, jour, prix, prix_barre, source_releve) values ($1, public.jour_maroc(), 1299.5, 1500, 'scraping')`,
+        [prod!.id]
+      );
+      const url = `http://localhost/api/v1/admin/export?vue=produits&enseigne=${ENSEIGNE_SLUG}`;
+      const sansSession = await getAdminExport(authedRequest(url, null), noParams);
+      check("export sans session → 401, aucun CSV", sansSession.status === 401 && !sansSession.headers.get("content-type")?.includes("csv"));
+      const vueInconnue = await getAdminExport(authedRequest("http://localhost/api/v1/admin/export?vue=deals", token), noParams);
+      check("vue hors liste → 400", vueInconnue.status === 400);
+
+      const avant = await query<{ n: number }>(
+        "select count(*)::int as n from journal_audit where admin_id = $1 and action = 'exporter_donnees'",
+        [userId]
+      );
+      const res = await getAdminExport(authedRequest(url, token), noParams);
+      const octets = new Uint8Array(await res.arrayBuffer());
+      const texte = new TextDecoder("utf-8", { ignoreBOM: true }).decode(octets);
+      const lignes = texte.replace(/^﻿/, "").split("\r\n").filter(Boolean);
+      check("export admin → 200, text/csv UTF-8", res.status === 200 && res.headers.get("content-type") === "text/csv; charset=utf-8");
+      check("BOM UTF-8 en tête (EF BB BF)", octets[0] === 0xef && octets[1] === 0xbb && octets[2] === 0xbf);
+      check("en-têtes en français, séparés par « ; »", lignes[0]!.startsWith("Enseigne;Produit;Marque;Catégorie;EAN;SKU;Prix (MAD);Prix barré (MAD);Remise (%)"));
+      const ligne = lignes.find((l) => l.includes("éclat"));
+      check(
+        "ligne : accents, cellule échappée, virgule décimale, date JJ/MM/AAAA",
+        !!ligne &&
+          ligne.includes('"Crème « éclat » ; lot ""duo"""') &&
+          ligne.includes(";Nivéa;Beauté;") &&
+          ligne.includes(";1299,50;1500,00;13,4;oui;") &&
+          /;\d{2}\/\d{2}\/\d{4};/.test(ligne)
+      );
+      const apres = await query<{ n: number; details: { vue: string; filtres: { enseigne?: string }; lignes: number } }>(
+        `select (select count(*)::int from journal_audit where admin_id = $1 and action = 'exporter_donnees') as n,
+                (select details from journal_audit where admin_id = $1 and action = 'exporter_donnees' order by id desc limit 1) as details`,
+        [userId]
+      );
+      check(
+        "export tracé dans journal_audit : compte, vue, filtres, nombre de lignes",
+        apres[0]!.n === avant[0]!.n + 1 &&
+          apres[0]!.details.vue === "produits" &&
+          apres[0]!.details.filtres.enseigne === ENSEIGNE_SLUG &&
+          apres[0]!.details.lignes === lignes.length - 1
+      );
+      const plafonne = await exporterCsv({ vue: "produits", filtres: { enseigne: ENSEIGNE_SLUG }, adminId: userId, plafond: 0 });
+      const corps = (await plafonne.json()) as { error?: { code: string; message: string } };
+      check(
+        "au-delà du plafond → 400 explicite, aucun fichier tronqué",
+        plafonne.status === 400 && corps.error?.code === "VALIDATION_ERROR" && /plafonné à 0 lignes/.test(corps.error.message)
+      );
+      check("plafond de production : 100 000 lignes", PLAFOND_EXPORT === 100_000);
+    } finally {
+      await query("delete from produits where id = $1", [prod!.id]);
+    }
   }
 
   console.log(
