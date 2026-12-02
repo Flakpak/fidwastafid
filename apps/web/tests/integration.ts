@@ -2181,6 +2181,7 @@ async function main() {
       check("8 deals actifs → enseigne présente dans sitemap-hubs", a8.includes(`/enseigne/${SLUG}</loc>`));
     } finally {
       await query("delete from deals where public_id = any($1::text[])", [ids]);
+      await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
       await query("delete from enseignes where slug = $1", [SLUG]);
     }
   }
@@ -2402,6 +2403,7 @@ async function main() {
       rmSync(dossier, { recursive: true, force: true });
       await query("delete from pipeline_runs where source = 'test-revu-source'");
       await query("delete from deals where public_id = any($1::text[])", [Object.values(ids)]);
+      await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG_REVU]);
       await query("delete from enseignes where slug = $1", [SLUG_REVU]);
     }
   }
@@ -2544,6 +2546,7 @@ async function main() {
       await query("delete from journal_audit where cible_type = 'deal' and cible_id = any($1::text[])", [Object.values(ids)]);
       await query("delete from memoire_curation where deal_origine_public_id = any($1::text[])", [Object.values(ids)]);
       await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
+      await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
       await query("delete from enseignes where slug = $1", [SLUG]);
     }
   }
@@ -3572,6 +3575,7 @@ async function main() {
       } finally {
         await query("delete from journal_audit where cible_id = any($1::text[])", [tousIds]);
         await query("delete from deals where public_id = any($1::text[])", [tousIds]);
+        await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from enseignes where slug = $1", [SLUG]);
       }
     }
@@ -3687,6 +3691,7 @@ async function main() {
       } finally {
         await query("delete from journal_audit where cible_id = any($1::text[])", [tous]);
         await query("delete from deals where public_id = any($1::text[])", [tous]);
+        await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from enseignes where slug = $1", [SLUG]);
       }
     }
@@ -3725,6 +3730,7 @@ async function main() {
         await query("delete from journal_audit where cible_id = $1", [expiree]);
         await query("delete from pipeline_runs where source = 'test-lien'");
         await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
+        await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from enseignes where slug = $1", [SLUG]);
       }
     }
@@ -3799,6 +3805,7 @@ async function main() {
         rmSync(dossier, { recursive: true, force: true });
         await query("delete from pipeline_runs where source = 'test-plafond'");
         await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
+        await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from enseignes where slug = $1", [SLUG]);
       }
     }
