@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-01, sur `main` à `c192965`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-02, sur `main` à `5b265ad`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -311,6 +311,8 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| Nettoyage du 02/12 | #239 | 02/12 | Trente-cinquième amendement, migration 0042. Pipeline : aucun deal exclu (alcool, porc) inséré ni réactivé, compté dans le log. « champagne » seul n'exclut qu'en Alimentaire ; « Oiseau sur Pince Champagne Koopman » remis en file (vague du 02/12 à 21:00, journalisé). SEO-2f : date d'effet retirée ; carrefour.ma absent de l'API → expiré si l'API trouve 3 témoins sur 5, inconclusif sinon. Logs CLS-1 : chaque « Autre » inséré cité avec sa source et son origine. |
+| Contrôle du premier run (02/12) | — | 02/12 | Conforme : 129 expirations SEO-2f (≈128 attendues), CRON-1 à l'heure (03:07 et 05:07, écart nul). Note : run de secours GitHub du 01/12 à 23:28 (cas unique, aucun déclenchement pg_cron ce jour-là), d'où 200 insertions Bringo au lieu de 100. |
 | EV-1a bis — règle d'exclusion ajustée | #237 | 01/12 | Migration 0041 : « mousseux » seul n'exclut plus (aucun deal concerné) ; shaker ou verre(s) avec « cocktail » excluent. 1 deal publié de plus rejeté (31 au total). |
 | EV-1a — calendrier des promos, exclusion alcool et porc | #235 | 01/12 | Trente-quatrième amendement, migration 0040. Page `/bons-plans`, lien dynamique (ligne mobile de 44 px, en-tête dès 1024 px), carte d'événement sur l'accueil, fil d'Ariane par le calendrier. Bandeau cookies corrigé (un refus est durable). Exclusion alcool et porc sur tout le site (`contenuExclu.ts`, `public.contenu_exclu`) : 30 deals rejetés (24 expirés, 5 publiés, 1 programmé), fiches en 404. |
 | FIX-CARREFOUR — liens produit carrefour.ma | #233 | 01/12 | `/produits/<slug>` (404) remplacé par `/produit/?produit=<slug>`. Période concernée : du 13/08/2026 (`187ccdd`) au 01/12/2026, 25 deals publiés avec un lien cassé. 16 deals corrigés (6 publiés, 10 programmés), 0 laissé à SEO-2f. Une fiche expirée à l'ancien lien reste reconnue. La page répondant toujours 200, SEO-2f ne s'appuie plus que sur l'API pour cette source, et son garde-fou par témoins n'y vaut rien. |
@@ -500,11 +502,7 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
   aujourd'hui. À traiter **avant** tout câblage du changement d'e-mail, pas après.
 - **Catégorie « Animaux »** (01/12/2026) — option écartée pour le moment (5 deals Bringo sur 314 en
   simulation) ; à réexaminer si le volume augmente avec le lot SRC-3.
-- **Exclusion alcool et porc à l'insertion par le pipeline** (EV-1a, 01/12/2026) — à faire au lot de
-  nettoyage ; d'ici là, `publier_vague()` rejette à la publication.
 - **Éditions Ramadan et Aïd** (EV-2/EV-3) — à faire avant le 18/01/2027 (J-21 de Ramadan).
-- **Retrait du code de date d'effet SEO-2f** (01/12/2026) — à faire : `verifierDisparus.mjs:29-30`
-  (`PREMIER_JOUR`, `enVigueur`) et liés, après le 02/12 à 06:10 UTC.
 - **Rotation des produits revisités** (01/12/2026) : Kiabi atteint son plafond à chaque run ; Bringo
   n'est lu que sur la première page de 60 rayons (robots.txt), le reste n'est jamais revu.
 - **Format des prix dans les messages de diffusion** (SEO-4a, 01/12/2026) — à faire :
