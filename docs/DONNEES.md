@@ -114,6 +114,8 @@ expirés quotidiens.
 
 Jamais exposé par l'API. Lecture : rôle propriétaire (app, export admin) et `lecture_analytique`
 (NOLOGIN, SELECT sur ce schéma seul). Aucun droit pour anon, authenticated, service_role.
+Tables du schéma sous RLS (convention 0008), avec une seule politique : lecture pour
+`lecture_analytique`.
 
 | Objet | Contenu |
 |---|---|

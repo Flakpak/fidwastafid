@@ -43,7 +43,7 @@ const EXCEPTIONS_HISTORIQUES: Record<string, string[]> = {
 function tablesCreees(sql: string): Set<string> {
   const noComments = sql.replace(/--.*$/gm, "");
   const tables = new Set<string>();
-  const re = /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?(\w+)"?/gi;
+  const re = /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:"?\w+"?\.)?"?(\w+)"?/gi;
   for (const m of noComments.matchAll(re)) {
     if (m[1]) tables.add(m[1].toLowerCase());
   }
@@ -53,7 +53,7 @@ function tablesCreees(sql: string): Set<string> {
 function tablesRlsActivee(sql: string): Set<string> {
   const noComments = sql.replace(/--.*$/gm, "");
   const tables = new Set<string>();
-  const re = /alter\s+table\s+(?:public\.)?"?(\w+)"?\s+enable\s+row\s+level\s+security/gi;
+  const re = /alter\s+table\s+(?:"?\w+"?\.)?"?(\w+)"?\s+enable\s+row\s+level\s+security/gi;
   for (const m of noComments.matchAll(re)) {
     if (m[1]) tables.add(m[1].toLowerCase());
   }

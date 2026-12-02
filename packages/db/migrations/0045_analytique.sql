@@ -35,6 +35,9 @@ create table analytique.calendrier_evenements (
   primary key (evenement, debut),
   check (fin >= debut)
 );
+-- RLS activée comme pour toute table (convention 0008) : le propriétaire la contourne,
+-- `lecture_analytique` lit par la politique créée avec le rôle, plus bas.
+alter table analytique.calendrier_evenements enable row level security;
 
 insert into analytique.calendrier_evenements (evenement, slug, debut, fin, lunaire, annee) values
   ('Black Friday', 'black-friday', '2026-11-01', '2026-11-30', false, 2026),
@@ -265,6 +268,7 @@ create table analytique.indicateurs_quotidiens (
   calcule_le timestamptz not null default now(),
   primary key (jour, enseigne, categorie)
 );
+alter table analytique.indicateurs_quotidiens enable row level security;
 
 -- Idempotente : remplace les lignes du jour. Définitions : docs/DONNEES.md.
 create function analytique.calculer_indicateurs(p_jour date) returns integer
@@ -627,6 +631,10 @@ comment on role lecture_analytique is
   'Lecture du schéma analytique seul (futur outil de BI). NOLOGIN tant qu''aucun outil n''est branché.';
 grant usage on schema analytique to lecture_analytique;
 grant select on all tables in schema analytique to lecture_analytique;
+create policy lecture_analytique_lit on analytique.calendrier_evenements
+  for select to lecture_analytique using (true);
+create policy lecture_analytique_lit on analytique.indicateurs_quotidiens
+  for select to lecture_analytique using (true);
 alter default privileges for role postgres in schema analytique grant select on tables to lecture_analytique;
 alter default privileges for role postgres in schema analytique revoke execute on functions from public;
 

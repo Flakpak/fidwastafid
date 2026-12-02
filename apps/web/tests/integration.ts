@@ -4214,7 +4214,8 @@ async function main() {
       );
       const url = `http://localhost/api/v1/admin/export?vue=produits&enseigne=${ENSEIGNE_SLUG}`;
       const sansSession = await getAdminExport(authedRequest(url, null), noParams);
-      check("export sans session → 401, aucun CSV", sansSession.status === 401 && !sansSession.headers.get("content-type")?.includes("csv"));
+      // CONTRAT-V1 §5 : requireAdmin ne distingue pas non authentifié et non admin.
+      check("export sans session → 403, aucun CSV", sansSession.status === 403 && !sansSession.headers.get("content-type")?.includes("csv"));
       const vueInconnue = await getAdminExport(authedRequest("http://localhost/api/v1/admin/export?vue=deals", token), noParams);
       check("vue hors liste → 400", vueInconnue.status === 400);
 
