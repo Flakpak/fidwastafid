@@ -13,27 +13,18 @@
 // ============================================================
 
 import pg from "pg";
-import { jourMaroc } from "@fidwastafid/schemas";
 import { noterResume } from "./_lib/resumeRun.mjs";
 import {
   appliquer,
   chargerCandidats,
   creerOuvreur,
-  enVigueur,
   envoyerAlerte,
   evaluer,
   messageAlerte,
   messageReportees,
-  PREMIER_JOUR,
 } from "./_lib/verifierDisparus.mjs";
 
 const aBlanc = process.argv.includes("--dry-run");
-
-// Le cron GitHub de secours peut lancer le pipeline le jour de la fusion.
-if (!aBlanc && !enVigueur(jourMaroc())) {
-  console.log(`::notice::Expiration des deals disparus en vigueur à partir du ${PREMIER_JOUR} : étape ignorée.`);
-  process.exit(0);
-}
 
 if (!process.env.DATABASE_URL) {
   console.error("Erreur : variable d'environnement DATABASE_URL manquante.");

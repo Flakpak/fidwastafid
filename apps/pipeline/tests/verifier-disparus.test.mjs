@@ -1,11 +1,12 @@
 import { lireBringo, lireCarrefour, lireKiabi, lireUniversPara, lireWoo, memePrix, SOURCES_SANS_EXTRACTION } from "../_lib/lecteursProduit.mjs";
 import {
+  ABSENT_API,
+  classerApi,
   classerLien,
   creerOuvreur,
   deciderOffre,
   delaiRetryAfter,
   depasseGardeFou,
-  enVigueur,
   envoyerAlerte,
   evaluer,
   messageAlerte,
@@ -166,7 +167,6 @@ check(
   c({ code: 200, urlFinale: "https://ab-maroc.com/produit/tuyau-3-4%E2%80%B3/" }, { source: "ab-maroc" }) === "page"
 );
 
-check("avant le 02/12/2026 → étape ignorée", !enVigueur("2026-12-01") && enVigueur("2026-12-02") && enVigueur("2027-01-01"));
 
 check("carrefour : l'API est interrogée avec le slug du nouveau lien", REGLES.carrefour.api(URLS.carrefour) === "https://backend.carrefour.ma/api/products/slug/four-lucky");
 {
@@ -177,7 +177,44 @@ check("carrefour : l'API est interrogée avec le slug du nouveau lien", REGLES.c
     return url === URLS.carrefour ? { code: 200, urlFinale: url, texte: "" } : { code: 404, urlFinale: url };
   });
   check("carrefour : ouvre le nouveau lien, puis l'API", ouverts[0] === URLS.carrefour && ouverts[1].startsWith("https://backend.carrefour.ma/"));
-  check("carrefour : produit absent de l'API → inconclusif, jamais expiré sur la seule page", r.decision === "inconclusif");
+  check("carrefour : produit absent de l'API → en attente des témoins, jamais expiré sur la seule page", r.decision === ABSENT_API);
+}
+{
+  const R = REGLES.carrefour;
+  check("API carrefour : 404 → absent", classerApi(R, { code: 404 }) === "absent");
+  check("API carrefour : 200 sans produit → absent", classerApi(R, { code: 200, texte: "{}" }) === "absent" && classerApi(R, { code: 200, texte: "null" }) === "absent");
+  check("API carrefour : 200 avec produit → trouvé", classerApi(R, { code: 200, texte: '{"slug":"four-lucky"}' }) === "trouve");
+  check("API carrefour : 500, 429, délai ou JSON illisible → erreur",
+    ["500", "429"].every((c) => classerApi(R, { code: Number(c) }) === "erreur") && classerApi(R, { erreur: "délai dépassé" }) === "erreur" && classerApi(R, { code: 200, texte: "<html>" }) === "erreur");
+  const api500 = await verifierDeal({ source: "carrefour", lien: URLS.carrefour, prix: 699, age: 5 }, async (url) =>
+    url === URLS.carrefour ? { code: 200, urlFinale: url, texte: "" } : { code: 500, urlFinale: url });
+  check("carrefour : API en erreur → inconclusif", api500.decision === "inconclusif");
+
+  // Absent de l'API : les témoins décident. `trouves` : nombre de témoins que l'API trouve.
+  const dealC = (o) => ({ public_id: "a", source: "carrefour", soumis: false, age: 5, ...o });
+  const lotC = (trouves) => ({
+    candidats: [dealC({ id: "c1", lien: "https://carrefour.ma/produit/?produit=mort-1", prix: 699 })],
+    actifs: new Map([["carrefour", 16]]),
+    temoins: new Map([["carrefour", [1, 2, 3, 4, 5].map((i) => dealC({ id: `tc${i}`, lien: `https://carrefour.ma/produit/?produit=temoin-${i}`, age: 1 }))]]),
+    trouves,
+  });
+  const simulerC = ({ trouves, ...l }) =>
+    evaluer(l, {
+      hasard: () => 0,
+      ouvrirUrl: async (url) => {
+        if (!url.startsWith("https://backend.")) return { code: 200, urlFinale: url, texte: "" };
+        const i = Number(/temoin-(\d)/.exec(url)?.[1] ?? 0);
+        return url.includes("mort") ? { code: 404, urlFinale: url } : i > 0 && i <= trouves ? { code: 200, urlFinale: url, texte: `{"slug":"temoin-${i}"}` } : { code: 503, urlFinale: url };
+      },
+    });
+  const fiable = await simulerC(lotC(3));
+  check("carrefour : absent de l'API, 3 témoins sur 5 trouvés → expiré (disparu_enseigne)",
+    fiable.verifications[0].decision === "disparu_enseigne" && fiable.sources.carrefour.temoinsApi.filter((e) => e === "trouve").length === 3);
+  const douteuse = await simulerC(lotC(2));
+  check("carrefour : absent de l'API, 2 témoins sur 5 trouvés → inconclusif",
+    douteuse.verifications[0].decision === "inconclusif" && douteuse.verifications[0].reponse.erreur.includes("témoins"));
+  const sansTemoin = await simulerC({ ...lotC(5), temoins: new Map() });
+  check("carrefour : aucun témoin → inconclusif", sansTemoin.verifications[0].decision === "inconclusif");
 }
 
 console.log("deals disparus — sélection");
