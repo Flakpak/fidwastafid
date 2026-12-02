@@ -498,6 +498,13 @@ fermée).** Fait générateur : lot EV-1a.
   l'API trouve au moins 3 témoins sur 5 : expiré (`disparu_enseigne`). API en erreur ou moins de
   3 témoins trouvés : inconclusif (21 jours au plus).
 
+**Amendement du 02/12/2026 — expression « à champagne » (trente-sixième amendement conscient de la
+liste fermée).** Fait générateur : lot CLS-2 réduit.
+
+- **« à champagne »** est toujours exclu, quelle que soit la catégorie : seau, flûte, coupe, verre,
+  refroidisseur à champagne (migration 0043, mêmes cas de test en TS et en SQL). « champagne » seul
+  reste exclu seulement en catégorie Alimentaire (trente-cinquième amendement).
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

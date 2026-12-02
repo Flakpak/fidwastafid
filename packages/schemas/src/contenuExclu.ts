@@ -3,11 +3,11 @@
  * lié à l'alcool ou au porc n'est publié (décision de Kamel, 01/12/2026).
  *
  * Titre et catégorie d'origine seulement, jamais la description. Mots entiers,
- * sans casse ni accents. Jumelle SQL : public.contenu_exclu (migrations 0040, 0041 et 0042),
+ * sans casse ni accents. Jumelle SQL : public.contenu_exclu (migrations 0040 à 0043),
  * mêmes listes et mêmes cas de test : toute modification se fait des deux côtés.
  */
 export const MOTIF_CONTENU_EXCLU = "contenu exclu";
-export const VERSION_CONTENU_EXCLU = "2026-12-02.1";
+export const VERSION_CONTENU_EXCLU = "2026-12-02.2";
 
 /** Listes déjà normalisées. */
 export const REGLE_CONTENU_EXCLU = {
@@ -16,8 +16,9 @@ export const REGLE_CONTENU_EXCLU = {
     "biere", "bieres", "bierre", "bierres", "vin", "vins", "whisky", "vodka", "rhum", "gin", "tequila", "cognac",
     "aperitif", "liqueur", "cidre", "spiritueux", "sangria", "heineken",
     // Accessoires.
-    "tire bouchon", "verre a biere", "verres a biere", "verre a vin", "verres a vin", "flute a champagne",
-    "flutes a champagne", "seau a champagne", "carafe a vin", "cave a vin", "decanteur", "shaker a cocktail",
+    "tire bouchon", "verre a biere", "verres a biere", "verre a vin", "verres a vin",
+    // « à champagne » : seau, flûte, coupe, verre, refroidisseur… quelle que soit la catégorie.
+    "a champagne", "carafe a vin", "cave a vin", "decanteur", "shaker a cocktail",
     "verre a cocktail", "verres a cocktail", "kit cocktail",
     // Porc.
     "porc", "porcin", "porcine", "cochon", "saindoux",
@@ -105,6 +106,10 @@ export const CAS_CONTENU_EXCLU: readonly { titre: string; origine?: string; cate
   { titre: "Champagne brut 75 cl", categorie: "Alimentaire", exclu: true },
   { titre: "Seau à champagne", categorie: "Maison", exclu: true },
   { titre: "Flûtes à champagne", categorie: "Maison", exclu: true },
+  { titre: "Refroidisseur à champagne", categorie: "Autre", exclu: true },
+  { titre: "Refroidisseur à Champagne Noir Mat 22cm", categorie: "Maison", exclu: true },
+  { titre: "Coupe à champagne", categorie: "Maison", exclu: true },
+  { titre: "Verre à champagne", categorie: "Beauté", exclu: true },
   { titre: "Flûte traversière", categorie: "Enfants & Jouets", exclu: false },
   { titre: "Verres à eau", categorie: "Maison", exclu: false },
   { titre: "Boîte", origine: "Verrerie", categorie: "Maison", exclu: false },
