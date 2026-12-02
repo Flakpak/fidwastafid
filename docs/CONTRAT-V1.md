@@ -481,6 +481,23 @@ fermée).** Fait générateur : lot EV-1a.
   pages, des compteurs, de l'API et de `/img`. Aucun rejet manuel : tout passe par la règle.
   L'exclusion à l'insertion par le pipeline viendra au lot de nettoyage.
 
+**Amendement du 02/12/2026 — contenu exclu à l'insertion, règle « champagne », carrefour.ma par l'API
+(trente-cinquième amendement conscient de la liste fermée).** Fait générateur : lot de nettoyage du
+02/12/2026.
+
+- **Exclusion à l'insertion** : le pipeline n'insère ni ne réactive aucun deal pour lequel la règle de
+  contenu exclu est vraie (même module que le site, `packages/schemas/src/contenuExclu.ts` ; aucune
+  copie des listes). Le log du run compte les deals écartés et en cite 5 avec leur terme.
+  `public.publier_vague()` garde son contrôle en seconde ligne.
+- **Règle « champagne »** : « champagne » seul n'exclut que si la catégorie Fidwastafid du deal est
+  Alimentaire ; flûte(s) et seau à champagne restent toujours exclus (migration 0042, mêmes cas de test
+  en TS et en SQL). Un deal rejeté par l'ancienne règle et admis par la nouvelle est remis en file s'il
+  satisfait encore les règles de publication, avec une trace `journal_audit`.
+- **carrefour.ma dans la vérification des disparus** : la page répond 200 même pour un produit
+  inexistant ; seule l'API décide. Produit absent de l'API (404, 410, ou 200 sans produit) alors que
+  l'API trouve au moins 3 témoins sur 5 : expiré (`disparu_enseigne`). API en erreur ou moins de
+  3 témoins trouvés : inconclusif (21 jours au plus).
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
