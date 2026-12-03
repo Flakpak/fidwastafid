@@ -138,17 +138,20 @@ check("setInterval d'une seconde, nettoyé au démontage", /setInterval\([\s\S]*
 
 // ─── WhatsApp ───────────────────────────────────────────────────────────────
 console.log("\nEV-1b — WhatsApp");
-check("aucune chaîne trouvée : constante vide", WHATSAPP_CANAL_URL === "" && lienWhatsApp() === null);
+// Décision de Kamel du 03/12/2026 : la chaîne WhatsApp du site.
+const URL_CHAINE = "https://whatsapp.com/channel/0029VbEYKXcHrDZfGcCNI12L";
+check("constante = URL exacte de la chaîne, acceptée", WHATSAPP_CANAL_URL === URL_CHAINE && lienWhatsApp() === URL_CHAINE);
+check("valeur vide injectée → aucun lien", lienWhatsApp("") === null);
 check("lien de groupe chat.whatsapp.com refusé", lienWhatsApp("https://chat.whatsapp.com/AbCdEf123") === null);
 check("URL de chaîne acceptée", lienWhatsApp("https://whatsapp.com/channel/0029VaAbCdEf") === "https://whatsapp.com/channel/0029VaAbCdEf");
 const calSans = renderToStaticMarkup(
-  <ListeCalendrier rubriques={rubriquesCalendrier("2026-12-03")} aujourdhui="2026-12-03" nombre={0} vignettes={[]} whatsapp={null} classeAnton="anton" />
+  <ListeCalendrier rubriques={rubriquesCalendrier("2026-12-03")} aujourdhui="2026-12-03" nombre={0} vignettes={[]} whatsapp={lienWhatsApp("")} classeAnton="anton" />
 );
 const calAvec = renderToStaticMarkup(
-  <ListeCalendrier rubriques={rubriquesCalendrier("2026-12-03")} aujourdhui="2026-12-03" nombre={0} vignettes={[]} whatsapp="https://whatsapp.com/channel/X1" classeAnton="anton" />
+  <ListeCalendrier rubriques={rubriquesCalendrier("2026-12-03")} aujourdhui="2026-12-03" nombre={0} vignettes={[]} whatsapp={URL_CHAINE} classeAnton="anton" />
 );
 check("calendrier sans URL : aucun élément WhatsApp", !/whatsapp/i.test(calSans));
-check("calendrier avec URL : lien distinct target=_blank rel=noopener, ≥ 44 px, hors de la carte-lien", /<a href="https:\/\/whatsapp.com\/channel\/X1" target="_blank" rel="noopener" class="[^"]*min-h-11/.test(calAvec) && !/<a [^>]*>(?:(?!<\/a>).)*<a /s.test(calAvec));
+check("calendrier avec URL : lien distinct target=_blank rel=noopener, ≥ 44 px, hors de la carte-lien", new RegExp(`<a href="${URL_CHAINE}" target="_blank" rel="noopener" class="[^"]*min-h-11`).test(calAvec) && !/<a [^>]*>(?:(?!<\/a>).)*<a /s.test(calAvec));
 
 const vue = (j: string) => evenementEnVue(j)!;
 const propsCarte = (j: string, extra: Partial<CarteEvenementProps> = {}): CarteEvenementProps => ({
@@ -159,12 +162,13 @@ const propsCarte = (j: string, extra: Partial<CarteEvenementProps> = {}): CarteE
   remises: remisesDistinctes(DEALS, 6),
   nombre: 6,
   secondesRestantes: vue(j).etat === "en-cours" ? secondesRestantes("2026-11-30", t0) : null,
-  whatsapp: null,
+  whatsapp: lienWhatsApp(""),
   classeAnton: "anton",
   ...extra,
 });
 check("accueil sans URL : pas de « Être prévenu »", !renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-01-25")} />).includes("Être prévenu"));
-check("accueil avec URL : « Être prévenu » en lien distinct", renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-01-25", { whatsapp: "https://whatsapp.com/channel/X1" })} />).includes('target="_blank" rel="noopener"'));
+const accAvec = renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-01-25", { whatsapp: lienWhatsApp() })} />);
+check("accueil avec URL : « Être prévenu », href exact, target=_blank rel=noopener, ≥ 44 px, non imbriqué", new RegExp(`<a href="${URL_CHAINE}" target="_blank" rel="noopener" class="[^"]*min-h-11[^"]*">.*Être prévenu</a>`).test(accAvec) && !/<a [^>]*>(?:(?!<\/a>).)*<a /s.test(accAvec));
 
 // ─── date_test ──────────────────────────────────────────────────────────────
 console.log("\nEV-1b — ?date_test");
@@ -193,7 +197,7 @@ const pageProps = (ev: typeof bf, edition: PageEvenementProps["edition"], filtre
   titreLiens: "LIENS",
   joursAvantAid: ev.slug === "ramadan" && edition ? joursAvantAidElFitr("2027-02-20") : null,
   secondesRestantes: ev.slug === "black-friday" && edition ? secondesRestantes(edition.fin, t0) : 0,
-  whatsapp: "https://whatsapp.com/channel/X1",
+  whatsapp: URL_CHAINE,
   classeAnton: "anton",
 });
 const pages = {
@@ -207,11 +211,11 @@ const ecrans: Record<string, string> = {
   ...pages,
   calendrier: calAvec,
   calendrierEnCours: renderToStaticMarkup(
-    <ListeCalendrier rubriques={rubriquesCalendrier("2026-11-27")} aujourdhui="2026-11-27" nombre={6} vignettes={parRemise(DEALS).slice(0, 3)} whatsapp="https://whatsapp.com/channel/X1" classeAnton="anton" />
+    <ListeCalendrier rubriques={rubriquesCalendrier("2026-11-27")} aujourdhui="2026-11-27" nombre={6} vignettes={parRemise(DEALS).slice(0, 3)} whatsapp={URL_CHAINE} classeAnton="anton" />
   ),
-  accueilFeteAvant: renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-01-25", { whatsapp: "https://whatsapp.com/channel/X1" })} />),
+  accueilFeteAvant: renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-01-25", { whatsapp: URL_CHAINE })} />),
   accueilBfEnCours: renderToStaticMarkup(<CarteEvenement {...propsCarte("2026-11-27")} />),
-  accueilBfAvant: renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-11-10", { whatsapp: "https://whatsapp.com/channel/X1" })} />),
+  accueilBfAvant: renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-11-10", { whatsapp: URL_CHAINE })} />),
 };
 
 console.log("\nEV-1b — pages événement");
@@ -223,6 +227,18 @@ check("Ramadan en cours : 3 repères dont « avant l'Aïd »", ["promos en cours
 check("filtres en liens ?filtre=, actif marqué", pages.ramFiltre.includes('href="/bons-plans/ramadan?filtre=moins-de-100"') && /aria-current="page"[^>]*>Moins de 100 DH</.test(pages.ramFiltre));
 check("filtres : seulement les catégories présentes", pages.ramEnCours.includes("?filtre=high-tech") && !pages.ramEnCours.includes("?filtre=gaming"));
 check("encart WhatsApp : page Ramadan seulement", pages.ramEnCours.includes("Recevoir les meilleures promos du Ramadan sur WhatsApp") && !pages.bfEnCours.includes("Recevoir"));
+check(
+  "encart Ramadan : href exact, target=_blank rel=noopener, ≥ 44 px",
+  new RegExp(`<a href="${URL_CHAINE}" target="_blank" rel="noopener" class="[^"]*min-h-11[^"]*">.*Recevoir les meilleures promos du Ramadan sur WhatsApp</a>`).test(pages.ramEnCours)
+);
+check(
+  "URL vide injectée : aucun des 3 éléments WhatsApp",
+  [
+    renderToStaticMarkup(<PageEvenement {...pageProps(ram, editionRam)} whatsapp={lienWhatsApp("")} />),
+    calSans,
+    renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-01-25")} />),
+  ].every((h) => !/whatsapp|Être prévenu/i.test(h))
+);
 check("hors édition : liste EV-0, sans filtres ni repères", !pages.ramHors.includes("?filtre=") && !pages.ramHors.includes("promos en cours"));
 check("pastille de remise : 13 px, gras 800, or, padding 3 × 9", /rounded-full bg-\(--ev-or\) px-\[9px\] py-\[3px\] text-\[13px\] font-extrabold/.test(pages.ramEnCours));
 check("barre de filtres collante, fond blanc", /<nav class="ev sticky top-0[^"]*bg-white/.test(pages.ramEnCours));
