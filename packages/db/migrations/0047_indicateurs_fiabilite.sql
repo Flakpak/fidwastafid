@@ -262,8 +262,8 @@ declare
   v_expires integer;
   v_non_revus integer;
   v_fausses integer;
-  c record;
-  p record;
+  v_cour record;
+  v_prec record;
   r record;
 begin
   -- Jours fiables de la semaine : [v_borne, v_jour).
@@ -289,17 +289,17 @@ begin
   if v_jours < 3 then
     v_lignes := v_lignes || ('⚠️ Semaine incomplète : ' || v_jours || ' jour(s) fiable(s) sur 7, aucune comparaison avec la semaine précédente.');
   else
-    select avg(i.produits_suivis) as suivis, avg(i.expires) as expires, count(*) as jours into c
+    select avg(i.produits_suivis) as suivis, avg(i.expires) as expires, count(*) as jours into v_cour
       from analytique.indicateurs_quotidiens i
      where i.jour >= v_debut and i.jour < v_jour and i.fiable and i.enseigne = 'toutes' and i.categorie = 'toutes';
-    select avg(i.produits_suivis) as suivis, avg(i.expires) as expires, count(*) as jours into p
+    select avg(i.produits_suivis) as suivis, avg(i.expires) as expires, count(*) as jours into v_prec
       from analytique.indicateurs_quotidiens i
      where i.jour >= v_debut - 7 and i.jour < v_debut and i.fiable and i.enseigne = 'toutes' and i.categorie = 'toutes';
-    if p.jours >= 3 and p.suivis > 0 then
+    if v_prec.jours >= 3 and v_prec.suivis > 0 then
       v_lignes := v_lignes || ('Par jour fiable, contre la semaine précédente : produits suivis '
-        || analytique.nombre_fr(c.suivis, 0) || ' (' || case when c.suivis >= p.suivis then '+' else '−' end
-        || analytique.nombre_fr(abs(100 * (c.suivis - p.suivis) / p.suivis), 1) || ' %), deals expirés '
-        || analytique.nombre_fr(c.expires, 1) || ' (contre ' || analytique.nombre_fr(p.expires, 1) || ')');
+        || analytique.nombre_fr(v_cour.suivis, 0) || ' (' || case when v_cour.suivis >= v_prec.suivis then '+' else '−' end
+        || analytique.nombre_fr(abs(100 * (v_cour.suivis - v_prec.suivis) / v_prec.suivis), 1) || ' %), deals expirés '
+        || analytique.nombre_fr(v_cour.expires, 1) || ' (contre ' || analytique.nombre_fr(v_prec.expires, 1) || ')');
     else
       v_lignes := v_lignes || 'Semaine précédente incomplète : aucune comparaison.'::text;
     end if;
