@@ -627,6 +627,9 @@ titre de la page d'une fête reste le nom de l'événement. Le texte « Prochain
 (remplacé par « Ensuite »). Title, meta description et JSON-LD des pages inchangés. Texte pour lecteur
 d'écran du compte à rebours (non affiché) : « Fin dans {j} jours {h} heures {m} min ».
 
+L'encart WhatsApp de la page Ramadan est affiché en permanence, pendant une édition comme hors
+édition, dès que le lien de la chaîne est renseigné.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
