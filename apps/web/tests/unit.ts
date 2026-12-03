@@ -173,6 +173,7 @@ async function runAsyncChecks() {
   checkHubs();
   checkExportCsv();
   checkCalendrierAnalytique();
+  checkRunsDoublons();
 
   console.log(`\n${pass} passés, ${fail} échoués`);
   if (fail > 0) process.exit(1);
@@ -1466,4 +1467,19 @@ function checkCalendrierAnalytique() {
   }
   attendu.sort();
   check(`${attendu.length} lignes, identiques à hubs.ts`, lignes.length === attendu.length && lignes.join("\n") === attendu.join("\n"));
+}
+
+/** analytique.runs_doublons (migration 0047) = RUNS_DOUBLONS de apps/pipeline/_lib/seriesSources.mjs. */
+function checkRunsDoublons() {
+  console.log("\nRuns doublons — concordance SQL et pipeline");
+  const sql = readFileSync(new URL("../../../packages/db/migrations/0047_indicateurs_fiabilite.sql", import.meta.url), "utf8");
+  const bloc = sql.split("insert into analytique.runs_doublons")[1]!.split(";")[0]!;
+  const enSql = [...bloc.matchAll(/\((\d+), '(\d{4}-\d{2}-\d{2})', '((?:[^']|'')*)'\)/g)]
+    .map((m) => [m[1], m[2], m[3]!.replace(/''/g, "'")].join("|"))
+    .sort();
+  const mjs = readFileSync(new URL("../../pipeline/_lib/seriesSources.mjs", import.meta.url), "utf8");
+  const enJs = [...mjs.matchAll(/runId: "(\d+)",\s*jour: "(\d{4}-\d{2}-\d{2})",\s*motif:\s*"([^"]*)"/g)]
+    .map((m) => [m[1], m[2], m[3]].join("|"))
+    .sort();
+  check(`${enJs.length} run(s), identiques des deux côtés`, enJs.length > 0 && enSql.join("\n") === enJs.join("\n"));
 }
