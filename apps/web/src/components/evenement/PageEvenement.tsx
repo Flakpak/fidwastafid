@@ -124,6 +124,22 @@ export function PageEvenement(p: PageEvenementProps) {
       <div className="flex flex-col gap-3 lg:max-w-3xl">{deals.map(carte)}</div>
     );
 
+  // Encart WhatsApp : page Ramadan seulement, EN PERMANENCE (pendant une édition comme hors édition)
+  // dès que le lien de la chaîne est renseigné — quarante-et-unième amendement, complété le 03/12/2026.
+  // Texte et icône en --ev-texte : --ev-lien n'atteignait que 4,50:1 sur --ev-encart.
+  const encart =
+    p.evenement.slug === "ramadan" && p.whatsapp ? (
+      <a
+        href={p.whatsapp}
+        target="_blank"
+        rel="noopener"
+        className={`flex min-h-11 items-center gap-3 rounded-[14px] bg-(--ev-encart) px-4 py-3 font-bold text-(--ev-texte) ${FOCUS} focus-visible:outline-(--ev-texte)`}
+      >
+        <Cloche />
+        Recevoir les meilleures promos du Ramadan sur WhatsApp
+      </a>
+    ) : null;
+
   const titres = {
     meilleures: bf ? "TOP REMISES" : "Les meilleures promos",
     toutes: bf ? "TOUTES LES PROMOS" : "Toutes les promos",
@@ -200,17 +216,7 @@ export function PageEvenement(p: PageEvenementProps) {
                     </ul>
                   </section>
                 )}
-                {p.evenement.slug === "ramadan" && p.whatsapp && (
-                  <a
-                    href={p.whatsapp}
-                    target="_blank"
-                    rel="noopener"
-                    className={`flex min-h-11 items-center gap-3 rounded-[14px] bg-(--ev-encart) px-4 py-3 font-bold text-(--ev-lien) ${FOCUS} focus-visible:outline-(--ev-lien)`}
-                  >
-                    <Cloche />
-                    Recevoir les meilleures promos du Ramadan sur WhatsApp
-                  </a>
-                )}
+                {encart}
                 <section className="flex flex-col gap-3">
                   <TitreSection titre={titres.toutes} bf={bf} classeAnton={p.classeAnton} />
                   {liste(filtrerDeals(p.deals, filtre))}
@@ -235,7 +241,10 @@ export function PageEvenement(p: PageEvenementProps) {
           </div>
         </>
       ) : (
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 p-4">{liste(p.deals)}</div>
+        <div className="ev mx-auto flex max-w-6xl flex-col gap-3 p-4">
+          {liste(p.deals)}
+          {encart && <div className="mt-5">{encart}</div>}
+        </div>
       )}
 
       {p.liens.length > 0 && (

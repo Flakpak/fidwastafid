@@ -240,6 +240,37 @@ check(
   ].every((h) => !/whatsapp|Être prévenu/i.test(h))
 );
 check("hors édition : liste EV-0, sans filtres ni repères", !pages.ramHors.includes("?filtre=") && !pages.ramHors.includes("promos en cours"));
+
+console.log("\nEV-1b — encart WhatsApp de la page Ramadan, en permanence");
+const ENCART = new RegExp(
+  `<a href="${URL_CHAINE}" target="_blank" rel="noopener" class="[^"]*min-h-11[^"]*text-\\(--ev-texte\\)[^"]*">.*?Recevoir les meilleures promos du Ramadan sur WhatsApp</a>`,
+  "g"
+);
+const encarts = (h: string) => (h.match(ENCART) ?? []).length;
+check("Ramadan hors édition : 1 encart, href exact, ≥ 44 px, en --ev-texte", encarts(pages.ramHors) === 1);
+const ramHorsLiens = renderToStaticMarkup(
+  <PageEvenement {...pageProps(ram, null)} liens={[{ href: "/categorie/maison", libelle: "Maison", nombre: 9 }]} />
+);
+check(
+  "Ramadan hors édition : encart juste après les promos du moment, avant les liens de catégorie",
+  ramHorsLiens.lastIndexOf("Produit ") < ramHorsLiens.indexOf("Recevoir les meilleures promos") &&
+    ramHorsLiens.indexOf("Recevoir les meilleures promos") < ramHorsLiens.indexOf('id="hub-liens"')
+);
+check("Ramadan pendant une édition : 1 encart, entre « Moins de 100 DH » et « Toutes les promos »", encarts(pages.ramEnCours) === 1 && pages.ramEnCours.lastIndexOf("Moins de 100 DH") < pages.ramEnCours.indexOf("Recevoir") && pages.ramEnCours.indexOf("Recevoir") < pages.ramEnCours.indexOf(">Toutes les promos<"));
+const aid = evenementParSlug("aid")!;
+check(
+  "autre fête (Aïd) et Black Friday, en et hors édition : aucun encart",
+  [
+    renderToStaticMarkup(<PageEvenement {...pageProps(aid, null)} />),
+    renderToStaticMarkup(<PageEvenement {...pageProps(aid, editionRam)} />),
+    pages.bfEnCours,
+    pages.bfHors,
+  ].every((h) => !h.includes("Recevoir les meilleures promos") && !h.includes(URL_CHAINE))
+);
+check(
+  "URL vide : aucun encart, en ni hors édition",
+  [null, editionRam].every((ed) => !renderToStaticMarkup(<PageEvenement {...pageProps(ram, ed)} whatsapp={lienWhatsApp("")} />).includes("Recevoir"))
+);
 check("pastille de remise : 13 px, gras 800, or, padding 3 × 9", /rounded-full bg-\(--ev-or\) px-\[9px\] py-\[3px\] text-\[13px\] font-extrabold/.test(pages.ramEnCours));
 check("barre de filtres collante, fond blanc", /<nav class="ev sticky top-0[^"]*bg-white/.test(pages.ramEnCours));
 
@@ -346,7 +377,7 @@ const PAIRES: [string, string, RGBA, RGBA[], boolean][] = [
   ["page fête", "filtre inactif : encre sur blanc", V.ink, [V.blanc], false],
   ["page fête", "« Tout voir » vert foncé sur plâtre", V.vertFonce, [V.plâtre], false],
   ["page fête", "pastille de remise : texte sur or", V.texte, [V.or], false],
-  ["page fête", "encart WhatsApp : lien sur encart", V.lien, [V.encart], false],
+  ["page fête", "encart WhatsApp : --ev-texte sur encart (au lieu de --ev-lien, 4,50:1)", V.texte, [V.encart], false],
   ["page Black Friday", "textes blancs sur vert", V.blanc, [V.vert], false],
   ["page Black Friday", "pastille « En cours » : vert sur blanc", V.vert, [V.blanc], false],
   ["page Black Friday", "étiquettes : texte sur or", V.texte, [V.or], true],
