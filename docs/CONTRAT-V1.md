@@ -638,6 +638,11 @@ sont les vraies remises des promos du moment affichées sur la page ; à l'accue
 d'un événement (J-21 jusqu'à la fin de l'édition), la carte d'événement remplace le bloc d'explication
 en 3 étapes, qui revient ensuite.
 
+Correctifs du 03/12 (2) : sur les pages événement, une seule ligne défilante automatique présente les
+meilleures promos (plus de section « Moins de 100 DH » ni de liens « Tout voir ») ; le choix « Moins
+de 100 DH » reste disponible dans les filtres. Filtre « Meilleures promos » : deals à -50 % ou plus ;
+s'il y en a moins de 4, les 12 plus fortes remises.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
