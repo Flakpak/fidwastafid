@@ -24,9 +24,9 @@ import { BandeauRemises } from "./Vignettes.js";
  * Corps d'une page /bons-plans/[evenement] (lot EV-1b, quarante-et-unième
  * amendement, correctifs du 03/12). UNE seule mise en page, pendant et hors
  * édition, centrée dans le conteneur du site : en-tête thématique, bandeau
- * défilant des remises, textes existants, barre collante « Filtres », 4
- * meilleures remises, « Moins de 100 DH », encart WhatsApp (Ramadan), liste
- * complète. Données : deals de l'édition, sinon promos du moment (EV-0).
+ * défilant des remises, textes existants, ligne défilante des meilleures
+ * promos, encart WhatsApp (Ramadan), puis la liste complète : sa ligne de
+ * titre porte le bouton « Filtres » et devient la barre collante. Données : deals de l'édition, sinon promos du moment (EV-0).
  * Textes visibles : annexe de l'amendement, plus les textes existants de la
  * page (intro, darija, note, liens de catégorie).
  */
@@ -97,7 +97,8 @@ export function PageEvenement(p: PageEvenementProps) {
     deals.length === 0 ? (
       <p className="py-16 text-center text-ink-muted">{p.vide}</p>
     ) : (
-      <div className="flex flex-col gap-3 lg:max-w-3xl">{deals.map(carte)}</div>
+      // Toute la largeur du conteneur : bords alignés sur la ligne défilante et la ligne de titre.
+      <div className="flex flex-col gap-3">{deals.map(carte)}</div>
     );
 
   // Encart WhatsApp : page Ramadan seulement, EN PERMANENCE (pendant une édition comme hors édition)
@@ -159,12 +160,6 @@ export function PageEvenement(p: PageEvenementProps) {
         {p.note && <p className="font-bold text-ink">{p.note}</p>}
       </div>
 
-      <div className="ev sticky top-0 z-10 mt-4 border-b border-border bg-white">
-        <div className="mx-auto flex max-w-6xl px-4 py-2">
-          <FiltresEvenement options={optionsFiltre(chemin, categories, aPetitPrix, p.dateTest)} actif={actif} idListe="liste-evenement" />
-        </div>
-      </div>
-
       <div className="ev mx-auto flex max-w-6xl flex-col gap-8 p-4">
         {ligne.length > 0 && (
           <section className="flex flex-col gap-3">
@@ -173,10 +168,15 @@ export function PageEvenement(p: PageEvenementProps) {
           </section>
         )}
         {encart}
-        {/* Les filtres n'agissent que sur cette liste. */}
+        {/* Les filtres n'agissent que sur cette liste. Sa ligne de titre est la barre collante :
+            elle ne colle qu'une fois atteinte, jamais au-dessus de la ligne défilante. L'en-tête
+            du site n'est pas collant sur ces pages (SiteHeader collant={false}) : top-0. */}
         <section id="liste-evenement" className="flex flex-col gap-3">
-          <TitreSection titre={titres.toutes} bf={bf} classeAnton={p.classeAnton} />
-          {liste(filtrerDeals(p.deals, filtre))}
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-surface-base py-2">
+            <TitreSection titre={titres.toutes} bf={bf} classeAnton={p.classeAnton} />
+            <FiltresEvenement options={optionsFiltre(chemin, categories, aPetitPrix, p.dateTest)} actif={actif} idListe="liste-evenement-deals" />
+          </div>
+          <div id="liste-evenement-deals">{liste(filtrerDeals(p.deals, filtre))}</div>
         </section>
       </div>
 

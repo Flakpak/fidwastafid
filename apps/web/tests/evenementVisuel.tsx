@@ -282,17 +282,21 @@ check(
   [null, editionRam].every((ed) => !renderToStaticMarkup(<PageEvenement {...pageProps(ram, ed)} whatsapp={lienWhatsApp("")} />).includes("Recevoir"))
 );
 check("pastille de remise : 13 px, gras 800, or, padding 3 × 9", /rounded-full bg-\(--ev-or\) px-\[9px\] py-\[3px\] text-\[13px\] font-extrabold/.test(pages.ramEnCours));
-check("barre collante, fond blanc", Object.values(pages).every((h) => /<div class="ev sticky top-0[^"]*bg-white/.test(h)));
+// Ligne de titre de la liste = barre collante : titre à gauche, « Filtres » à droite, fond de la page, filet bas.
+const ligneTitre = (h: string) => h.match(/<div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-surface-base py-2"><h2[^>]*>(?:Toutes les promos|TOUTES LES PROMOS)<\/h2><button[^>]*aria-haspopup="dialog"[\s\S]*?<\/button>/)?.[0] ?? "";
+check("barre collante = ligne de titre de la liste (titre + bouton « Filtres », fond de page, filet bas), une seule", Object.values(pages).every((h) => ligneTitre(h) !== "" && (h.match(/sticky top-0/g) ?? []).length === 1));
+check("bouton « Filtres » dans la ligne de titre, à l'intérieur de la section de la liste", Object.values(pages).every((h) => h.indexOf('aria-haspopup="dialog"') > h.indexOf('id="liste-evenement"') && h.indexOf('aria-haspopup="dialog"') < h.indexOf('id="liste-evenement-deals"')));
+check("liste sur toute la largeur du conteneur (plus de max-w-3xl), recalage sur le début des deals", Object.values(pages).every((h) => /<div id="liste-evenement-deals"><div class="flex flex-col gap-3">/.test(h) && !(h.split('id="liste-evenement"')[1] ?? "").includes("max-w-3xl")) && pages.ramEnCours.includes('id="liste-evenement-deals"'));
 
 console.log("\nEV-1b — correctifs du 03/12 : mise en page unique, ligne défilante, filtres, accueil");
 const sansPanneau = (h: string) => h.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
-const ORDRE = ["<header", "ev-defile", "INTRO", "ev sticky", "ev-ligne ", 'id="liste-evenement"'];
+const ORDRE = ["<header", "ev-defile", "INTRO", "ev-ligne ", 'id="liste-evenement"', "sticky top-0", 'aria-haspopup="dialog"', 'id="liste-evenement-deals"'];
 const ligneDe = (h: string) => h.match(/<div class="ev-ligne [\s\S]*?<\/ul><\/div><\/div>/)?.[0] ?? "";
 const statiqueDe = (h: string) => h.match(/<ul class="hidden grid-cols-2 gap-3 motion-reduce:grid lg:grid-cols-4">[\s\S]*?<\/ul>/)?.[0] ?? "";
 for (const [nom, h] of Object.entries({ ramEnCours: pages.ramEnCours, ramHors: pages.ramHors, bfEnCours: pages.bfEnCours, bfHors: pages.bfHors })) {
   const pos = ORDRE.map((m) => h.indexOf(m));
-  check(`${nom} : en-tête, bandeau, textes, barre « Filtres », ligne défilante, liste — dans cet ordre`, pos.every((x, i) => x >= 0 && (i === 0 || x > pos[i - 1]!)));
-  check(`${nom} : contenu dans le conteneur du site (max-w-6xl centré)`, (h.match(/mx-auto[^"]*max-w-6xl|max-w-6xl[^"]*mx-auto/g) ?? []).length >= 4);
+  check(`${nom} : en-tête, bandeau, textes, ligne défilante, ligne de titre avec « Filtres », liste — dans cet ordre`, pos.every((x, i) => x >= 0 && (i === 0 || x > pos[i - 1]!)));
+  check(`${nom} : contenu dans le conteneur du site (max-w-6xl centré)`, (h.match(/mx-auto[^"]*max-w-6xl|max-w-6xl[^"]*mx-auto/g) ?? []).length >= 3);
   check(`${nom} : aucune section « Moins de 100 DH » ni lien « Tout voir » hors panneau ; aucun ?filtre= hors panneau`, !sansPanneau(h).includes("Moins de 100 DH") && !h.includes("Tout voir") && !sansPanneau(h).includes("?filtre="));
   const l = ligneDe(h);
   const [orig, copie] = l.split(/<ul aria-hidden="true"/);
@@ -471,6 +475,7 @@ const PAIRES: [string, string, RGBA, RGBA[], boolean][] = [
   ["page Black Friday", "repère « avant le début » : blanc sur vert foncé", V.blanc, [V.vertFonce], false],
   ["page fête", "bandeau : remises --ev-texte sur blanc", V.texte, [V.blanc], false],
   ["pages événement", "bouton « Filtres » : encre secondaire sur blanc (style de l'accueil)", V.inkMuted, [V.blanc], false],
+  ["page fête", "titre « Toutes les promos » de la barre collante : encre sur plâtre", V.ink, [V.plâtre], true],
 ];
 for (const [ecran, element, texte, fond, grand] of PAIRES) {
   const r = ratio(texte, empiler(...fond));
