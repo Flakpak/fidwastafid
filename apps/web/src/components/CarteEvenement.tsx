@@ -51,7 +51,8 @@ function BoutonPrevenir({ href, clair }: { href: string; clair: boolean }) {
 export function CarteEvenement(p: CarteEvenementProps) {
   return (
     // Dans la colonne de contenu de l'accueil, à la place du bloc en 3 étapes (même marge basse).
-    <div className="mb-4">{estBlackFriday(p.evenement.slug) ? <CarteBlackFriday {...p} /> : <CarteFete {...p} />}</div>
+    // contain:inline-size : la bande défilante (w-max) n'élargit pas la colonne du feed (débordement à 1440 px).
+    <div className="mb-4 [contain:inline-size]">{estBlackFriday(p.evenement.slug) ? <CarteBlackFriday {...p} /> : <CarteFete {...p} />}</div>
   );
 }
 
