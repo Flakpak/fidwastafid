@@ -577,6 +577,21 @@ parti à 04:38 UTC, avant pg_cron (05:07), et le pipeline a tourné deux fois.
   (`packages/schemas/src/contenuExclu.ts`) et en SQL (`public.contenu_exclu`, migration 0046), droits
   inchangés.
 
+**Amendement du 03/12/2026 — fiabilité des indicateurs (quarantième amendement conscient de la liste
+fermée).** Fait générateur : lot DATA-1b (migration 0047). Avant le 03/12/2026, les relevés venaient
+tous de la reprise, partiels (2 à 552 produits par jour) ; « expiré » comptait les produits non revus
+(347 le 01/12, 63 Univers Para le 03/12). Modifie le trente-huitième amendement ; définitions dans
+`docs/DONNEES.md`, source unique.
+
+- **Expirés** : deals passés au statut expiré ce jour-là, avec un motif d'expiration, quelle que soit
+  la source. **Non revus** : produits vus la veille et non revus ce jour-là (nouvel indicateur).
+- **Jour fiable** : à partir du premier jour de relevés réels par scraping (03/12/2026), repère posé
+  une fois dans `analytique.reperes`. Les indicateurs antérieurs sont conservés, marqués non fiables.
+- **Résumé hebdomadaire et vues d'évolution** : jours fiables seulement. Moins de 3 jours fiables dans
+  la semaine : une ligne le dit, aucune comparaison avec la semaine précédente.
+- **Run doublon du 03/12 (04:38 UTC)** : ignoré aussi par la qualité des sources
+  (`analytique.runs_doublons`, jumelle de la liste du pipeline). Droits et RLS inchangés.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
