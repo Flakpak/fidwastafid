@@ -29,9 +29,10 @@ import { NavigationEvenement } from "./NavigationEvenement.js";
  * rouvriraient exactement l'écart par lequel le feed passait entre l'en-tête
  * et les filtres.
  */
-export async function SiteHeader({ collant = true }: { collant?: boolean } = {}) {
+export async function SiteHeader({ collant = true, jour }: { collant?: boolean; jour?: string } = {}) {
   const user = await resolveCurrentUser();
-  const lien = lienDynamique(jourMaroc());
+  // `jour` : jour des calculs d'événement de la page (?date_test hors production, lot EV-1b).
+  const lien = lienDynamique(jour ?? jourMaroc());
 
   return (
     <>

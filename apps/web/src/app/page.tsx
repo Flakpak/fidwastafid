@@ -2,15 +2,17 @@ import type { Metadata } from "next";
 import { SiteHeader } from "../components/SiteHeader.js";
 import { SiteFooter } from "../components/SiteFooter.js";
 import { Ticker } from "../components/Ticker.js";
-import { HeroBand } from "../components/HeroBand.js";
 import { Feed } from "./Feed.js";
 import { lireFiltresUrl } from "../lib/filtresFeed.js";
 import { resolveCurrentUser } from "../lib/currentUser.js";
 import { fetchFeed, fetchTotal, versSearchParams } from "../lib/feedServeur.js";
 import { evenementParSlug, etatEvenement, LIMITE_DEALS_EVENEMENT_EN_COURS } from "../lib/hubs.js";
-import { CarteEvenement } from "../components/CarteEvenement.js";
-import { evenementEnVue, texteCarte } from "../lib/calendrier.js";
-import { aujourdhuiMaroc, categoriesFiltre, fetchDealsEvenement } from "./api/v1/_lib/hubs.js";
+import { HeroAccueil } from "../components/HeroAccueil.js";
+import { evenementEnVue, jours, texteCarte } from "../lib/calendrier.js";
+import { estBlackFriday, remisesDistinctes, secondesRestantes, vignettesBande } from "../lib/evenementVisuel.js";
+import { lienWhatsApp } from "../lib/liens.js";
+import { categoriesFiltre, fetchDealsEvenement, jourDeLaPage } from "./api/v1/_lib/hubs.js";
+import { CLASSE_ANTON } from "./polices.js";
 
 
 const DESCRIPTION = "Les meilleurs bons plans et promotions au Maroc, votés par la communauté : alimentaire, high-tech, mode et plus.";
@@ -50,19 +52,35 @@ type PageParams = { searchParams: Promise<Record<string, string | string[] | und
  * fenêtre de l'édition, jour fourni par Postgres. Remplace le bloc séparé du
  * lot SEO-3.
  */
-async function lienBlackFriday() {
+function lienBlackFriday(jour: string) {
   const evenement = evenementParSlug("black-friday");
   if (!evenement) return null;
-  const { edition } = etatEvenement(evenement, await aujourdhuiMaroc());
+  const { edition } = etatEvenement(evenement, jour);
   return edition ? { href: `/bons-plans/${evenement.slug}`, libelle: evenement.nom } : null;
 }
 
-/** Carte d'événement (lot EV-1a) : null hors de ses fenêtres, rien n'est alors rendu. */
-async function carteEvenement() {
-  const e = evenementEnVue(await aujourdhuiMaroc());
+/**
+ * Carte d'événement (lot EV-1a, refonte EV-1b) : null hors de ses fenêtres,
+ * rien n'est alors rendu. Vignettes et remises de décor : deals de la
+ * sélection événement (mêmes règles que sa page), jamais des valeurs fixes.
+ */
+async function carteEvenement(jour: string, maintenant: number) {
+  const e = evenementEnVue(jour);
   if (!e) return null;
-  const nombre = e.etat === "en-cours" ? (await fetchDealsEvenement(LIMITE_DEALS_EVENEMENT_EN_COURS)).length : 0;
-  return { texte: texteCarte(e, nombre), href: e.chemin };
+  const deals = await fetchDealsEvenement(LIMITE_DEALS_EVENEMENT_EN_COURS);
+  const enCours = e.etat === "en-cours";
+  const nombre = enCours ? deals.length : 0;
+  return {
+    evenement: e,
+    texte: texteCarte(e, nombre),
+    joursAvant: enCours ? 0 : jours(jour, e.debut),
+    vignettes: vignettesBande(deals),
+    remises: remisesDistinctes(deals, 6),
+    nombre,
+    secondesRestantes: enCours && estBlackFriday(e.slug) ? secondesRestantes(e.fin, maintenant) : null,
+    whatsapp: lienWhatsApp(),
+    classeAnton: CLASSE_ANTON,
+  };
 }
 
 export default async function Home({ searchParams }: PageParams) {
@@ -70,6 +88,7 @@ export default async function Home({ searchParams }: PageParams) {
   // Les DEUX appels (liste et compteur) partent des mêmes filtres, lus dans
   // l'URL : un feed filtré partagé s'ouvre déjà filtré (src/lib/feedServeur.ts).
   const filtres = lireFiltresUrl(versSearchParams(brut));
+  const { jour, maintenant } = await jourDeLaPage(brut);
   // `resolveCurrentUser()` est déjà appelé par SiteHeader ci-dessous —
   // dédupliqué par requête (cache(), React) : ce troisième appel ne coûte
   // rien de plus. Seul un booléen part vers Feed (CONTRAT-V1 §4, seizième
@@ -79,8 +98,8 @@ export default async function Home({ searchParams }: PageParams) {
     fetchTotal(filtres),
     resolveCurrentUser(),
     categoriesFiltre(),
-    lienBlackFriday(),
-    carteEvenement(),
+    lienBlackFriday(jour),
+    carteEvenement(jour, maintenant),
   ]);
 
   const compte = typeof brut.compte === "string" ? brut.compte : undefined;
@@ -99,7 +118,7 @@ export default async function Home({ searchParams }: PageParams) {
           (Feed.tsx) — l'en-tête défile normalement, ce qui rend sa hauteur au
           contenu pendant la navigation. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: WEBSITE_JSON_LD }} />
-      <SiteHeader collant={false} />
+      <SiteHeader collant={false} jour={jour} />
       {message && (
         <div className="mx-auto mt-4 max-w-2xl px-4">
           <div className="rounded-xl border border-accent/30 bg-surface p-4 text-center text-sm font-bold text-accent">
@@ -108,9 +127,8 @@ export default async function Home({ searchParams }: PageParams) {
         </div>
       )}
       <Ticker />
-      {carte && <CarteEvenement {...carte} />}
       <Feed
-        hero={<HeroBand />}
+        hero={<HeroAccueil carte={carte} />}
         liensCategories={liensCategories}
         lienEvenement={lienEvenement}
         initialDeals={premierePage.data}
