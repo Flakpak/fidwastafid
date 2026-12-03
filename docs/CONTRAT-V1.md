@@ -551,6 +551,32 @@ conscient de la liste fermée).** Fait générateur : lot DATA-1 (migration 0045
   07:17 UTC par pg_cron et l'extension http, comme le contrôle des déclenchements (trentième
   amendement) ; un envoi en échec fait échouer le job.
 
+**Amendement du 03/12/2026 — stabilisation des runs quotidiens et exceptions d'exclusion
+(trente-neuvième amendement conscient de la liste fermée).** Fait générateur : lot STAB-1 (migration
+0046). pg_cron était à l'heure les 02/12 et 03/12 ; le 03/12, le cron de secours GitHub du pipeline est
+parti à 04:38 UTC, avant pg_cron (05:07), et le pipeline a tourné deux fois.
+
+- **Fin du cron GitHub du pipeline** (modifie le vingt-neuvième amendement) : `pipeline-quotidien.yml`
+  n'est plus déclenché que par pg_cron (05:07 UTC) ou à la main (`workflow_dispatch`). La garde
+  anti-doublon de CRON-1 est retirée.
+- **Secours de la sauvegarde décalé à 10:07 UTC**, avec verrou : `db-backup.yml` garde un cron GitHub
+  de secours, bien après pg_cron (03:07), parce qu'une sauvegarde en double est sans effet sur les
+  données. Si une sauvegarde a déjà réussi le jour marocain, le run s'arrête ; sinon il sauvegarde et
+  le signale dans son résumé (« sauvegarde faite par le secours de 10:07 »).
+- **Verrou de run quotidien du pipeline** : au démarrage, si `pipeline_runs` porte déjà un run complet
+  réussi pour le jour marocain (`public.jour_maroc()` ; une ligne pour chaque source attendue, aucune
+  injoignable ni interrompue), le run s'arrête sans rien écrire (« run complet déjà effectué
+  aujourd'hui »). Les deux verrous cèdent à `forcer=true` (`workflow_dispatch`) ; illisibles, ils
+  laissent le run s'exécuter avec un avertissement.
+- **Run doublon du 03/12** (run 47036712395, 04:38 UTC) : déclaré doublon et journalisé
+  (`docs/INCIDENTS.md`, `apps/pipeline/_lib/seriesSources.mjs`), aucune ligne supprimée ; ses lignes
+  sont retirées du calcul des séries d'échecs par source.
+- **Exceptions du contenu exclu** (modifie les trente-quatrième à trente-sixième amendements) :
+  l'expression « lie de vin » (couleur) n'exclut pas ; Dindy et Koutoubia rejoignent les exceptions de
+  la charcuterie (dinde, volaille, poulet, bœuf, veau, halal). Même règle et mêmes cas de test en TS
+  (`packages/schemas/src/contenuExclu.ts`) et en SQL (`public.contenu_exclu`, migration 0046), droits
+  inchangés.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
