@@ -34,29 +34,15 @@ export const CONTENEUR = "mx-auto w-full max-w-2xl md:mx-0 md:max-w-none";
  */
 export const MARGES_CONTENU = "px-4 md:px-6 xl:px-8";
 
-export const NEUTRE = "border-border-strong bg-surface text-ink-muted hover:border-accent-line hover:text-accent";
-export const ACTIF = "border-accent bg-accent-soft text-accent";
-
-/** Bordure + focus communs à tous les contrôles de la barre. */
-export const CADRE =
-  "rounded-[9px] border transition duration-[130ms] ease-out motion-reduce:transition-none " +
-  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+// Styles partagés avec les pages événement (lot EV-1b) : une seule définition.
+import { ACTIF, CADRE, IconeReglages, NEUTRE } from "./stylesFiltres.js";
+export { ACTIF, CADRE, IconeReglages, NEUTRE };
 
 export function IconeLoupe({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true" className={className}>
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function IconeReglages({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true" className={className}>
-      <path d="M4 7h10M18 7h2M4 17h4M12 17h8" strokeLinecap="round" />
-      <circle cx="16" cy="7" r="2.2" />
-      <circle cx="10" cy="17" r="2.2" />
     </svg>
   );
 }

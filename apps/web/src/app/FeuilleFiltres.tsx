@@ -19,6 +19,7 @@ import {
   type TriFeed,
 } from "../lib/filtresFeed.js";
 import { SegmenteOuAcheter } from "./controlesFiltres.js";
+import { CLASSE_FERMER, CLASSE_PANNEAU, IconeFermer, classeOption } from "./stylesFiltres.js";
 import { useTotalResultats } from "./useTotalResultats.js";
 
 
@@ -100,9 +101,7 @@ function OptionLien({
       href={href}
       filtres={filtres}
       actif={choisi}
-      className={`flex min-h-11 items-center gap-3 rounded-[9px] px-3 text-sm cursor-pointer ${
-        choisi ? "bg-accent-soft font-bold text-accent" : "text-ink hover:bg-surface-subtle"
-      } focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent`}
+      className={classeOption(choisi)}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
     </LienFiltre>
@@ -271,7 +270,7 @@ export function FeuilleFiltres({
         }
       }}
       aria-labelledby="feuille-titre"
-      className="mx-auto mb-0 mt-auto max-h-[88vh] w-full max-w-lg overflow-hidden rounded-t-2xl border border-border bg-surface p-0 text-ink backdrop:bg-ink/50 sm:my-auto sm:rounded-2xl"
+      className={CLASSE_PANNEAU}
     >
       <div className="flex max-h-[88vh] flex-col">
         <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
@@ -289,11 +288,9 @@ export function FeuilleFiltres({
             type="button"
             onClick={fermer}
             aria-label="Fermer les filtres"
-            className="flex h-11 w-11 items-center justify-center rounded-[9px] text-ink-muted hover:bg-surface-subtle focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className={CLASSE_FERMER}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true" className="h-5 w-5">
-              <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
-            </svg>
+            <IconeFermer />
           </button>
         </header>
 

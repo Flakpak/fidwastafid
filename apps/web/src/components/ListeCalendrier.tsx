@@ -187,7 +187,7 @@ export function ListeCalendrier({
   return (
     <>
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-black">{rubriques.titre}</h2>
+        <h2 className="scroll-mt-[60px] text-lg font-black">{rubriques.titre}</h2>
         <GrandeCarte
           carte={rubriques.vedette}
           aujourdhui={aujourdhui}
@@ -199,8 +199,8 @@ export function ListeCalendrier({
       </section>
       {rubriques.ensuite.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-black">Ensuite</h2>
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <h2 className="scroll-mt-[60px] text-lg font-black">Ensuite</h2>
+          <ul className="flex w-full flex-col gap-3">
             {rubriques.ensuite.map((c) => (
               <PetiteCarte key={`${c.ligne.chemin}-${c.ligne.nom}`} carte={c} aujourdhui={aujourdhui} classeAnton={classeAnton} />
             ))}
@@ -209,7 +209,7 @@ export function ListeCalendrier({
       )}
       {afficherEncadreLunaire(rubriques) && (
         <section className="rounded-[16px] border border-border bg-surface p-4">
-          <h2 className="font-black">Dates du Ramadan et de l&apos;Aïd</h2>
+          <h2 className="scroll-mt-[60px] font-black">Dates du Ramadan et de l&apos;Aïd</h2>
           <p className="mt-1 text-ink-muted">
             Elles dépendent de l&apos;observation de la lune et sont confirmées la veille. Le calendrier se met à jour dès
             l&apos;annonce officielle.

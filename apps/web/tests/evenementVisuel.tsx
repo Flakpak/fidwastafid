@@ -5,6 +5,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { jourMaroc, type Deal } from "@fidwastafid/schemas";
 import { HUBS_EVENEMENTS } from "../content/hubs.js";
 import { CarteEvenement, type CarteEvenementProps } from "../src/components/CarteEvenement.js";
+import { HeroAccueil } from "../src/components/HeroAccueil.js";
 import { DealCard } from "../src/components/DealCard.js";
 import { ListeCalendrier } from "../src/components/ListeCalendrier.js";
 import { CompteARebours } from "../src/components/evenement/CompteARebours.js";
@@ -20,8 +21,10 @@ import {
   finEditionMs,
   joursAvant,
   joursAvantAidElFitr,
+  joursAvantProchainRendezVous,
   lireFiltre,
   parRemise,
+  remisesBandeau,
   remisesDistinctes,
   rubriquesCalendrier,
   secondesRestantes,
@@ -196,6 +199,7 @@ const pageProps = (ev: typeof bf, edition: PageEvenementProps["edition"], filtre
   vide: "VIDE",
   titreLiens: "LIENS",
   joursAvantAid: ev.slug === "ramadan" && edition ? joursAvantAidElFitr("2027-02-20") : null,
+  joursAvantDebut: edition ? null : joursAvantProchainRendezVous(ev.slug, "2026-12-03"),
   secondesRestantes: ev.slug === "black-friday" && edition ? secondesRestantes(edition.fin, t0) : 0,
   whatsapp: URL_CHAINE,
   classeAnton: "anton",
@@ -220,11 +224,11 @@ const ecrans: Record<string, string> = {
 
 console.log("\nEV-1b — pages événement");
 check("Black Friday en cours : 3 étiquettes réelles, aria-hidden", /aria-hidden="true" class="relative h-\[160px\] w-\[170px\]/.test(pages.bfEnCours) && ["-60 %", "-55 %", "-40 %"].every((t) => pages.bfEnCours.includes(`>${t}<`)));
-check("Black Friday hors édition : ni pastille, ni compte à rebours, ni étiquettes", !/En cours|Fin dans|h-\[160px\]/.test(pages.bfHors));
+check("Black Friday hors édition : ni pastille ni compte à rebours ; étiquettes des promos du moment, J-358 « avant le début »", !/En cours|Fin dans/.test(pages.bfHors) && /aria-hidden="true" class="relative h-\[160px\] w-\[170px\]/.test(pages.bfHors) && ["-60 %", "-55 %", "-40 %"].every((t) => pages.bfHors.includes(`>${t}<`)) && /bg-\(--ev-vert-fonce\) text-white"><span[^>]*>J-358<\/span><span[^>]*>avant le début</.test(pages.bfHors));
 check("H1 Black Friday sur deux lignes, Anton", /<h1 class="anton[^"]*">.*Black.*Friday.*<\/h1>/.test(pages.bfEnCours));
 check("H1 d'une fête = nom de l'événement", /<h1[^>]*>Ramadan<\/h1>/.test(pages.ramEnCours));
 check("Ramadan en cours : 3 repères dont « avant l'Aïd »", ["promos en cours", "meilleure remise", "avant l&#x27;Aïd"].every((t) => pages.ramEnCours.includes(t)) && pages.ramEnCours.includes(">J-17<"));
-check("filtres en liens ?filtre=, actif marqué", pages.ramFiltre.includes('href="/bons-plans/ramadan?filtre=moins-de-100"') && /aria-current="page"[^>]*>Moins de 100 DH</.test(pages.ramFiltre));
+check("filtres en liens ?filtre=, actif marqué", pages.ramFiltre.includes('href="/bons-plans/ramadan?filtre=moins-de-100"') && /aria-current="page"[^>]*><span[^>]*>Moins de 100 DH</.test(pages.ramFiltre));
 check("filtres : seulement les catégories présentes", pages.ramEnCours.includes("?filtre=high-tech") && !pages.ramEnCours.includes("?filtre=gaming"));
 check("encart WhatsApp : page Ramadan seulement", pages.ramEnCours.includes("Recevoir les meilleures promos du Ramadan sur WhatsApp") && !pages.bfEnCours.includes("Recevoir"));
 check(
@@ -239,7 +243,8 @@ check(
     renderToStaticMarkup(<CarteEvenement {...propsCarte("2027-01-25")} />),
   ].every((h) => !/whatsapp|Être prévenu/i.test(h))
 );
-check("hors édition : liste EV-0, sans filtres ni repères", !pages.ramHors.includes("?filtre=") && !pages.ramHors.includes("promos en cours"));
+check("Ramadan hors édition : repères « promos en cours », « meilleure remise », J-67 « avant le début », sans « avant l'Aïd »", [">6<", "promos en cours", ">-60 %<", "meilleure remise", ">J-67<", "avant le début"].every((t) => pages.ramHors.includes(t)) && !pages.ramHors.includes("avant l&#x27;Aïd"));
+check("prochain rendez-vous inconnu (aucun jour J) → pas de J-{n}", joursAvantProchainRendezVous("rentree", "2026-12-03") === null && joursAvantProchainRendezVous("ramadan", "2026-12-03") === 67);
 
 console.log("\nEV-1b — encart WhatsApp de la page Ramadan, en permanence");
 const ENCART = new RegExp(
@@ -252,8 +257,9 @@ const ramHorsLiens = renderToStaticMarkup(
   <PageEvenement {...pageProps(ram, null)} liens={[{ href: "/categorie/maison", libelle: "Maison", nombre: 9 }]} />
 );
 check(
-  "Ramadan hors édition : encart juste après les promos du moment, avant les liens de catégorie",
-  ramHorsLiens.lastIndexOf("Produit ") < ramHorsLiens.indexOf("Recevoir les meilleures promos") &&
+  "Ramadan hors édition : encart entre « Moins de 100 DH » et « Toutes les promos », avant les liens de catégorie",
+  ramHorsLiens.lastIndexOf("Moins de 100 DH") < ramHorsLiens.indexOf("Recevoir les meilleures promos") &&
+    ramHorsLiens.indexOf("Recevoir les meilleures promos") < ramHorsLiens.indexOf(">Toutes les promos<") &&
     ramHorsLiens.indexOf("Recevoir les meilleures promos") < ramHorsLiens.indexOf('id="hub-liens"')
 );
 check("Ramadan pendant une édition : 1 encart, entre « Moins de 100 DH » et « Toutes les promos »", encarts(pages.ramEnCours) === 1 && pages.ramEnCours.lastIndexOf("Moins de 100 DH") < pages.ramEnCours.indexOf("Recevoir") && pages.ramEnCours.indexOf("Recevoir") < pages.ramEnCours.indexOf(">Toutes les promos<"));
@@ -272,7 +278,53 @@ check(
   [null, editionRam].every((ed) => !renderToStaticMarkup(<PageEvenement {...pageProps(ram, ed)} whatsapp={lienWhatsApp("")} />).includes("Recevoir"))
 );
 check("pastille de remise : 13 px, gras 800, or, padding 3 × 9", /rounded-full bg-\(--ev-or\) px-\[9px\] py-\[3px\] text-\[13px\] font-extrabold/.test(pages.ramEnCours));
-check("barre de filtres collante, fond blanc", /<nav class="ev sticky top-0[^"]*bg-white/.test(pages.ramEnCours));
+check("barre collante, fond blanc", Object.values(pages).every((h) => /<div class="ev sticky top-0[^"]*bg-white/.test(h)));
+
+console.log("\nEV-1b — correctifs du 03/12 : mise en page unique, filtres, accueil");
+const sansPanneau = (h: string) => h.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
+const ORDRE = ["<header", "ev-defile", "INTRO", "ev sticky", "grid grid-cols-2 gap-3 lg:grid-cols-4", "w-[150px]"];
+for (const [nom, h] of Object.entries({ ramEnCours: pages.ramEnCours, ramHors: pages.ramHors, bfEnCours: pages.bfEnCours, bfHors: pages.bfHors })) {
+  const pos = ORDRE.map((m) => h.indexOf(m));
+  const toutes = h.search(/>(?:Toutes les promos|TOUTES LES PROMOS)</);
+  check(`${nom} : en-tête, bandeau, textes, barre « Filtres », 4 meilleures (2 → 4 col.), moins de 100 DH, liste — dans cet ordre`, pos.every((x, i) => x >= 0 && (i === 0 || x > pos[i - 1]!)) && toutes > pos.at(-1)!);
+  check(`${nom} : contenu dans le conteneur du site (max-w-6xl centré)`, (h.match(/mx-auto[^"]*max-w-6xl|max-w-6xl[^"]*mx-auto/g) ?? []).length >= 4);
+  check(`${nom} : 4 cartes de grille, bordure ${nom.startsWith("bf") ? "verte 2 px" : "fine grise"}`, (h.match(/class="grid grid-cols-2 gap-3 lg:grid-cols-4">((?:(?!<\/div><\/section>).)*)/s)?.[1]!.match(/<a [^>]*href="\/deal\//g) ?? []).length === 4 && h.includes(nom.startsWith("bf") ? "border-2 border-(--ev-vert)" : "border border-border"));
+  check(`${nom} : « Tout voir » sur les meilleures et sur « Moins de 100 DH »`, (h.match(/>Tout voir</g) ?? []).length === 2);
+  check(`${nom} : aucune rangée de boutons de filtre ; hors panneau, ?filtre= seulement sur « Tout voir »`, [...sansPanneau(h).matchAll(/<a [^>]*href="[^"]*\?filtre=[^"]*"[^>]*>([^<]*)</g)].every((m) => m[1] === "Tout voir"));
+}
+check("titres : fête 22 px gras police du site ; Black Friday Anton 28 px", /<h2 class="text-\[22px\] font-bold[^"]*">Les meilleures promos</.test(pages.ramHors) && /<h2 class="anton text-\[28px\][^"]*">TOP REMISES</.test(pages.bfHors) && /<h2 class="anton text-\[28px\][^"]*">Moins de 100 DH</.test(pages.bfHors));
+check("« Moins de 100 DH » masqué sans petit prix", !renderToStaticMarkup(<PageEvenement {...pageProps(ram, null)} deals={parRemise(DEALS).filter((d) => d.prixPromo >= 100)} />).includes("Moins de 100 DH</h2>"));
+const panneau = (h: string) => h.match(/<dialog[\s\S]*?<\/dialog>/)?.[0] ?? "";
+check("panneau : options dans l'ordre Toutes, Meilleures promos, Moins de 100 DH, puis catégories présentes", [...panneau(pages.ramEnCours).matchAll(/<span class="min-w-0 flex-1 truncate">([^<]+)</g)].map((m) => m[1]).join() === "Toutes,Meilleures promos,Moins de 100 DH,High-Tech,Mode,Maison,Beauté,Sport");
+check("panneau : options en liens ?filtre= (Toutes → page sans paramètre), cible ≥ 44 px", panneau(pages.ramEnCours).includes('href="/bons-plans/ramadan"') && panneau(pages.ramEnCours).includes('href="/bons-plans/ramadan?filtre=meilleures-promos"') && (panneau(pages.ramEnCours).match(/<a [^>]*class="flex min-h-11/g) ?? []).length === 8);
+const bouton = (h: string) => h.match(/<button[^>]*aria-haspopup="dialog"[\s\S]*?<\/button>/)?.[0] ?? "";
+check("bouton « Filtres » : libellé de l'accueil, h-11 (44 px), aucun point sans filtre", />Filtres</.test(bouton(pages.ramEnCours)) && bouton(pages.ramEnCours).includes("h-11") && !bouton(pages.ramEnCours).includes("bg-(--ev-or)"));
+check("filtre actif : point rond 8 px --ev-or sans texte, option mise en évidence", /<span aria-hidden="true" class="h-2 w-2 shrink-0 rounded-full bg-\(--ev-or\)"><\/span><\/button>/.test(bouton(pages.ramFiltre)) && /aria-current="page" class="[^"]*bg-accent-soft font-bold text-accent/.test(panneau(pages.ramFiltre)) && (panneau(pages.ramFiltre).match(/aria-current/g) ?? []).length === 1);
+const sourceFiltres = readFileSync(new URL("../src/components/evenement/FiltresEvenement.tsx", import.meta.url), "utf8");
+check("Échap ferme le panneau et rend le focus au bouton ; panneau = dialog modal", /e\.key === "Escape"[\s\S]*?fermer\(true\)/.test(sourceFiltres) && /if \(rendreFocus\) boutonRef\.current\?\.focus\(\)/.test(sourceFiltres) && sourceFiltres.includes("showModal()"));
+check("même style que l'accueil : bouton et panneau tirés de stylesFiltres, partagé avec l'accueil", /from "\.\.\/\.\.\/app\/stylesFiltres\.js"/.test(sourceFiltres) && /from "\.\/stylesFiltres\.js"/.test(readFileSync(new URL("../src/app/FeuilleFiltres.tsx", import.meta.url), "utf8")) && /from "\.\/stylesFiltres\.js"/.test(readFileSync(new URL("../src/app/controlesFiltres.tsx", import.meta.url), "utf8")));
+check("bundle : le composant client des filtres n'importe ni filtresFeed ni @fidwastafid/schemas", !/filtresFeed|@fidwastafid\/schemas/.test(sourceFiltres) && !/^import /m.test(readFileSync(new URL("../src/app/stylesFiltres.tsx", import.meta.url), "utf8")));
+const bandeau = (h: string) => h.match(/<div aria-hidden="true" class="overflow-hidden ev border-b[\s\S]*?<\/div><\/div><\/div>/)?.[0] ?? "";
+check("bandeau fête : remises réelles « -x % » en Scheherazade gras --ev-texte, croissant safran 14 px", /font-arabic font-bold text-\(--ev-texte\)"><span class="tabular-nums">-60 %<\/span><svg aria-hidden="true" viewBox="0 0 100 100" class="pointer-events-none text-\(--ev-safran\)  h-\[14px\] w-\[14px\]/.test(bandeau(pages.ramHors)));
+check("bandeau Black Friday : Anton vert, séparateur « ★ » vert", /anton text-\(--ev-vert\)"><span class="tabular-nums">-60 %<\/span><span>★<\/span>/.test(bandeau(pages.bfHors)));
+check("bandeau : aria-hidden, défilement ev-defile (figé sous reduced-motion), masqué sous 3 remises", bandeau(pages.ramEnCours).includes("ev-defile") && remisesBandeau(DEALS.slice(0, 2)).length === 0 && !renderToStaticMarkup(<PageEvenement {...pageProps(ram, null)} deals={parRemise(DEALS).slice(0, 2)} />).includes("ev-defile"));
+check("hors édition : remises de décor = vraies remises des promos de la page", JSON.stringify(remisesBandeau(parRemise(DEALS))) === "[60,60,55,40,30,20]");
+
+// Accueil : la carte remplace le bloc en 3 étapes pendant la période de l'événement.
+const BLOC = "partagés par la communauté</span>";
+const accueil = (j: string) => renderToStaticMarkup(<HeroAccueil carte={evenementEnVue(j) ? propsCarte(j) : null} />);
+for (const [j, cas] of [["2027-01-25", "J-14 (Ramadan)"], ["2026-11-27", "pendant l'édition Black Friday"]] as const) {
+  const h = accueil(j);
+  check(`accueil ${cas} : carte présente, bloc en 3 étapes absent, H1 conservé pour lecteur d'écran`, h.includes("Voir les promos") && !h.includes(BLOC) && !h.includes("La communauté vote") && /<h1 class="sr-only">/.test(h));
+}
+const horsPeriode = accueil("2026-12-03");
+check("accueil hors période (03/12/2026) : bloc en 3 étapes présent, aucune carte", evenementEnVue("2026-12-03") === null && horsPeriode.includes(BLOC) && horsPeriode.includes("La communauté vote") && !horsPeriode.includes("Voir les promos"));
+check("carte : vignettes à dimensions réservées (width/height)", /<img [^>]*width="84" height="52"/.test(renderToStaticMarkup(<HeroAccueil carte={propsCarte("2027-01-25", { vignettes: vignettesBande(DEALS.map((d) => ({ ...d, imageKey: "k" }))) })} />)));
+
+// Calendrier : « Ensuite » une carte par ligne, pleine largeur, 88 px ; titres avec scroll-margin.
+check("calendrier : « Ensuite » en une colonne pleine largeur (plus de grille à 2 colonnes)", calAvec.includes('<ul class="flex w-full flex-col gap-3">') && !calAvec.includes("lg:grid-cols-2"));
+check("calendrier : toutes les petites cartes à 88 px, Black Friday compris", (calAvec.match(/h-\[88px\]/g) ?? []).length === rubriquesCalendrier("2026-12-03")!.ensuite.length && rubriquesCalendrier("2026-12-03")!.ensuite.some((c) => c.ligne.slug === "black-friday"));
+check("calendrier : titres de section avec scroll-margin-top = hauteur de l'en-tête (60 px)", (calAvec.match(/<h2 class="scroll-mt-\[60px\]/g) ?? []).length === 3);
 
 console.log("\nEV-1b — CSP, accessibilité, animations");
 check("aucun attribut style (CSP sans 'unsafe-inline')", Object.values(ecrans).every((h) => !/ style="/.test(h)));
@@ -295,6 +347,8 @@ const FIXES = new Set([
   "promos en cours", "meilleure remise", "avant l'Aïd", "Toutes", "Meilleures promos", "Moins de 100 DH",
   "Les meilleures promos", "Toutes les promos", "Tout voir", "Recevoir les meilleures promos du Ramadan sur WhatsApp",
   "En cours", "Fin dans", "jours", "heures", "min", "s", "TOP REMISES", "TOUTES LES PROMOS", "BLACK FRIDAY", "★",
+  // Texte existant de l'accueil (bouton et panneau de filtres)
+  "Filtres",
   // EV-1a, déjà validés
   "Voir les promos", "Calendrier des promos", "Accueil", "›",
   // Textes existants de la page, passés en props (intro, vide, liens)
@@ -383,6 +437,9 @@ const PAIRES: [string, string, RGBA, RGBA[], boolean][] = [
   ["page Black Friday", "étiquettes : texte sur or", V.texte, [V.or], true],
   ["page Black Friday", "compte à rebours : blanc sur vert foncé", V.blanc, [V.vertFonce], false],
   ["page Black Friday", "titres de section Anton 28 px, vert sur plâtre", V.vert, [V.plâtre], true],
+  ["page Black Friday", "repère « avant le début » : blanc sur vert foncé", V.blanc, [V.vertFonce], false],
+  ["page fête", "bandeau : remises --ev-texte sur blanc", V.texte, [V.blanc], false],
+  ["pages événement", "bouton « Filtres » : encre secondaire sur blanc (style de l'accueil)", V.inkMuted, [V.blanc], false],
 ];
 for (const [ecran, element, texte, fond, grand] of PAIRES) {
   const r = ratio(texte, empiler(...fond));

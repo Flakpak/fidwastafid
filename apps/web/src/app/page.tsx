@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import { SiteHeader } from "../components/SiteHeader.js";
 import { SiteFooter } from "../components/SiteFooter.js";
 import { Ticker } from "../components/Ticker.js";
-import { HeroBand } from "../components/HeroBand.js";
 import { Feed } from "./Feed.js";
 import { lireFiltresUrl } from "../lib/filtresFeed.js";
 import { resolveCurrentUser } from "../lib/currentUser.js";
 import { fetchFeed, fetchTotal, versSearchParams } from "../lib/feedServeur.js";
 import { evenementParSlug, etatEvenement, LIMITE_DEALS_EVENEMENT_EN_COURS } from "../lib/hubs.js";
-import { CarteEvenement } from "../components/CarteEvenement.js";
+import { HeroAccueil } from "../components/HeroAccueil.js";
 import { evenementEnVue, jours, texteCarte } from "../lib/calendrier.js";
 import { estBlackFriday, remisesDistinctes, secondesRestantes, vignettesBande } from "../lib/evenementVisuel.js";
 import { lienWhatsApp } from "../lib/liens.js";
@@ -128,9 +127,8 @@ export default async function Home({ searchParams }: PageParams) {
         </div>
       )}
       <Ticker />
-      {carte && <CarteEvenement {...carte} />}
       <Feed
-        hero={<HeroBand />}
+        hero={<HeroAccueil carte={carte} />}
         liensCategories={liensCategories}
         lienEvenement={lienEvenement}
         initialDeals={premierePage.data}

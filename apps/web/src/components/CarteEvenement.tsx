@@ -50,9 +50,8 @@ function BoutonPrevenir({ href, clair }: { href: string; clair: boolean }) {
 
 export function CarteEvenement(p: CarteEvenementProps) {
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-4">
-      {estBlackFriday(p.evenement.slug) ? <CarteBlackFriday {...p} /> : <CarteFete {...p} />}
-    </div>
+    // Dans la colonne de contenu de l'accueil, à la place du bloc en 3 étapes (même marge basse).
+    <div className="mb-4">{estBlackFriday(p.evenement.slug) ? <CarteBlackFriday {...p} /> : <CarteFete {...p} />}</div>
   );
 }
 

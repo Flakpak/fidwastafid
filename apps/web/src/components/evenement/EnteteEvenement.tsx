@@ -12,11 +12,12 @@ import type { MaillonAriane } from "../../lib/hubs.js";
 import { FilAriane } from "../FilAriane.js";
 import { CompteARebours } from "./CompteARebours.js";
 import { Etoiles, Lanterne, Lune } from "./Decor.js";
-import { BandeDefilante } from "./Vignettes.js";
 
 /**
  * En-têtes pleine largeur des pages événement (lot EV-1b). Contenu centré
  * dans le conteneur du site ; décor à droite du conteneur, en aria-hidden.
+ * Correctifs du 03/12 : en-tête aussi hors édition, remises de décor issues
+ * des promos affichées sur la page (édition, sinon promos du moment).
  */
 
 const ETOILES_ENTETE = [
@@ -27,12 +28,14 @@ const ETOILES_ENTETE = [
   "right-[18%] top-[58%] h-[4px] w-[4px]",
 ];
 
+const PASTILLE_REPERE = "flex flex-1 flex-col rounded-[14px] px-3 py-2.5 lg:min-w-[160px] lg:flex-none";
+
 function Repere({ valeur, libelle }: { valeur: string; libelle: string }) {
   return (
     // Fond blanc sous le voile fort : posé directement sur le voile de l'en-tête,
     // le double voile tomberait à 3,5:1 avec --ev-texte (AA non atteint).
-    <div className="flex flex-1 overflow-hidden rounded-[14px] bg-white">
-      <div className="flex flex-1 flex-col bg-(--ev-voile-fort) px-3 py-2.5">
+    <div className="flex flex-1 overflow-hidden rounded-[14px] bg-white lg:flex-none">
+      <div className={`${PASTILLE_REPERE} bg-(--ev-voile-fort)`}>
         <span className="text-2xl font-black leading-tight tabular-nums">{valeur}</span>
         <span className="text-sm font-bold">{libelle}</span>
       </div>
@@ -40,19 +43,34 @@ function Repere({ valeur, libelle }: { valeur: string; libelle: string }) {
   );
 }
 
+/** Repère du Black Friday : --ev-vert-fonce sur l'en-tête vert, texte blanc. */
+function RepereCommerce({ valeur, libelle }: { valeur: string; libelle: string }) {
+  return (
+    <div className={`${PASTILLE_REPERE} bg-(--ev-vert-fonce) text-white`}>
+      <span className="text-2xl font-black leading-tight tabular-nums">{valeur}</span>
+      <span className="text-sm font-bold">{libelle}</span>
+    </div>
+  );
+}
+
+const RANGEE_REPERES = "relative mt-4 flex justify-start gap-2";
+
 export function EnteteFete({
   evenement,
   maillons,
   edition,
   deals,
   joursAvantAid,
+  joursAvantDebut,
 }: {
   evenement: HubEvenement;
   maillons: readonly MaillonAriane[];
   edition: EditionEvenement | null;
   deals: readonly Deal[];
-  /** J-{n} avant l'Aïd el-Fitr : page Ramadan seulement, null ailleurs. */
+  /** J-{n} avant l'Aïd el-Fitr : page Ramadan pendant une édition seulement, null ailleurs. */
   joursAvantAid: number | null;
+  /** Hors édition : J-{n} avant le prochain rendez-vous (content/hubs.ts), null s'il n'est pas daté. */
+  joursAvantDebut: number | null;
 }) {
   const meilleure = parRemise(deals)[0];
   const remise = meilleure ? remisePct(meilleure) : null;
@@ -68,13 +86,13 @@ export function EnteteFete({
         <div aria-hidden="true" className="h-[70px]" />
         <h1 className="relative font-arabic text-[44px] font-bold leading-tight">{evenement.nom}</h1>
         {edition && <p className="relative font-bold">{`Jusqu'au ${jourMois(edition.fin)}`}</p>}
-        {edition && (
-          <div className="relative mt-4 flex gap-2 lg:max-w-2xl">
-            <Repere valeur={String(deals.length)} libelle="promos en cours" />
-            {remise !== null && <Repere valeur={texteRemise(remise)} libelle="meilleure remise" />}
-            {joursAvantAid !== null && <Repere valeur={texteJ(joursAvantAid)} libelle="avant l'Aïd" />}
-          </div>
-        )}
+        <div className={RANGEE_REPERES}>
+          <Repere valeur={String(deals.length)} libelle="promos en cours" />
+          {remise !== null && <Repere valeur={texteRemise(remise)} libelle="meilleure remise" />}
+          {edition
+            ? joursAvantAid !== null && <Repere valeur={texteJ(joursAvantAid)} libelle="avant l'Aïd" />
+            : joursAvantDebut !== null && <Repere valeur={texteJ(joursAvantDebut)} libelle="avant le début" />}
+        </div>
       </div>
     </header>
   );
@@ -93,6 +111,7 @@ export function EnteteBlackFriday({
   edition,
   deals,
   secondesRestantes,
+  joursAvantDebut,
   classeAnton,
 }: {
   evenement: HubEvenement;
@@ -100,13 +119,14 @@ export function EnteteBlackFriday({
   edition: EditionEvenement | null;
   deals: readonly Deal[];
   secondesRestantes: number;
+  /** Hors édition : J-{n} avant le prochain Black Friday daté, sinon null. */
+  joursAvantDebut: number | null;
   classeAnton: string;
 }) {
-  const etiquettes = edition ? etiquettesBlackFriday(deals) : null;
+  // Étiquettes : 3 meilleures remises distinctes des promos de la page (édition, sinon promos du moment).
+  const etiquettes = etiquettesBlackFriday(deals);
   const mots = evenement.nom.split(" ");
-  const bande = edition ? parRemise(deals).slice(0, 8).map(remisePct) : [];
   return (
-    <>
       <header className="ev relative overflow-hidden bg-(--ev-vert) text-white">
         <div className="relative mx-auto max-w-6xl px-4 pb-6 pt-4">
           <FilAriane maillons={maillons} teinte="blanc" />
@@ -132,6 +152,11 @@ export function EnteteBlackFriday({
               </div>
             )}
           </div>
+          {!edition && joursAvantDebut !== null && (
+            <div className={RANGEE_REPERES}>
+              <RepereCommerce valeur={texteJ(joursAvantDebut)} libelle="avant le début" />
+            </div>
+          )}
           {edition && (
             <div className="mt-4 flex flex-col gap-3">
               <p className="flex flex-wrap items-center gap-2 font-bold">
@@ -145,16 +170,5 @@ export function EnteteBlackFriday({
           )}
         </div>
       </header>
-      {bande.length > 0 && (
-        <BandeDefilante className="ev border-b border-border bg-white py-2">
-          {bande.map((r, i) => (
-            <span key={i} className={`${classeAnton} flex items-center gap-4 pr-4 text-lg text-(--ev-vert)`}>
-              <span className="tabular-nums">{texteRemise(r!)}</span>
-              <span>★</span>
-            </span>
-          ))}
-        </BandeDefilante>
-      )}
-    </>
   );
 }

@@ -3,11 +3,32 @@ import { dealUrlSlug, type Deal } from "@fidwastafid/schemas";
 import { formatPrix } from "../../lib/format.js";
 import { nettoyerTitre } from "../../lib/titre.js";
 import { remisePct, texteRemise } from "../../lib/evenementVisuel.js";
+import { Lune } from "./Decor.js";
 
 /** Image d'un deal, ou rien (fond blanc) : jamais d'image inventée. */
-function Image({ deal, alt, className }: { deal: Deal; alt: string; className: string }) {
+function Image({
+  deal,
+  alt,
+  className,
+  largeur,
+  hauteur,
+}: {
+  deal: Deal;
+  alt: string;
+  className: string;
+  /** Dimensions réservées (CLS nul) ; l'image est contenue dans son cadre fixe. */
+  largeur: number;
+  hauteur: number;
+}) {
   return deal.imageKey ? (
-    <img src={`/img/deals/${deal.publicId}`} alt={alt} loading="lazy" className={className} />
+    <img
+      src={`/img/deals/${deal.publicId}`}
+      alt={alt}
+      width={largeur}
+      height={hauteur}
+      loading="lazy"
+      className={`object-contain ${className}`}
+    />
   ) : null;
 }
 
@@ -17,7 +38,7 @@ export function Vignette({ deal, largeur = "w-24" }: { deal: Deal; largeur?: str
   return (
     <div className={`flex ${largeur} shrink-0 flex-col overflow-hidden rounded-xl bg-white text-(--ev-texte)`}>
       <div className="flex h-16 items-center justify-center p-1.5">
-        <Image deal={deal} alt="" className="max-h-full max-w-full object-contain" />
+        <Image deal={deal} alt="" largeur={84} hauteur={52} className="max-h-full max-w-full" />
       </div>
       {/* Empilés : côte à côte, prix et remise se cassaient dans 96 px (« 9,90 / DH »). */}
       <div className="flex flex-col px-2 pb-1.5 text-xs leading-tight">
@@ -46,6 +67,37 @@ export function BandeDefilante({ children, className = "" }: { children: React.R
 }
 
 /**
+ * Bandeau blanc des remises réelles, sous l'en-tête (aria-hidden, fixe sous
+ * prefers-reduced-motion). Commerce : Anton vert, séparateur « ★ » vert.
+ * Fêtes : Scheherazade gras --ev-texte, séparateur croissant safran de 14 px.
+ * Rien sous 3 remises.
+ */
+export function BandeauRemises({
+  remises,
+  commerce,
+  classeAnton,
+}: {
+  remises: readonly number[];
+  commerce: boolean;
+  classeAnton: string;
+}) {
+  if (remises.length < 3) return null;
+  return (
+    <BandeDefilante className="ev border-b border-border bg-white py-2">
+      {remises.map((r, i) => (
+        <span
+          key={i}
+          className={`flex items-center gap-4 pr-4 text-lg ${commerce ? `${classeAnton} text-(--ev-vert)` : "font-arabic font-bold text-(--ev-texte)"}`}
+        >
+          <span className="tabular-nums">{texteRemise(r)}</span>
+          {commerce ? <span>★</span> : <Lune lueur={false} className="h-[14px] w-[14px] shrink-0" />}
+        </span>
+      ))}
+    </BandeDefilante>
+  );
+}
+
+/**
  * Carte de grille (meilleures promos, TOP REMISES) : pastille de remise en
  * haut à gauche, image, titre nettoyé, prix, prix barré, enseigne.
  */
@@ -65,7 +117,7 @@ export function CarteDealGrille({ deal, bordure }: { deal: Deal; bordure: "fine"
         </span>
       )}
       <div className="flex h-32 items-center justify-center border-b border-border p-3">
-        <Image deal={deal} alt={titre} className="max-h-full max-w-full object-contain" />
+        <Image deal={deal} alt={titre} largeur={160} hauteur={104} className="max-h-full max-w-full" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <h3 className="line-clamp-2 text-sm font-bold leading-snug">{titre}</h3>

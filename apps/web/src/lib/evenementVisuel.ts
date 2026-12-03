@@ -88,6 +88,29 @@ export function etiquettesBlackFriday(
 
 export const texteRemise = (p: number) => `-${p} %`;
 
+/** Bandeau défilant : remises des meilleures promos de la page (au plus 8), masqué (vide) sous 3. */
+export function remisesBandeau(deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[], max = 8, min = 3): number[] {
+  const r = parRemise(deals)
+    .slice(0, max)
+    .map(remisePct)
+    .filter((p): p is number => p !== null);
+  return r.length >= min ? r : [];
+}
+
+/**
+ * Hors édition : J-{n} avant le prochain rendez-vous daté de l'événement
+ * (content/hubs.ts : début de l'édition, sinon jour J), comme le calendrier.
+ * null si aucune date n'est connue.
+ */
+export function joursAvantProchainRendezVous(
+  slug: string,
+  aujourdhui: string,
+  evenements: readonly HubEvenement[] = HUBS_EVENEMENTS
+): number | null {
+  const ligne = lignesProchaines(aujourdhui, evenements).find((l) => l.slug === slug);
+  return ligne ? jours(aujourdhui, ligne.debut) : null;
+}
+
 /** Bande de vignettes : meilleures remises, masquée (null) sous `min`. */
 export function vignettesBande<T extends Pick<Deal, "prixPromo" | "prixNormal">>(
   deals: readonly T[],

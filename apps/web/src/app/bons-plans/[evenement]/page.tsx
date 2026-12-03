@@ -12,7 +12,7 @@ import {
   textesEvenement,
 } from "../../../lib/hubs.js";
 import { maillonsEvenement } from "../../../lib/calendrier.js";
-import { estBlackFriday, joursAvantAidElFitr, secondesRestantes } from "../../../lib/evenementVisuel.js";
+import { estBlackFriday, joursAvantAidElFitr, joursAvantProchainRendezVous, secondesRestantes } from "../../../lib/evenementVisuel.js";
 import { lienWhatsApp } from "../../../lib/liens.js";
 import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
@@ -102,6 +102,7 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           titreLiens="Parcourir par catégorie"
           liens={indexables.map((c) => ({ href: `/categorie/${c.hub.slug}`, libelle: c.hub.categorie, nombre: c.nombre }))}
           joursAvantAid={edition && evenement.slug === "ramadan" ? joursAvantAidElFitr(jour) : null}
+          joursAvantDebut={edition ? null : joursAvantProchainRendezVous(evenement.slug, jour)}
           secondesRestantes={edition && estBlackFriday(evenement.slug) ? secondesRestantes(edition.fin, maintenant) : 0}
           whatsapp={lienWhatsApp()}
           classeAnton={CLASSE_ANTON}
