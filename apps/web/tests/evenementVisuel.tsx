@@ -131,6 +131,9 @@ const cr = renderToStaticMarkup(<CompteARebours secondesInitiales={301_000} tail
 check("rendu serveur des valeurs initiales, chiffres en aria-hidden", cr.includes(">03<") && cr.includes(">11<") && (cr.match(/aria-hidden="true"/g) ?? []).length >= 4 && cr.includes('role="timer"'));
 check("à 0 : le compte à rebours disparaît", renderToStaticMarkup(<CompteARebours secondesInitiales={0} taille="page" libelle />) === "");
 const source = readFileSync(new URL("../src/components/evenement/CompteARebours.tsx", import.meta.url), "utf8");
+const importsClient = [...source.matchAll(/from "([^"]+)"/g)].map((m) => m[1]).sort().join();
+const sourceDecompte = readFileSync(new URL("../src/lib/decompte.ts", import.meta.url), "utf8");
+check("bundle client léger : le compte à rebours n'importe que react et lib/decompte (sans dépendance, donc sans zod)", importsClient === "../../lib/decompte.js,react" && !/^import /m.test(sourceDecompte));
 check("setInterval d'une seconde, nettoyé au démontage", /setInterval\([\s\S]*1000\)/.test(source) && /return \(\) => clearInterval\(id\)/.test(source));
 
 // ─── WhatsApp ───────────────────────────────────────────────────────────────

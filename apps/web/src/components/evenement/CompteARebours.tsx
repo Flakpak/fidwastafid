@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { decomposer, texteLecteurDecompte } from "../../lib/evenementVisuel.js";
+// Jamais evenementVisuel.js ici : il tire @fidwastafid/schemas (zod) dans le bundle client.
+import { decomposer, texteLecteurDecompte } from "../../lib/decompte.js";
 
 /**
  * Compte à rebours Black Friday (lot EV-1b) — composant client minimal :
