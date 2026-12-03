@@ -12,13 +12,13 @@ import {
   h1Calendrier,
   jourMois,
   lienDynamique,
-  lignesEnCours,
   lignesProchaines,
   maillonsEvenement,
   texteCarte,
   titreCalendrier,
 } from "../src/lib/calendrier.js";
 import { breadcrumbJsonLd } from "../src/lib/hubs.js";
+import { rubriquesCalendrier } from "../src/lib/evenementVisuel.js";
 import { readFileSync } from "node:fs";
 
 /** Calendrier des promos (lot EV-1a) : règles pures et HTML serveur. */
@@ -70,23 +70,40 @@ check("en cours, {n}", carte("2026-11-15", 42) === "Black Friday : 42 promos en 
 check("aucune : 01/12/2026", carte("2026-12-01") === null);
 check("aucune : 15/02/2027", carte("2027-02-15") === null);
 check("après le dernier événement", carte("2027-12-15") === null);
-const htmlCarte = renderToStaticMarkup(<CarteEvenement texte="T" href="/bons-plans/ramadan" />);
-check("toute la carte est un seul lien, bouton « Voir les promos »", (htmlCarte.match(/<a /g) ?? []).length === 1 && htmlCarte.includes('href="/bons-plans/ramadan"') && htmlCarte.includes(">Voir les promos<"));
-check("zone tactile de la carte ≥ 44 px", htmlCarte.includes("min-h-[76px]"));
+const vueCarte = evenementEnVue("2027-01-20")!;
+const htmlCarte = renderToStaticMarkup(
+  <CarteEvenement
+    evenement={vueCarte}
+    texte={texteCarte(vueCarte, 0)}
+    joursAvant={19}
+    vignettes={null}
+    remises={[]}
+    nombre={0}
+    secondesRestantes={null}
+    whatsapp={null}
+    classeAnton="anton"
+  />
+);
+check("sans URL WhatsApp : un seul lien, « Voir les promos », vers l'événement", (htmlCarte.match(/<a /g) ?? []).length === 1 && htmlCarte.includes('href="/bons-plans/ramadan"') && htmlCarte.includes(">Voir les promos<"));
+check("toute la carte est cliquable (lien étiré), zone tactile ≥ 44 px", htmlCarte.includes("after:inset-0") && htmlCarte.includes("min-h-11"));
 
 console.log("\nCalendrier — page /bons-plans");
 const rendre = (jour: string, nombre = 0) =>
-  renderToStaticMarkup(<ListeCalendrier enCours={lignesEnCours(jour)} prochaines={lignesProchaines(jour)} nombre={nombre} />);
-const texte = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+  renderToStaticMarkup(
+    <ListeCalendrier rubriques={rubriquesCalendrier(jour)} aujourdhui={jour} nombre={nombre} vignettes={[]} whatsapp={null} classeAnton="anton" />
+  );
+const texte = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|").replace(/&#x27;/g, "'");
 check(
-  "01/12/2026 : les quatre dates, dans l'ordre",
-  texte(rendre("2026-12-01")) === "|Prochainement|Ramadan|vers le 8 février|Aïd el-Fitr|vers le 9 mars|Aïd al-Adha|vers le 16 mai|Black Friday|le 26 novembre|"
+  "01/12/2026 : les quatre dates, dans l'ordre (EV-1b : « Prochain rendez-vous » puis « Ensuite »)",
+  texte(rendre("2026-12-01")) ===
+    "|Prochain rendez-vous|Ramadan|vers le 8 février|J-69|avant le début|Voir les promos|Ensuite|Aïd el-Fitr|vers le 9 mars|J-98|Aïd al-Adha|vers le 16 mai|J-166|Black Friday|le 26 novembre|J-360|Dates du Ramadan et de l'Aïd|Elles dépendent de l'observation de la lune et sont confirmées la veille. Le calendrier se met à jour dès l'annonce officielle.|"
 );
-check("01/12/2026 : rubrique « En ce moment » vide, non affichée", !rendre("2026-12-01").includes("En ce moment"));
+check("01/12/2026 : « En ce moment » absent, « Prochainement » disparu", !rendre("2026-12-01").includes("En ce moment") && !rendre("2026-12-01").includes("Prochainement"));
 check("les deux Aïd pointent vers le hub aid", (rendre("2026-12-01").match(/href="\/bons-plans\/aid"/g) ?? []).length === 2);
-check("15/02/2027 : Ramadan passé, plus listé", texte(rendre("2027-02-15")).startsWith("|Prochainement|Aïd el-Fitr|"));
-check("en cours : dates de l'édition et {n} promos", texte(rendre("2026-11-15", 42)).startsWith("|En ce moment|Black Friday|du 1er novembre au 30 novembre|42 promos|Prochainement|Ramadan|"));
-check("rubrique « Prochainement » vide, non affichée", rendre("2027-12-15") === "");
+check("15/02/2027 : Ramadan passé, plus listé", texte(rendre("2027-02-15")).startsWith("|Prochain rendez-vous|Aïd el-Fitr|"));
+check("en cours : dates de l'édition et {n} promos", texte(rendre("2026-11-15", 42)).startsWith("|En ce moment|Black Friday|du 1er novembre au 30 novembre|42|promos en ce moment|Voir les promos|Ensuite|Ramadan|"));
+check("rien à venir : rien rendu", rendre("2027-12-15") === "");
+check("encadré lunaire absent sans Ramadan ni Aïd", !rendre("2027-06-01").includes("Dates du Ramadan") && rendre("2027-06-01").includes("Black Friday"));
 check("dates : jour et mois", jourMois("2027-05-16") === "16 mai" && dateEnCours({ debut: "2026-11-01", fin: "2026-11-30" }) === "du 1er novembre au 30 novembre");
 check("année du prochain événement listé", anneeCalendrier("2026-12-01") === "2027" && anneeCalendrier("2026-11-15") === "2027" && anneeCalendrier("2027-06-01") === "2027");
 check("title exact", titreCalendrier("2027") === "Calendrier des promos au Maroc 2027 : Ramadan, Aïd, Black Friday");

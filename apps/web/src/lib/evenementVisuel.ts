@@ -1,0 +1,201 @@
+/**
+ * Règles PURES de la refonte visuelle des pages événement (lot EV-1b,
+ * quarante-et-unième amendement) : aucune base, aucun réseau, jour marocain
+ * fourni par l'appelant. Testées dans tests/evenementVisuel.tsx.
+ *
+ * Les remises de décor (étiquettes, bandeaux) viennent toujours des deals de
+ * l'édition, jamais d'une valeur fixe.
+ */
+import { CATEGORIES, MAROC_UTC_OFFSET_MIN, type Deal } from "@fidwastafid/schemas";
+import { HUBS_EVENEMENTS, type HubEvenement } from "../../content/hubs.js";
+import { jours, lignesEnCours, lignesProchaines, type LigneEnCours, type LigneProchaine } from "./calendrier.js";
+import { hubParCategorie, REMISE_MAX_EVENEMENT } from "./hubs.js";
+
+export const SLUG_BLACK_FRIDAY = "black-friday";
+/** Fêtes dont la date dépend de la lune : encadré « Dates du Ramadan et de l'Aïd ». */
+const SLUGS_LUNAIRES = new Set(["ramadan", "aid"]);
+
+/** Toute page événement hors Black Friday prend le décor « fête ». */
+export const estBlackFriday = (slug: string) => slug === SLUG_BLACK_FRIDAY;
+
+export const texteJ = (n: number) => `J-${n}`;
+
+// ─── Calendrier : rubriques ─────────────────────────────────────────────────
+
+export type CarteCalendrier = { etat: "en-cours"; ligne: LigneEnCours } | { etat: "bientot"; ligne: LigneProchaine };
+
+export interface RubriquesCalendrier {
+  titre: "En ce moment" | "Prochain rendez-vous";
+  vedette: CarteCalendrier;
+  ensuite: CarteCalendrier[];
+}
+
+/** « En ce moment » si une édition est en cours, sinon « Prochain rendez-vous » ; null si rien à montrer. */
+export function rubriquesCalendrier(
+  aujourdhui: string,
+  evenements: readonly HubEvenement[] = HUBS_EVENEMENTS
+): RubriquesCalendrier | null {
+  const cartes: CarteCalendrier[] = [
+    ...lignesEnCours(aujourdhui, evenements).map((ligne) => ({ etat: "en-cours" as const, ligne })),
+    ...lignesProchaines(aujourdhui, evenements).map((ligne) => ({ etat: "bientot" as const, ligne })),
+  ];
+  const [vedette, ...ensuite] = cartes;
+  if (!vedette) return null;
+  return { titre: vedette.etat === "en-cours" ? "En ce moment" : "Prochain rendez-vous", vedette, ensuite };
+}
+
+/** J-{n} d'une carte à venir : jours jusqu'au début (édition, sinon jour J). */
+export const joursAvant = (aujourdhui: string, ligne: LigneProchaine) => jours(aujourdhui, ligne.debut);
+
+/** Encadré des dates lunaires : seulement si le Ramadan ou un Aïd figure dans la page. */
+export function afficherEncadreLunaire(r: RubriquesCalendrier | null): boolean {
+  return r !== null && [r.vedette, ...r.ensuite].some((c) => SLUGS_LUNAIRES.has(c.ligne.slug));
+}
+
+// ─── Remises ────────────────────────────────────────────────────────────────
+
+/** Remise en pourcentage entier, comme DealCard ; null sans prix d'origine exploitable. */
+export function remisePct(deal: Pick<Deal, "prixPromo" | "prixNormal">): number | null {
+  if (!deal.prixNormal || deal.prixNormal <= deal.prixPromo) return null;
+  return Math.round((1 - deal.prixPromo / deal.prixNormal) * 100);
+}
+
+const REMISE_MAX_PCT = Math.round(REMISE_MAX_EVENEMENT * 100);
+const remiseValide = (p: number | null): p is number => p !== null && p > 0 && p <= REMISE_MAX_PCT;
+
+/** Deals à remise valide (≤ 80 %), du plus fort au plus faible ; ordre d'origine à égalité. */
+export function parRemise<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] {
+  return deals
+    .map((d, i) => ({ d, i, p: remisePct(d) }))
+    .filter((x) => remiseValide(x.p))
+    .sort((a, b) => b.p! - a.p! || a.i - b.i)
+    .map((x) => x.d);
+}
+
+/** Remises distinctes (≤ 80 %), décroissantes, au plus `n`. */
+export function remisesDistinctes(deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[], n: number): number[] {
+  const toutes = deals.map(remisePct).filter(remiseValide);
+  return [...new Set(toutes)].sort((a, b) => b - a).slice(0, n);
+}
+
+/** Les 3 étiquettes du Black Friday : 3 meilleures remises distinctes, ou null (bloc masqué) sous 3. */
+export function etiquettesBlackFriday(
+  deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[]
+): [number, number, number] | null {
+  const r = remisesDistinctes(deals, 3);
+  return r.length === 3 ? [r[0]!, r[1]!, r[2]!] : null;
+}
+
+export const texteRemise = (p: number) => `-${p} %`;
+
+/** Bande de vignettes : meilleures remises, masquée (null) sous `min`. */
+export function vignettesBande<T extends Pick<Deal, "prixPromo" | "prixNormal">>(
+  deals: readonly T[],
+  max = 8,
+  min = 3
+): T[] | null {
+  const v = parRemise(deals).slice(0, max);
+  return v.length >= min ? v : null;
+}
+
+// ─── Filtres d'une édition ──────────────────────────────────────────────────
+
+export const SEUIL_PETIT_PRIX = 100;
+
+export interface CategorieFiltre {
+  slug: string;
+  categorie: string;
+}
+
+export type Filtre =
+  | { type: "toutes" }
+  | { type: "meilleures-promos" }
+  | { type: "moins-de-100" }
+  | ({ type: "categorie" } & CategorieFiltre);
+
+/** Catégories ayant au moins un deal dans la liste, dans l'ordre de l'enum ; « Autre » n'a pas de page. */
+export function categoriesDesDeals(deals: readonly Pick<Deal, "categorie">[]): CategorieFiltre[] {
+  const presentes = new Set(deals.map((d) => d.categorie));
+  return CATEGORIES.filter((c) => presentes.has(c)).flatMap((c) => {
+    const hub = hubParCategorie(c);
+    return hub ? [{ slug: hub.slug, categorie: hub.categorie }] : [];
+  });
+}
+
+/** `?filtre=` → filtre ; valeur inconnue ou catégorie absente de l'édition → « Toutes ». */
+export function lireFiltre(valeur: unknown, categories: readonly CategorieFiltre[]): Filtre {
+  if (valeur === "meilleures-promos" || valeur === "moins-de-100") return { type: valeur };
+  const c = categories.find((x) => x.slug === valeur);
+  return c ? { type: "categorie", ...c } : { type: "toutes" };
+}
+
+export const petitsPrix = <T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] =>
+  parRemise(deals.filter((d) => d.prixPromo < SEUIL_PETIT_PRIX));
+
+/** Deals d'un filtre, triés par remise. */
+export function filtrerDeals<T extends Pick<Deal, "prixPromo" | "prixNormal" | "categorie">>(
+  deals: readonly T[],
+  filtre: Filtre
+): T[] {
+  switch (filtre.type) {
+    case "moins-de-100":
+      return petitsPrix(deals);
+    case "categorie":
+      return parRemise(deals.filter((d) => d.categorie === filtre.categorie));
+    default:
+      return parRemise(deals);
+  }
+}
+
+export function hrefFiltre(chemin: string, filtre: string | null): string {
+  return filtre ? `${chemin}?filtre=${encodeURIComponent(filtre)}` : chemin;
+}
+
+// ─── Compte à rebours ───────────────────────────────────────────────────────
+
+/** Fin d'une édition : 23:59:59 heure marocaine (UTC+0) de son dernier jour, en ms. */
+export function finEditionMs(fin: string): number {
+  return Date.parse(`${fin}T23:59:59Z`) - MAROC_UTC_OFFSET_MIN * 60_000;
+}
+
+/** Secondes restantes jusqu'à la fin de l'édition, jamais négatives. */
+export function secondesRestantes(fin: string, maintenant: number): number {
+  return Math.max(0, Math.floor((finEditionMs(fin) - maintenant) / 1000));
+}
+
+export interface Decompte {
+  jours: number;
+  heures: number;
+  minutes: number;
+  secondes: number;
+}
+
+export function decomposer(total: number): Decompte {
+  const s = Math.max(0, Math.floor(total));
+  return {
+    jours: Math.floor(s / 86_400),
+    heures: Math.floor((s % 86_400) / 3_600),
+    minutes: Math.floor((s % 3_600) / 60),
+    secondes: s % 60,
+  };
+}
+
+/** Texte pour lecteur d'écran (non affiché), à la minute. */
+export function texteLecteurDecompte(total: number): string {
+  const d = decomposer(total);
+  return `Fin dans ${d.jours} jours ${d.heures} heures ${d.minutes} min`;
+}
+
+// ─── Ramadan → Aïd el-Fitr ──────────────────────────────────────────────────
+
+/** J-{n} jusqu'à l'Aïd el-Fitr à venir (hub aid), null s'il n'est pas daté. */
+export function joursAvantAidElFitr(
+  aujourdhui: string,
+  evenements: readonly HubEvenement[] = HUBS_EVENEMENTS
+): number | null {
+  const aid = evenements
+    .find((e) => e.slug === "aid")
+    ?.joursJ.filter((j) => j.nom === "Aïd el-Fitr" && j.date >= aujourdhui)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  return aid ? jours(aujourdhui, aid.date) : null;
+}

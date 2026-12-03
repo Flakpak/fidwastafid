@@ -8,19 +8,27 @@ import {
   CHEMIN_CALENDRIER,
   DESCRIPTION_CALENDRIER,
   h1Calendrier,
-  lignesEnCours,
-  lignesProchaines,
   NOM_CALENDRIER,
   titreCalendrier,
 } from "../../lib/calendrier.js";
+import { parRemise, rubriquesCalendrier } from "../../lib/evenementVisuel.js";
 import { LIMITE_DEALS_EVENEMENT_EN_COURS } from "../../lib/hubs.js";
-import { aujourdhuiMaroc, fetchDealsEvenement } from "../api/v1/_lib/hubs.js";
+import { lienWhatsApp } from "../../lib/liens.js";
+import { fetchDealsEvenement, jourDeLaPage } from "../api/v1/_lib/hubs.js";
+import { CLASSE_ANTON } from "../polices.js";
 
-/** /bons-plans — « Calendrier des promos » (lot EV-1a, trente-quatrième amendement). Toujours indexable. */
+/**
+ * /bons-plans — « Calendrier des promos » (lot EV-1a, trente-quatrième
+ * amendement ; refonte visuelle EV-1b, quarante-et-unième). Toujours
+ * indexable. `?date_test=` hors production (lib/dateTest.ts).
+ */
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const title = titreCalendrier(anneeCalendrier(await aujourdhuiMaroc()));
+type PageParams = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export async function generateMetadata({ searchParams }: PageParams): Promise<Metadata> {
+  const { jour } = await jourDeLaPage(await searchParams);
+  const title = titreCalendrier(anneeCalendrier(jour));
   return {
     title: { absolute: title },
     description: DESCRIPTION_CALENDRIER,
@@ -29,18 +37,25 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function CalendrierPage() {
-  const aujourdhui = await aujourdhuiMaroc();
-  const enCours = lignesEnCours(aujourdhui);
-  const nombre = enCours.length > 0 ? (await fetchDealsEvenement(LIMITE_DEALS_EVENEMENT_EN_COURS)).length : 0;
+export default async function CalendrierPage({ searchParams }: PageParams) {
+  const { jour } = await jourDeLaPage(await searchParams);
+  const rubriques = rubriquesCalendrier(jour);
+  const deals = rubriques?.vedette.etat === "en-cours" ? await fetchDealsEvenement(LIMITE_DEALS_EVENEMENT_EN_COURS) : [];
 
   return (
     <div className="min-h-screen bg-surface-base text-ink">
-      <SiteHeader />
-      <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
+      <SiteHeader jour={jour} />
+      <main className="mx-auto flex max-w-6xl flex-col gap-5 p-4">
         <FilAriane maillons={[{ nom: "Accueil", chemin: "/" }, { nom: NOM_CALENDRIER }]} />
-        <h1 className="text-2xl font-black">{h1Calendrier(anneeCalendrier(aujourdhui))}</h1>
-        <ListeCalendrier enCours={enCours} prochaines={lignesProchaines(aujourdhui)} nombre={nombre} />
+        <h1 className="text-2xl font-black">{h1Calendrier(anneeCalendrier(jour))}</h1>
+        <ListeCalendrier
+          rubriques={rubriques}
+          aujourdhui={jour}
+          nombre={deals.length}
+          vignettes={parRemise(deals).slice(0, 3)}
+          whatsapp={lienWhatsApp()}
+          classeAnton={CLASSE_ANTON}
+        />
       </main>
       <SiteFooter />
     </div>

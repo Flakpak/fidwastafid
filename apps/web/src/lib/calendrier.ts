@@ -15,6 +15,8 @@ export const NOM_CALENDRIER = "Calendrier des promos";
 export const JOURS_BIENTOT = 21;
 
 export interface LigneEnCours {
+  /** Hub de l'événement : choisit le décor (fête ou Black Friday, lot EV-1b). */
+  slug: string;
   nom: string;
   chemin: string;
   debut: string;
@@ -22,6 +24,7 @@ export interface LigneEnCours {
 }
 
 export interface LigneProchaine {
+  slug: string;
   nom: string;
   chemin: string;
   /** Jour J, date affichée sur le calendrier. */
@@ -31,14 +34,15 @@ export interface LigneProchaine {
   debut: string;
 }
 
-const jours = (de: string, a: string) => Math.round((Date.parse(a) - Date.parse(de)) / 86_400_000);
+/** Jours entiers de `de` à `a` (AAAA-MM-JJ, jours marocains) : J-{n}. */
+export const jours = (de: string, a: string) => Math.round((Date.parse(a) - Date.parse(de)) / 86_400_000);
 const cheminEvenement = (e: HubEvenement) => `${CHEMIN_CALENDRIER}/${e.slug}`;
 
 export function lignesEnCours(aujourdhui: string, evenements: readonly HubEvenement[] = HUBS_EVENEMENTS): LigneEnCours[] {
   return evenements
     .flatMap((e) => {
       const edition = editionEnCours(e, aujourdhui);
-      return edition ? [{ nom: e.nom, chemin: cheminEvenement(e), debut: edition.debut, fin: edition.fin }] : [];
+      return edition ? [{ slug: e.slug, nom: e.nom, chemin: cheminEvenement(e), debut: edition.debut, fin: edition.fin }] : [];
     })
     .sort((a, b) => a.debut.localeCompare(b.debut));
 }
@@ -57,6 +61,7 @@ export function lignesProchaines(
           if (edition && edition.debut <= aujourdhui) return [];
           return [
             {
+              slug: e.slug,
               nom: j.nom ?? e.nom,
               chemin: cheminEvenement(e),
               date: j.date,

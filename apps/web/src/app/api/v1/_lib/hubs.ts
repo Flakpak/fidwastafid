@@ -4,6 +4,7 @@ import { CATEGORIES, type Deal } from "@fidwastafid/schemas";
 import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
 import type { HubCategorie } from "../../../../../content/hubs.js";
 import { hubParCategorie, estCategorieIndexable, REMISE_MIN_EVENEMENT, REMISE_MAX_EVENEMENT } from "../../../../lib/hubs.js";
+import { lireDateTest, maintenantDuJour } from "../../../../lib/dateTest.js";
 
 /**
  * Accès base des pages hub (lot SEO-3). Règles pures : src/lib/hubs.ts.
@@ -32,6 +33,18 @@ export const aujourdhuiMaroc = cache(async (): Promise<string> => {
   if (!jour) throw new Error("aujourdhuiMaroc : Postgres n'a renvoyé aucune ligne.");
   return jour;
 });
+
+/**
+ * Jour et instant des calculs d'événement d'une page (lot EV-1b) : le jour
+ * marocain réel, ou `?date_test=` hors production (src/lib/dateTest.ts).
+ */
+export async function jourDeLaPage(
+  brut: Record<string, string | string[] | undefined>
+): Promise<{ jour: string; maintenant: number }> {
+  const test = lireDateTest(brut.date_test, process.env.VERCEL_ENV);
+  if (test) return { jour: test, maintenant: maintenantDuJour(test) };
+  return { jour: await aujourdhuiMaroc(), maintenant: Date.now() };
+}
 
 export interface CompteCategorie {
   categorie: string;
