@@ -196,6 +196,7 @@ const pageProps = (ev: typeof bf, edition: PageEvenementProps["edition"], filtre
   note: null,
   deals: parRemise(DEALS),
   filtreBrut: filtre,
+  dateTest: null,
   mesVotes: {},
   connecte: false,
   liens: [],
@@ -321,6 +322,7 @@ const SANS_PETIT = parRemise(DEALS).filter((d) => d.prixPromo >= 100);
 const hSansPetit = renderToStaticMarkup(<PageEvenement {...pageProps(ram, null, "moins-de-100")} deals={SANS_PETIT} />);
 check("aucun deal à moins de 100 DH : choix absent du panneau, ?filtre=moins-de-100 traité comme Toutes", !hSansPetit.includes("Moins de 100 DH") && listeDe(hSansPetit) === ids(SANS_PETIT) && /aria-current="page"[^>]*><span[^>]*>Toutes</.test(hSansPetit));
 check("catégorie : ses deals seulement, triés", avecFiltre("mode") === "3" && avecFiltre("high-tech") === "2");
+check("preview : ?date_test conservé dans les liens du panneau, absent sinon", renderToStaticMarkup(<PageEvenement {...pageProps(bf, editionBf)} dateTest="2026-11-27" />).includes('href="/bons-plans/black-friday?filtre=moins-de-100&amp;date_test=2026-11-27"') && renderToStaticMarkup(<PageEvenement {...pageProps(bf, editionBf)} dateTest="2026-11-27" />).includes('href="/bons-plans/black-friday?date_test=2026-11-27"') && !pages.bfEnCours.includes("date_test"));
 check("paramètre inconnu → Toutes (liste complète, option Toutes en évidence, pas de point)", avecFiltre("nimporte") === "2,3,4,5,6,7" && !renderToStaticMarkup(<PageEvenement {...pageProps(ram, null, "nimporte")} />).includes("rounded-full bg-(--ev-or)\"></span></button>"));
 check("les 4 filtres donnent 4 listes différentes", new Set(["", "meilleures-promos", "moins-de-100", "mode"].map((f) => avecFiltre(f, parRemise([...DEALS, ...FORTES])))).size === 4);
 check("filtres sans retour en haut : liens du panneau en scroll={false}, liste ramenée sous la barre", /scroll=\{false\}/.test(readFileSync(new URL("../src/components/evenement/FiltresEvenement.tsx", import.meta.url), "utf8")) && /window\.scrollBy/.test(readFileSync(new URL("../src/components/evenement/FiltresEvenement.tsx", import.meta.url), "utf8")));

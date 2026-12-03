@@ -38,6 +38,8 @@ export interface PageEvenementProps {
   note: string | null;
   deals: (Deal & { vuLe?: string | null })[];
   filtreBrut: unknown;
+  /** Jour simulé (?date_test=, hors production seulement), conservé dans les liens des filtres. */
+  dateTest: string | null;
   mesVotes: Record<string, VoteSens>;
   connecte: boolean;
   liens: LienHub[];
@@ -54,13 +56,18 @@ export interface PageEvenementProps {
 const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2";
 
 /** Options du panneau « Filtres », dans l'ordre : Toutes, Meilleures promos, Moins de 100 DH, catégories présentes. */
-function optionsFiltre(chemin: string, categories: { slug: string; categorie: string }[], petitPrix: boolean): OptionFiltre[] {
+function optionsFiltre(
+  chemin: string,
+  categories: { slug: string; categorie: string }[],
+  petitPrix: boolean,
+  dateTest: string | null
+): OptionFiltre[] {
   return [
-    { cle: "toutes", libelle: "Toutes", href: hrefFiltre(chemin, null) },
-    { cle: "meilleures-promos", libelle: "Meilleures promos", href: hrefFiltre(chemin, "meilleures-promos") },
+    { cle: "toutes", libelle: "Toutes", href: hrefFiltre(chemin, null, dateTest) },
+    { cle: "meilleures-promos", libelle: "Meilleures promos", href: hrefFiltre(chemin, "meilleures-promos", dateTest) },
     // Sans aucun deal à moins de 100 DH, le choix n'apparaît pas.
-    ...(petitPrix ? [{ cle: "moins-de-100", libelle: "Moins de 100 DH", href: hrefFiltre(chemin, "moins-de-100") }] : []),
-    ...categories.map((c) => ({ cle: c.slug, libelle: c.categorie, href: hrefFiltre(chemin, c.slug) })),
+    ...(petitPrix ? [{ cle: "moins-de-100", libelle: "Moins de 100 DH", href: hrefFiltre(chemin, "moins-de-100", dateTest) }] : []),
+    ...categories.map((c) => ({ cle: c.slug, libelle: c.categorie, href: hrefFiltre(chemin, c.slug, dateTest) })),
   ];
 }
 
@@ -154,7 +161,7 @@ export function PageEvenement(p: PageEvenementProps) {
 
       <div className="ev sticky top-0 z-10 mt-4 border-b border-border bg-white">
         <div className="mx-auto flex max-w-6xl px-4 py-2">
-          <FiltresEvenement options={optionsFiltre(chemin, categories, aPetitPrix)} actif={actif} idListe="liste-evenement" />
+          <FiltresEvenement options={optionsFiltre(chemin, categories, aPetitPrix, p.dateTest)} actif={actif} idListe="liste-evenement" />
         </div>
       </div>
 

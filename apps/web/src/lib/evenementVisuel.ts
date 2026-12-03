@@ -196,8 +196,16 @@ export function filtrerDeals<T extends Pick<Deal, "prixPromo" | "prixNormal" | "
   }
 }
 
-export function hrefFiltre(chemin: string, filtre: string | null): string {
-  return filtre ? `${chemin}?filtre=${encodeURIComponent(filtre)}` : chemin;
+/**
+ * Lien d'un filtre. `dateTest` : jour simulé (?date_test=, jamais en
+ * production), conservé pour que la preview reste sur le même jour.
+ */
+export function hrefFiltre(chemin: string, filtre: string | null, dateTest: string | null = null): string {
+  const params = [
+    ...(filtre ? [`filtre=${encodeURIComponent(filtre)}`] : []),
+    ...(dateTest ? [`date_test=${encodeURIComponent(dateTest)}`] : []),
+  ];
+  return params.length ? `${chemin}?${params.join("&")}` : chemin;
 }
 
 // ─── Compte à rebours ───────────────────────────────────────────────────────

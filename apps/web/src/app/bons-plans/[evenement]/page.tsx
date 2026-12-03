@@ -14,6 +14,7 @@ import {
 import { maillonsEvenement } from "../../../lib/calendrier.js";
 import { estBlackFriday, joursAvantAidElFitr, joursAvantProchainRendezVous, secondesRestantes } from "../../../lib/evenementVisuel.js";
 import { lienWhatsApp } from "../../../lib/liens.js";
+import { lireDateTest } from "../../../lib/dateTest.js";
 import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import { categoriesIndexables, fetchDealsEvenement, jourDeLaPage } from "../../api/v1/_lib/hubs.js";
@@ -96,6 +97,7 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           note={edition ? noteEdition(edition, deals.length) : null}
           deals={deals}
           filtreBrut={brut.filtre}
+          dateTest={lireDateTest(brut.date_test, process.env.VERCEL_ENV)}
           mesVotes={mesVotes}
           connecte={Boolean(utilisateurCourant)}
           vide="Aucune promotion à afficher pour l'instant."
