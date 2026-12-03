@@ -19,9 +19,10 @@ export function Vignette({ deal, largeur = "w-24" }: { deal: Deal; largeur?: str
       <div className="flex h-16 items-center justify-center p-1.5">
         <Image deal={deal} alt="" className="max-h-full max-w-full object-contain" />
       </div>
-      <div className="flex items-baseline justify-between gap-1 px-2 pb-1.5 text-xs">
-        <span className="font-bold tabular-nums">{formatPrix(deal.prixPromo)} DH</span>
-        {p !== null && <span className="font-black text-(--ev-lien) tabular-nums">{texteRemise(p)}</span>}
+      {/* Empilés : côte à côte, prix et remise se cassaient dans 96 px (« 9,90 / DH »). */}
+      <div className="flex flex-col px-2 pb-1.5 text-xs leading-tight">
+        <span className="whitespace-nowrap font-bold tabular-nums">{formatPrix(deal.prixPromo)} DH</span>
+        {p !== null && <span className="whitespace-nowrap font-black text-(--ev-lien) tabular-nums">{texteRemise(p)}</span>}
       </div>
     </div>
   );
