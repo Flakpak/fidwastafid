@@ -630,6 +630,14 @@ d'écran du compte à rebours (non affiché) : « Fin dans {j} jours {h} heures 
 L'encart WhatsApp de la page Ramadan est affiché en permanence, pendant une édition comme hors
 édition, dès que le lien de la chaîne est renseigné.
 
+Correctifs du 03/12 après contrôle visuel : une seule mise en page pour toutes les pages événement,
+pendant et hors édition (en-tête thématique, bandeau défilant, sélection des meilleures remises, moins
+de 100 DH, liste complète), centrée dans le conteneur du site ; filtres regroupés derrière un bouton
+« Filtres » identique à l'accueil ; hors édition, les remises affichées en décor et dans les sélections
+sont les vraies remises des promos du moment affichées sur la page ; à l'accueil, pendant la période
+d'un événement (J-21 jusqu'à la fin de l'édition), la carte d'événement remplace le bloc d'explication
+en 3 étapes, qui revient ensuite.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
