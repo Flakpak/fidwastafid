@@ -3,11 +3,11 @@
  * lié à l'alcool ou au porc n'est publié (décision de Kamel, 01/12/2026).
  *
  * Titre et catégorie d'origine seulement, jamais la description. Mots entiers,
- * sans casse ni accents. Jumelle SQL : public.contenu_exclu (migrations 0040 à 0043),
+ * sans casse ni accents. Jumelle SQL : public.contenu_exclu (migrations 0040 à 0043, 0046),
  * mêmes listes et mêmes cas de test : toute modification se fait des deux côtés.
  */
 export const MOTIF_CONTENU_EXCLU = "contenu exclu";
-export const VERSION_CONTENU_EXCLU = "2026-12-02.2";
+export const VERSION_CONTENU_EXCLU = "2026-12-03.1";
 
 /** Listes déjà normalisées. */
 export const REGLE_CONTENU_EXCLU = {
@@ -33,7 +33,10 @@ export const REGLE_CONTENU_EXCLU = {
   charcuterie: [
     "jambon", "lardons", "lardon", "bacon", "saucisson", "chorizo", "rillettes", "salami", "mortadelle", "pancetta", "coppa",
   ],
-  viandesAdmises: ["dinde", "volaille", "poulet", "boeuf", "veau", "halal"],
+  /** Viandes, et marques de charcuterie sans porc (Dindy, Koutoubia). */
+  viandesAdmises: ["dinde", "volaille", "poulet", "boeuf", "veau", "halal", "dindy", "koutoubia"],
+  /** Expressions retirées du titre avant toute recherche : « lie de vin » est une couleur. */
+  expressionsAdmises: ["lie de vin"],
   /** Catégorie d'origine chez l'enseigne. */
   origine: ["cave", "vins", "bieres", "spiritueux", "alcools", "porc"],
 } as const;
@@ -56,10 +59,11 @@ export function termeExclu(
   origine: string | null | undefined,
   categorie: string | null | undefined
 ): string | null {
-  const t = normaliser(titre);
+  const R = REGLE_CONTENU_EXCLU;
+  // « lie de vin » (couleur) retiré d'abord : un autre « vin » du titre reste exclu.
+  const t = R.expressionsAdmises.reduce((acc, e) => acc.replace(new RegExp(` ${e}(?= )`, "g"), " "), normaliser(titre));
   const o = normaliser(origine);
   const trouver = (liste: readonly string[], ou: string) => liste.find((m) => ou.includes(` ${m} `));
-  const R = REGLE_CONTENU_EXCLU;
   const toujours = trouver(R.toujours, t);
   if (toujours) return toujours;
   // « sans alcool » retiré d'abord : un autre « alcool » du titre reste exclu.
@@ -114,6 +118,17 @@ export const CAS_CONTENU_EXCLU: readonly { titre: string; origine?: string; cate
   { titre: "Verres à eau", categorie: "Maison", exclu: false },
   { titre: "Boîte", origine: "Verrerie", categorie: "Maison", exclu: false },
   { titre: "Tasse", origine: "Porcelaine", categorie: "Maison", exclu: false },
+  // STAB-1 (03/12/2026) : « lie de vin » est une couleur ; Dindy et Koutoubia, marques sans porc.
+  { titre: "Taie d'oreiller Lie de Vin", categorie: "Maison", exclu: false },
+  { titre: "Taie d'Oreiller Richbond Microfibre Lie de Vin 50x70 cm", categorie: "Maison", exclu: false },
+  { titre: "Plaid lie-de-vin et verre à vin", categorie: "Maison", exclu: true },
+  { titre: "DINDY Jambon", categorie: "Alimentaire", exclu: false },
+  { titre: "LOT TRANCHES DINDY FILET 80GR CUISSE 80GR JAMBON F", categorie: "Alimentaire", exclu: false },
+  { titre: "Koutoubia Saucisson", categorie: "Alimentaire", exclu: false },
+  { titre: "Verre à Bierre", categorie: "Maison", exclu: true },
+  { titre: "Verre à Vin", categorie: "Maison", exclu: true },
+  { titre: "Verre à Vin Smart 24cl", categorie: "Maison", exclu: true },
+  { titre: "Jambon", categorie: "Alimentaire", exclu: true },
   ...[
     "Verre à Bierre Dunkel 6 unités 38cl", "Lot de 6 Verres à Liqueur en Crystal Série Elysia 11 cl",
     "Verres à Vin Cognac en Cristal 67cl 2 pièces", "Flûte Smart Ultime Bord 4 pièces", "Flûtes 6 pièces", "Shaker à cocktail",

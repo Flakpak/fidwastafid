@@ -10,6 +10,37 @@ en a appris. Une leçon gravée ici a vocation à être citée depuis le code ou
 
 ---
 
+## 2026-12-03 — Pipeline exécuté deux fois : le cron de secours GitHub parti avant pg_cron
+
+**Symptôme.** Le 03/12, `pipeline-quotidien.yml` a tourné deux fois : run 47036712395
+(événement `schedule`, parti à 04:38 UTC) puis run 47040200023 (`workflow_dispatch` de pg_cron,
+05:07 UTC). Le premier a fait les insertions (56 Bringo, 31 Univers Para) ; le second n'a trouvé
+que des deals déjà en base.
+
+**Diagnostic.** Le cron GitHub de secours (`0 5 * * *`) est parti 22 minutes en avance sur
+pg_cron. La garde anti-doublon de CRON-1 ne cherchait qu'un déclenchement pg_cron déjà fait ce
+jour-là : il n'y en avait pas encore, le secours s'est donc exécuté.
+
+**Conséquences.** Aucune donnée fausse : les relevés de prix sont uniques par produit et par jour
+(le second run les réécrit à l'identique), aucun deal en double. Mais `pipeline_runs` et
+`runs_qualite` portent deux lignes par source, et chaque série d'échecs « déjà en base » a pris
++1 (ab-maroc à 15 au lieu de 14).
+
+**Marquage du doublon (aucune suppression).** Aucune colonne existante ne peut porter « doublon »
+(`pipeline_runs.cause` est contrainte, `runs_qualite` n'a pas de champ libre). **Le run
+47036712395 du 03/12/2026 est déclaré doublon** du run 47040200023, ici et dans
+`apps/pipeline/_lib/seriesSources.mjs` (`RUNS_DOUBLONS`) ; ses lignes restent en base et sont
+retirées du calcul des séries (`verifier-sources-mortes.mjs`) : ab-maroc revient à 14.
+
+**Correctif (lot STAB-1, trente-neuvième amendement).** Fin du cron GitHub du pipeline ; secours
+de la sauvegarde décalé à 10:07 UTC ; verrous de run quotidien (ce qui a été **fait** ce jour-là,
+pas ce qui a été déclenché), cédant à `forcer=true`.
+
+**Leçon.** Un secours qui part à l'heure du déclencheur normal n'est pas un secours : c'est un
+concurrent. Une garde doit regarder le résultat (run fait), pas l'intention (run déclenché).
+
+---
+
 ## 2026-11-22 — Contrainte : migration 0023 appliquée avant la fusion de sa PR (exception CONTRAT-V1 §7)
 
 *Entrée de **contrainte**, pas d'incident : rien n'a cassé en production. Application

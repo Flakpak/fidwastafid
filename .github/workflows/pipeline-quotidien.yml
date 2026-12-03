@@ -73,14 +73,19 @@
 name: Pipeline quotidien
 
 on:
-  schedule:
-    # Secours (lot CRON-1) : le déclenchement normal est pg_cron à 05:07 UTC
-    # (heure marocaine : GMT permanent, décret n° 2.26.530), migration 0036. GitHub
-    # ne garantit pas l'heure de départ de ce cron ; la garde l'ignore si pg_cron
-    # a déjà déclenché.
-    - cron: "0 5 * * *"
+  # Plus de cron GitHub (lot STAB-1, 03/12/2026, trente-neuvième amendement) :
+  # seul pg_cron déclenche ce workflow, à 05:07 UTC (heure marocaine : GMT
+  # permanent), migration 0036. pg_cron était à l'heure les 02/12 et 03/12 ;
+  # le 03/12, le cron de secours GitHub est parti à 04:38, AVANT pg_cron, et le
+  # pipeline a tourné deux fois. Un déclenchement manquant reste signalé par
+  # public.verifier_declenchements() (06:00 UTC) et par db-backup.yml
+  # (surveillance du pipeline).
   workflow_dispatch:
     inputs:
+      forcer:
+        description: "Passer outre le verrou quotidien : relancer même si un run complet a déjà réussi aujourd'hui"
+        type: boolean
+        default: false
       simuler_echec:
         description: "Éprouver le chemin d'alerte : fait échouer le run exprès, AVANT tout scraping ou écriture en base"
         type: boolean
@@ -109,33 +114,50 @@ env:
   # Pas de CLAUDE_MODEL : le pipeline utilise sa valeur par défaut (non
   # utilisé par ce workflow de toute façon, extract-catalogue n'est pas
   # automatisé — cf. note en tête de fichier).
+  #
+  # LISTE UNIQUE des sources du run, tenue ICI et nulle part ailleurs — même
+  # fichier que les étapes de scraping (job `pipeline`), pour qu'ajouter ou
+  # retirer une source sans mettre à jour cette ligne soit visible dans le
+  # MÊME diff de PR. Valeur = exactement ce que sourceDepuisFichier() lit dans
+  # chaque nom d'archive (extractions/AAAA-MM-JJ_HH-mm_<source>.json) — PAS le
+  # nom du script npm : bringo est un cas à part, source "bringo-<ville>" (ici
+  # "bringo-casablanca", cf. l'argument "Casablanca" de l'étape "Scraping
+  # Bringo"), toutes les autres sources partagent leur nom avec leur script
+  # scraper-*. Lue par le verrou quotidien (run complet = toutes ces sources)
+  # et par la détection des sources en série d'échecs.
+  SOURCES_ATTENDUES: >-
+    bringo-casablanca,inwi,universparadiscount,kiabi,
+    carrefour,ab-maroc,aswakassalam
 
 jobs:
-  # Garde anti-doublon (lot CRON-1) : pg_cron déclenche ce workflow par
-  # workflow_dispatch ; le cron GitHub ne sert plus que de secours. Seul un
-  # run planifié est concerné. Garde en échec : les jobs s'exécutent quand même.
-  garde:
+  # Verrou de run quotidien (lot STAB-1) : un run complet réussi existe déjà
+  # pour le jour marocain dans pipeline_runs → arrêt sans rien écrire, sauf
+  # forcer=true. Lecture seule. Verrou illisible : le run s'exécute, avec un
+  # avertissement. Remplace la garde anti-doublon de CRON-1.
+  verrou:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
     outputs:
-      executer: ${{ steps.garde.outputs.executer }}
+      executer: ${{ steps.verrou.outputs.executer }}
     steps:
       - uses: actions/checkout@v7
-      - name: Run déjà déclenché par pg_cron ?
-        id: garde
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run complet déjà effectué aujourd'hui ?
+        id: verrou
         env:
-          GH_TOKEN: ${{ github.token }}
-          DEPOT: ${{ github.repository }}
-          WORKFLOW: pipeline-quotidien.yml
-          EVENEMENT: ${{ github.event_name }}
-        run: node .github/scripts/garde-cron.mjs
+          FORCER: ${{ inputs.forcer }}
+        run: pnpm --filter pipeline run verrou-pipeline
 
   pipeline:
-    needs: garde
-    if: ${{ !cancelled() && needs.garde.outputs.executer != 'non' }}
+    needs: verrou
+    if: ${{ !cancelled() && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -150,7 +172,7 @@ jobs:
 
       # Éprouve le chemin d'alerte SANS scraper ni écrire en base : première
       # étape, avant toute installation. Uniquement joignable par
-      # workflow_dispatch — sur le cron, `inputs` est nul, l'étape est sautée.
+      # workflow_dispatch (seul déclencheur depuis STAB-1).
       - name: Échec simulé (test du chemin d'alerte)
         if: ${{ inputs.simuler_echec }}
         run: |
@@ -753,8 +775,8 @@ jobs:
   # pipeline qui veille sur le backup ; là-bas, l'inverse.
   # ----------------------------------------------------------------------
   surveillance-backup:
-    needs: garde
-    if: ${{ !cancelled() && needs.garde.outputs.executer != 'non' }}
+    needs: verrou
+    if: ${{ !cancelled() && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -830,8 +852,8 @@ jobs:
   verification-sources:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [garde, pipeline]
-    if: ${{ always() && needs.garde.outputs.executer != 'non' }}
+    needs: [verrou, pipeline]
+    if: ${{ always() && needs.verrou.outputs.executer != 'non' }}
     outputs:
       alertes: ${{ steps.verifier.outputs.alertes }}
     steps:
@@ -845,20 +867,7 @@ jobs:
 
       - name: Détecte les sources en série d'échecs
         id: verifier
-        env:
-          # LISTE UNIQUE, tenue ICI et nulle part ailleurs — même fichier
-          # que les étapes de scraping ci-dessus (job `pipeline`), pour
-          # qu'ajouter/retirer une source sans mettre à jour cette ligne
-          # soit visible dans le MÊME diff de PR. Valeur = exactement ce que
-          # sourceDepuisFichier() lit dans chaque nom d'archive
-          # (extractions/AAAA-MM-JJ_HH-mm_<source>.json) — PAS le nom du
-          # script npm : bringo est un cas à part, source
-          # "bringo-<ville>" (ici "bringo-casablanca", cf. l'argument
-          # "Casablanca" de l'étape "Scraping Bringo" ci-dessus), toutes les
-          # autres sources partagent leur nom avec leur script scraper-*.
-          SOURCES_ATTENDUES: >-
-            bringo-casablanca,inwi,universparadiscount,kiabi,
-            carrefour,ab-maroc,aswakassalam
+        # SOURCES_ATTENDUES : liste unique, au niveau du workflow (env, en tête).
         run: |
           set -o pipefail
           sortie=$(pnpm --filter pipeline run verifier-sources-mortes | tee /dev/stderr)

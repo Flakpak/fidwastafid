@@ -29,12 +29,18 @@ name: Backup base de données (pg_dump quotidien)
 
 on:
   schedule:
-    # Secours (lot CRON-1) : le déclenchement normal est pg_cron à 03:07 UTC
-    # (heure marocaine), migration 0036. GitHub ne garantit pas l'heure de départ
-    # de ce cron ; la garde l'ignore si pg_cron a déjà déclenché.
-    - cron: '0 3 * * *'
+    # Secours (lots CRON-1 et STAB-1) : le déclenchement normal est pg_cron à
+    # 03:07 UTC (heure marocaine), migration 0036. Secours décalé à 10:07 UTC
+    # le 03/12/2026 (trente-neuvième amendement), bien après pg_cron, et gardé
+    # parce qu'une sauvegarde en double est sans effet sur les données. Le
+    # verrou quotidien l'arrête si une sauvegarde a déjà réussi aujourd'hui.
+    - cron: '7 10 * * *'
   workflow_dispatch:          # bouton "Run workflow" pour tester à la main
     inputs:
+      forcer:
+        description: "Passer outre le verrou quotidien : sauvegarder même si une sauvegarde a déjà réussi aujourd'hui"
+        type: boolean
+        default: false
       simuler_echec:
         description: "Éprouver le chemin d'alerte : fait échouer le run exprès, SANS toucher à la base"
         type: boolean
@@ -49,31 +55,35 @@ concurrency:
   cancel-in-progress: false   # ne jamais couper un backup en cours
 
 jobs:
-  # Garde anti-doublon (lot CRON-1) : pg_cron déclenche ce workflow par
-  # workflow_dispatch ; le cron GitHub ne sert plus que de secours. Seul un
-  # run planifié est concerné. Garde en échec : les jobs s'exécutent quand même.
-  garde:
+  # Verrou de sauvegarde quotidienne (lot STAB-1) : un run de ce workflow dont
+  # le job `backup` a réussi existe déjà aujourd'hui (jour marocain = jour UTC)
+  # → arrêt, sauf forcer=true. Sinon la sauvegarde se fait ; venue du secours
+  # de 10:07, elle est signalée dans le résumé. Verrou illisible : la
+  # sauvegarde se fait, avec un avertissement. Remplace la garde de CRON-1.
+  verrou:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read
     outputs:
-      executer: ${{ steps.garde.outputs.executer }}
+      executer: ${{ steps.verrou.outputs.executer }}
+      secours: ${{ steps.verrou.outputs.secours }}
     steps:
       - uses: actions/checkout@v7
-      - name: Run déjà déclenché par pg_cron ?
-        id: garde
+      - name: Sauvegarde déjà réussie aujourd'hui ?
+        id: verrou
         env:
           GH_TOKEN: ${{ github.token }}
           DEPOT: ${{ github.repository }}
           WORKFLOW: db-backup.yml
           EVENEMENT: ${{ github.event_name }}
-        run: node .github/scripts/garde-cron.mjs
+          FORCER: ${{ inputs.forcer }}
+        run: node .github/scripts/verrou-quotidien.mjs
 
   backup:
-    needs: garde
-    if: ${{ !cancelled() && needs.garde.outputs.executer != 'non' }}
+    needs: verrou
+    if: ${{ !cancelled() && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -222,6 +232,19 @@ jobs:
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           echo "Backup durable : s3://${R2_BUCKET}/${KEY}"
 
+      # Sauvegarde venue du secours de 10:07 (lot STAB-1) : pg_cron n'a produit
+      # aucune sauvegarde réussie aujourd'hui. Signalée dans le résumé du run.
+      - name: Résumé — sauvegarde faite par le secours
+        if: ${{ success() && needs.verrou.outputs.secours == 'oui' }}
+        run: |
+          echo "::warning::Sauvegarde faite par le secours de 10:07 : aucune sauvegarde réussie par pg_cron (03:07) aujourd'hui."
+          {
+            echo "### Sauvegarde faite par le secours de 10:07"
+            echo ""
+            echo "Aucune sauvegarde réussie aujourd'hui par le déclenchement pg_cron de 03:07 UTC :"
+            echo "la sauvegarde ci-dessus a été faite par le cron de secours GitHub (lot STAB-1)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # ------------------------------------------------------------------
       # ALERTE — fait générateur du 27/07/2026.
       #
@@ -290,8 +313,8 @@ jobs:
   # planifié après 60 jours d'inactivité du dépôt).
   # ----------------------------------------------------------------------
   surveillance-pipeline:
-    needs: garde
-    if: ${{ !cancelled() && needs.garde.outputs.executer != 'non' }}
+    needs: verrou
+    if: ${{ !cancelled() && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

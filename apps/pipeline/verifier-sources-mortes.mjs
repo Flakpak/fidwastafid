@@ -44,6 +44,7 @@
 // ============================================================
 
 import pg from "pg";
+import { horsDoublons, RUNS_DOUBLONS, serieActuelle } from "./_lib/seriesSources.mjs";
 
 const SEUILS = {
   injoignable: 2,
@@ -61,18 +62,6 @@ const client = new pg.Client({
   ssl: process.env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
 });
 
-/** Série de runs consécutifs (depuis le plus récent) partageant la même
- *  cause non-'ok'. `causes` déjà triées du plus récent au plus ancien. */
-function serieActuelle(causes) {
-  if (causes.length === 0 || causes[0] === "ok") return null;
-  const cause = causes[0];
-  let serie = 0;
-  for (const c of causes) {
-    if (c !== cause) break;
-    serie++;
-  }
-  return { cause, serie };
-}
 
 try {
   await client.connect();
@@ -86,12 +75,15 @@ try {
 
   for (const source of sources) {
     // 20 lignes : large marge au-dessus du plus haut seuil (7), pour ne
-    // jamais tronquer une série qui le dépasserait largement.
+    // jamais tronquer une série qui le dépasserait largement. Runs doublons
+    // (_lib/seriesSources.mjs, STAB-1) retirés avant le calcul.
     const { rows } = await client.query(
-      "select cause from pipeline_runs where source = $1 order by cree_le desc limit 20",
-      [source]
+      "select run_id::text, cause from pipeline_runs where source = $1 order by cree_le desc limit $2",
+      [source, 20 + RUNS_DOUBLONS.length]
     );
-    const causes = rows.map((r) => r.cause);
+    const causes = horsDoublons(rows)
+      .slice(0, 20)
+      .map((r) => r.cause);
     const etat = serieActuelle(causes);
 
     if (!etat) {
