@@ -6,11 +6,10 @@ import {
   estBlackFriday,
   filtrerDeals,
   hrefFiltre,
+  ligneDefilante,
   lireFiltre,
-  parRemise,
   petitsPrix,
   remisesBandeau,
-  type Filtre,
 } from "../../lib/evenementVisuel.js";
 import type { MaillonAriane } from "../../lib/hubs.js";
 import { DealCard } from "../DealCard.js";
@@ -18,7 +17,8 @@ import type { LienHub } from "../HubPage.js";
 import { Cloche } from "./Decor.js";
 import { EnteteBlackFriday, EnteteFete } from "./EnteteEvenement.js";
 import { FiltresEvenement, type OptionFiltre } from "./FiltresEvenement.js";
-import { BandeauRemises, CarteDealGrille } from "./Vignettes.js";
+import { LigneMeilleures } from "./LigneMeilleures.js";
+import { BandeauRemises } from "./Vignettes.js";
 
 /**
  * Corps d'une page /bons-plans/[evenement] (lot EV-1b, quarante-et-unième
@@ -54,25 +54,19 @@ export interface PageEvenementProps {
 const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2";
 
 /** Options du panneau « Filtres », dans l'ordre : Toutes, Meilleures promos, Moins de 100 DH, catégories présentes. */
-function optionsFiltre(chemin: string, categories: { slug: string; categorie: string }[]): OptionFiltre[] {
+function optionsFiltre(chemin: string, categories: { slug: string; categorie: string }[], petitPrix: boolean): OptionFiltre[] {
   return [
     { cle: "toutes", libelle: "Toutes", href: hrefFiltre(chemin, null) },
     { cle: "meilleures-promos", libelle: "Meilleures promos", href: hrefFiltre(chemin, "meilleures-promos") },
-    { cle: "moins-de-100", libelle: "Moins de 100 DH", href: hrefFiltre(chemin, "moins-de-100") },
+    // Sans aucun deal à moins de 100 DH, le choix n'apparaît pas.
+    ...(petitPrix ? [{ cle: "moins-de-100", libelle: "Moins de 100 DH", href: hrefFiltre(chemin, "moins-de-100") }] : []),
     ...categories.map((c) => ({ cle: c.slug, libelle: c.categorie, href: hrefFiltre(chemin, c.slug) })),
   ];
 }
 
-function TitreSection({ titre, bf, classeAnton, toutVoir }: { titre: string; bf: boolean; classeAnton: string; toutVoir?: string }) {
+function TitreSection({ titre, bf, classeAnton }: { titre: string; bf: boolean; classeAnton: string }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className={bf ? `${classeAnton} text-[28px] leading-tight text-(--ev-vert)` : "text-[22px] font-bold leading-tight"}>{titre}</h2>
-      {toutVoir && (
-        <Link href={toutVoir} className={`inline-flex min-h-11 items-center font-bold text-(--ev-vert-fonce) hover:underline ${FOCUS}`}>
-          Tout voir
-        </Link>
-      )}
-    </div>
+    <h2 className={bf ? `${classeAnton} text-[28px] leading-tight text-(--ev-vert)` : "text-[22px] font-bold leading-tight"}>{titre}</h2>
   );
 }
 
@@ -80,7 +74,9 @@ export function PageEvenement(p: PageEvenementProps) {
   const bf = estBlackFriday(p.evenement.slug);
   const chemin = `/bons-plans/${p.evenement.slug}`;
   const categories = categoriesDesDeals(p.deals);
-  const filtre = lireFiltre(p.filtreBrut, categories);
+  const aPetitPrix = petitsPrix(p.deals).length > 0;
+  // Filtre réellement appliqué : c'est lui que reflètent la pastille et l'option en évidence.
+  const filtre = lireFiltre(p.filtreBrut, categories, aPetitPrix);
   const carte = (d: Deal & { vuLe?: string | null }) => (
     <DealCard
       key={d.publicId}
@@ -119,9 +115,8 @@ export function PageEvenement(p: PageEvenementProps) {
   };
 
   const actif = filtre.type === "categorie" ? filtre.slug : filtre.type;
-  const meilleures = parRemise(p.deals).slice(0, 4);
-  const petits = petitsPrix(p.deals);
-  const bordure = bf ? "vert" : "fine";
+  // Ligne défilante : indépendante du filtre, elle ne change pas.
+  const ligne = ligneDefilante(p.deals);
 
   return (
     <>
@@ -159,67 +154,23 @@ export function PageEvenement(p: PageEvenementProps) {
 
       <div className="ev sticky top-0 z-10 mt-4 border-b border-border bg-white">
         <div className="mx-auto flex max-w-6xl px-4 py-2">
-          <FiltresEvenement options={optionsFiltre(chemin, categories)} actif={actif} />
+          <FiltresEvenement options={optionsFiltre(chemin, categories, aPetitPrix)} actif={actif} idListe="liste-evenement" />
         </div>
       </div>
 
       <div className="ev mx-auto flex max-w-6xl flex-col gap-8 p-4">
-        {filtre.type === "toutes" ? (
-          <>
-            {meilleures.length > 0 && (
-              <section className="flex flex-col gap-3">
-                <TitreSection
-                  titre={titres.meilleures}
-                  bf={bf}
-                  classeAnton={p.classeAnton}
-                  toutVoir={hrefFiltre(chemin, "meilleures-promos")}
-                />
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  {meilleures.map((d) => (
-                    <CarteDealGrille key={d.publicId} deal={d} bordure={bordure} />
-                  ))}
-                </div>
-              </section>
-            )}
-            {petits.length > 0 && (
-              <section className="flex flex-col gap-3">
-                <TitreSection
-                  titre="Moins de 100 DH"
-                  bf={bf}
-                  classeAnton={p.classeAnton}
-                  toutVoir={hrefFiltre(chemin, "moins-de-100")}
-                />
-                <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
-                  {petits.map((d) => (
-                    <li key={d.publicId} className="flex w-[150px] shrink-0">
-                      <CarteDealGrille deal={d} bordure={bordure} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {encart}
-            <section className="flex flex-col gap-3">
-              <TitreSection titre={titres.toutes} bf={bf} classeAnton={p.classeAnton} />
-              {liste(filtrerDeals(p.deals, filtre))}
-            </section>
-          </>
-        ) : (
+        {ligne.length > 0 && (
           <section className="flex flex-col gap-3">
-            <TitreSection
-              titre={
-                filtre.type === "meilleures-promos"
-                  ? titres.meilleures
-                  : filtre.type === "moins-de-100"
-                    ? "Moins de 100 DH"
-                    : titres.toutes
-              }
-              bf={bf}
-              classeAnton={p.classeAnton}
-            />
-            {liste(filtrerDeals(p.deals, filtre))}
+            <TitreSection titre={titres.meilleures} bf={bf} classeAnton={p.classeAnton} />
+            <LigneMeilleures deals={ligne} bordure={bf ? "vert" : "fine"} />
           </section>
         )}
+        {encart}
+        {/* Les filtres n'agissent que sur cette liste. */}
+        <section id="liste-evenement" className="flex flex-col gap-3">
+          <TitreSection titre={titres.toutes} bf={bf} classeAnton={p.classeAnton} />
+          {liste(filtrerDeals(p.deals, filtre))}
+        </section>
       </div>
 
       {p.liens.length > 0 && (

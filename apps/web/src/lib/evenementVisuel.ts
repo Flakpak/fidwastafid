@@ -124,6 +124,13 @@ export function vignettesBande<T extends Pick<Deal, "prixPromo" | "prixNormal">>
 // ─── Filtres d'une édition ──────────────────────────────────────────────────
 
 export const SEUIL_PETIT_PRIX = 100;
+/** Filtre « Meilleures promos » : remise minimale, et repli sur les N plus fortes remises sous MIN deals. */
+export const SEUIL_MEILLEURES = 50;
+const MIN_MEILLEURES = 4;
+export const REPLI_MEILLEURES = 12;
+/** Ligne défilante : 12 cartes au plus, masquée sous 4. */
+export const MAX_LIGNE = 12;
+export const MIN_LIGNE = 4;
 
 export interface CategorieFiltre {
   slug: string;
@@ -145,11 +152,28 @@ export function categoriesDesDeals(deals: readonly Pick<Deal, "categorie">[]): C
   });
 }
 
-/** `?filtre=` → filtre ; valeur inconnue ou catégorie absente de l'édition → « Toutes ». */
-export function lireFiltre(valeur: unknown, categories: readonly CategorieFiltre[]): Filtre {
-  if (valeur === "meilleures-promos" || valeur === "moins-de-100") return { type: valeur };
+/**
+ * `?filtre=` → filtre ; valeur inconnue, catégorie absente de la page ou
+ * « Moins de 100 DH » sans aucun petit prix (`petitPrix` faux : choix absent
+ * du panneau) → « Toutes ».
+ */
+export function lireFiltre(valeur: unknown, categories: readonly CategorieFiltre[], petitPrix = true): Filtre {
+  if (valeur === "meilleures-promos" || (valeur === "moins-de-100" && petitPrix)) return { type: valeur };
   const c = categories.find((x) => x.slug === valeur);
   return c ? { type: "categorie", ...c } : { type: "toutes" };
+}
+
+/** Deals à -50 % ou plus, triés par remise ; sous 4, les 12 plus fortes remises. */
+export function meilleuresPromos<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] {
+  const tries = parRemise(deals);
+  const fortes = tries.filter((d) => remisePct(d)! >= SEUIL_MEILLEURES);
+  return fortes.length >= MIN_MEILLEURES ? fortes : tries.slice(0, REPLI_MEILLEURES);
+}
+
+/** Ligne défilante : les 12 meilleures remises (≤ 80 %), décroissantes ; vide (masquée) sous 4. */
+export function ligneDefilante<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] {
+  const l = parRemise(deals).slice(0, MAX_LIGNE);
+  return l.length >= MIN_LIGNE ? l : [];
 }
 
 export const petitsPrix = <T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] =>
@@ -161,6 +185,8 @@ export function filtrerDeals<T extends Pick<Deal, "prixPromo" | "prixNormal" | "
   filtre: Filtre
 ): T[] {
   switch (filtre.type) {
+    case "meilleures-promos":
+      return meilleuresPromos(deals);
     case "moins-de-100":
       return petitsPrix(deals);
     case "categorie":

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   ACTIF,
   CADRE,
@@ -27,10 +27,32 @@ export interface OptionFiltre {
  * liens `?filtre=` présents dans le HTML. Filtre actif (autre que
  * « Toutes ») : point --ev-or sur le bouton, option mise en évidence.
  */
-export function FiltresEvenement({ options, actif }: { options: readonly OptionFiltre[]; actif: string }) {
+export function FiltresEvenement({
+  options,
+  actif,
+  idListe,
+}: {
+  options: readonly OptionFiltre[];
+  actif: string;
+  /** Liste filtrée : après un choix, si son début est passé sous la barre, il est ramené juste dessous. */
+  idListe: string;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const boutonRef = useRef<HTMLButtonElement>(null);
+  const premier = useRef(true);
   const filtrant = actif !== "toutes";
+
+  useEffect(() => {
+    if (premier.current) {
+      premier.current = false;
+      return;
+    }
+    const liste = document.getElementById(idListe);
+    const barre = boutonRef.current?.closest(".sticky");
+    if (!liste || !barre) return;
+    const ecart = liste.getBoundingClientRect().top - barre.getBoundingClientRect().bottom;
+    if (ecart < 0) window.scrollBy({ top: ecart });
+  }, [actif, idListe]);
 
   const fermer = (rendreFocus: boolean) => {
     dialogRef.current?.close();
@@ -80,6 +102,8 @@ export function FiltresEvenement({ options, actif }: { options: readonly OptionF
               <li key={o.cle}>
                 <Link
                   href={o.href}
+                  // scroll={false} : la page ne remonte pas en haut, la barre collante reste à l'écran.
+                  scroll={false}
                   onClick={() => fermer(false)}
                   aria-current={o.cle === actif ? "page" : undefined}
                   className={classeOption(o.cle === actif)}

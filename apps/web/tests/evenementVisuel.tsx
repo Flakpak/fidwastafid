@@ -22,8 +22,11 @@ import {
   joursAvant,
   joursAvantAidElFitr,
   joursAvantProchainRendezVous,
+  ligneDefilante,
   lireFiltre,
+  meilleuresPromos,
   parRemise,
+  petitsPrix,
   remisesBandeau,
   remisesDistinctes,
   rubriquesCalendrier,
@@ -257,12 +260,12 @@ const ramHorsLiens = renderToStaticMarkup(
   <PageEvenement {...pageProps(ram, null)} liens={[{ href: "/categorie/maison", libelle: "Maison", nombre: 9 }]} />
 );
 check(
-  "Ramadan hors édition : encart entre « Moins de 100 DH » et « Toutes les promos », avant les liens de catégorie",
-  ramHorsLiens.lastIndexOf("Moins de 100 DH") < ramHorsLiens.indexOf("Recevoir les meilleures promos") &&
+  "Ramadan hors édition : encart entre la ligne des meilleures promos et « Toutes les promos », avant les liens de catégorie",
+  ramHorsLiens.indexOf("ev-ligne ") < ramHorsLiens.indexOf("Recevoir les meilleures promos") &&
     ramHorsLiens.indexOf("Recevoir les meilleures promos") < ramHorsLiens.indexOf(">Toutes les promos<") &&
     ramHorsLiens.indexOf("Recevoir les meilleures promos") < ramHorsLiens.indexOf('id="hub-liens"')
 );
-check("Ramadan pendant une édition : 1 encart, entre « Moins de 100 DH » et « Toutes les promos »", encarts(pages.ramEnCours) === 1 && pages.ramEnCours.lastIndexOf("Moins de 100 DH") < pages.ramEnCours.indexOf("Recevoir") && pages.ramEnCours.indexOf("Recevoir") < pages.ramEnCours.indexOf(">Toutes les promos<"));
+check("Ramadan pendant une édition : 1 encart, entre la ligne et « Toutes les promos »", encarts(pages.ramEnCours) === 1 && pages.ramEnCours.indexOf("ev-ligne ") < pages.ramEnCours.indexOf("Recevoir") && pages.ramEnCours.indexOf("Recevoir") < pages.ramEnCours.indexOf(">Toutes les promos<"));
 const aid = evenementParSlug("aid")!;
 check(
   "autre fête (Aïd) et Black Friday, en et hors édition : aucun encart",
@@ -280,20 +283,47 @@ check(
 check("pastille de remise : 13 px, gras 800, or, padding 3 × 9", /rounded-full bg-\(--ev-or\) px-\[9px\] py-\[3px\] text-\[13px\] font-extrabold/.test(pages.ramEnCours));
 check("barre collante, fond blanc", Object.values(pages).every((h) => /<div class="ev sticky top-0[^"]*bg-white/.test(h)));
 
-console.log("\nEV-1b — correctifs du 03/12 : mise en page unique, filtres, accueil");
+console.log("\nEV-1b — correctifs du 03/12 : mise en page unique, ligne défilante, filtres, accueil");
 const sansPanneau = (h: string) => h.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
-const ORDRE = ["<header", "ev-defile", "INTRO", "ev sticky", "grid grid-cols-2 gap-3 lg:grid-cols-4", "w-[150px]"];
+const ORDRE = ["<header", "ev-defile", "INTRO", "ev sticky", "ev-ligne ", 'id="liste-evenement"'];
+const ligneDe = (h: string) => h.match(/<div class="ev-ligne [\s\S]*?<\/ul><\/div><\/div>/)?.[0] ?? "";
+const statiqueDe = (h: string) => h.match(/<ul class="hidden grid-cols-2 gap-3 motion-reduce:grid lg:grid-cols-4">[\s\S]*?<\/ul>/)?.[0] ?? "";
 for (const [nom, h] of Object.entries({ ramEnCours: pages.ramEnCours, ramHors: pages.ramHors, bfEnCours: pages.bfEnCours, bfHors: pages.bfHors })) {
   const pos = ORDRE.map((m) => h.indexOf(m));
-  const toutes = h.search(/>(?:Toutes les promos|TOUTES LES PROMOS)</);
-  check(`${nom} : en-tête, bandeau, textes, barre « Filtres », 4 meilleures (2 → 4 col.), moins de 100 DH, liste — dans cet ordre`, pos.every((x, i) => x >= 0 && (i === 0 || x > pos[i - 1]!)) && toutes > pos.at(-1)!);
+  check(`${nom} : en-tête, bandeau, textes, barre « Filtres », ligne défilante, liste — dans cet ordre`, pos.every((x, i) => x >= 0 && (i === 0 || x > pos[i - 1]!)));
   check(`${nom} : contenu dans le conteneur du site (max-w-6xl centré)`, (h.match(/mx-auto[^"]*max-w-6xl|max-w-6xl[^"]*mx-auto/g) ?? []).length >= 4);
-  check(`${nom} : 4 cartes de grille, bordure ${nom.startsWith("bf") ? "verte 2 px" : "fine grise"}`, (h.match(/class="grid grid-cols-2 gap-3 lg:grid-cols-4">((?:(?!<\/div><\/section>).)*)/s)?.[1]!.match(/<a [^>]*href="\/deal\//g) ?? []).length === 4 && h.includes(nom.startsWith("bf") ? "border-2 border-(--ev-vert)" : "border border-border"));
-  check(`${nom} : « Tout voir » sur les meilleures et sur « Moins de 100 DH »`, (h.match(/>Tout voir</g) ?? []).length === 2);
-  check(`${nom} : aucune rangée de boutons de filtre ; hors panneau, ?filtre= seulement sur « Tout voir »`, [...sansPanneau(h).matchAll(/<a [^>]*href="[^"]*\?filtre=[^"]*"[^>]*>([^<]*)</g)].every((m) => m[1] === "Tout voir"));
+  check(`${nom} : aucune section « Moins de 100 DH » ni lien « Tout voir » hors panneau ; aucun ?filtre= hors panneau`, !sansPanneau(h).includes("Moins de 100 DH") && !h.includes("Tout voir") && !sansPanneau(h).includes("?filtre="));
+  const l = ligneDe(h);
+  const [orig, copie] = l.split(/<ul aria-hidden="true"/);
+  check(`${nom} : ligne = 6 cartes de 180 px (meilleures remises, décroissantes), puis copie aria-hidden aux liens hors tabulation`, (orig!.match(/<li class="flex w-\[180px\] shrink-0">/g) ?? []).length === 6 && [...orig!.matchAll(/>(-\d+ %)</g)].map((m) => m[1]).join() === "-60 %,-60 %,-55 %,-40 %,-30 %,-20 %" && (copie!.match(/tabindex="-1"/g) ?? []).length === 6 && !/tabindex/.test(orig!));
+  check(`${nom} : bordure ${nom.startsWith("bf") ? "verte 2 px" : "fine grise"}, image carrée 156 × 156 réservée`, l.includes(nom.startsWith("bf") ? "border-2 border-(--ev-vert)" : "border border-border") && l.includes("aspect-square"));
+  check(`${nom} : défilement CSS sans barre (overflow hidden), durée selon le nombre de cartes, fondu 24 px`, /class="ev-ligne overflow-hidden motion-reduce:hidden \[mask-image:linear-gradient\(to_right,transparent,#000_24px,#000_calc\(100%-24px\),transparent\)\]"><div class="ev-ligne-piste ev-ligne-6 flex w-max">/.test(l));
+  check(`${nom} : mouvement réduit → grille statique des 4 premières (2 → 4 colonnes), sans copie`, (statiqueDe(h).match(/<li /g) ?? []).length === 4 && !statiqueDe(h).includes("aria-hidden") && !statiqueDe(h).includes("tabindex"));
 }
-check("titres : fête 22 px gras police du site ; Black Friday Anton 28 px", /<h2 class="text-\[22px\] font-bold[^"]*">Les meilleures promos</.test(pages.ramHors) && /<h2 class="anton text-\[28px\][^"]*">TOP REMISES</.test(pages.bfHors) && /<h2 class="anton text-\[28px\][^"]*">Moins de 100 DH</.test(pages.bfHors));
-check("« Moins de 100 DH » masqué sans petit prix", !renderToStaticMarkup(<PageEvenement {...pageProps(ram, null)} deals={parRemise(DEALS).filter((d) => d.prixPromo >= 100)} />).includes("Moins de 100 DH</h2>"));
+check("titres : fête 22 px gras police du site ; Black Friday Anton 28 px", /<h2 class="text-\[22px\] font-bold[^"]*">Les meilleures promos</.test(pages.ramHors) && /<h2 class="anton text-\[28px\][^"]*">TOP REMISES</.test(pages.bfHors));
+check("ligne : 12 cartes au plus", (ligneDe(renderToStaticMarkup(<PageEvenement {...pageProps(ram, null)} deals={Array.from({ length: 20 }, () => deal(50, 100))} />)).split('<ul aria-hidden')[0]!.match(/w-\[180px\]/g) ?? []).length === 12 && ligneDefilante(Array.from({ length: 20 }, () => deal(50, 100))).length === 12);
+check("ligne : masquée sous 4 (titre compris)", !/ev-ligne|Les meilleures promos/.test(renderToStaticMarkup(<PageEvenement {...pageProps(ram, null)} deals={parRemise(DEALS).slice(0, 3)} />)) && ligneDefilante(DEALS.slice(0, 4)).length === 0 && ligneDefilante(DEALS.slice(0, 5)).length === 4);
+check("ligne : identique quel que soit le filtre", ligneDe(pages.ramFiltre) === ligneDe(pages.ramEnCours));
+const css2 = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+check("CSS : translateX 0 → -50 %, ~40 px/s (6 cartes × 192 px / 40 = 28,8 s ; 12 → 57,6 s), pause au survol et au focus, aucune animation sous mouvement réduit", css2.includes(".ev-ligne-piste { animation: ev-defilement") && css2.includes(".ev-ligne-6 { animation-duration: 28.8s; }") && css2.includes(".ev-ligne-12 { animation-duration: 57.6s; }") && /\.ev-ligne:hover \.ev-ligne-piste,\s*\.ev-ligne:focus-within \.ev-ligne-piste \{ animation-play-state: paused; \}/.test(css2) && css2.slice(css2.lastIndexOf("@media (prefers-reduced-motion: reduce)")).includes(".ev-ligne-piste { animation: none; }"));
+
+console.log("\nEV-1b — filtres : contenu exact de la liste « Toutes les promos »");
+const listeDe = (h: string) => [...(h.match(/id="liste-evenement"[\s\S]*$/)?.[0] ?? "").matchAll(/Produit (\d+)/g)].map((m) => m[1]).filter((x, i, a) => a.indexOf(x) === i).join();
+const avecFiltre = (f: string, deals = parRemise(DEALS)) => listeDe(renderToStaticMarkup(<PageEvenement {...pageProps(ram, null, f)} deals={deals} />));
+const ids = (ds: { titre: string }[]) => ds.map((d) => d.titre.replace("Produit ", "")).join();
+check("Toutes : liste complète triée par remise décroissante (85 % écarté)", avecFiltre("") === ids(parRemise(DEALS)) && avecFiltre("") === "2,3,4,5,6,7");
+check("Meilleures promos, moins de 4 deals à -50 % → les 12 plus fortes remises", avecFiltre("meilleures-promos") === "2,3,4,5,6,7");
+const FORTES = [deal(30, 100), deal(50, 100), deal(45, 100), deal(48, 100), deal(60, 100), deal(51, 100)];
+check("Meilleures promos, 4 deals ou plus à -50 % → ceux-là seulement, triés", ids(meilleuresPromos(FORTES)) === ids([FORTES[0]!, FORTES[2]!, FORTES[3]!, FORTES[1]!]) && avecFiltre("meilleures-promos", parRemise(FORTES)) === ids([FORTES[0]!, FORTES[2]!, FORTES[3]!, FORTES[1]!]));
+check("Moins de 100 DH : prix < 100 DH, triés par remise", avecFiltre("moins-de-100") === "2,4,6,7");
+check("Moins de 100 DH : prix de 100 DH exclu (strictement inférieur)", petitsPrix([deal(100, 200), deal(99.9, 200)]).length === 1);
+const SANS_PETIT = parRemise(DEALS).filter((d) => d.prixPromo >= 100);
+const hSansPetit = renderToStaticMarkup(<PageEvenement {...pageProps(ram, null, "moins-de-100")} deals={SANS_PETIT} />);
+check("aucun deal à moins de 100 DH : choix absent du panneau, ?filtre=moins-de-100 traité comme Toutes", !hSansPetit.includes("Moins de 100 DH") && listeDe(hSansPetit) === ids(SANS_PETIT) && /aria-current="page"[^>]*><span[^>]*>Toutes</.test(hSansPetit));
+check("catégorie : ses deals seulement, triés", avecFiltre("mode") === "3" && avecFiltre("high-tech") === "2");
+check("paramètre inconnu → Toutes (liste complète, option Toutes en évidence, pas de point)", avecFiltre("nimporte") === "2,3,4,5,6,7" && !renderToStaticMarkup(<PageEvenement {...pageProps(ram, null, "nimporte")} />).includes("rounded-full bg-(--ev-or)\"></span></button>"));
+check("les 4 filtres donnent 4 listes différentes", new Set(["", "meilleures-promos", "moins-de-100", "mode"].map((f) => avecFiltre(f, parRemise([...DEALS, ...FORTES])))).size === 4);
+check("filtres sans retour en haut : liens du panneau en scroll={false}, liste ramenée sous la barre", /scroll=\{false\}/.test(readFileSync(new URL("../src/components/evenement/FiltresEvenement.tsx", import.meta.url), "utf8")) && /window\.scrollBy/.test(readFileSync(new URL("../src/components/evenement/FiltresEvenement.tsx", import.meta.url), "utf8")));
 const panneau = (h: string) => h.match(/<dialog[\s\S]*?<\/dialog>/)?.[0] ?? "";
 check("panneau : options dans l'ordre Toutes, Meilleures promos, Moins de 100 DH, puis catégories présentes", [...panneau(pages.ramEnCours).matchAll(/<span class="min-w-0 flex-1 truncate">([^<]+)</g)].map((m) => m[1]).join() === "Toutes,Meilleures promos,Moins de 100 DH,High-Tech,Mode,Maison,Beauté,Sport");
 check("panneau : options en liens ?filtre= (Toutes → page sans paramètre), cible ≥ 44 px", panneau(pages.ramEnCours).includes('href="/bons-plans/ramadan"') && panneau(pages.ramEnCours).includes('href="/bons-plans/ramadan?filtre=meilleures-promos"') && (panneau(pages.ramEnCours).match(/<a [^>]*class="flex min-h-11/g) ?? []).length === 8);
@@ -345,7 +375,7 @@ const FIXES = new Set([
   "Être prévenu sur WhatsApp", "Être prévenu", "Dates du Ramadan et de l'Aïd",
   "Elles dépendent de l'observation de la lune et sont confirmées la veille. Le calendrier se met à jour dès l'annonce officielle.",
   "promos en cours", "meilleure remise", "avant l'Aïd", "Toutes", "Meilleures promos", "Moins de 100 DH",
-  "Les meilleures promos", "Toutes les promos", "Tout voir", "Recevoir les meilleures promos du Ramadan sur WhatsApp",
+  "Les meilleures promos", "Toutes les promos", "Recevoir les meilleures promos du Ramadan sur WhatsApp",
   "En cours", "Fin dans", "jours", "heures", "min", "s", "TOP REMISES", "TOUTES LES PROMOS", "BLACK FRIDAY", "★",
   // Texte existant de l'accueil (bouton et panneau de filtres)
   "Filtres",
@@ -429,7 +459,6 @@ const PAIRES: [string, string, RGBA, RGBA[], boolean][] = [
   ["page fête", "repères sur voile fort (fond blanc)", V.texte, [V.voileFort, V.blanc], false],
   ["page fête", "filtre actif : blanc sur vert actif", V.blanc, [V.vertActif], false],
   ["page fête", "filtre inactif : encre sur blanc", V.ink, [V.blanc], false],
-  ["page fête", "« Tout voir » vert foncé sur plâtre", V.vertFonce, [V.plâtre], false],
   ["page fête", "pastille de remise : texte sur or", V.texte, [V.or], false],
   ["page fête", "encart WhatsApp : --ev-texte sur encart (au lieu de --ev-lien, 4,50:1)", V.texte, [V.encart], false],
   ["page Black Friday", "textes blancs sur vert", V.blanc, [V.vert], false],

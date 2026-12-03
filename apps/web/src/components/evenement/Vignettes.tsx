@@ -98,16 +98,27 @@ export function BandeauRemises({
 }
 
 /**
- * Carte de grille (meilleures promos, TOP REMISES) : pastille de remise en
- * haut à gauche, image, titre nettoyé, prix, prix barré, enseigne.
+ * Carte de la ligne des meilleures promos (« Les meilleures promos », « TOP
+ * REMISES ») : pastille de remise en haut à gauche, image carrée, titre
+ * nettoyé sur 2 lignes au plus, prix, prix barré, enseigne. Lien vers la fiche ;
+ * `horsTabulation` pour la copie aria-hidden de la ligne défilante.
  */
-export function CarteDealGrille({ deal, bordure }: { deal: Deal; bordure: "fine" | "vert" }) {
+export function CarteDealGrille({
+  deal,
+  bordure,
+  horsTabulation = false,
+}: {
+  deal: Deal;
+  bordure: "fine" | "vert";
+  horsTabulation?: boolean;
+}) {
   const p = remisePct(deal);
   const titre = nettoyerTitre(deal.titre, deal.enseigneNom);
   return (
     <Link
       href={`/deal/${dealUrlSlug(deal.titre, deal.publicId)}`}
-      className={`relative flex flex-col overflow-hidden rounded-[14px] bg-white text-ink focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ev-vert) ${
+      tabIndex={horsTabulation ? -1 : undefined}
+      className={`relative flex h-full w-full flex-col overflow-hidden rounded-[14px] bg-white text-ink focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ev-vert) ${
         bordure === "vert" ? "border-2 border-(--ev-vert)" : "border border-border"
       }`}
     >
@@ -116,8 +127,8 @@ export function CarteDealGrille({ deal, bordure }: { deal: Deal; bordure: "fine"
           {texteRemise(p)}
         </span>
       )}
-      <div className="flex h-32 items-center justify-center border-b border-border p-3">
-        <Image deal={deal} alt={titre} largeur={160} hauteur={104} className="max-h-full max-w-full" />
+      <div className="flex aspect-square items-center justify-center border-b border-border p-3">
+        <Image deal={deal} alt={titre} largeur={156} hauteur={156} className="max-h-full max-w-full" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <h3 className="line-clamp-2 text-sm font-bold leading-snug">{titre}</h3>

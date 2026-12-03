@@ -184,6 +184,26 @@ body {
 .ev-flotte-2 { animation-delay: 0.9s; }
 .ev-flotte-3 { animation-delay: 1.7s; }
 
+/*
+ * Ligne défilante des meilleures promos (correctifs du 03/12 (2)) : liste
+ * dupliquée, translateX de 0 à -50 %, ~40 px/s. Une carte = 180 px + 12 px
+ * d'écart = 192 px ; durée = cartes × 192 / 40 = cartes × 4,8 s (classe par
+ * nombre de cartes : pas d'attribut style sous la CSP). Pause au survol et
+ * quand le focus clavier est dans la ligne.
+ */
+.ev-ligne-piste { animation: ev-defilement 57.6s linear infinite; }
+.ev-ligne-4 { animation-duration: 19.2s; }
+.ev-ligne-5 { animation-duration: 24s; }
+.ev-ligne-6 { animation-duration: 28.8s; }
+.ev-ligne-7 { animation-duration: 33.6s; }
+.ev-ligne-8 { animation-duration: 38.4s; }
+.ev-ligne-9 { animation-duration: 43.2s; }
+.ev-ligne-10 { animation-duration: 48s; }
+.ev-ligne-11 { animation-duration: 52.8s; }
+.ev-ligne-12 { animation-duration: 57.6s; }
+.ev-ligne:hover .ev-ligne-piste,
+.ev-ligne:focus-within .ev-ligne-piste { animation-play-state: paused; }
+
 @media (prefers-reduced-motion: reduce) {
-  .ev-scintille, .ev-lueur, .ev-balance, .ev-defile, .ev-pouls, .ev-flotte { animation: none; }
+  .ev-scintille, .ev-lueur, .ev-balance, .ev-defile, .ev-pouls, .ev-flotte, .ev-ligne-piste { animation: none; }
 }
