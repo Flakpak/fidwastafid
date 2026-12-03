@@ -592,6 +592,41 @@ tous de la reprise, partiels (2 à 552 produits par jour) ; « expiré » compta
 - **Run doublon du 03/12 (04:38 UTC)** : ignoré aussi par la qualité des sources
   (`analytique.runs_doublons`, jumelle de la liste du pipeline). Droits et RLS inchangés.
 
+**Amendement du 03/12/2026 — refonte visuelle des pages événement (quarante-et-unième amendement
+conscient de la liste fermée).** Fait générateur : lot EV-1b.
+
+EV-1b — Refonte visuelle des pages événement. Fêtes religieuses : voile vert translucide, lune et
+lanterne safran, étoiles. Black Friday : vert plein, titre Anton, compte à rebours en direct. Les
+remises affichées en décor (étiquettes, bandeaux) sont les vraies meilleures remises de l'édition en
+cours, jamais des valeurs fixes. Animations CSS coupées sous prefers-reduced-motion: reduce. Textes
+visibles validés par Kamel le 03/12/2026 (liste en annexe de l'amendement).
+
+*Annexe — textes visibles validés le 03/12/2026* (mot pour mot ; {…} = valeurs calculées) :
+
+1. « Prochain rendez-vous » / « En ce moment »
+2. « Ensuite »
+3. « J-{n} » et « avant le début »
+4. « {n} promos en ce moment »
+5. « Être prévenu sur WhatsApp » (calendrier), « Être prévenu » (accueil)
+6. « Dates du Ramadan et de l'Aïd » et « Elles dépendent de l'observation de la lune et sont
+   confirmées la veille. Le calendrier se met à jour dès l'annonce officielle. »
+7. « Jusqu'au {jour mois} »
+8. « promos en cours », « meilleure remise », « avant l'Aïd »
+9. Filtres : « Toutes », « Meilleures promos », « Moins de 100 DH », puis les noms de catégories
+   existants
+10. « Les meilleures promos », « Moins de 100 DH », « Toutes les promos », « Tout voir »
+11. « Recevoir les meilleures promos du Ramadan sur WhatsApp »
+12. « En cours », « {n} promos · jusqu'au {jour mois} », « Fin dans », « jours », « heures », « min »,
+    « s »
+13. « TOP REMISES », « TOUTES LES PROMOS »
+
+Textes EV-1a déjà validés et réutilisés : « Calendrier des promos », H1 « Calendrier des promos
+{année} », « {Événement} commence vers le {jour mois} » / « {Événement} commence le {jour mois} »,
+« Voir les promos », « vers le {jour mois} », « le {jour mois} », « du {jour mois} au {jour mois} ». Le
+titre de la page d'une fête reste le nom de l'événement. Le texte « Prochainement » disparaît
+(remplacé par « Ensuite »). Title, meta description et JSON-LD des pages inchangés. Texte pour lecteur
+d'écran du compte à rebours (non affiché) : « Fin dans {j} jours {h} heures {m} min ».
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
