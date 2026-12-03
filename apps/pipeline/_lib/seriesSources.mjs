@@ -9,6 +9,8 @@
 // des séries : sans cela, chaque série « déjà en base » prenait +1.
 // Le verrou de run quotidien (STAB-1) empêche un nouveau doublon ; cette
 // liste ne doit plus s'allonger.
+// Jumelle SQL : analytique.runs_doublons (migration 0047, DATA-1b), qui écarte
+// ces runs de la qualité des sources ; concordance vérifiée par apps/web/tests/unit.ts.
 // ============================================================
 
 /** Runs déclarés doublons : `runId` (= pipeline_runs.run_id, run GitHub). */

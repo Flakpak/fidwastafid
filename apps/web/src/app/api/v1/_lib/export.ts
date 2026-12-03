@@ -210,7 +210,9 @@ export const DEFINITIONS: Record<VueExport, DefinitionVue> = {
       { cle: "remise_mediane", entete: "Remise médiane (%)", type: "nombre" },
       { cle: "prix_median", entete: "Prix médian (MAD)", type: "nombre" },
       { cle: "nouveaux", entete: "Nouveaux", type: "nombre" },
-      { cle: "expires", entete: "Expirés", type: "nombre" },
+      { cle: "expires", entete: "Deals expirés", type: "nombre" },
+      { cle: "non_revus", entete: "Non revus", type: "nombre" },
+      { cle: "fiable", entete: "Jour fiable", type: "booleen" },
     ],
     sql: (f, limite) => {
       const values: unknown[] = [];
@@ -220,7 +222,8 @@ export const DEFINITIONS: Record<VueExport, DefinitionVue> = {
       if (f.periode) c.push(`i.jour > public.jour_maroc() - $${values.push(f.periode)}::integer`);
       return {
         text: `select ${jj("i.jour")} as jour, i.enseigne, i.categorie, i.produits_suivis::text, i.produits_en_promo::text,
-                      i.remise_mediane::text, i.prix_median::text, i.nouveaux::text, i.expires::text
+                      i.remise_mediane::text, i.prix_median::text, i.nouveaux::text, i.expires::text,
+                      i.non_revus::text, i.fiable
                  from analytique.indicateurs_quotidiens i ${where(c)}
                 order by i.jour desc, i.enseigne, i.categorie
                 limit $${values.push(limite)}`,

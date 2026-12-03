@@ -23,6 +23,8 @@ const tous = async (sql, params = []) => (await client.query(sql, params)).rows;
 
 try {
   await client.query("begin");
+  // Sans repère posé, le premier jour fiable se déduit du premier relevé de scraping (J−25 ici).
+  await client.query("delete from analytique.reperes");
   const { jour } = await un(`select public.jour_maroc()::text as jour`);
   const { id: enseigneId } = await un(`insert into enseignes (slug, nom) values ('test-data1', 'Test DATA-1') returning id`);
   const produit = async (titre, marque, categorie, lien) =>
@@ -59,7 +61,7 @@ try {
   // Vin : produit exclu, absent de toutes les vues.
   const vin = await produit("Vin rouge", null, "exclu", "vin");
   await releves(vin, [[1, 90], [0, 60]]);
-  // Perceuse : vue hier seulement → « expiré » aujourd'hui.
+  // Perceuse : vue hier seulement → « non revue » aujourd'hui (pas un expiré).
   const perceuse = await produit("Perceuse sans fil", "Bosch", "Bricolage & Jardin", "perceuse");
   await releves(perceuse, [[1, 300]]);
   await client.query(`update produits set premier_vu = now() where id = $1`, [creme]);
@@ -89,10 +91,25 @@ try {
                       values (1, 'test-data1.ma', 110, 98, 1, 1, 3, 10, 120)`);
   const q = await un(`select * from analytique.v_qualite_sources where source = 'test-data1.ma'`);
   check("v_qualite_sources : taux sur les produits identifiés (lus − sans identité)", Number(q.taux_rejet_pct) === 1 && q.runs_7j === 1);
+  // Run déclaré doublon (STAB-1, analytique.runs_doublons), plus récent : ignoré.
+  await client.query(`insert into runs_qualite (run_id, source, produits_lus, releves_ecrits, rejetes, suspects, prix_barre_incoherent, sans_identite, mediane_prix, cree_le)
+                      values (47036712395, 'test-data1.ma', 50, 0, 50, 0, 0, 0, 1, now() + interval '1 minute')`);
+  const qd = await un(`select * from analytique.v_qualite_sources where source = 'test-data1.ma'`);
+  check("v_qualite_sources : run doublon écarté (dernier run et cumul 7 jours)", Number(qd.run_id) === 1 && qd.runs_7j === 1 && qd.lus_7j === 110);
   const fr = await un(`select * from analytique.v_fraicheur_sources where source = 'test-data1.ma'`);
   check("v_fraicheur_sources : produits vus en 24 h", fr && fr.produits_vus_24h === 5);
 
   console.log("Indicateurs quotidiens");
+  // Deals : expiré aujourd'hui avec motif (compté), sans motif (non compté), expiré hier (non compté).
+  const deal = (pid, motif, decalage) =>
+    client.query(
+      `insert into deals (public_id, titre, categorie, type, prix_promo, statut, enseigne_id, motif_expiration, updated_at)
+       values ($1, 'Deal test', 'Bricolage & Jardin', 'en_ligne', 100, 'expire', $2, $3, now() - $4::integer * interval '1 day')`,
+      [pid, enseigneId, motif, decalage]
+    );
+  await deal("td5a2b3c4d", "rupture", 0);
+  await deal("td5a2b3c4e", null, 0);
+  await deal("td5a2b3c4f", "promo_terminee", 1);
   await analyse();
   const n1 = await un(`select analytique.calculer_indicateurs($1::date) as n`, [jour]);
   const n2 = await un(`select analytique.calculer_indicateurs($1::date) as n`, [jour]);
@@ -101,7 +118,13 @@ try {
   check("idempotent : même nombre de lignes, aucun doublon", n1.n === n2.n && lignes.length === 5);
   check("produits suivis (non suspects, hors exclu) et en promo", total.produits_suivis === 3 && total.produits_en_promo === 2);
   check("remise médiane et prix médian", Number(total.remise_mediane) === 31.8 && Number(total.prix_median) === 100);
-  check("nouveaux (premier vu ce jour) et expirés (vus la veille, pas ce jour)", total.nouveaux === 1 && total.expires === 1);
+  check("nouveaux : premier vu ce jour", total.nouveaux === 1);
+  check("expirés : deals passés au statut expiré ce jour, avec motif", total.expires === 1);
+  check("non revus : vus la veille, pas ce jour", total.non_revus === 1);
+  check("jour fiable : après le premier relevé de scraping", lignes.every((x) => x.fiable === true));
+  await client.query(`select analytique.calculer_indicateurs(public.jour_maroc() - 30)`);
+  const avant = await un(`select bool_or(fiable) as f from analytique.indicateurs_quotidiens where jour = public.jour_maroc() - 30`);
+  check("jour non fiable : avant le premier relevé de scraping", avant.f === false);
   const r = await un(`select analytique.recalculer_indicateurs(public.jour_maroc() - 3) as n`);
   check("calcul rétroactif : un passage par jour jusqu'à aujourd'hui", r.n === 4);
 
@@ -123,6 +146,23 @@ try {
   check("résumé : sections attendues", /Produits suivis/.test(texte) && /10 plus fortes baisses/.test(texte) && /Fausses promos détectées/.test(texte) && /Santé des sources/.test(texte));
   check("résumé : baisse et fausse promo citées, à la française", texte.includes("Machine à laver 8 kg (test-data1) : 1 000,00 → 850,00 MAD (−15,0 %)") && texte.includes("barré 1 600,00 MAD"));
   check("résumé : chaque message ≤ 1 900 caractères", messages.every((x) => x.length <= 1900));
+  check("résumé : expirés et non revus séparés", /deals expirés : \d+ · non revus : \d+/.test(texte));
+  check("résumé : semaine précédente sans jour fiable → aucune comparaison", texte.includes("Semaine précédente incomplète : aucune comparaison."));
+  // Repère posé à hier : un seul jour fiable dans la semaine.
+  await client.query(`insert into analytique.reperes (cle, valeur) values ('premier_jour_fiable', public.jour_maroc() - 1)`);
+  await client.query(`select analytique.recalculer_indicateurs(public.jour_maroc() - 3)`);
+  const incomplet = (await un(`select analytique.resume_hebdomadaire() as m`)).m.join("\n");
+  check(
+    "résumé : moins de 3 jours fiables → une ligne, aucune comparaison",
+    incomplet.includes("⚠️ Semaine incomplète : 1 jour(s) fiable(s) sur 7, aucune comparaison avec la semaine précédente.") &&
+      !/contre la semaine précédente :|Semaine précédente incomplète/.test(incomplet)
+  );
+  const fiables = await tous(
+    `select jour::text, fiable from analytique.indicateurs_quotidiens where enseigne = 'toutes' and categorie = 'toutes' and jour >= public.jour_maroc() - 3 order by jour`
+  );
+  check("repère posé : jours marqués fiables à partir du repère", fiables.map((x) => x.fiable).join() === "false,false,true,true");
+  const evolFiable = await tous(`select jour::text as jour from analytique.v_evolution_prix where produit_id = $1`, [cafe]);
+  check("v_evolution_prix : jours fiables seulement", evolFiable.length === 1 && evolFiable[0].jour === jour);
   const decoupe = (await un(`select analytique.decouper_messages(array_fill('x'::text, array[50]) || array[repeat('y', 100)], 120) as m`)).m;
   check("découpage : messages ≤ 120, aucune ligne perdue", decoupe.every((x) => x.length <= 120) && decoupe.join("\n").split("\n").length === 51);
   check("nombre_fr : 1 299,50", (await un(`select analytique.nombre_fr(1299.5, 2) as t`)).t === "1 299,50");
@@ -172,7 +212,7 @@ try {
     `select bool_and(p.prosecdef and p.proconfig @> array['search_path=""']) as ok from pg_proc p
       where p.pronamespace = 'analytique'::regnamespace
         and p.proname in ('calculer_indicateurs', 'recalculer_indicateurs', 'rechercher_produits', 'resume_hebdomadaire',
-                         'envoyer_resume_hebdomadaire', 'rafraichir_stats_prix', 'travaux_quotidiens')`
+                         'envoyer_resume_hebdomadaire', 'rafraichir_stats_prix', 'travaux_quotidiens', 'premier_jour_fiable')`
   );
   check("fonctions en security definer, search_path vide", definer.ok === true);
 

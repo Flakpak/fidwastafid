@@ -1,8 +1,8 @@
 # DONNÉES — dictionnaire des produits, relevés et indicateurs
 
-*Source unique des définitions (CONTRAT-V1 §3, trente-huitième amendement). Toute vue, tout
-export et tout résumé reprend ces définitions sans les redéfinir. Lots SEO-5a (migration 0044)
-et DATA-1 (migration 0045), 02/12/2026.*
+*Source unique des définitions (CONTRAT-V1 §3, trente-huitième et quarantième amendements). Toute
+vue, tout export et tout résumé reprend ces définitions sans les redéfinir. Lots SEO-5a (migration
+0044) et DATA-1 (migration 0045), 02/12/2026 ; DATA-1b (migration 0047), 03/12/2026.*
 
 Jour : **jour marocain**, `public.jour_maroc()` (GMT permanent, égal au jour UTC). « J » désigne
 le jour du calcul, « J−1 » la veille.
@@ -103,12 +103,21 @@ Job `fws-retention-releves`, le 1er du mois à 02:17 UTC (`public.retention_rele
 | **Produit suivi** (jour J) | produit non `exclu` ayant un relevé non suspect le jour J |
 | **Produit en promo** (jour J) | produit suivi dont le relevé du jour porte une remise |
 | **Nouveau** (jour J) | produit non `exclu` dont le premier passage (`premier_vu`) tombe le jour J |
-| **Expiré** (jour J) | produit non `exclu` relevé en J−1 et pas en J |
+| **Expirés** (jour J) | deals passés au statut `expire` le jour J, avec un `motif_expiration` (disparu de l'enseigne, rupture, promo terminée, non revu, date de fin, prix hors critères, brouillon ancien), quelle que soit la source ; jour de l'expiration = `updated_at` (UTC), posé par chaque chemin d'expiration ; deal sans enseigne compté sous « sans enseigne » |
+| **Non revus** (jour J) | produits non `exclu` relevés en J−1 et pas en J (rotation des pages : ce n'est pas une expiration) |
+| **Jour fiable** | jour J ≥ premier jour de relevés réels par scraping (`source_releve = 'scraping'`) : **03/12/2026** en production. Avant, les relevés viennent tous de la reprise (partiels : 2 à 552 produits par jour) et les indicateurs sont conservés mais marqués non fiables |
 | **Remise médiane**, **prix médian** (jour J) | médianes sur les produits suivis du jour (remise : sur ceux en promo) |
 
-Sur une semaine (résumé hebdomadaire, du lundi J−7 au dimanche J−1) : produits suivis = produits
-distincts relevés dans la semaine ; nouveaux = `premier_vu` dans la semaine ; expirés = somme des
-expirés quotidiens.
+Sur une semaine (résumé hebdomadaire, du lundi J−7 au dimanche J−1), jours fiables seulement :
+produits suivis = produits distincts relevés ; nouveaux = `premier_vu` ; expirés et non revus =
+sommes des valeurs quotidiennes. Moins de 3 jours fiables dans la semaine : une ligne le dit et
+aucune comparaison avec la semaine précédente n'est publiée ; sinon, comparaison des moyennes par
+jour fiable, si la semaine précédente compte elle aussi au moins 3 jours fiables.
+
+Runs doublons : un run déclaré doublon (`analytique.runs_doublons`, jumelle de `RUNS_DOUBLONS`
+dans `apps/pipeline/_lib/seriesSources.mjs` ; à ce jour le run 47036712395 de 04:38 UTC le
+03/12/2026) est ignoré par la qualité des sources et les séries d'échecs. Il n'a écrit aucun
+relevé en plus (un relevé par produit et par jour).
 
 ## 6 — Schéma `analytique` (consultation interne)
 
@@ -121,16 +130,19 @@ Tables du schéma sous RLS (convention 0008), avec une seule politique : lecture
 |---|---|
 | `stats_prix_produits` | vue matérialisée : prix min et max sur 30, 90 et 365 jours et nombre de relevés non suspects (365 j) par produit, au jour du calcul ; recalculée chaque jour à 06:30 UTC (les relevés n'arrivent qu'une fois par jour) |
 | `v_produits` | produit, enseigne, catégorie, marque, EAN, SKU, prix actuel, prix barré, remise, disponibilité, dernier relevé, prix min et max sur 30, 90 et 365 jours, nombre de relevés (365 j), premier et dernier vu, deal lié (publié d'abord, sinon le plus récent) et son statut |
-| `v_evolution_prix` | produit, jour, prix, prix barré, disponible ; relevés non suspects (`granularite = jour`), puis résumés mensuels au-delà de 13 mois (`mois`, prix = moyenne, min et max) |
-| `v_baisses_prix` | baisses de prix (§5), sur 1 et 7 jours |
-| `v_fausses_promos` | fausses promos (§5), avec le prix habituel, le nombre de relevés et l'écart |
+| `v_evolution_prix` | produit, jour, prix, prix barré, disponible ; relevés non suspects de jours fiables (`granularite = jour`), puis résumés mensuels au-delà de 13 mois (`mois`, prix = moyenne, min et max) |
+| `v_baisses_prix` | baisses de prix (§5), sur 1 et 7 jours, contre des relevés de jours fiables seulement |
+| `v_fausses_promos` | fausses promos (§5), avec le prix habituel (relevés de jours fiables seulement), le nombre de relevés et l'écart |
 | `v_fraicheur_sources` | par source (domaine du lien, sinon enseigne) : dernier passage, heures écoulées, produits vus en 24 h et 7 jours |
-| `v_qualite_sources` | dernier run par source (`runs_qualite`), taux de rejet et de suspects, cumul sur 7 jours |
-| `indicateurs_quotidiens` | jour × enseigne × catégorie (plus les totaux `toutes`) : produits suivis, en promo, remise médiane, prix médian, nouveaux, expirés |
+| `v_qualite_sources` | dernier run par source (`runs_qualite`), taux de rejet et de suspects, cumul sur 7 jours ; runs doublons écartés |
+| `indicateurs_quotidiens` | jour × enseigne × catégorie (plus les totaux `toutes`) : produits suivis, en promo, remise médiane, prix médian, nouveaux, expirés, non revus, `fiable` |
+| `reperes` | repères datés, posés une fois et conservés malgré la rétention : `premier_jour_fiable` |
+| `runs_doublons` | runs déclarés doublons (run, jour, motif) |
+| `premier_jour_fiable()` | repère posé, sinon premier relevé de scraping des données |
 | `calendrier_evenements` | événements et dates connues de `content/hubs.ts` (une ligne d'un jour = jour J seul) ; aucune date inventée |
 | `rechercher_produits(texte, filtres, limite, decalage)` | plein texte français sans accents ; repli trigramme (fautes de frappe, similarité de mots ≥ 0,5) sous 5 résultats ; filtres `enseigne`, `categorie`, `marque`, `ean`, `prix_min`, `prix_max`, `remise_min`, `disponible`, `periode` (jours depuis le dernier relevé), `statut_deal`, `fausses_promos_seulement` ; tri par pertinence puis remise |
 | `calculer_indicateurs(jour)` | idempotente |
-| `travaux_quotidiens()` | job `fws-indicateurs` à 06:30 UTC : `rafraichir_stats_prix()`, puis indicateurs de J−1 et J |
+| `travaux_quotidiens()` | job `fws-indicateurs` à 06:30 UTC : pose du repère `premier_jour_fiable` s'il manque, `rafraichir_stats_prix()`, puis indicateurs de J−1 et J |
 | `recalculer_indicateurs(debut)` | calcul rétroactif depuis le premier relevé disponible |
 | `resume_hebdomadaire(jour)` | messages du résumé (≤ 1 900 caractères chacun), sans envoi |
 | `envoyer_resume_hebdomadaire()` | envoi sur le Discord privé ; job `fws-resume-hebdo` le lundi à 07:17 UTC ; un envoi en échec fait échouer le job |
