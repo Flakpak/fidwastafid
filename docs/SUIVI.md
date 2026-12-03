@@ -311,6 +311,11 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| EV-1b — refonte visuelle des pages événement et du calendrier | #251 | 03/12 | Quarante-et-unième amendement. Une seule mise en page pendant et hors édition (en-tête thématique, bandeau des remises, textes existants) pour /bons-plans/[evenement] et /bons-plans. Livré le 03/12/2026. |
+| EV-1b — carte d'accueil pendant un événement | #251 | 03/12 | Pendant la période d'un événement, une carte d'événement remplace le bloc d'explication en 3 étapes de l'accueil ; hors période, le bloc reste. |
+| EV-1b — ligne défilante des meilleures promos | #251 | 03/12 | 12 meilleures remises au plus (rien sous 4), défilement CSS continu en pause au survol et au focus, grille statique de 4 sous mouvement réduit. |
+| EV-1b — filtres derrière un bouton | #251 | 03/12 | Bouton « Filtres » (panneau de l'accueil) dans la ligne de titre collante de la liste : Toutes, Meilleures promos, Moins de 100 DH, catégories ; n'agit que sur la liste, canonical sans paramètre. |
+| EV-1b — chaîne WhatsApp | #251 | 03/12 | Lien de la chaîne WhatsApp sur /bons-plans et encart permanent sur la page Ramadan. |
 | DATA-1b — fiabilité des indicateurs | #249 | 03/12 | Quarantième amendement, migration 0047 (appliquée en prod le 03/12, indicateurs recalculés). Hypothèse confirmée : relevés tous « reprise » du 25/11 au 02/12 (2 à 552 produits par jour), premier jour de scraping le 03/12 (3 869 produits suivis). « Expirés » = deals passés au statut expiré avec motif (03/12 : 5, contre 69 avant) ; nouveau « non revus » (03/12 : 69, dont 63 Univers Para) ; colonne `fiable`, repère `premier_jour_fiable` = 03/12/2026. Résumé hebdomadaire et vues d'évolution sur jours fiables seulement (moins de 3 : pas de comparaison). Run doublon de 04:38 écarté de la qualité des sources. Droits et RLS inchangés. |
 | STAB-1 — verrous de run quotidien, exceptions d'exclusion | #247 | 03/12 | Trente-neuvième amendement, migration 0046 (appliquée en prod le 03/12). Cron GitHub du pipeline retiré (le secours de 04:38 était parti avant pg_cron le 03/12 : double run) ; secours de la sauvegarde décalé à 10:07 UTC. Verrous quotidiens : le pipeline s'arrête si `pipeline_runs` contient déjà un run complet réussi du jour marocain, la sauvegarde s'arrête si un backup a déjà réussi ce jour-là ; `forcer=true` passe outre. Run 47036712395 déclaré doublon, sans suppression, et retiré des séries d'échecs (ab-maroc 15 → 14). Contenu exclu : « lie de vin » admis, Dindy et Koutoubia en exceptions de la charcuterie. Contrôle : aucun deal publié ou programmé exclu. |
 | DATA-1 — couche de consultation des données | #245 | 02/12 | Trente-huitième amendement, migration 0045 (appliquée en prod le 02/12) : schéma `analytique` non exposé (PostgREST : `graphql_public` seul), sans droit anon/authenticated/service_role, rôle `lecture_analytique` NOLOGIN. Vues produits, évolution, baisses, fausses promos, fraîcheur et qualité des sources ; indicateurs quotidiens idempotents (job `fws-indicateurs` 06:30 UTC, calcul rétroactif depuis le 15/07) ; recherche plein texte et trigrammes (`rechercher_produits`) ; export admin `GET /api/v1/admin/export` (CSV, plafond 100 000 lignes, tracé) ; résumé hebdomadaire sur le Discord privé (job `fws-resume-hebdo`, lundi 07:17 UTC) ; dictionnaire `docs/DONNEES.md`. Consultation < 160 ms en projection à 12 mois. |
@@ -516,6 +521,8 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
   encore le titre brut.
 - **Un avertissement eslint** préexistant dans `apps/web/src/app/soumettre/SoumettreForm.tsx:137`
   (directive `eslint-disable` devenue inutile). Sans conséquence, jamais traité.
+- **CLS de l'accueil à 0,184 (préexistant), à traiter avec SEO-4.**
+- **Lien du groupe WhatsApp encore présent dans docs/IDEES.md (note interne).**
 
 ---
 
