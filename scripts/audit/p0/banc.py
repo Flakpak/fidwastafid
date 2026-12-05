@@ -195,7 +195,7 @@ def nombres(mots):
 
         # centimes en exposant « ,90 » à droite (ou au-dessus) de la partie entière
         for v, m in sorted(decimales, key=lambda d: proche(d[1])):
-            if g["x1"] - 0.6 * h <= m["x0"] <= g["x1"] + 1.6 * h and g["y0"] - 0.9 * h <= _yc(m) <= g["y1"]:
+            if _h(m) >= 0.4 * h and g["x1"] - 0.6 * h <= m["x0"] <= g["x1"] + 1.6 * h and g["y0"] - 0.9 * h <= _yc(m) <= g["y1"]:
                 cents.append(v)
         if not cents and apres_virgule:
             for v, m in sorted(nus, key=lambda d: proche(d[1])):
@@ -204,7 +204,7 @@ def nombres(mots):
         # centimes en exposant sans virgule (« 15 » en gros, « 50 » en petit en haut à droite)
         if not cents:
             for v, m in sorted(nus, key=lambda d: proche(d[1])):
-                if _h(m) < 0.75 * h and g["x1"] - 0.3 * h <= m["x0"] <= g["x1"] + 0.6 * h and g["y0"] - 0.5 * h <= _yc(m) <= g["y0"] + 0.6 * h:
+                if 0.35 * h <= _h(m) < 0.75 * h and g["x1"] - 0.3 * h <= m["x0"] <= g["x1"] + 0.6 * h and g["y0"] - 0.5 * h <= _yc(m) <= g["y0"] + 0.6 * h:
                     cents.append(v)
         base = {"x0": g["x0"], "y0": g["y0"], "x1": g["x1"], "y1": g["y1"], "h": h}
         if cents:
@@ -485,14 +485,17 @@ def verifier(offres, vals, mots_verif):
         o["barre_ok"] = o["prix_barre"] is not None and o["prix_barre"] in vals
         # Contrôle de l'énoncé : les deux valeurs figurent dans la couche de vérification.
         o["retenue_enonce"] = o["promo_ok"] and o["barre_ok"] and o["prix_barre"] > o["prix_promo"]
-        # Contrôle local en plus : une occurrence du prix barré à moins de 4 hauteurs (au moins
-        # 120 px) d'une occurrence du prix promo, pour écarter le prix barré d'une offre voisine.
+        # Remise plausible : au plus 67 % (prix barré au plus 3 fois le prix promo).
+        o["plausible"] = o["prix_barre"] is not None and o["prix_barre"] <= 3 * o["prix_promo"]
+        # Contrôle local en plus : une occurrence du prix barré, imprimée plus petit, à moins de
+        # 4 hauteurs (au moins 120 px) d'une occurrence du prix promo, pour écarter le prix barré
+        # d'une offre voisine.
         o["local_ok"] = any(
-            _dist(p, b) <= max(120, 4 * p["h"])
+            _dist(p, b) <= max(120, 4 * p["h"]) and b["h"] < 0.7 * p["h"]
             for p in nb if p["v"] == o["prix_promo"]
             for b in nb if o["prix_barre"] is not None and b["v"] == o["prix_barre"]
         )
-        o["retenue"] = o["retenue_enonce"] and o["local_ok"]
+        o["retenue"] = o["retenue_enonce"] and o["local_ok"] and o["plausible"]
         # Ancre de l'offre : position du prix promo dans la couche de vérification
         # (le plus proche du prix barré quand la valeur apparaît plusieurs fois).
         cand = [n for n in nb if n["v"] == o["prix_promo"]]
