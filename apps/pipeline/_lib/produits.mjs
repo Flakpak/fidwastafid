@@ -48,6 +48,7 @@ export function lienCanonique(source, lien) {
  *   variante, marque (`vendor`) ;
  * - ab-maroc, aswakassalam : SKU et marque (`brands`) de l'API Store WooCommerce ;
  * - carrefour.ma : SKU, EAN et marque si l'API produit les donne ;
+ * - biougnach : référence fabricant (productCode, en SKU) et marque ;
  * - bringo-casablanca, inwi, decathlon, bestmark : aucun.
  */
 export const IDENTIFIANTS_PAR_SOURCE = {
@@ -56,6 +57,7 @@ export const IDENTIFIANTS_PAR_SOURCE = {
   "ab-maroc": ["sku", "marque"],
   aswakassalam: ["sku", "marque"],
   carrefour: ["sku", "ean", "marque"],
+  biougnach: ["sku", "marque"],
 };
 
 /** EAN-8, UPC-A (12) ou EAN-13 à somme de contrôle juste, sinon null. */

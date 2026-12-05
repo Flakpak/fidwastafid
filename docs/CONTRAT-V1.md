@@ -643,6 +643,25 @@ meilleures promos (plus de section « Moins de 100 DH » ni de liens « Tout voi
 de 100 DH » reste disponible dans les filtres. Filtre « Meilleures promos » : deals à -50 % ou plus ;
 s'il y en a moins de 4, les 12 plus fortes remises.
 
+**Amendement du 05/12/2026 — sources high-tech (quarante-deuxième amendement conscient de la liste
+fermée).** Fait générateur : lot SRC-HT-1.
+
+SRC-HT-1 — Sources high-tech. Sources ajoutées : Duga (API WooCommerce publique), UltraPC (listes
+PrestaShop), Marjane Mall (vendeur officiel Marjane/MARJANEMALL uniquement), Biougnach (API JSON du
+site), sous réserve du test depuis l'infrastructure du pipeline. Collecte maintenue malgré les clauses
+des conditions générales, robots.txt respecté et robot déclaré (décision de Kamel, même règle que le
+01/12). Osaka écartée (prix barrés systématiquement gonflés), Electroplus reportée (volume
+insuffisant), Jumia, Digitronics et Electroplanet non collectées (protection anti-robots). Règles
+nouvelles applicables à toutes les sources : (1) un produit indiqué épuisé par la source n'est jamais
+inséré ; (2) un deal dont le prix barré dépasse 2 fois le prix actuel le plus bas du même produit
+(même EAN ou même référence fabricant) relevé dans une autre enseigne est rejeté (motif
+prix_barre_gonfle). Seuil de remise inchangé (30 % minimum, 80 % maximum), plafond de 100 nouveaux
+deals par enseigne et par run inchangé.
+
+Résultat du test depuis les runners GitHub (05/12/2026, workflow src-ht-essai) : Duga, UltraPC et
+Marjane Mall répondent 403 dès robots.txt (robot bloqué), elles ne sont pas activées ; seule
+Biougnach est collectée.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

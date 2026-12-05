@@ -40,6 +40,7 @@ const URLS = {
   "ab-maroc": "https://ab-maroc.com/produit/tuyau-3-4%e2%80%b3/",
   aswakassalam: "https://aswakassalam.com/produit/fer-taurus/",
   universparadiscount: "https://universparadiscount.ma/coffrets/30298-elseve-routine.html",
+  biougnach: "https://www.biougnach.ma/shop/product/OThVVDkwMDA2TEE%253D",
 };
 const c = (reponse, { source = "kiabi", url = URLS[source] } = {}) =>
   classerLien({ source, url, reponse: { urlFinale: url, ...reponse } });
@@ -143,6 +144,7 @@ const CATEGORIES = {
   "ab-maroc": "https://ab-maroc.com/categorie-produit/jardin/",
   aswakassalam: "https://aswakassalam.com/categorie-produit/maison/",
   universparadiscount: "https://universparadiscount.ma/910-coffrets",
+  biougnach: "https://www.biougnach.ma/shop/category/MjE%253D",
 };
 const AUTRES = {
   "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/autre/99",
@@ -151,6 +153,7 @@ const AUTRES = {
   "ab-maroc": "https://ab-maroc.com/produit/autre/",
   aswakassalam: "https://aswakassalam.com/produit/autre/",
   universparadiscount: "https://universparadiscount.ma/coffrets/1-autre.html",
+  biougnach: "https://www.biougnach.ma/shop/product/RlJMMzM3NEI%253D",
 };
 for (const source of Object.keys(REGLES)) {
   const accueil = new URL("/", URLS[source]).toString();

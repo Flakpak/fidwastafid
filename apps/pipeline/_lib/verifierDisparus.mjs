@@ -15,7 +15,9 @@
 import { requeter } from "../robots.mjs";
 import { apiCarrefour, slugCarrefour } from "./lienCarrefour.mjs";
 import { ecrireAvecTrace, remiseConforme } from "./ficheProduit.mjs";
+import { codeDepuisLien } from "../scraper-biougnach.mjs";
 import {
+  lireBiougnach,
   lireBringo,
   lireCarrefour,
   lireKiabi,
@@ -113,6 +115,16 @@ export const REGLES = {
     identifiant: apres("produit"),
     api: (url) => `https://aswakassalam.com/wp-json/wc/store/v1/products?slug=${encodeURIComponent(apres("produit")(url))}`,
     lire: ({ api, html }) => lireWoo(api, html),
+  },
+  // /shop/product/<code en base64> (application Angular : la page répond 200
+  // quel que soit le code). Seule l'API produit dit si l'article existe :
+  // {"item":null} = absent, tranché par les témoins (lot SRC-HT-1).
+  biougnach: {
+    hote: "biougnach.ma",
+    identifiant: codeDepuisLien,
+    api: (url) => `https://www.biougnach.ma/webapigw/api/v1/c/Catalog/ProductItem/?ProductCode=${encodeURIComponent(codeDepuisLien(url))}`,
+    lire: ({ api }) => lireBiougnach(api),
+    absenceParApi: (corps) => !corps?.item,
   },
   // /<categorie>/<id>-<slug>.html (PrestaShop). Une catégorie est /<id>-<nom>, sans .html.
   universparadiscount: {

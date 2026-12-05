@@ -127,7 +127,7 @@ env:
   # et par la détection des sources en série d'échecs.
   SOURCES_ATTENDUES: >-
     bringo-casablanca,inwi,universparadiscount,kiabi,
-    carrefour,ab-maroc,aswakassalam
+    carrefour,ab-maroc,aswakassalam,biougnach
 
 jobs:
   # Verrou de run quotidien (lot STAB-1) : un run complet réussi existe déjà
@@ -670,6 +670,62 @@ jobs:
             echo "::warning::aswakassalam — aucun deal retenu après filtrage sur ce run : $resume"
           elif [ "$cause" = "deja_en_base" ]; then
             echo "::warning::aswakassalam — tout ce qui a été retenu était déjà en base sur ce run : $resume"
+          fi
+
+      # Source biougnach.ma (API JSON du site, lot SRC-HT-1, quarante-deuxième
+      # amendement) : high-tech et électroménager. Même pattern que les sources
+      # ci-dessus. Prérequis prod : l'enseigne `biougnach` existe en base.
+      - name: Scraping biougnach.ma (API JSON du site)
+        id: scraping_biougnach
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          sortie=$(pnpm --filter pipeline run scraper-biougnach | tee /dev/stderr) && code=0 || code=$?
+
+          fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
+          if [ -z "$fichier_relatif" ]; then
+            echo "::warning::scraper-biougnach n'a annoncé aucun fichier d'archive — source sautée pour ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping biougnach injoignable || true
+            exit 1
+          fi
+
+          if [ "$code" -ne 0 ]; then
+            echo "::warning::scraper-biougnach a annoncé un fichier d'archive MAIS le processus s'est terminé en erreur (code $code) — archive ignorée par précaution, source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping biougnach injoignable || true
+            exit 1
+          fi
+
+          fichier="apps/pipeline/$fichier_relatif"
+          if [ ! -f "$fichier" ]; then
+            echo "::warning::Fichier annoncé par scraper-biougnach introuvable sur disque : $fichier — source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping biougnach injoignable || true
+            exit 1
+          fi
+
+          nb_deals=$(jq 'length' "$fichier")
+          echo "Deals biougnach extraits : $nb_deals"
+          if [ "$nb_deals" -eq 0 ]; then
+            echo "::warning::0 deal extrait par scraper-biougnach — rien à insérer pour cette source ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping biougnach rien_retenu || true
+            exit 1
+          fi
+
+          echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
+
+      - name: Insertion biougnach.ma en base (validation zod partagée)
+        if: steps.scraping_biougnach.outcome == 'success'
+        continue-on-error: true
+        env:
+          FICHIER_EXTRACTION_BIOUGNACH: ${{ steps.scraping_biougnach.outputs.fichier }}
+        run: |
+          set -o pipefail
+          sortie=$(pnpm --filter pipeline run insert-deals "$FICHIER_EXTRACTION_BIOUGNACH" | tee /dev/stderr)
+          resume=$(printf '%s\n' "$sortie" | sed -n 's/^RESUME_JSON=//p' | tail -n1)
+          cause=$(printf '%s' "$resume" | jq -r '.cause // empty')
+          if [ "$cause" = "rien_retenu" ]; then
+            echo "::warning::biougnach — aucun deal retenu après filtrage sur ce run : $resume"
+          elif [ "$cause" = "deja_en_base" ]; then
+            echo "::warning::biougnach — tout ce qui a été retenu était déjà en base sur ce run : $resume"
           fi
 
       # Lot SEO-2g (vingt-quatrième amendement) : après TOUTES les insertions,

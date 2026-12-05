@@ -150,6 +150,20 @@ export function lireBringo(html) {
   return { disponible: true, prix: prixBringo(prix.text()), barre: valeurBarre };
 }
 
+/**
+ * Biougnach (lot SRC-HT-1) : API produit du site, `Catalog/ProductItem/?ProductCode=`.
+ * Prix barré seulement si le site affiche la remise (`isDiscount`).
+ */
+export function lireBiougnach(texteApi) {
+  const a = json(texteApi)?.item;
+  if (!a) return null;
+  return {
+    disponible: a.isActiveItem !== false && Number(a.availableStock) > 0,
+    prix: nombre(a.price),
+    barre: a.isDiscount === true ? nombre(a.oldPrice) : null,
+  };
+}
+
 /** Égalité à 1 % près du prix de la fiche. */
 export function memePrix(prix, prixFiche) {
   return Math.abs(prix - prixFiche) <= prixFiche * 0.01 + 1e-9;

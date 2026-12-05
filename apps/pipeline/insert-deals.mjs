@@ -43,6 +43,8 @@ import { compterActifs, creerBudget, parRemise } from "./_lib/plafondInsertion.m
 import { noterResume } from "./_lib/resumeRun.mjs";
 import { estPurgeSql } from "./_lib/rejetPurge.mjs";
 import { chargerFiches, choisirLigneReactivable, porteeRejet, reactiverLigne, reconcilierActives } from "./_lib/ficheProduit.mjs";
+import { chargerPrixAilleurs, clesPlates, clesProduit, prixBarreGonfle } from "./_lib/prixBarreGonfle.mjs";
+import { estEpuise, indexerReleves } from "./_lib/disponibilite.mjs";
 
 // ---------- Description depuis la fiche produit (Bringo uniquement) ----------
 const BRINGO_LIEN_RE = /^https:\/\/(www\.)?bringo\.ma\//i;
@@ -199,6 +201,9 @@ try {
   let inseres = 0, doublons = 0, rejetes = 0, rejetesEnseigne = 0;
   let rejetesRemise = 0, remisesNonMesurables = 0, rejetesMemoire = 0;
   let descriptionsObtenues = 0, descriptionsEchouees = 0;
+  // Lot SRC-HT-1 (quarante-deuxième amendement) : produit épuisé à la source,
+  // prix barré gonflé par rapport aux autres enseignes. Jamais insérés.
+  let rupturesInsertion = 0, prixBarreGonfles = 0;
   // Repli « Autre » (lot SEO-2c) : toujours possible, jamais muet — compté
   // et listé à chaque run, parmi les deals réellement insérés.
   const inseresAutre = [];
@@ -252,6 +257,21 @@ try {
 
   // Plafond par enseigne et disjoncteur (lot SRC-2) : les plus fortes remises
   // d'abord, le reste est repris au prochain run.
+  // Identité de chaque deal (EAN, référence fabricant) : celle du deal, à
+  // défaut celle de son relevé (même lien). Prix des autres enseignes en UNE
+  // requête. Panne : la règle est sautée pour ce run, et signalée.
+  const relevesParLien = indexerReleves(trace.releves);
+  const clesDe = (raw) => {
+    const r = relevesParLien.get(raw.lien) ?? {};
+    return clesPlates(clesProduit({ ean: raw.ean ?? r.ean, sku: raw.sku ?? r.sku, titre: raw.titre }));
+  };
+  let prixAilleurs = new Map();
+  try {
+    prixAilleurs = await chargerPrixAilleurs(client, { enseigneId: enseigneTrace, cles: dealsEnCours.flatMap(clesDe) });
+  } catch (err) {
+    noterResume({ [`prix-gonfle-${source}`]: `⚠️ Contrôle du prix barré (${source}) sauté : ${err.message}`.slice(0, 300) });
+  }
+
   const budget = creerBudget({
     enseigne: normaliser(trace.enseigne),
     actifs: await compterActifs(client),
@@ -275,6 +295,14 @@ try {
 
     if (exclusion.ecarter(d)) continue;
 
+    // Épuisé à la source (lot SRC-HT-1) : jamais inséré ni réactivé. Source
+    // sans donnée de disponibilité : inchangé.
+    if (estEpuise(raw, relevesParLien)) {
+      rupturesInsertion++;
+      console.log(`  ⤫ Rejeté (rupture_insertion, épuisé à la source) : ${d.titre}`);
+      continue;
+    }
+
     // Seuil de remise (remise.mjs) — règle ÉDITORIALE, appliquée ici parce
     // que c'est le seul point de passage commun à toutes les sources. Une
     // promotion cohérente mais dérisoire n'a pas sa place dans un site de
@@ -288,6 +316,15 @@ try {
     } else if (!remise.ok) {
       rejetesRemise++;
       console.log(`  ⤫ Rejeté (remise ${remise.pct.toFixed(1)} % < ${SEUIL_REMISE_MIN_PCT} %) : ${d.titre}`);
+      continue;
+    }
+
+    // Prix barré gonflé (lot SRC-HT-1) : plus de 2 fois le prix actuel le plus
+    // bas du même produit dans une autre enseigne.
+    const gonfle = prixBarreGonfle({ prixNormal: d.prix_normal, cles: clesDe(raw) }, prixAilleurs);
+    if (gonfle) {
+      prixBarreGonfles++;
+      console.log(`  ⤫ Rejeté (prix_barre_gonfle : barré ${d.prix_normal} > 2 × ${gonfle.prixAilleurs} ailleurs, ${gonfle.cle}) : ${d.titre}`);
       continue;
     }
 
@@ -446,7 +483,8 @@ try {
   console.log(
     `\n✅ Terminé : ${inseres} insérés | ${doublons} doublons ignorés | ` +
       `${rejetes} rejetés (validation) | ${rejetesRemise} rejetés (remise < ${SEUIL_REMISE_MIN_PCT} %) | ` +
-      `${rejetesEnseigne} rejetés (enseigne inconnue) | ${rejetesMemoire} rejetés (mémoire de curation)`
+      `${rejetesEnseigne} rejetés (enseigne inconnue) | ${rejetesMemoire} rejetés (mémoire de curation) | ` +
+      `${rupturesInsertion} rejetés (rupture_insertion) | ${prixBarreGonfles} rejetés (prix_barre_gonfle)`
   );
   console.log(
     `♻️  Fiches : ${reactives} réactivée(s) | ${reconciliation.misAJour} prix mis à jour | ` +
@@ -485,7 +523,7 @@ try {
   // rejetesEnseigne - rejetesMemoire. inseres + reactives +
   // doublons + reportes = retenus, toujours.
   const extraits = deals.length;
-  const retenus = extraits - ignoresArchive - rejetes - exclusion.nombre - rejetesRemise - rejetesEnseigne - rejetesMemoire;
+  const retenus = extraits - ignoresArchive - rejetes - exclusion.nombre - rupturesInsertion - rejetesRemise - prixBarreGonfles - rejetesEnseigne - rejetesMemoire;
   // Une réactivation est un produit qui revient : pas un « déjà en base ».
   const { reportesPlafond, reportesDisjoncteur } = budget.bilan;
   const reportes = reportesPlafond + reportesDisjoncteur;
@@ -506,7 +544,7 @@ try {
   console.log(`👁️  Passage : ${relevesEnCours.length} relevé(s), ${idsVus.length} deal(s) revu(s) (vu_le mis à jour).`);
   // Ligne structurée, capturée par le workflow après cette étape — pour que
   // l'annotation du run reflète la CAUSE réelle plutôt qu'un succès muet.
-  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees })}`);
+  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, ruptureInsertion: rupturesInsertion, prixBarreGonfle: prixBarreGonfles, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees })}`);
   if (remisesNonMesurables > 0) {
     console.log(
       `📉 ${remisesNonMesurables} deal(s) insérable(s) sans remise mesurable (prix barré absent) — ` +

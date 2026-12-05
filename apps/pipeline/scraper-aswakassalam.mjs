@@ -106,6 +106,8 @@ export function parseProduits(produits) {
         origine: origines.join(SEPARATEUR_ORIGINES) || null,
         sku: p?.sku || null,
         marque: p?.brands?.[0]?.name || null,
+        // Lot SRC-HT-1 : épuisé à la source = jamais inséré (is_in_stock de la Store API).
+        disponible: typeof p?.is_in_stock === "boolean" ? p.is_in_stock : null,
       });
     }
     if (prixPromo === null || prixPromo <= 0) {
@@ -139,6 +141,7 @@ export function parseProduits(produits) {
       photo_url: p?.images?.[0]?.src || null,
       lien: p.permalink,
       date_fin: dateFin,
+      disponible: typeof p?.is_in_stock === "boolean" ? p.is_in_stock : null,
     });
   }
 

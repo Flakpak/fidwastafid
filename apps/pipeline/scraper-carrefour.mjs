@@ -128,6 +128,8 @@ export function parseProduits(payload) {
         sku: p?.sku ?? p?.reference ?? null,
         ean: p?.ean ?? p?.barcode ?? p?.gtin ?? null,
         marque: typeof p?.brand === "string" ? p.brand : (p?.brand?.name ?? null),
+        // Lot SRC-HT-1 : épuisé à la source = jamais inséré (seul un statut explicite « out_of_stock » compte).
+        disponible: p?.status === "out_of_stock" ? false : null,
       });
     }
     if (!Number.isFinite(prixPromo) || prixPromo <= 0) {
@@ -164,6 +166,7 @@ export function parseProduits(payload) {
       photo_url: p?.mainImageUrl || null,
       lien: lienCarrefour(p.slug),
       date_fin: dateFin,
+      disponible: p?.status === "out_of_stock" ? false : null,
     });
   }
 
