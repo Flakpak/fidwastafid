@@ -28,8 +28,6 @@ jobs:
   essai:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      AUDIT_ETAT: ${{ runner.temp }}/audit
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -42,12 +40,15 @@ jobs:
       - name: Simulation par source
         env:
           SITES: ${{ inputs.sites }}
+          AUDIT_ETAT: ${{ runner.temp }}/audit
         run: |
           # shellcheck disable=SC2086
           apps/pipeline/node_modules/.bin/tsx scripts/audit/src-ht-0.ts $SITES
 
       - name: Statuts HTTP par site
         if: always()
+        env:
+          AUDIT_ETAT: ${{ runner.temp }}/audit
         run: |
           node -e '
             const fs = require("fs");
