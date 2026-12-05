@@ -1,0 +1,1231 @@
+{
+ "cmumqcf68005cfan2zftybc3a:5": {
+  "temps": 80.78,
+  "jetons": [
+   1418,
+   826
+  ],
+  "offres": [
+   {
+    "titre": "Ananas import Costa Rica",
+    "prix_promo": 16.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     17.12890625,
+     65.08984375,
+     818.76171875,
+     510.44140625
+    ]
+   },
+   {
+    "titre": "Mangue import Espagne",
+    "prix_promo": 21.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     17.12890625,
+     510.44140625,
+     818.76171875,
+     818.76171875
+    ]
+   },
+   {
+    "titre": "Pomme Golden locale Sefrou",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     17.12890625,
+     818.76171875,
+     818.76171875,
+     1123.65625
+    ]
+   },
+   {
+    "titre": "Pomme Gala locale Sefrou",
+    "prix_promo": 9.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     17.12890625,
+     1123.65625,
+     818.76171875,
+     1428.55078125
+    ]
+   },
+   {
+    "titre": "Poire Rocha (60-55) El Gharb",
+    "prix_promo": 17.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     17.12890625,
+     1428.55078125,
+     818.76171875,
+     1754
+    ]
+   },
+   {
+    "titre": "Carotte Oulad Ziane",
+    "prix_promo": 5.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     818.76171875,
+     510.44140625,
+     1207.587890625,
+     818.76171875
+    ]
+   },
+   {
+    "titre": "Pomme de terre rouge non lavée Oulad Ziane",
+    "prix_promo": 5.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     818.76171875,
+     818.76171875,
+     1207.587890625,
+     1123.65625
+    ]
+   },
+   {
+    "titre": "Avocat local El Gharb",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     818.76171875,
+     1123.65625,
+     1207.587890625,
+     1428.55078125
+    ]
+   },
+   {
+    "titre": "Clémentine Agadir",
+    "prix_promo": 6.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     818.76171875,
+     1428.55078125,
+     1207.587890625,
+     1754
+    ]
+   }
+  ]
+ },
+ "cmumqcf68005cfan2zftybc3a:8": {
+  "temps": 542.53,
+  "jetons": [
+   1418,
+   6774
+  ],
+  "brut": "{\n  \"offres\": [\n    {\n      \"titre\": \"Jebli Original 190g x 2\",\n      \"prix_promo\": 21.50,\n      \"prix_barre\": 26.90,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [11, 28, 39, 49]\n    },\n    {\n      \"titre\": \"Camembert Président 250g\",\n      \"prix_promo\": 45.90,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [49, 28, 67, 49]\n    },\n    {\n      \"titre\": \"Fromage à tartiner Puck 240g\",\n      \"prix_promo\": 16.90",
+  "offres": []
+ },
+ "cmumqcf68005cfan2zftybc3a:10": {
+  "temps": 120.62,
+  "jetons": [
+   1418,
+   1447
+  ],
+  "offres": [
+   {
+    "titre": "Funfries Rissolées 1kg",
+    "prix_promo": 23.9,
+    "prix_barre": 38.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     89.0703125,
+     260.359375,
+     383.6875,
+     692.0078125
+    ]
+   },
+   {
+    "titre": "Fingers de poulet pané Les Delices de la Fermière 300g",
+    "prix_promo": 23.9,
+    "prix_barre": 38.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     484.748046875,
+     116.4765625,
+     762.236328125,
+     390.5390625
+    ]
+   },
+   {
+    "titre": "Cordon bleu de poulet pané Sahel 400g",
+    "prix_promo": 32.9,
+    "prix_barre": 47.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     853.01953125,
+     137.03125,
+     1147.63671875,
+     390.5390625
+    ]
+   },
+   {
+    "titre": "Pommes de terre Frites 1kg",
+    "prix_promo": 32.9,
+    "prix_barre": 38.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     89.0703125,
+     260.359375,
+     383.6875,
+     692.0078125
+    ]
+   },
+   {
+    "titre": "Nuggets vegan / vegan swiss Korkiriki 120g",
+    "prix_promo": 46.9,
+    "prix_barre": 59.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     484.748046875,
+     260.359375,
+     762.236328125,
+     692.0078125
+    ]
+   },
+   {
+    "titre": "Pizza de 4 fromage / pizza bufalina Napoli Gran Gourmet 300g",
+    "prix_promo": 49.9,
+    "prix_barre": 54.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     89.0703125,
+     705.7109375,
+     383.6875,
+     1123.65625
+    ]
+   },
+   {
+    "titre": "Calamars en rondelles Town View 800g",
+    "prix_promo": 29.95,
+    "prix_barre": 36.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     484.748046875,
+     705.7109375,
+     762.236328125,
+     1123.65625
+    ]
+   },
+   {
+    "titre": "Cocktail de fruits de mer surgelés Town View 400g",
+    "prix_promo": 17.95,
+    "prix_barre": 29.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     853.01953125,
+     705.7109375,
+     1147.63671875,
+     1123.65625
+    ]
+   },
+   {
+    "titre": "Crêvettes rouges décor/étiquetées",
+    "prix_promo": 32.9,
+    "prix_barre": 37.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     89.0703125,
+     1133.93359375,
+     383.6875,
+     1548.453125
+    ]
+   },
+   {
+    "titre": "Pack de 8 mini cups de crème glacée",
+    "prix_promo": 139.9,
+    "prix_barre": 185.95,
+    "type": "multi",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     484.748046875,
+     1133.93359375,
+     762.236328125,
+     1548.453125
+    ]
+   },
+   {
+    "titre": "Bâtonnet glacé La Menorquina 100g",
+    "prix_promo": 15.9,
+    "prix_barre": 21.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     853.01953125,
+     1133.93359375,
+     1147.63671875,
+     1548.453125
+    ]
+   },
+   {
+    "titre": "Framboises enrobées de chocolat au lait / noir Franui 150g",
+    "prix_promo": 65.9,
+    "prix_barre": 89.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     89.0703125,
+     1562.15625,
+     383.6875,
+     1976.67578125
+    ]
+   },
+   {
+    "titre": "Crème glacée Titan 500ml",
+    "prix_promo": 36.9,
+    "prix_barre": 44.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     484.748046875,
+     1562.15625,
+     762.236328125,
+     1976.67578125
+    ]
+   },
+   {
+    "titre": "Epinards en branches Carrefour Bio 600g",
+    "prix_promo": 29.9,
+    "prix_barre": 32.95,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     853.01953125,
+     1562.15625,
+     1147.63671875,
+     1976.67578125
+    ]
+   }
+  ]
+ },
+ "cmumqcf68005cfan2zftybc3a:16": {
+  "temps": 88.31,
+  "jetons": [
+   1418,
+   982
+  ],
+  "offres": [
+   {
+    "titre": "Pack de 3 thon à l'huile végétale",
+    "prix_promo": 23.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     877,
+     212.3984375,
+     1197.310546875,
+     332.30078125
+    ]
+   },
+   {
+    "titre": "Pack mixte de 4 thon 3 huile végétale 1 sauce tomate / sauce pimentée",
+    "prix_promo": 32.5,
+    "prix_barre": 38.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     191.84375,
+     803.345703125,
+     311.74609375
+    ]
+   },
+   {
+    "titre": "Lot de 3 sauces tomate",
+    "prix_promo": 19.95,
+    "prix_barre": 24.95,
+    "type": "multi",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     465.90625,
+     414.51953125,
+     803.345703125,
+     534.421875
+    ]
+   },
+   {
+    "titre": "Petits piments farcis au thon",
+    "prix_promo": 68.95,
+    "prix_barre": 72.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     688.58203125,
+     803.345703125,
+     808.484375
+    ]
+   },
+   {
+    "titre": "Sauce Tapas",
+    "prix_promo": 33.95,
+    "prix_barre": 36.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     825.61328125,
+     803.345703125,
+     945.515625
+    ]
+   },
+   {
+    "titre": "Petits oignons au vinaigre",
+    "prix_promo": 18.5,
+    "prix_barre": 20.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     1168.19140625,
+     803.345703125,
+     1288.09375
+    ]
+   },
+   {
+    "titre": "Pasta et bruschetta olives, vertes, ricotta, épinards",
+    "prix_promo": 42.5,
+    "prix_barre": 45.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     1305.22265625,
+     803.345703125,
+     1425.125
+    ]
+   },
+   {
+    "titre": "Tapenade d'olives vertes",
+    "prix_promo": 45,
+    "prix_barre": 46,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     1442.25390625,
+     803.345703125,
+     1562.15625
+    ]
+   },
+   {
+    "titre": "Sauce habanero à la truffe / piquante tabasco / jalapeno",
+    "prix_promo": 91.95,
+    "prix_barre": 96.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     1596.4140625,
+     803.345703125,
+     1716.31640625
+    ]
+   },
+   {
+    "titre": "Confit d'ail de la Drôme",
+    "prix_promo": 48,
+    "prix_barre": 49,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     1750.57421875,
+     803.345703125,
+     1870.4765625
+    ]
+   },
+   {
+    "titre": "Crème forestière au parmesan",
+    "prix_promo": 65,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.90625,
+     1870.4765625,
+     803.345703125,
+     1990.37890625
+    ]
+   }
+  ]
+ },
+ "cmuml8gga003zfan21xomrkmz:2": {
+  "temps": 73.83,
+  "jetons": [
+   1418,
+   783
+  ],
+  "offres": [
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 59.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     20.5546875,
+     20.5546875,
+     424.796875,
+     424.796875
+    ]
+   },
+   {
+    "titre": "Haut de cuisse de poulet",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     424.796875,
+     20.5546875,
+     849.59375,
+     424.796875
+    ]
+   },
+   {
+    "titre": "Saucisse de dinde / poulet",
+    "prix_promo": 42.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     849.59375,
+     20.5546875,
+     1291.51953125,
+     424.796875
+    ]
+   },
+   {
+    "titre": "Noix décorliqués",
+    "prix_promo": 24.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     20.5546875,
+     424.796875,
+     424.796875,
+     849.59375
+    ]
+   },
+   {
+    "titre": "Lentilles extra",
+    "prix_promo": 5.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     424.796875,
+     424.796875,
+     849.59375,
+     849.59375
+    ]
+   },
+   {
+    "titre": "Riz jaune / blanc",
+    "prix_promo": 6.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     849.59375,
+     424.796875,
+     1291.51953125,
+     849.59375
+    ]
+   },
+   {
+    "titre": "Ananas import",
+    "prix_promo": 16.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     20.5546875,
+     849.59375,
+     424.796875,
+     1291.51953125
+    ]
+   },
+   {
+    "titre": "Avocat local",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     424.796875,
+     849.59375,
+     849.59375,
+     1291.51953125
+    ]
+   },
+   {
+    "titre": "Kaki local",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     849.59375,
+     849.59375,
+     1291.51953125,
+     1291.51953125
+    ]
+   },
+   {
+    "titre": "Carotte",
+    "prix_promo": 5.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     20.5546875,
+     1291.51953125,
+     424.796875,
+     1754
+    ]
+   }
+  ]
+ },
+ "cmuml8gga003zfan21xomrkmz:3": {
+  "temps": 534.6,
+  "jetons": [
+   1418,
+   6774
+  ],
+  "brut": "{\n  \"offres\": [\n    {\n      \"titre\": \"Pack de 8 yaourts Velouté Danone 110g x 6 Diverses saveurs\",\n      \"prix_promo\": 15.50,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [510, 66]\n    },\n    {\n      \"titre\": \"Pack de 8 fromage frais nature sucre sans sucre Perly 80g x 8\",\n      \"prix_promo\": 18.95,\n      \"prix_barre\": 23.95,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [268, 66]\n    },\n    {\n      \"titre\":",
+  "offres": []
+ },
+ "cmuml8gga003zfan21xomrkmz:5": {
+  "temps": 536.76,
+  "jetons": [
+   1418,
+   6774
+  ],
+  "brut": "{\n  \"offres\": [\n    {\n      \"titre\": \"Pack de 6 bouteilles d'eau minérale naturelle Aïn Soltane 1,5L x 6\",\n      \"prix_promo\": 24.95,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [10, 30, 100, 100]\n    },\n    {\n      \"titre\": \"Pack de 6 bouteilles d'eau minérale naturelle Sidi Ali 1,5L x 6\",\n      \"prix_promo\": 24.95,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [10, 30, 100, 100]\n",
+  "offres": []
+ },
+ "cmuml8gga003zfan21xomrkmz:8": {
+  "temps": 546.78,
+  "jetons": [
+   1418,
+   6774
+  ],
+  "brut": "{\n  \"offres\": [\n    {\n      \"titre\": \"Garnier Ultra Doux Shampooing 600ml + 200ml\",\n      \"prix_promo\": 61.95,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [40, 102, 180, 270]\n    },\n    {\n      \"titre\": \"Cadum Shampooing 620ml + 190ml\",\n      \"prix_promo\": 28.95,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [288, 20, 380, 170]\n    },\n    {\n      \"titre\": \"Le Petit Marseillais Lait",
+  "offres": []
+ },
+ "cmumrenoy005zfan2qzrq8133:3": {
+  "temps": 91.43,
+  "jetons": [
+   1444,
+   983
+  ],
+  "offres": [
+   {
+    "titre": "Ferrero Rocher 200g",
+    "prix_promo": 59.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 3 thé vert Sultan Khaych 200g x 3",
+    "prix_promo": 29.95,
+    "prix_barre": 34.9,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 2 café soluble Asta Black Cacao 100g + 45g",
+    "prix_promo": 67.95,
+    "prix_barre": 74.9,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 2 thé vert chaïn Divan 200g + 100g",
+    "prix_promo": 26.95,
+    "prix_barre": 30.9,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 2 thé noir infusion Bellar Golden Black 25 sachets x 2",
+    "prix_promo": 18.95,
+    "prix_barre": 23.9,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 3 café moulu Asta Arabica 200g x 2 + 100g",
+    "prix_promo": 67.95,
+    "prix_barre": 82.9,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 2 capsules L'Or Espresso 10 unités x 2",
+    "prix_promo": 79.95,
+    "prix_barre": 94.9,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 2 céréales caramel 400g + balis 100g",
+    "prix_promo": 29.95,
+    "prix_barre": 36.9,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 2 flocons d'avoine 500g x 2",
+    "prix_promo": 24.5,
+    "prix_barre": 29.5,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Lot de 3 packs de madeleines Mary Trini 270g x 2 + 250g",
+    "prix_promo": 23.5,
+    "prix_barre": 29.5,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   }
+  ]
+ },
+ "cmumrenoy005zfan2qzrq8133:6": {
+  "temps": 535.54,
+  "jetons": [
+   1444,
+   6748
+  ],
+  "brut": "{\n  \"offres\": [\n    {\n      \"titre\": \"Pack de 4 boissons d'orange\",\n      \"prix_promo\": 19.95,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [1, 1, 1, 1]\n    },\n    {\n      \"titre\": \"Pack de 3 boissons gazeuses\",\n      \"prix_promo\": 12.95,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [2, 2, 2, 2]\n    },\n    {\n      \"titre\": \"Pack de 4 boissons gazeuses\",\n      \"prix_promo\": 28.95,\n ",
+  "offres": []
+ },
+ "cmumrenoy005zfan2qzrq8133:10": {
+  "temps": 543.88,
+  "jetons": [
+   1444,
+   6748
+  ],
+  "brut": "{\n  \"offres\": [\n    {\n      \"titre\": \"Fromage fondu carré La Hollandaise 40 portions\",\n      \"prix_promo\": 43.90,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [200, 375]\n    },\n    {\n      \"titre\": \"Fromage fondu nature / cumin Irish au kg\",\n      \"prix_promo\": 12.95,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [550, 700]\n    },\n    {\n      \"titre\": \"Fromage fondu en tranches spéc",
+  "offres": []
+ },
+ "cmumrenoy005zfan2qzrq8133:13": {
+  "temps": 67.5,
+  "jetons": [
+   1444,
+   557
+  ],
+  "offres": [
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   },
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": null
+   }
+  ]
+ },
+ "cmumrfkvx0062fan243yj3yv3:3": {
+  "temps": 96.46,
+  "jetons": [
+   1444,
+   1040
+  ],
+  "offres": [
+   {
+    "titre": "Machine à laver FZ11HYP6J.AMBPEM.C - Silver",
+    "prix_promo": 3199,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     200.5224609375,
+     51.416015625,
+     500.44921875000006,
+     476.45507812500006
+    ]
+   },
+   {
+    "titre": "Machine à laver FR ZWM07010S - Zenya Kitchenlux",
+    "prix_promo": 1899,
+    "prix_barre": 2599,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     892.9248046875001,
+     61.69921875000001,
+     1117.44140625,
+     476.45507812500006
+    ]
+   },
+   {
+    "titre": "Machine à laver WM80A212 - gris",
+    "prix_promo": 2799,
+    "prix_barre": 3099,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     56.55761718750001,
+     497.02148437500006,
+     284.501953125,
+     808.9453125
+    ]
+   },
+   {
+    "titre": "Machine à laver FR FFWBB24B5S - Silver",
+    "prix_promo": 4499,
+    "prix_barre": 5699,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     509.01855468750006,
+     497.02148437500006,
+     733.53515625,
+     808.9453125
+    ]
+   },
+   {
+    "titre": "Machine à laver WAN2420XME/WAN282XME - Silver",
+    "prix_promo": 4699,
+    "prix_barre": 6999,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     892.9248046875001,
+     497.02148437500006,
+     1117.44140625,
+     808.9453125
+    ]
+   },
+   {
+    "titre": "Machine à laver AWW8024P3SC - Silver",
+    "prix_promo": 5699,
+    "prix_barre": 674,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     56.55761718750001,
+     994.0429687500001,
+     284.501953125,
+     1305.966796875
+    ]
+   },
+   {
+    "titre": "Lave-vaisselle AFF1360VSA - Inox",
+    "prix_promo": 3499,
+    "prix_barre": 4099,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     509.01855468750006,
+     994.0429687500001,
+     733.53515625,
+     1305.966796875
+    ]
+   },
+   {
+    "titre": "Lave-vaisselle CF 37L05 inox - CANDY",
+    "prix_promo": 2799,
+    "prix_barre": 3099,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     200.5224609375,
+     1403.6572265625,
+     500.44921875000006,
+     1717.294921875
+    ]
+   },
+   {
+    "titre": "Machine à laver EY 29BBC-15.PW 100 - Silver",
+    "prix_promo": 2799,
+    "prix_barre": 3099,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     200.5224609375,
+     1403.6572265625,
+     500.44921875000006,
+     1717.294921875
+    ]
+   },
+   {
+    "titre": "Lave-vaisselle S4 MS46N120V - Inox",
+    "prix_promo": 4299,
+    "prix_barre": 5699,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     892.9248046875001,
+     1403.6572265625,
+     1117.44140625,
+     1717.294921875
+    ]
+   }
+  ]
+ },
+ "cmumrfkvx0062fan243yj3yv3:10": {
+  "temps": 92.33,
+  "jetons": [
+   1444,
+   1006
+  ],
+  "offres": [
+   {
+    "titre": "Panini Grill KL-903 4 tranches KITCHENLAB",
+    "prix_promo": 199,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     243.36914062500003,
+     47.98828125,
+     524.443359375,
+     476.45507812500006
+    ]
+   },
+   {
+    "titre": "Friteuse EY245810 easy fry Max digita",
+    "prix_promo": 999,
+    "prix_barre": 1999,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     839.794921875,
+     92.548828125,
+     1083.1640625,
+     353.056640625
+    ]
+   },
+   {
+    "titre": "Airfryer MAF671B0 Serie 6 noir BOSCH",
+    "prix_promo": 1499,
+    "prix_barre": 1799,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     243.36914062500003,
+     527.87109375,
+     387.333984375,
+     826.083984375
+    ]
+   },
+   {
+    "titre": "Blender BL06 bol en verre 5 vitesses CARTECK",
+    "prix_promo": 199,
+    "prix_barre": 249,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     586.142578125,
+     510.73242187500006,
+     716.396484375,
+     819.228515625
+    ]
+   },
+   {
+    "titre": "Panini grill viande KC 2389 SEVERIN",
+    "prix_promo": 799,
+    "prix_barre": 899,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     891.2109375000001,
+     527.87109375,
+     1153.4326171875,
+     826.083984375
+    ]
+   },
+   {
+    "titre": "Bouilloire électrique HWKP77-25 Carrefour Home",
+    "prix_promo": 169,
+    "prix_barre": 249,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     114.82910156250001,
+     1007.7539062500001,
+     359.912109375,
+     1316.25
+    ]
+   },
+   {
+    "titre": "Presse agrumes TC 500 TC600 taurus",
+    "prix_promo": 139,
+    "prix_barre": 199,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     479.88281250000006,
+     1024.892578125,
+     759.2431640625,
+     1333.388671875
+    ]
+   },
+   {
+    "titre": "Micro Onde MWP 103 SB Whirlpool",
+    "prix_promo": 1399,
+    "prix_barre": 1399,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     879.2138671875,
+     1124.296875,
+     1206.5625,
+     1333.388671875
+    ]
+   },
+   {
+    "titre": "Four électrique LLOVKS0CLP LUCKY",
+    "prix_promo": 699,
+    "prix_barre": 1399,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     150.8203125,
+     1569.90234375,
+     598.1396484375,
+     1914.3896484375002
+    ]
+   },
+   {
+    "titre": "Cuisine automatique HSM1300BH-25 Carrefour Home",
+    "prix_promo": 599,
+    "prix_barre": 969,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     879.2138671875,
+     1569.90234375,
+     1206.5625,
+     1914.3896484375002
+    ]
+   }
+  ]
+ },
+ "cmumrfkvx0062fan243yj3yv3:16": {
+  "temps": 88.4,
+  "jetons": [
+   1444,
+   931
+  ],
+  "offres": [
+   {
+    "titre": "SAMSUNG LED 75\" Smart UA75SU8000HUJXMV",
+    "prix_promo": 7790,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     1.7138671875,
+     1.7138671875,
+     3.427734375,
+     3.427734375
+    ]
+   },
+   {
+    "titre": "Haier LED 55\" Smart H55K85CUX-15 4K",
+    "prix_promo": 4699,
+    "prix_barre": 5699,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     5.1416015625,
+     5.1416015625,
+     6.85546875,
+     6.85546875
+    ]
+   },
+   {
+    "titre": "Haier QLED 55\" Smart H55Q80FUX",
+    "prix_promo": 5499,
+    "prix_barre": 6599,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     8.5693359375,
+     8.5693359375,
+     10.283203125,
+     10.283203125
+    ]
+   },
+   {
+    "titre": "SAMSUNG LED 65\" Smart UA65U8000HUJXMV",
+    "prix_promo": 6390,
+    "prix_barre": 7390,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     11.9970703125,
+     11.9970703125,
+     13.7109375,
+     13.7109375
+    ]
+   },
+   {
+    "titre": "FULLTECK LED 65\" smart 650V6-F2 Google TV",
+    "prix_promo": 7699,
+    "prix_barre": 8699,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     15.424804687500002,
+     15.424804687500002,
+     17.138671875,
+     17.138671875
+    ]
+   },
+   {
+    "titre": "Haier QLED 65\" Smart QNED 65QED70B6T7/72B6T",
+    "prix_promo": 6699,
+    "prix_barre": 7699,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     18.8525390625,
+     18.8525390625,
+     20.56640625,
+     20.56640625
+    ]
+   },
+   {
+    "titre": "SAMSUNG LED 75\" Smart 75NU850B6LA/840B6LA/830BLA",
+    "prix_promo": 7999,
+    "prix_barre": 8999,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     22.2802734375,
+     22.2802734375,
+     23.994140625,
+     23.994140625
+    ]
+   },
+   {
+    "titre": "Haier QLED 85\" Smart QLED H8586QUX-15",
+    "prix_promo": 9799,
+    "prix_barre": 10799,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     25.7080078125,
+     25.7080078125,
+     27.421875,
+     27.421875
+    ]
+   },
+   {
+    "titre": "SAMSUNG MINILED 75\" Smart UA75M70HAUXMV",
+    "prix_promo": 9990,
+    "prix_barre": 13990,
+    "type": "simple",
+    "periode": "du 19/11 au 09/12",
+    "photo": [
+     29.135742187500004,
+     29.135742187500004,
+     30.849609375000004,
+     30.849609375000004
+    ]
+   }
+  ]
+ },
+ "cmumrfkvx0062fan243yj3yv3:19": {
+  "temps": 543.61,
+  "jetons": [
+   1444,
+   6748
+  ],
+  "brut": "{\n  \"offres\": [\n    {\n      \"titre\": \"SAMSUNG Galaxy A07 6.7\\\" 64Go 50MP 5000mAh\",\n      \"prix_promo\": 1499,\n      \"prix_barre\": null,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [10, 49, 150, 280]\n    },\n    {\n      \"titre\": \"SAMSUNG Galaxy A57 6.7\\\" 250Go 50MP 5000mAh\",\n      \"prix_promo\": 5699,\n      \"prix_barre\": 4741,\n      \"type\": \"simple\",\n      \"periode\": \"du 19/11 au 09/12\",\n      \"photo\": [10, 299, 150, 500]\n    },\n    {\n      \"titre\": \"SAMSUNG Galaxy S",
+  "offres": []
+ }
+}
