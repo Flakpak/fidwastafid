@@ -22,3 +22,13 @@ for pdf in "$src"/*.pdf; do
   pdftoppm -r 150 -jpeg -jpegopt quality=80 "$pdf" "$out/$id/p"
 done
 cat "$out/pages.txt"
+
+# Essai à blanc du banc (sans Haiku) sur la page 3 de chaque catalogue : aucune
+# requête de plus vers l'enseigne, sert à corriger les scripts avant le banc.
+ici="$(cd "$(dirname "$0")" && pwd)"
+python3 -m py_compile "$ici/banc.py"
+spec=""
+for pdf in "$src"/*.pdf; do spec="$spec$(basename "$pdf" .pdf):3;"; done
+bash "$ici/installer.sh" classique "$out/blanc" || echo "::warning::installation en échec"
+P0_SANS_E=1 "$RUNNER_TEMP/venv/bin/python" -I "$ici/banc.py" classique "$src" "$out/blanc" "$spec" || echo "::warning::essai à blanc en échec"
+rm -rf "$out/blanc/travail"
