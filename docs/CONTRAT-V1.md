@@ -658,6 +658,10 @@ inséré ; (2) un deal dont le prix barré dépasse 2 fois le prix actuel le plu
 prix_barre_gonfle). Seuil de remise inchangé (30 % minimum, 80 % maximum), plafond de 100 nouveaux
 deals par enseigne et par run inchangé.
 
+Résultat du test depuis les runners GitHub (05/12/2026, workflow src-ht-essai) : Duga, UltraPC et
+Marjane Mall répondent 403 dès robots.txt (robot bloqué), elles ne sont pas activées ; seule
+Biougnach est collectée.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

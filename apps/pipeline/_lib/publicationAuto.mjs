@@ -32,6 +32,7 @@ export const SOURCES_CRON = [
   "carrefour",
   "ab-maroc",
   "aswakassalam",
+  "biougnach",
 ];
 
 const HOTE = `lower(substring(d.lien from '^https?://([^/]+)'))`;
