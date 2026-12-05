@@ -21,7 +21,8 @@ const MAX = Number(process.env.P0_MAX) || 12;
 const API = "https://backend.carrefour.ma/api/catalogues";
 
 const dossier = process.argv[2];
-const voulus = process.argv[3]?.split(",").filter(Boolean) ?? null;
+const filtre = (process.argv[3] ?? "").split(",").filter(Boolean);
+const voulus = filtre.length ? filtre : null;
 mkdirSync(dossier, { recursive: true });
 const JOURNAL = join(dossier, "journal.jsonl");
 
