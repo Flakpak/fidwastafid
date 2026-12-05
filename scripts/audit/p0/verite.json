@@ -1160,14 +1160,15 @@
     {
      "titre": "Lot de 3 nettoyants sol Sango 1L x 3",
      "prix_promo": 22.95,
-     "prix_barre": 38.95,
+     "prix_barre": 38.85,
      "type": "multi",
      "photo": [
       30,
       925,
       230,
       1175
-     ]
+     ],
+     "correction": "seconde lecture : 38,95 lu à l œil, 38,85 dans la couche texte et au zoom"
     },
     {
      "titre": "Essuie-tout Selpak 3 plis 4 unités",

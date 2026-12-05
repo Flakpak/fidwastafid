@@ -189,7 +189,9 @@ def nombres(mots):
         # « 23, » suivi de « 90 », ou « 3 2 » « , » « 90 »
         apres_virgule = g["k"] == "e," or any(abs(_yc(vm) - g["yc"]) < h and 0 <= vm["x0"] - g["x1"] < 0.9 * h for vm in virgules)
         def proche(m):
-            return math.hypot(m["x0"] - g["x1"], _yc(m) - g["y0"])
+            # distance au bord droit de la partie entière (0 en hauteur tant que le centre est dans sa hauteur)
+            dy = max(0, g["y0"] - _yc(m), _yc(m) - g["y1"])
+            return math.hypot(abs(m["x0"] - g["x1"]), dy)
 
         # centimes en exposant « ,90 » à droite (ou au-dessus) de la partie entière
         for v, m in sorted(decimales, key=lambda d: proche(d[1])):
@@ -638,6 +640,10 @@ def main():
     modele = os.environ.get("MODELE", "qwen2.5vl:7b")
     qwen = Qwen(modele) if mode == "vlm" else None
     d_abandon = None
+    # Reprise : offres D / E déjà extraites (fichier reprise-<M>.json à côté du script) revérifiées
+    # sans rappeler le modèle (correction de la reconstitution des prix de la couche de vérification).
+    ici = Path(__file__).resolve().parent
+    reprise = {m: json.loads((ici / f"reprise-{m}.json").read_text()) for m in ("D", "E") if (ici / f"reprise-{m}.json").exists()}
     for cid, page in pages_voulues(spec):
         pdf = src / f"{cid}.pdf"
         doc = fitz.open(pdf)
@@ -683,6 +689,15 @@ def main():
                     continue
                 offres = regles(mots, l, h)
                 duree = round(time.monotonic() - debut + {"pdf": t_a_mots, "tesseract": t_tess, "paddle": t_paddle or 0}[couche], 2)
+            elif m in reprise and f"{cid}:{page}" in reprise[m]:
+                r0 = reprise[m][f"{cid}:{page}"]
+                if r0.get("erreur"):
+                    ligne["methodes"][m] = r0
+                    continue
+                offres = [dict(o) for o in r0["offres"]]
+                info = {k: r0[k] for k in ("jetons", "cout", "stop") if k in r0}
+                info["reprise"] = True
+                duree = r0.get("temps")
             elif m == "E":
                 try:
                     offres, info = haiku.lire(png300, travail, nom)

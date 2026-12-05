@@ -44,8 +44,11 @@ function chercherI3(titre: string) {
   for (const d of INDEX) {
     if (![...c].every((x) => d.cont.has(x))) continue;
     const commun = [...m].filter((x) => d.mots.has(x)).length;
+    // Strict : les mots significatifs d'un des deux titres sont tous dans l'autre (aucun mot
+    // contradictoire des deux côtés, « Crinkles » contre « Rissolées » par exemple).
+    const inclus = commun === m.size || commun === d.mots.size;
     const s = commun / Math.max(m.size, d.mots.size);
-    if (commun >= 2 && s >= 0.5 && s > score) { meilleur = d; score = s; }
+    if (inclus && commun >= 2 && s >= 0.5 && s > score) { meilleur = d; score = s; }
   }
   return meilleur ? { id: meilleur.id, titre: meilleur.titre, cle: meilleur.cle, score: Math.round(score * 100) / 100 } : null;
 }
@@ -72,6 +75,13 @@ for (const f of fResultats) {
   const dossierImages = join(dirname(f), "images");
   for (const p of r.pages) {
     for (const [m, v] of Object.entries<any>(p.methodes)) {
+      // Variante « m énoncé » : contrôle de l'énoncé seul (valeurs présentes n'importe où dans la couche de vérification).
+      if ((v.offres ?? []).some((o: any) => "retenue_enonce" in o)) {
+        lignes.push({
+          cle: `${p.catalogue}:${p.page}`, texte: p.couche_texte, methode: `${m} énoncé`, temps: v.temps ?? 0, temps_i1: 0, temps_i2: 0, cout: v.cout ?? 0, erreur: v.erreur ?? undefined,
+          offres: (v.offres ?? []).map((o: any) => ({ ...o, retenue: o.retenue_enonce, i1: null, i2: null })),
+        });
+      }
       lignes.push({
         cle: `${p.catalogue}:${p.page}`, texte: p.couche_texte, methode: m, temps: v.temps ?? 0, temps_i1: v.temps_i1 ?? 0, temps_i2: v.temps_i2 ?? 0,
         cout: v.cout ?? 0, erreur: v.erreur ?? undefined,
@@ -94,11 +104,15 @@ for (const L of lignes) {
   if (!pv) continue;
   const avecBarre = pv.offres.filter((v) => v.prix_barre != null);
   const trouvees = new Set<number>();
-  let fauxRetenus = 0, fauxRattrapes = 0, retenues = 0;
+  let fauxRetenus = 0, fauxRattrapes = 0, retenues = 0, doublons = 0;
   const offres = L.offres.map((o) => {
     const k = pv.offres.findIndex((v, i) => !trouvees.has(i) && egal(o.prix_promo, v.prix_promo) && barreEgal(o, v));
     const juste = k >= 0;
-    if (o.retenue) {
+    // Doublon : mêmes prix qu'une offre de la vérité déjà trouvée (offre lue deux fois) : ni juste ni faux.
+    const doublon = !juste && pv.offres.some((v, i) => trouvees.has(i) && egal(o.prix_promo, v.prix_promo) && barreEgal(o, v));
+    if (doublon) {
+      if (o.retenue) doublons++;
+    } else if (o.retenue) {
       retenues++;
       if (juste) trouvees.add(k);
       else fauxRetenus++;
@@ -113,12 +127,12 @@ for (const L of lignes) {
       i1: o.i1, i2: o.i2, i3,
     };
   });
-  const d = { cle: L.cle, texte: L.texte, methode: L.methode, erreur: L.erreur, verite_barre: avecBarre.length, extraites: L.offres.length, retenues, justes: trouvees.size, faux_retenus: fauxRetenus, faux_rattrapes: fauxRattrapes, temps: L.temps, temps_i1: L.temps_i1, temps_i2: L.temps_i2, cout: L.cout, offres };
+  const d = { cle: L.cle, texte: L.texte, methode: L.methode, erreur: L.erreur, verite_barre: avecBarre.length, extraites: L.offres.length, retenues, justes: trouvees.size, doublons, faux_retenus: fauxRetenus, faux_rattrapes: fauxRattrapes, temps: L.temps, temps_i1: L.temps_i1, temps_i2: L.temps_i2, cout: L.cout, offres };
   detail.push(d);
   for (const g of [`${L.methode}|${L.texte ? "texte" : "sans texte"}`, `${L.methode}|tout`]) {
-    const a = (agregat[g] ??= { pages: 0, erreurs: 0, verite_barre: 0, retenues: 0, justes: 0, faux_retenus: 0, faux_rattrapes: 0, temps: 0, cout: 0 });
+    const a = (agregat[g] ??= { pages: 0, erreurs: 0, verite_barre: 0, retenues: 0, justes: 0, doublons: 0, faux_retenus: 0, faux_rattrapes: 0, temps: 0, cout: 0 });
     a.pages++; if (L.erreur) a.erreurs++;
-    for (const k of ["verite_barre", "retenues", "justes", "faux_retenus", "faux_rattrapes", "temps", "cout"] as const) a[k] += (d as any)[k];
+    for (const k of ["verite_barre", "retenues", "justes", "doublons", "faux_retenus", "faux_rattrapes", "temps", "cout"] as const) a[k] += (d as any)[k];
   }
 }
 for (const a of Object.values<any>(agregat)) {
@@ -156,8 +170,8 @@ writeFileSync(join(sortie, "mesures.json"), JSON.stringify({ agregat, combinaiso
 
 // ---------------------------------------------------------------- tableaux
 
-const t: string[] = ["| Méthode | Pages | Offres à prix barré (vérité) | Retenues | Justes | Rappel | Faux prix retenus | Faux prix rattrapés | s/page | Coût $ |", "|---|---|---|---|---|---|---|---|---|---|"];
-for (const [g, a] of Object.entries<any>(agregat).sort()) t.push(`| ${g.replace("|", " · ")} | ${a.pages}${a.erreurs ? ` (${a.erreurs} en échec)` : ""} | ${a.verite_barre} | ${a.retenues} | ${a.justes} | ${a.rappel} % | ${a.faux_retenus} | ${a.faux_rattrapes} | ${a.temps_page} | ${a.cout} |`);
+const t: string[] = ["| Méthode | Pages | Offres à prix barré (vérité) | Retenues | Justes | Doublons | Rappel | Faux prix retenus | Faux prix rattrapés | s/page | Coût $ |", "|---|---|---|---|---|---|---|---|---|---|---|"];
+for (const [g, a] of Object.entries<any>(agregat).sort()) t.push(`| ${g.replace("|", " · ")} | ${a.pages}${a.erreurs ? ` (${a.erreurs} en échec)` : ""} | ${a.verite_barre} | ${a.retenues} | ${a.justes} | ${a.doublons} | ${a.rappel} % | ${a.faux_retenus} | ${a.faux_rattrapes} | ${a.temps_page} | ${a.cout} |`);
 t.push("", "| Méthode | Pages | Images | Offres complètes | Taux | Images fausses | Non notées |", "|---|---|---|---|---|---|---|");
 for (const c of combinaisons) t.push(`| ${c.methode} | ${c.groupe} | ${c.images} | ${c.completes} / ${c.verite_barre} | ${c.taux} % | ${c.images_fausses} | ${c.non_notees} |`);
 writeFileSync(join(sortie, "mesures.md"), t.join("\n") + "\n");
