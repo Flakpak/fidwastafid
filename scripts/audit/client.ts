@@ -26,7 +26,8 @@ import robotsParser from "../../apps/pipeline/node_modules/robots-parser/index.j
 type Json = any;
 
 export const USER_AGENT = "FidwastafidBot/1.0 (+https://fidwastafid.com)";
-export const MAX_PAR_SITE = 40;
+/** Plafond par domaine : 40 (SRC-HT-0) ; un lot peut le fixer par AUDIT_MAX_PAR_SITE (SRC-CRF-0 : 150 sur carrefour.ma). */
+export const MAX_PAR_SITE = Number(process.env.AUDIT_MAX_PAR_SITE) || 40;
 export const DELAI_MIN_MS = 2000;
 const TIMEOUT_MS = 25_000;
 
@@ -198,4 +199,19 @@ if (process.argv[1]?.endsWith("client.ts")) {
   } catch (e: Json) {
     console.log(JSON.stringify({ erreur: e.message, refus: e instanceof Refus, requetes: budget(url) }));
   }
+}
+
+/** Téléchargement binaire (catalogue PDF, SRC-CRF-0) : robots.txt contrôlé, budget compté, pas de redirection suivie. */
+export async function telecharger(url: string, fichier: string) {
+  const etat = lireEtat();
+  const raison = await refus(url, etat);
+  if (raison) throw new Refus(`${raison} : ${url}`);
+  const res = await brut(url, etat, "application/pdf");
+  if (res.status !== 200) {
+    await res.body?.cancel();
+    return { statut: res.status, octets: 0, type: res.headers.get("content-type") };
+  }
+  const octets = Buffer.from(await res.arrayBuffer());
+  writeFileSync(fichier, octets);
+  return { statut: res.status, octets: octets.length, type: res.headers.get("content-type") };
 }
