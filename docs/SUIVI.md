@@ -311,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| SRC-HT-1 — source Biougnach, règles « épuisé » et « prix barré gonflé » | #256 | 05/12 | Quarante-deuxième amendement. Essai depuis les runners (#254, #255, workflow `src-ht-essai`) : Duga, UltraPC et Marjane Mall répondent 403 dès robots.txt, non activées ; Biougnach activée (API JSON, 55 sous-rayons high-tech et électroménager, enseigne `biougnach` créée en prod le 05/12). `rupture_insertion` (produit épuisé jamais inséré) et `prix_barre_gonfle` (barré > 2 × le prix actuel le plus bas ailleurs, par EAN ou référence fabricant) pour toutes les sources. Simulation Biougnach : 3 701 lus, 79 retenus, 218 épuisés, 298 sous 30 %, 0 % « Autre ». Premier run réel au cron de 05:07 UTC le 06/12. |
 | EV-1b — refonte visuelle des pages événement et du calendrier | #251 | 03/12 | Quarante-et-unième amendement. Une seule mise en page pendant et hors édition (en-tête thématique, bandeau des remises, textes existants) pour /bons-plans/[evenement] et /bons-plans. Livré le 03/12/2026. |
 | EV-1b — carte d'accueil pendant un événement | #251 | 03/12 | Pendant la période d'un événement, une carte d'événement remplace le bloc d'explication en 3 étapes de l'accueil ; hors période, le bloc reste. |
 | EV-1b — ligne défilante des meilleures promos | #251 | 03/12 | 12 meilleures remises au plus (rien sous 4), défilement CSS continu en pause au survol et au focus, grille statique de 4 sous mouvement réduit. |
@@ -519,6 +520,7 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
   `diffusionMessage.ts` et `discord.ts` affichent encore le prix brut, hors de `formatPrix`.
 - **Titre nettoyé dans le bouton Partager** (SEO-4a, 01/12/2026) — à faire : `ShareButton` transmet
   encore le titre brut.
+- **Biougnach absente de la liste des sources du filtre admin** (`apps/web/src/lib/sourcesAdmin.ts`) : ses deals y apparaissent en source inconnue. Non traité dans SRC-HT-1 (aucune interface touchée).
 - **Un avertissement eslint** préexistant dans `apps/web/src/app/soumettre/SoumettreForm.tsx:137`
   (directive `eslint-disable` devenue inutile). Sans conséquence, jamais traité.
 - **CLS de l'accueil à 0,184 (préexistant), à traiter avec SEO-4.**

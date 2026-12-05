@@ -52,3 +52,4 @@ curl -s https://fidwastafid.com/api/v1/enseignes
 |---|---|---|---|
 | (avant le 14/07/2026) | Insertion initiale bim/bringo/carrefour/marjane | Ad hoc hors repo (Dashboard Supabase) — antérieur à ce runbook | prod (aswbu) |
 | 23/07/2026 | Ajout `inwi` | `ajouter-enseigne` (ce canal) | locale (Docker) — la prod reste À FAIRE, geste Kamel avant activation du cron inwi |
+| 05/12/2026 | Ajout `biougnach` (id 13), lot SRC-HT-1 | `ajouter-enseigne` (ce canal) | prod (aswbu) |
