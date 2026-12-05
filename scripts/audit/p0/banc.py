@@ -41,7 +41,8 @@ from PIL import Image, ImageStat
 DPI = 150
 SEUIL_TEXTE = 50  # caractères non blancs : en dessous, la page n'a pas de couche texte
 MARGE = 0.04
-PLAFOND_DOLLARS = 0.9  # arrêt de E avant le plafond de 1 $ de l'audit
+PLAFOND_DOLLARS = float(os.environ.get("P0_PLAFOND", "0.85"))  # arrêt de E avant le plafond de 1 $ de l'audit (dépense déjà faite déduite)
+BANDES_E = 4  # E lit la page en bandes horizontales qui se recouvrent, à partir du rendu 300 dpi
 PRIX_HAIKU = (1.0, 5.0)  # $ par million de jetons (entrée, sortie), Claude Haiku 4.5
 LIMITE_D_S = 600  # 10 minutes par page pour la méthode D
 MOTS_IGNORES = {"economisez", "économisez", "dh", "mad", "points", "point", "le", "la", "les", "de", "du", "des", "au", "kg", "x"}
@@ -103,7 +104,7 @@ def mots_paddle(png300):
 
     if _PADDLE is None:
         try:
-            _PADDLE = PaddleOCR(lang="fr", use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False)
+            _PADDLE = PaddleOCR(lang="fr", use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False, enable_mkldnn=False)
         except TypeError:
             _PADDLE = PaddleOCR(lang="fr", use_angle_cls=False, show_log=False)
     lignes = []
@@ -363,10 +364,36 @@ class Haiku:
     def cout(self):
         return (self.entree * PRIX_HAIKU[0] + self.sortie * PRIX_HAIKU[1]) / 1e6
 
-    def lire(self, png150, dossier, page):
-        if self.cout >= PLAFOND_DOLLARS:
-            return None, {"erreur": "plafond de dépense atteint"}
-        l, h, f = image_reduite(png150, 1568, dossier / f"e-{page}.png")
+    def lire(self, png300, dossier, page):
+        """Page lue en BANDES_E bandes horizontales (recouvrement d'une demi-bande) : à 1568 px
+        pour la page entière, les petits prix barrés sont illisibles. Doublons des recouvrements
+        fusionnés (même prix promo, photos voisines)."""
+        im = Image.open(png300).convert("RGB")
+        haut = round(im.height * 2 / (BANDES_E + 1))
+        pas = (im.height - haut) / (BANDES_E - 1)
+        toutes, infos = [], {"jetons": [0, 0], "stop": [], "cout": 0.0}
+        for b in range(BANDES_E):
+            if self.cout >= PLAFOND_DOLLARS:
+                return None, {"erreur": "plafond de dépense atteint"}
+            y0 = round(b * pas)
+            chemin = dossier / f"e-{page}-{b}.png"
+            im.crop((0, y0, im.width, y0 + haut)).save(chemin)
+            offres, info = self._lire_image(chemin, dossier, f"{page}-{b}")
+            infos["jetons"][0] += info["jetons"][0]
+            infos["jetons"][1] += info["jetons"][1]
+            infos["stop"].append(info["stop"])
+            infos["cout"] = round(infos["cout"] + info["cout"], 5)
+            if "brut" in info:
+                infos.setdefault("brut", []).append(info["brut"])
+            for o in offres:
+                if o["photo"]:  # pixels 300 dpi de la bande → pixels 150 dpi de la page
+                    o["photo"] = [o["photo"][0] / 2, (o["photo"][1] + y0) / 2, o["photo"][2] / 2, (o["photo"][3] + y0) / 2]
+                o["bande"] = b
+                toutes.append(o)
+        return fusionner(toutes), infos
+
+    def _lire_image(self, png, dossier, page):
+        l, h, f = image_reduite(png, 1568, dossier / f"e-{page}.png")
         donnees = base64.standard_b64encode(Path(dossier / f"e-{page}.png").read_bytes()).decode()
         r = self.client.messages.create(
             model="claude-haiku-4-5",
@@ -385,6 +412,31 @@ class Haiku:
             info["brut"] = texte[:500]
             return [], info
         return ramener(offres, f), info
+
+
+def fusionner(offres):
+    """Doublons entre bandes : même prix promo et photos à moins de 120 px (150 dpi), ou même
+    prix promo et même titre ; on garde celle qui a un prix barré, sinon la première."""
+    def centre(o):
+        r = o["photo"]
+        return ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) if r else None
+
+    gardees = []
+    for o in offres:
+        double = None
+        for g in gardees:
+            if g["prix_promo"] != o["prix_promo"] or g.get("bande") == o.get("bande"):
+                continue
+            ca, cb = centre(g), centre(o)
+            proche = ca and cb and math.hypot(ca[0] - cb[0], ca[1] - cb[1]) < 120
+            if proche or g["titre"].lower() == o["titre"].lower():
+                double = g
+                break
+        if double is None:
+            gardees.append(o)
+        elif double["prix_barre"] is None and o["prix_barre"] is not None:
+            gardees[gardees.index(double)] = o
+    return gardees
 
 
 class Qwen:
@@ -621,7 +673,7 @@ def main():
                 duree = round(time.monotonic() - debut + {"pdf": t_a_mots, "tesseract": t_tess, "paddle": t_paddle or 0}[couche], 2)
             elif m == "E":
                 try:
-                    offres, info = haiku.lire(png150, travail, nom)
+                    offres, info = haiku.lire(png300, travail, nom)
                 except Exception as e:
                     offres, info = None, {"erreur": str(e)[:300]}
                 duree = round(time.monotonic() - debut, 2)
