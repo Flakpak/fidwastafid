@@ -191,6 +191,10 @@ def nombres(mots):
             for v, m in nus:
                 if abs(m["y1"] - g["y1"]) < 0.6 * h and 0 <= m["x0"] - g["x1"] < 2.0 * h:
                     cents.append(v)
+        # centimes en exposant sans virgule (« 15 » en gros, « 50 » en petit en haut à droite)
+        for v, m in nus:
+            if _h(m) < 0.75 * h and g["x1"] - 0.3 * h <= m["x0"] <= g["x1"] + 1.2 * h and g["y0"] - 0.5 * h <= _yc(m) <= g["y0"] + 0.6 * h:
+                cents.append(v)
         # centimes en exposant « ,90 » à droite (ou au-dessus) de la partie entière
         for v, m in decimales:
             if g["x1"] - 0.6 * h <= m["x0"] <= g["x1"] + 1.6 * h and g["y0"] - 0.9 * h <= _yc(m) <= g["y1"]:
