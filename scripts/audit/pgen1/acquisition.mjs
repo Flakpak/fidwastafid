@@ -28,7 +28,7 @@
 
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import robotsParser from "../../../apps/pipeline/node_modules/robots-parser/index.js";
 
 export const USER_AGENT = "FidwastafidBot/1.0 (+https://fidwastafid.com)";
@@ -40,6 +40,7 @@ const registre = JSON.parse(readFileSync(cheminRegistre, "utf8"));
 const etat = existsSync(cheminEtat) ? JSON.parse(readFileSync(cheminEtat, "utf8")) : { fichiers: {} };
 const selection = cheminSelection ? JSON.parse(readFileSync(cheminSelection, "utf8")) : null;
 mkdirSync(dossier, { recursive: true });
+mkdirSync(dirname(cheminEtat), { recursive: true });
 const JOURNAL = join(dossier, "journal.jsonl");
 
 const derniers = new Map();
