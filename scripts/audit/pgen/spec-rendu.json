@@ -1,2 +1,3 @@
-{"vignettes": ["bricoma-bricoma-catalogue-chauffage-2026-.pdf","bricoma-brochure-sp-ciale-d-coration-com.pdf","bricoma-brochure-speciale-ete-2026-2-.pdf","bricoma-brochure-sp-ciale-a-d-al-adha-2026-compr.pdf","bricoma-brochure-sp-ciale-ramadan-2026-compresse.pdf","carrefour-tybc3a.pdf","carrefour-omrkmz.pdf","carrefour-qt10e4.pdf","carrefour-3q153e.pdf"],
- "pages": {}}
+{"vignettes": [],
+ "pages": {"carrefour-tybc3a.pdf": [2,4,7,12,14,18,19], "carrefour-omrkmz.pdf": [4,6], "carrefour-qt10e4.pdf": [2],
+           "bricoma-bricoma-catalogue-chauffage-2026-.pdf": [2,4,5,6,7,8], "bricoma-brochure-sp-ciale-d-coration-com.pdf": [4,6,9,10]}}
