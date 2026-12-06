@@ -1,0 +1,588 @@
+{
+ "aujourdhui": "2026-12-06",
+ "parEnseigne": {
+  "carrefour": {
+   "catalogues": [
+    {
+     "fichier": "carrefour-tybc3a.pdf",
+     "pages": 20,
+     "part_exploitable": 0.9,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-12-09",
+     "source_fin": "source",
+     "en_cours": true,
+     "temps_s": 94.8,
+     "part_discordant": 0.98
+    },
+    {
+     "fichier": "carrefour-omrkmz.pdf",
+     "pages": 8,
+     "part_exploitable": 1,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-12-09",
+     "source_fin": "source",
+     "en_cours": true,
+     "temps_s": 39.8,
+     "part_discordant": 1
+    },
+    {
+     "fichier": "carrefour-zzcuxp.pdf",
+     "pages": 8,
+     "part_exploitable": 0.875,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-12-13",
+     "source_fin": "source",
+     "en_cours": true,
+     "temps_s": 107,
+     "part_discordant": 1
+    },
+    {
+     "fichier": "carrefour-qt10e4.pdf",
+     "pages": 2,
+     "part_exploitable": 1,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-11-18",
+     "source_fin": "source",
+     "en_cours": false,
+     "temps_s": 10.5,
+     "part_discordant": 0.875
+    },
+    {
+     "fichier": "carrefour-yj3yv3.pdf",
+     "pages": 60,
+     "part_exploitable": 0,
+     "motif": "catalogue_sans_texte",
+     "fin": "2026-12-09",
+     "source_fin": "source",
+     "en_cours": true,
+     "temps_s": 0.6,
+     "part_discordant": 0
+    },
+    {
+     "fichier": "carrefour-rq8133.pdf",
+     "pages": 16,
+     "part_exploitable": 0,
+     "motif": "catalogue_sans_texte",
+     "fin": "2026-12-09",
+     "source_fin": "source",
+     "en_cours": true,
+     "temps_s": 0.1,
+     "part_discordant": 0
+    },
+    {
+     "fichier": "carrefour-3q153e.pdf",
+     "pages": 8,
+     "part_exploitable": 0,
+     "motif": "catalogue_sans_texte",
+     "fin": "2026-11-25",
+     "source_fin": "source",
+     "en_cours": false,
+     "temps_s": 0.1,
+     "part_discordant": 0
+    }
+   ],
+   "pages_mesurees": 30,
+   "offres_methode": 422,
+   "motifs": {
+    "sans_prix_barre": 165,
+    "retenue": 4,
+    "prix_discordant": 253
+   },
+   "sans_prix_barre": 165,
+   "retenues": 4,
+   "prix_justes": 4,
+   "prix_faux": 0,
+   "prix_faux_detail": [],
+   "barres_vrais": 249,
+   "barres_trouves": 4,
+   "titres": {
+    "juste": 3,
+    "incomplet": 0,
+    "faux": 1
+   },
+   "v3": {
+    "juste": 1,
+    "faux": 3
+   },
+   "v1": {
+    "produite": 1,
+    "motifs": {
+     "aucune photo contenue dans la zone sans recouvrir une autre offre": 3
+    }
+   },
+   "v2": 4,
+   "publiables": 0,
+   "publiables_par_categorie": {},
+   "ecartees_regles": {
+    "catalogue_incoherent": 4
+   },
+   "octets_visuels": 1709463,
+   "temps_page_moyen_s": 7.03,
+   "part_autre": null,
+   "titres_part": {
+    "juste": 0.75,
+    "faux": 0.25
+   },
+   "v3_part_faux": 0.75,
+   "rappel_barres": 0.016
+  },
+  "bricoma": {
+   "catalogues": [
+    {
+     "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+     "pages": 8,
+     "part_exploitable": 1,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-12-31",
+     "source_fin": "pdf",
+     "en_cours": true,
+     "temps_s": 41.4,
+     "part_discordant": 0.6
+    },
+    {
+     "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+     "pages": 10,
+     "part_exploitable": 0.9,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-05-31",
+     "source_fin": "pdf",
+     "en_cours": false,
+     "temps_s": 36,
+     "part_discordant": 0.682
+    },
+    {
+     "fichier": "bricoma-brochure-speciale-ete-2026-2-.pdf",
+     "pages": 22,
+     "part_exploitable": 1,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-08-30",
+     "source_fin": "pdf",
+     "en_cours": false,
+     "temps_s": 146.1,
+     "part_discordant": 0.522
+    },
+    {
+     "fichier": "bricoma-brochure-sp-ciale-a-d-al-adha-2026-compr.pdf",
+     "pages": 12,
+     "part_exploitable": 1,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-06-15",
+     "source_fin": "pdf",
+     "en_cours": false,
+     "temps_s": 97.3,
+     "part_discordant": 0.489
+    },
+    {
+     "fichier": "bricoma-brochure-sp-ciale-ramadan-2026-compresse.pdf",
+     "pages": 12,
+     "part_exploitable": 1,
+     "motif": "catalogue_incoherent",
+     "fin": "2026-03-29",
+     "source_fin": "pdf",
+     "en_cours": false,
+     "temps_s": 66.5,
+     "part_discordant": 0.382
+    }
+   ],
+   "pages_mesurees": 10,
+   "offres_methode": 426,
+   "motifs": {
+    "sans_prix_barre": 290,
+    "retenue": 66,
+    "prix_discordant": 69,
+    "titre_absent": 1
+   },
+   "sans_prix_barre": 290,
+   "retenues": 66,
+   "prix_justes": 4,
+   "prix_faux": 5,
+   "prix_faux_detail": [
+    {
+     "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+     "page": 8,
+     "jeu": "neuf",
+     "titre": "Sur à partir MOIS* sans d’achat intérêts Chauffe-eau électrique Slim Silver litres MEGALIFE 125211/12/13",
+     "prix_promo": 1899,
+     "prix_barre": 3099,
+     "vrai": {
+      "titre": "Chauffe-eau électrique Slim Silver 30 litres MEGALIFE",
+      "prix_promo": 1899,
+      "prix_barre": null
+     },
+     "prix": "faux",
+     "categorie": "Autre",
+     "regle": "catalogue_incoherent",
+     "v1": null,
+     "v2": "bricoma-bricoma-catalogue-chauffage-2026--p8-2-V2.jpg",
+     "v3": "bricoma-bricoma-catalogue-chauffage-2026--p8-2-V3.jpg"
+    },
+    {
+     "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+     "page": 4,
+     "jeu": "neuf",
+     "titre": "Sublimer Peinture décorative effets élégance original et conféré Peinture décorative Stella ST12, Réf.:111757 Peinture décorative effets élégance original et co",
+     "prix_promo": 310,
+     "prix_barre": 835,
+     "vrai": {
+      "titre": "Peinture vinylique Anfavinyl blanc 30kg",
+      "prix_promo": 310,
+      "prix_barre": null
+     },
+     "prix": "faux",
+     "categorie": "Maison",
+     "regle": "catalogue_incoherent",
+     "v1": "bricoma-brochure-sp-ciale-d-coration-com-p4-1-V1.png",
+     "v2": "bricoma-brochure-sp-ciale-d-coration-com-p4-1-V2.jpg",
+     "v3": "bricoma-brochure-sp-ciale-d-coration-com-p4-1-V3.jpg"
+    },
+    {
+     "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+     "page": 4,
+     "jeu": "neuf",
+     "titre": "quotidien Réf.:117391 Peinture décorative effets Peinture décorative effets nacrés et sablés, Réf.:117390 Peinture vinylique COLOVINYL Peinture extra 30kg Réf.:",
+     "prix_promo": 360,
+     "prix_barre": 900,
+     "vrai": {
+      "titre": "Peinture vinylique COLOVINYL 600 extra 30kg",
+      "prix_promo": 360,
+      "prix_barre": null
+     },
+     "prix": "faux",
+     "categorie": "Maison",
+     "regle": "catalogue_incoherent",
+     "v1": null,
+     "v2": "bricoma-brochure-sp-ciale-d-coration-com-p4-2-V2.jpg",
+     "v3": "bricoma-brochure-sp-ciale-d-coration-com-p4-2-V3.jpg"
+    },
+    {
+     "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+     "page": 9,
+     "jeu": "neuf",
+     "titre": "Des solutions Cornières aluminium inégale finition Naturel, Argenté, Noir, Brossé, Longueur Réf.:128114 1m et 2m Disponible en PVC en noir et blanc satiné, 1m e",
+     "prix_promo": 25,
+     "prix_barre": 31,
+     "vrai": {
+      "titre": "Cornières aluminium inégale",
+      "prix_promo": 25,
+      "prix_barre": null
+     },
+     "prix": "faux",
+     "categorie": "Autre",
+     "regle": "remise_insuffisante",
+     "v1": "bricoma-brochure-sp-ciale-d-coration-com-p9-3-V1.png",
+     "v2": "bricoma-brochure-sp-ciale-d-coration-com-p9-3-V2.jpg",
+     "v3": "bricoma-brochure-sp-ciale-d-coration-com-p9-3-V3.jpg"
+    },
+    {
+     "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+     "page": 10,
+     "jeu": "neuf",
+     "titre": "peinture carré Rouleau Capacité litres Pour Disponible Réf.:115441/42 Rejoignez nous",
+     "prix_promo": 64,
+     "prix_barre": 75,
+     "vrai": null,
+     "prix": "faux",
+     "categorie": "Autre",
+     "regle": "remise_insuffisante",
+     "v1": null,
+     "v2": "bricoma-brochure-sp-ciale-d-coration-com-p10-14-V2.jpg",
+     "v3": "bricoma-brochure-sp-ciale-d-coration-com-p10-14-V3.jpg"
+    }
+   ],
+   "barres_vrais": 34,
+   "barres_trouves": 4,
+   "titres": {
+    "juste": 0,
+    "incomplet": 0,
+    "faux": 4
+   },
+   "v3": {
+    "juste": 4,
+    "faux": 0
+   },
+   "v1": {
+    "produite": 12,
+    "motifs": {
+     "aucune photo contenue dans la zone sans recouvrir une autre offre": 54
+    }
+   },
+   "v2": 66,
+   "publiables": 0,
+   "publiables_par_categorie": {},
+   "ecartees_regles": {
+    "catalogue_incoherent": 42,
+    "remise_insuffisante": 24
+   },
+   "octets_visuels": 36141210,
+   "temps_page_moyen_s": 6.11,
+   "part_autre": null,
+   "titres_part": {
+    "juste": 0,
+    "faux": 1
+   },
+   "v3_part_faux": 0,
+   "rappel_barres": 0.118
+  }
+ },
+ "lignes": [
+  {
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 2,
+   "jeu": "neuf",
+   "titre": "Entremet fraisier Mon Quotidien Dh/kg",
+   "prix_promo": 200,
+   "prix_barre": 250,
+   "vrai": {
+    "titre": "Entremet fraisier Mon Quotidien",
+    "prix_promo": 200,
+    "prix_barre": 250
+   },
+   "prix": "juste",
+   "categorie": "Autre",
+   "regle": "catalogue_incoherent",
+   "v1": null,
+   "v2": "carrefour-tybc3a-p2-3-V2.jpg",
+   "v3": "carrefour-tybc3a-p2-3-V3.jpg",
+   "titre_note": "juste",
+   "v3_note": "faux"
+  },
+  {
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 2,
+   "jeu": "neuf",
+   "titre": "Entremet Royale Mon Quotidien Dh/kg",
+   "prix_promo": 170,
+   "prix_barre": 220,
+   "vrai": {
+    "titre": "Entremet Royale Mon Quotidien",
+    "prix_promo": 170,
+    "prix_barre": 220
+   },
+   "prix": "juste",
+   "categorie": "Autre",
+   "regle": "catalogue_incoherent",
+   "v1": null,
+   "v2": "carrefour-tybc3a-p2-4-V2.jpg",
+   "v3": "carrefour-tybc3a-p2-4-V3.jpg",
+   "titre_note": "juste",
+   "v3_note": "faux"
+  },
+  {
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 14,
+   "jeu": "neuf",
+   "titre": "15g Pack chips Chips Crunchips Barbecue 100g Palitos Pomsticks Salted 85g Dh/Pack",
+   "prix_promo": 22.95,
+   "prix_barre": 37.95,
+   "vrai": {
+    "titre": "Pack de chips Crunchips Barbecue 100g + Pomsticks Salted 85g",
+    "prix_promo": 22.95,
+    "prix_barre": 37.95
+   },
+   "prix": "juste",
+   "categorie": "Autre",
+   "regle": "catalogue_incoherent",
+   "v1": "carrefour-tybc3a-p14-14-V1.png",
+   "v2": "carrefour-tybc3a-p14-14-V2.jpg",
+   "v3": "carrefour-tybc3a-p14-14-V3.jpg",
+   "titre_note": "juste",
+   "v3_note": "juste"
+  },
+  {
+   "fichier": "carrefour-qt10e4.pdf",
+   "page": 2,
+   "jeu": "neuf",
+   "titre": "روص يرغ يئابرهك يلاغ ةيدقاعت électrique بسح PEBT-802 نوزخلما رفوتلما",
+   "prix_promo": 99,
+   "prix_barre": 179,
+   "vrai": {
+    "titre": "Bouilloire électrique PEBT-802 Kröhler 1,5L 2200W",
+    "prix_promo": 99,
+    "prix_barre": 179
+   },
+   "prix": "juste",
+   "categorie": "Autre",
+   "regle": "catalogue_incoherent",
+   "v1": null,
+   "v2": "carrefour-qt10e4-p2-14-V2.jpg",
+   "v3": "carrefour-qt10e4-p2-14-V3.jpg",
+   "titre_note": "faux",
+   "v3_note": "faux"
+  },
+  {
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 5,
+   "jeu": "neuf",
+   "titre": "Profitez chaude Sèche serviette MAX Blanc 400w 745x500mm avec thermostat d’ambiance Réf.:103503/104957 BÉNÉFICIEZ NOTRE CRÉDIT Sur MOIS* sans intérêts",
+   "prix_promo": 1990,
+   "prix_barre": 2375,
+   "vrai": {
+    "titre": "Sèche serviette MAX Blanc 400w 745x500mm avec thermostat d'ambiance",
+    "prix_promo": 1990,
+    "prix_barre": 2375
+   },
+   "prix": "juste",
+   "categorie": "Maison",
+   "regle": "catalogue_incoherent",
+   "v1": null,
+   "v2": "bricoma-bricoma-catalogue-chauffage-2026--p5-0-V2.jpg",
+   "v3": "bricoma-bricoma-catalogue-chauffage-2026--p5-0-V3.jpg",
+   "titre_note": "faux",
+   "v3_note": "juste"
+  },
+  {
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 5,
+   "jeu": "neuf",
+   "titre": "d’achat Sèche serviette UNO CURVO Noir 500w 1170x500mm avec thermostat d’ambiance Réf.:115174 Valables Jusqu’au décembre Dans limite des stocks disponibles Text",
+   "prix_promo": 2690,
+   "prix_barre": 2879,
+   "vrai": {
+    "titre": "Sèche serviette UNO CURVO Noir 500w 1170x500mm avec thermostat d'ambiance",
+    "prix_promo": 2690,
+    "prix_barre": 2879
+   },
+   "prix": "juste",
+   "categorie": "Maison",
+   "regle": "remise_insuffisante",
+   "v1": null,
+   "v2": "bricoma-bricoma-catalogue-chauffage-2026--p5-3-V2.jpg",
+   "v3": "bricoma-bricoma-catalogue-chauffage-2026--p5-3-V3.jpg",
+   "titre_note": "faux",
+   "v3_note": "juste"
+  },
+  {
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 8,
+   "jeu": "neuf",
+   "titre": "Sur à partir MOIS* sans d’achat intérêts Chauffe-eau électrique Slim Silver litres MEGALIFE 125211/12/13",
+   "prix_promo": 1899,
+   "prix_barre": 3099,
+   "vrai": {
+    "titre": "Chauffe-eau électrique Slim Silver 30 litres MEGALIFE",
+    "prix_promo": 1899,
+    "prix_barre": null
+   },
+   "prix": "faux",
+   "categorie": "Autre",
+   "regle": "catalogue_incoherent",
+   "v1": null,
+   "v2": "bricoma-bricoma-catalogue-chauffage-2026--p8-2-V2.jpg",
+   "v3": "bricoma-bricoma-catalogue-chauffage-2026--p8-2-V3.jpg"
+  },
+  {
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 4,
+   "jeu": "neuf",
+   "titre": "Sublimer Peinture décorative effets élégance original et conféré Peinture décorative Stella ST12, Réf.:111757 Peinture décorative effets élégance original et co",
+   "prix_promo": 310,
+   "prix_barre": 835,
+   "vrai": {
+    "titre": "Peinture vinylique Anfavinyl blanc 30kg",
+    "prix_promo": 310,
+    "prix_barre": null
+   },
+   "prix": "faux",
+   "categorie": "Maison",
+   "regle": "catalogue_incoherent",
+   "v1": "bricoma-brochure-sp-ciale-d-coration-com-p4-1-V1.png",
+   "v2": "bricoma-brochure-sp-ciale-d-coration-com-p4-1-V2.jpg",
+   "v3": "bricoma-brochure-sp-ciale-d-coration-com-p4-1-V3.jpg"
+  },
+  {
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 4,
+   "jeu": "neuf",
+   "titre": "quotidien Réf.:117391 Peinture décorative effets Peinture décorative effets nacrés et sablés, Réf.:117390 Peinture vinylique COLOVINYL Peinture extra 30kg Réf.:",
+   "prix_promo": 360,
+   "prix_barre": 900,
+   "vrai": {
+    "titre": "Peinture vinylique COLOVINYL 600 extra 30kg",
+    "prix_promo": 360,
+    "prix_barre": null
+   },
+   "prix": "faux",
+   "categorie": "Maison",
+   "regle": "catalogue_incoherent",
+   "v1": null,
+   "v2": "bricoma-brochure-sp-ciale-d-coration-com-p4-2-V2.jpg",
+   "v3": "bricoma-brochure-sp-ciale-d-coration-com-p4-2-V3.jpg"
+  },
+  {
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 9,
+   "jeu": "neuf",
+   "titre": "Des solutions Cornières aluminium inégale finition Naturel, Argenté, Noir, Brossé, Longueur Réf.:128114 1m et 2m Disponible en PVC en noir et blanc satiné, 1m e",
+   "prix_promo": 25,
+   "prix_barre": 31,
+   "vrai": {
+    "titre": "Cornières aluminium inégale",
+    "prix_promo": 25,
+    "prix_barre": null
+   },
+   "prix": "faux",
+   "categorie": "Autre",
+   "regle": "remise_insuffisante",
+   "v1": "bricoma-brochure-sp-ciale-d-coration-com-p9-3-V1.png",
+   "v2": "bricoma-brochure-sp-ciale-d-coration-com-p9-3-V2.jpg",
+   "v3": "bricoma-brochure-sp-ciale-d-coration-com-p9-3-V3.jpg"
+  },
+  {
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 10,
+   "jeu": "neuf",
+   "titre": "Manche 270x130mm ou en bois Réf.:115526 Seau 55cmx 33m Polypropylène Réf.:115537",
+   "prix_promo": 63,
+   "prix_barre": 76,
+   "vrai": {
+    "titre": "Platoir en acier inoxydable 270x130mm",
+    "prix_promo": 63,
+    "prix_barre": 76
+   },
+   "prix": "juste",
+   "categorie": "Autre",
+   "regle": "remise_insuffisante",
+   "v1": null,
+   "v2": "bricoma-brochure-sp-ciale-d-coration-com-p10-11-V2.jpg",
+   "v3": "bricoma-brochure-sp-ciale-d-coration-com-p10-11-V3.jpg",
+   "titre_note": "faux",
+   "v3_note": "juste"
+  },
+  {
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 10,
+   "jeu": "neuf",
+   "titre": "Manche 270x130mm en polypropylène Réf.:115523",
+   "prix_promo": 24,
+   "prix_barre": 29,
+   "vrai": {
+    "titre": "Platoir en ABS 270x130mm",
+    "prix_promo": 24,
+    "prix_barre": 29
+   },
+   "prix": "juste",
+   "categorie": "Autre",
+   "regle": "remise_insuffisante",
+   "v1": null,
+   "v2": "bricoma-brochure-sp-ciale-d-coration-com-p10-12-V2.jpg",
+   "v3": "bricoma-brochure-sp-ciale-d-coration-com-p10-12-V3.jpg",
+   "titre_note": "faux",
+   "v3_note": "juste"
+  },
+  {
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 10,
+   "jeu": "neuf",
+   "titre": "peinture carré Rouleau Capacité litres Pour Disponible Réf.:115441/42 Rejoignez nous",
+   "prix_promo": 64,
+   "prix_barre": 75,
+   "vrai": null,
+   "prix": "faux",
+   "categorie": "Autre",
+   "regle": "remise_insuffisante",
+   "v1": null,
+   "v2": "bricoma-brochure-sp-ciale-d-coration-com-p10-14-V2.jpg",
+   "v3": "bricoma-brochure-sp-ciale-d-coration-com-p10-14-V3.jpg"
+  }
+ ]
+}
