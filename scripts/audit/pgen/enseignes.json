@@ -1,0 +1,15 @@
+[
+ {"enseigne":"Marjane / Marjane Market (ex-Acima)","urls":["https://www.marjane.ma/","https://www.marjanemall.ma/"]},
+ {"enseigne":"Carrefour (Hyper, Market, Express)","urls":["https://carrefour.ma/catalogues/","https://backend.carrefour.ma/api/catalogues","https://assets.carrefour.ma/data/catalogues/pdfs/catalogue-1793804830197-c5xvmqsjsmv1.pdf"]},
+ {"enseigne":"Label'Vie","urls":["https://www.labelvie.ma/"]},
+ {"enseigne":"Atacadao","urls":["https://www.atacadao.ma/","https://atacadao.ma/"]},
+ {"enseigne":"BIM","urls":["https://www.bim.ma/"]},
+ {"enseigne":"Aswak Assalam","urls":["https://aswakassalam.com/catalogue/","https://www.aswakassalam.com/Import_catalogue/catalogue_novembre/mobile/index.html"]},
+ {"enseigne":"Acima","urls":["https://www.acima.ma/"]},
+ {"enseigne":"Electroplanet","urls":["https://www.electroplanet.ma/"]},
+ {"enseigne":"Bricoma","urls":["https://www.bricoma.ma/multimedia/index/depliant"]},
+ {"enseigne":"Kitea","urls":["https://www.kitea.com/"]},
+ {"enseigne":"Cosmos Electro","urls":["https://cosmoselectro.ma/","http://www.cosmoselectro.ma/","https://www.calameo.com/books/0026903374eae496997c3"]},
+ {"enseigne":"Biougnach","urls":["https://www.biougnach.ma/"]},
+ {"enseigne":"Yatout Home","urls":["https://yatouthome.ma/promotions/"]}
+]
