@@ -1,13 +1,17 @@
-import { pourcentageRemise, estRemiseSuffisante, SEUIL_REMISE_MIN_PCT } from "../remise.mjs";
+import {
+  CATEGORIES_BAISSE_REELLE,
+  evaluerRemise,
+  MOTIFS_REMISE,
+  pourcentageRemise,
+  SEUIL_REMISE_MIN_PCT,
+} from "../remise.mjs";
+import { deciderOffre } from "../_lib/verifierDisparus.mjs";
+import { deciderLigneActive } from "../_lib/ficheProduit.mjs";
 
 /**
  * Tests unitaires — offline, aucun réseau ni base (job CI "quality").
- * Règle éditoriale partagée : un deal doit porter une remise d'au moins
- * SEUIL_REMISE_MIN_PCT pour entrer en file. Deux points gardés ici :
- *  - la frontière exacte du seuil (≥, pas >) ;
- *  - la distinction « remise trop faible » (rejet) vs « remise non mesurable »
- *    (laissé passer, compté à part) — rejeter le second reviendrait à lui
- *    prêter une remise faible qu'on n'a pas constatée.
+ * Règle de remise UNIQUE (quarante-quatrième amendement, lot SEUIL-1) :
+ * insertion, publication automatique et maintien à l'expiration.
  */
 
 let pass = 0;
@@ -22,71 +26,75 @@ function check(label, condition) {
     console.log(`FAIL  - ${label}`);
   }
 }
+const retenu = (prix, barre, categorie) => evaluerRemise(prix, barre, categorie).retenu;
+const motif = (prix, barre, categorie) => evaluerRemise(prix, barre, categorie).motif;
 
-console.log("pourcentageRemise — calcul");
+console.log("pourcentageRemise — calcul (information)");
 {
   check("100 → 50 vaut 50 %", pourcentageRemise(50, 100) === 50);
-  check("285 → 85 vaut ~70,2 %", Math.abs(pourcentageRemise(85, 285) - 70.175) < 0.01);
   check("750 → 630 vaut 16 %", Math.abs(pourcentageRemise(630, 750) - 16) < 0.001);
-  check("aucune remise → 0 %", pourcentageRemise(100, 100) === 0);
+  check("prix normal null → null, jamais 0", pourcentageRemise(50, null) === null);
+  check("prix normal 0 → null", pourcentageRemise(50, 0) === null);
 }
 
-console.log("\npourcentageRemise — non mesurable donne null, jamais 0");
+console.log("\nCas du lot SEUIL-1 (phase 4.1)");
 {
-  check("prix normal null", pourcentageRemise(50, null) === null);
-  check("prix normal undefined", pourcentageRemise(50, undefined) === null);
-  check("prix normal 0", pourcentageRemise(50, 0) === null);
-  check("prix normal non numérique", pourcentageRemise(50, "abc") === null);
-  check("prix promo non numérique", pourcentageRemise("abc", 100) === null);
+  check("iPhone 10 000 au lieu de 10 500, High-Tech → retenu", retenu(10000, 10500, "High-Tech"));
+  check("même produit en Mode → écarté remise_insuffisante", motif(10000, 10500, "Mode") === "remise_insuffisante");
+  check("frigo 8 000 au lieu de 8 240, Électroménager → retenu", retenu(8000, 8240, "Électroménager"));
+  check("câble 49 au lieu de 50, High-Tech → écarté", motif(49, 50, "High-Tech") === "remise_insuffisante");
+  check("20 au lieu de 40, Alimentaire → retenu (50 %)", retenu(20, 40, "Alimentaire"));
+  check("900 au lieu de 1 000, Maison → retenu (10 %, 100 DH)", retenu(900, 1000, "Maison"));
+  check("90 au lieu de 100, Maison → écarté", motif(90, 100, "Maison") === "remise_insuffisante");
+  check("remise de 85 % → écarté remise_excessive", motif(15, 100, "Maison") === "remise_excessive");
+  check("remise de 85 % en High-Tech, 850 DH → écarté remise_excessive", motif(150, 1000, "High-Tech") === "remise_excessive");
 }
 
-console.log(`\nestRemiseSuffisante — frontière du seuil (${SEUIL_REMISE_MIN_PCT} %)`);
+console.log("\nBornes incluses, sans arrondi flottant");
 {
-  const auSeuil = estRemiseSuffisante(70, 100); // exactement 30 %
-  check("exactement au seuil → accepté (≥, pas >)", auSeuil.ok === true);
-  check("pct au seuil, à l'imprécision flottante près", Math.abs(auSeuil.pct - 30) < 1e-9);
-  // (1 - 70/100) * 100 vaut 30.000000000000004 en IEEE 754 : la frontière ne
-  // doit pas dépendre des décimales du prix. Quelques couples valant tous
-  // exactement 30 % en mathématiques, à accepter sans exception.
-  const auSeuilVaries = [
-    [70, 100],
-    [35, 50],
-    [21, 30],
-    [140, 200],
-    [7, 10],
-    [630, 900],
-  ];
-  check(
-    "tous les couples à exactement 30 % passent, quelles que soient les décimales",
-    auSeuilVaries.every(([p, n]) => estRemiseSuffisante(p, n).ok === true)
-  );
-  const justeEnDessous = estRemiseSuffisante(70.5, 100); // 29,5 %
-  check("juste en dessous → rejeté", justeEnDessous.ok === false);
-  check("juste en dessous → pourcentage remonté pour le log", Math.abs(justeEnDessous.pct - 29.5) < 0.001);
-  check("largement au-dessus → accepté", estRemiseSuffisante(30, 100).ok === true);
-  check("remise nulle → rejetée", estRemiseSuffisante(100, 100).ok === false);
+  check(`exactement ${SEUIL_REMISE_MIN_PCT} % → retenu, quelles que soient les décimales`,
+    [[70, 100], [35, 50], [21, 30], [140, 200], [7, 10], [630, 900], [0.7, 1]].every(([p, b]) => retenu(p, b, "Mode")));
+  check("29,99 % sans économie suffisante → écarté", motif(70.01, 100, "Mode") === "remise_insuffisante");
+  check("exactement 80 % → retenu", retenu(20, 100, "Mode"));
+  check("80,01 % → remise_excessive", motif(19.99, 100, "Mode") === "remise_excessive");
+  check("10 % et 50 DH pile → retenu", retenu(450, 500, "Beauté"));
+  check("10 % et 49,99 DH → écarté", motif(449.91, 499.9, "Beauté") === "remise_insuffisante");
+  check("9,99 % et 999 DH hors High-Tech/Électroménager → écarté", motif(9001, 10000, "Maison") === "remise_insuffisante");
+  check("High-Tech, 100 DH pile → retenu", retenu(9900, 10000, "High-Tech"));
+  check("High-Tech, 99,99 DH → écarté", motif(9900.01, 10000, "High-Tech") === "remise_insuffisante");
+  check("catégories de la baisse réelle : High-Tech et Électroménager", CATEGORIES_BAISSE_REELLE.join() === "High-Tech,Électroménager");
 }
 
-console.log("\nestRemiseSuffisante — non mesurable : passe, mais se signale");
+console.log("\nPrix barré absent ou non baissé");
 {
-  const r = estRemiseSuffisante(50, null);
-  check("passe (jamais rejeté sur une remise non constatée)", r.ok === true);
-  check("signalé comme non mesurable", r.mesurable === false);
-  check("pourcentage null, pas 0", r.pct === null);
+  check("prix barré absent → prix_barre_absent (l'appelant décide)", motif(50, null, "High-Tech") === MOTIFS_REMISE.barreAbsent);
+  check("prix barré nul → prix_barre_absent", motif(50, 0, "Mode") === MOTIFS_REMISE.barreAbsent);
+  check("prix barré illisible → prix_barre_absent", motif(50, "abc", "Mode") === MOTIFS_REMISE.barreAbsent);
+  check("prix barré égal au prix, High-Tech → écarté (pas de baisse réelle)", motif(500, 500, "High-Tech") === "remise_insuffisante");
+  check("prix barré inférieur au prix → écarté", motif(600, 500, "Électroménager") === "remise_insuffisante");
+  check("économie et remise rendues", (() => {
+    const r = evaluerRemise(10000, 10500, "High-Tech");
+    return r.economie === 500 && Math.abs(r.remise - 4.7619) < 0.001;
+  })());
 }
 
-console.log("\nestRemiseSuffisante — seuil surchargeable (cadran éditorial)");
+console.log("\nMaintien à l'expiration (SEO-2f, vérification des deals publiés)");
 {
-  check("à 50 %, une remise de 40 % est rejetée", estRemiseSuffisante(60, 100, 50).ok === false);
-  check("à 10 %, la même remise passe", estRemiseSuffisante(60, 100, 10).ok === true);
-  check("à 0 %, tout ce qui est mesurable passe", estRemiseSuffisante(99, 100, 0).ok === true);
+  // Deal publié en High-Tech à 8 % : prix changé, nouvelle offre lue sur la page.
+  const offre = (prix, barre) => ({ disponible: true, prix, barre });
+  check("8 % en High-Tech, 150 DH d'économie → maintenu (prix mis à jour)",
+    deciderOffre({ prix: 1900, categorie: "High-Tech", offre: offre(1725, 1875) }) === "prix_mis_a_jour");
+  check("même deal tombé à 60 DH d'économie → expiré (promo terminée)",
+    deciderOffre({ prix: 1900, categorie: "High-Tech", offre: offre(1815, 1875) }) === "promo_terminee");
+  check("même offre à 150 DH en Mode → expiré (catégorie du deal)",
+    deciderOffre({ prix: 1900, categorie: "Mode", offre: offre(1725, 1875) }) === "promo_terminee");
+  // Même règle à la réconciliation du pipeline (fiche publiée revue à un autre prix).
+  const ligne = { statut: "publie", soumis: false, prix_promo: 1900, categorie: "High-Tech", created_at: "2026-12-01" };
+  check("fiche publiée High-Tech, 150 DH → mise à jour",
+    deciderLigneActive([ligne], { prix: 1725, prixNormal: 1875 }).action === "maj");
+  check("fiche publiée High-Tech, 60 DH → expirée",
+    deciderLigneActive([ligne], { prix: 1815, prixNormal: 1875 }).action === "expirer");
 }
 
-console.log("\ncas réels mesurés le 02/08/2026");
-{
-  check("Kiabi, baskets 285 → 85 : accepté", estRemiseSuffisante(85, 285).ok === true);
-  check("Bestmark, tiroir 750 → 630 (16 %) : rejeté", estRemiseSuffisante(630, 750).ok === false);
-}
-
-console.log(`\n${pass} passés, ${fail} échoués`);
+console.log(`\n${pass} ok, ${fail} échec(s)`);
 if (fail > 0) process.exit(1);

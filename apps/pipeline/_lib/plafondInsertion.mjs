@@ -1,6 +1,7 @@
 // ============================================================
 // FIDWASTAFID — Plafond d'insertion et disjoncteur (lot SRC-2, CONTRAT-V1 §3,
-// trente-troisième amendement)
+// trente-troisième amendement ; seuils du quarante-quatrième amendement, lot
+// SEUIL-1 : disjoncteur à 3 000 publiés actifs, information Discord à 2 500)
 //
 // Une enseigne peut avoir plusieurs sources (Carrefour : bringo.ma et
 // carrefour.ma), insérées par des processus distincts : les compteurs du run
@@ -12,8 +13,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const PLAFOND_ENSEIGNE = 100;
-export const DISJONCTEUR = 1500;
-export const PREALERTE = 1200;
+export const DISJONCTEUR = 3000;
+/** Information Discord (remplace la pré-alerte à 1 200) : l'insertion continue. */
+export const SEUIL_INFORMATION = 2500;
 
 const remise = (d) => {
   const promo = Number(d.prix_promo);
@@ -72,8 +74,8 @@ export function creerBudget({ enseigne, actifs, dossier = null }) {
         if (bilan.reportesDisjoncteur > 0) {
           lignes[`disjoncteur-${source}`] = `⛔ ${enseigne} (${source}) : ${bilan.reportesDisjoncteur} deal(s) non inséré(s).`;
         }
-      } else if (total >= PREALERTE) {
-        lignes.prealerte = `⚠️ Pré-alerte : ${total} deals actifs (disjoncteur à ${DISJONCTEUR}).`;
+      } else if (total >= SEUIL_INFORMATION) {
+        lignes.information = `ℹ️ Information : ${total} deals actifs (seuil d'information ${SEUIL_INFORMATION}, disjoncteur à ${DISJONCTEUR}).`;
       }
       return lignes;
     },

@@ -14,7 +14,8 @@
 
 import { requeter } from "../robots.mjs";
 import { apiCarrefour, slugCarrefour } from "./lienCarrefour.mjs";
-import { ecrireAvecTrace, remiseConforme } from "./ficheProduit.mjs";
+import { ecrireAvecTrace } from "./ficheProduit.mjs";
+import { evaluerRemise } from "../remise.mjs";
 import { codeDepuisLien } from "../scraper-biougnach.mjs";
 import {
   lireBiougnach,
@@ -159,9 +160,12 @@ export function classerLien({ source, url, reponse }) {
 
 /**
  * Décide d'après l'offre lue sur une page en 200.
- * @param {{ prix: number, offre: { disponible: boolean, prix: number | null, barre: number | null | undefined } | null }} p
+ * Prix changé : maintenu (prix mis à jour) si le nouveau prix satisfait la
+ * règle de remise unique (remise.mjs, quarante-quatrième amendement), avec la
+ * catégorie du deal ; sinon promo terminée.
+ * @param {{ prix: number, categorie?: string | null, offre: { disponible: boolean, prix: number | null, barre: number | null | undefined } | null }} p
  */
-export function deciderOffre({ prix, offre }) {
+export function deciderOffre({ prix, categorie = null, offre }) {
   if (!offre) return "inconclusif";
   if (!offre.disponible) return "rupture";
   if (!(offre.prix > 0)) return "inconclusif";
@@ -170,7 +174,7 @@ export function deciderOffre({ prix, offre }) {
   // Prix changé, mais la source ne dit pas s'il y a un prix barré.
   if (offre.barre === undefined) return "inconclusif";
   const barre = offre.barre !== null && offre.barre > offre.prix;
-  return barre && remiseConforme(offre.prix, offre.barre) ? "prix_mis_a_jour" : "promo_terminee";
+  return barre && evaluerRemise(offre.prix, offre.barre, categorie).retenu ? "prix_mis_a_jour" : "promo_terminee";
 }
 
 /**
@@ -227,7 +231,7 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
   }
   try {
     const offre = regle.lire({ api, html: reponse.texte ?? "", deal });
-    const decision = deciderOffre({ prix: deal.prix, offre });
+    const decision = deciderOffre({ prix: deal.prix, categorie: deal.categorie, offre });
     return rendre(decision, offre, decision === "inconclusif" ? "offre illisible ou incohérente" : undefined);
   } catch (err) {
     return rendre("inconclusif", null, `lecture : ${err.message}`);
@@ -307,7 +311,7 @@ export async function chargerCandidats(client) {
   const { rows } = await client.query(
     `with base as (
        select d.id, d.public_id, d.enseigne_id, d.titre, d.lien, d.vu_le, d.statut, (${SOURCE_SQL}) as source,
-              d.prix_promo, d.prix_normal, d.date_fin::text as date_fin,
+              d.prix_promo, d.prix_normal, d.categorie, d.date_fin::text as date_fin,
               d.submitter_id is not null as soumis,
               extract(epoch from now() - d.vu_le)::float8 / 86400 as age
          from deals d
