@@ -1,0 +1,14 @@
+{
+  "keys": [
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "3g58XYGJoCPT8XM0fggX2grx3cx7f7vUTE0GUNawoSY"
+    }
+  ],
+  "keyid": "IWkMkHw0hKf1HV_Ysu90olOe_0rHW4tLvilS7bgVZ5E",
+  "signature_input": "sig1=(\"@authority\";req);alg=\"ed25519\";keyid=\"IWkMkHw0hKf1HV_Ysu90olOe_0rHW4tLvilS7bgVZ5E\";nonce=\"JoZK9nCN9Swco5ee9dBq3opF/yI4aLBMZukGG/CWZKaXk1pIIkOrESJM453BcwawxiMzAzYEpVNCaDUHte5t+g==\";tag=\"http-message-signatures-directory\";created=1796564304;expires=1828100304",
+  "signature": "sig1=:hyLWv7+bNoZ7xZiJSAk8VauGpE6/RxjGdceyNfl7UjWInkLgC6dU2Qr/PdvD8DH/Ug7/RSmSVulmQTd2c08dCg==:",
+  "autorite": "fidwastafid.com",
+  "expires": "2027-12-06T13:38:24.000Z"
+}
