@@ -542,7 +542,7 @@ try {
   // Images (quarante-troisième amendement) : rattrapées, refus et échecs par
   // motif, au résumé Discord du run. Aucun refus muet.
   const images = bilanImages();
-  console.log(`🖼️  Images : ${images.traitees} traitée(s) dont ${rattrapees} rattrapée(s) | refus ${JSON.stringify(images.refus)} | échecs ${JSON.stringify(images.echecs)}`);
+  console.log(`🖼️  Images : ${images.traitees} traitée(s) dont ${rattrapees} rattrapée(s), ${images.petites} petite(s) | refus ${JSON.stringify(images.refus)} | échecs ${JSON.stringify(images.echecs)}`);
   const ligneImages = ligneResumeImages(source, rattrapees, images);
   if (ligneImages) noterResume({ [`images-${source}`]: ligneImages });
   const cause = classifierCause({ retenus, inseres: inseres + reactives + reportes });
@@ -561,7 +561,7 @@ try {
   console.log(`👁️  Passage : ${relevesEnCours.length} relevé(s), ${idsVus.length} deal(s) revu(s) (vu_le mis à jour).`);
   // Ligne structurée, capturée par le workflow après cette étape — pour que
   // l'annotation du run reflète la CAUSE réelle plutôt qu'un succès muet.
-  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, ruptureInsertion: rupturesInsertion, prixBarreGonfle: prixBarreGonfles, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees, imagesRattrapees: rattrapees, imagesRefus: images.refus, imagesEchecs: images.echecs })}`);
+  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, ruptureInsertion: rupturesInsertion, prixBarreGonfle: prixBarreGonfles, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees, imagesRattrapees: rattrapees, imagesPetites: images.petites, imagesRefus: images.refus, imagesEchecs: images.echecs })}`);
   if (remisesNonMesurables > 0) {
     console.log(
       `📉 ${remisesNonMesurables} deal(s) insérable(s) sans remise mesurable (prix barré absent) — ` +

@@ -22,9 +22,10 @@
 //
 // Reconnaissance (quarante-troisième amendement, lot BIOU-1) : par les
 // premiers octets (JPEG, PNG, WebP), jamais par le Content-Type annoncé —
-// Biougnach sert ses images en application/octet-stream. Retenue si elle se
-// décode et mesure au moins 200 px sur son plus petit côté ; le poids n'est
-// pas un critère.
+// Biougnach sert ses images en application/octet-stream. Retenue si son
+// format est reconnu et si ses dimensions se lisent ; ni sa taille ni son
+// poids ne sont des critères de refus. Les images de moins de 200 px sur
+// leur plus petit côté sont seulement comptées (information du résumé).
 // ============================================================
 
 import sharp from "sharp";
@@ -35,20 +36,23 @@ const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 10 * 1024 * 1024; // 10 Mo
 const MAX_COTE = 1200; // px, côté le plus long
 const WEBP_QUALITE = 80;
-/** Plus petit côté minimal d'une image retenue (quarante-troisième amendement). */
-export const COTE_MIN_PX = 200;
+/**
+ * Plus petit côté sous lequel une image retenue est comptée comme petite.
+ * Information seulement, jamais un refus (quarante-troisième amendement).
+ */
+export const SEUIL_PETITE_PX = 200;
 
 /** Refus nommés (quarante-troisième amendement). */
 export const REFUS = {
   formatInconnu: "image_format_inconnu",
   illisible: "image_illisible",
-  tropPetite: "image_trop_petite",
 };
 
 /**
  * Verdict sur des octets téléchargés, sans réseau ni stockage. Pur (hors
  * décodage sharp) : utilisé par traiterImage et par l'essai à blanc.
- * @returns {Promise<{ ok: true, mime: string, largeur: number, hauteur: number } | { ok: false, motif: string }>}
+ * `petite` : plus petit côté < SEUIL_PETITE_PX (compté, jamais refusé).
+ * @returns {Promise<{ ok: true, mime: string, largeur: number, hauteur: number, petite: boolean } | { ok: false, motif: string }>}
  */
 export async function examinerImage(octets) {
   const mime = sniffImageMime(octets);
@@ -61,8 +65,7 @@ export async function examinerImage(octets) {
   }
   const { width: largeur, height: hauteur } = meta;
   if (!(largeur > 0 && hauteur > 0)) return { ok: false, motif: REFUS.illisible };
-  if (Math.min(largeur, hauteur) < COTE_MIN_PX) return { ok: false, motif: REFUS.tropPetite };
-  return { ok: true, mime, largeur, hauteur };
+  return { ok: true, mime, largeur, hauteur, petite: Math.min(largeur, hauteur) < SEUIL_PETITE_PX };
 }
 
 /** Échecs (hors refus) par étape : comptés, jamais muets. */
@@ -75,17 +78,18 @@ const MOTIF_ECHEC = {
 };
 
 // Bilan du processus (un processus insert-deals = une source).
-const bilan = { traitees: 0, refus: {}, echecs: {} };
+const bilan = { traitees: 0, petites: 0, refus: {}, echecs: {} };
 const compter = (table, motif) => (table[motif] = (table[motif] ?? 0) + 1);
 
-/** Copie du bilan : images traitées, refus et échecs par motif. */
+/** Copie du bilan : images traitées (dont petites), refus et échecs par motif. */
 export function bilanImages() {
-  return { traitees: bilan.traitees, refus: { ...bilan.refus }, echecs: { ...bilan.echecs } };
+  return { traitees: bilan.traitees, petites: bilan.petites, refus: { ...bilan.refus }, echecs: { ...bilan.echecs } };
 }
 
 /** Remise à zéro (tests). */
 export function reinitialiserBilanImages() {
   bilan.traitees = 0;
+  bilan.petites = 0;
   bilan.refus = {};
   bilan.echecs = {};
 }
@@ -204,6 +208,37 @@ export function storageDisponible() {
 }
 
 /**
+ * Chemin unique d'obtention d'une image, celui du pipeline (et de l'essai à
+ * blanc BIOU-1) : l'originale d'abord quand l'URL porte un segment de cache
+ * Sylius, la vignette en repli si l'originale ne se télécharge pas ou n'est
+ * pas une image reconnue ; sinon l'URL d'origine. Lève si le dernier
+ * téléchargement échoue.
+ * @returns {Promise<{ octets: Buffer, verdict: object, url: string, variante: "originale" | "vignette" | "origine" }>}
+ */
+export async function obtenirImage(photoUrl, { telecharger = telechargerImage, journal = () => {} } = {}) {
+  const urlOriginale = enleverSegmentCache(photoUrl);
+  if (urlOriginale !== photoUrl) {
+    try {
+      const octets = await telecharger(urlOriginale);
+      const verdict = await examinerImage(octets);
+      if (verdict.ok) {
+        journal("source originale utilisée (segment cache retiré)");
+        return { octets, verdict, url: urlOriginale, variante: "originale" };
+      }
+      journal(`originale refusée (${verdict.motif}) — repli sur le thumbnail`);
+    } catch (err) {
+      journal(`originale indisponible (${err.message}) — repli sur le thumbnail`);
+    }
+    const octets = await telecharger(photoUrl);
+    journal("thumbnail utilisé (fallback)");
+    return { octets, verdict: await examinerImage(octets), url: photoUrl, variante: "vignette" };
+  }
+  const octets = await telecharger(photoUrl);
+  journal("URL d'origine utilisée (aucun segment cache détecté)");
+  return { octets, verdict: await examinerImage(octets), url: photoUrl, variante: "origine" };
+}
+
+/**
  * pool : le client pg déjà ouvert par insert-deals.mjs (pg.Client), passé
  * tel quel — Client et Pool partagent la même interface .query(), donc ce
  * paramètre fonctionne avec l'un ou l'autre sans adaptation.
@@ -227,33 +262,20 @@ export async function traiterImage(deal, publicId, pool, { telecharger = telecha
     return { statut: "ignore" };
   }
 
-  const urlOriginale = enleverSegmentCache(deal.photo_url);
-  const aUneVarianteOriginale = urlOriginale !== deal.photo_url;
-
   let etape = "téléchargement";
   try {
-    let original;
-    if (aUneVarianteOriginale) {
-      try {
-        original = await telecharger(urlOriginale);
-        console.log(`  🖼️  [${publicId}] source originale utilisée (segment cache retiré)`);
-      } catch (err) {
-        console.log(`  🖼️  [${publicId}] originale indisponible (${err.message}) — repli sur le thumbnail`);
-        original = await telecharger(deal.photo_url);
-        console.log(`  🖼️  [${publicId}] thumbnail utilisé (fallback)`);
-      }
-    } else {
-      original = await telecharger(deal.photo_url);
-      console.log(`  🖼️  [${publicId}] URL d'origine utilisée (aucun segment cache détecté)`);
-    }
+    const { octets: original, verdict } = await obtenirImage(deal.photo_url, {
+      telecharger,
+      journal: (message) => console.log(`  🖼️  [${publicId}] ${message}`),
+    });
 
     etape = "reconnaissance";
-    const verdict = await examinerImage(original);
     if (!verdict.ok) {
       compter(bilan.refus, verdict.motif);
       console.log(`  🖼️  ⚠️  [${publicId}] image refusée (${verdict.motif}) : ${deal.photo_url}`);
       return { statut: "refus", motif: verdict.motif };
     }
+    if (verdict.petite) bilan.petites++;
 
     etape = "traitement sharp";
     const webp = await traiterAvecSharp(original);

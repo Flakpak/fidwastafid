@@ -668,9 +668,9 @@ liste fermée).** Fait générateur : lot BIOU-1 (74 brouillons Biougnach en `im
 
 43ᵉ amendement — Images du pipeline. Le pipeline reconnaît une image à ses premiers octets (JPEG,
 PNG ou WebP), jamais au Content-Type annoncé par le site, comme l'upload admin, et la stocke avec le
-type ainsi reconnu. Une image est retenue si elle se décode et mesure au moins 200 px sur son plus
-petit côté ; le poids du fichier n'est pas un critère. Tout autre fichier est refusé et compté dans
-le rapport du run. Un deal en brouillon dont le seul motif est image_absente et qui est revu dans
+type ainsi reconnu. Une image est retenue si son format est reconnu et si ses dimensions se lisent ;
+ni sa taille ni son poids ne sont des critères de refus. Tout fichier refusé est compté dans le
+rapport du run. Un deal en brouillon dont le seul motif est image_absente et qui est revu dans
 l'extraction reçoit son image au run suivant, puis repasse par la règle de publication automatique.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`

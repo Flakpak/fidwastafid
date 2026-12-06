@@ -10,7 +10,7 @@
 // Toutes sources. Un deal déjà illustré n'est jamais touché.
 // ============================================================
 
-import { traiterImage } from "../images.mjs";
+import { SEUIL_PETITE_PX, traiterImage } from "../images.mjs";
 
 export const MOTIF_IMAGE_ABSENTE = "image_absente";
 
@@ -51,9 +51,12 @@ export function ligneResumeImages(source, rattrapees, bilan) {
   const detail = (t) => Object.entries(t).map(([m, n]) => `${m} ${n}`).join(", ");
   const refus = somme(bilan.refus);
   const echecs = somme(bilan.echecs);
-  if (rattrapees + refus + echecs === 0) return null;
+  const petites = bilan.petites ?? 0;
+  if (rattrapees + refus + echecs + petites === 0) return null;
   let texte = `🖼️ ${source} : images rattrapées : ${rattrapees}, refus : ${refus}`;
   if (refus > 0) texte += ` (${detail(bilan.refus)})`;
   if (echecs > 0) texte += `, échecs : ${echecs} (${detail(bilan.echecs)})`;
+  // Information seulement (quarante-troisième amendement) : jamais un refus.
+  if (petites > 0) texte += `, petites (< ${SEUIL_PETITE_PX} px, retenues) : ${petites}`;
   return texte;
 }
