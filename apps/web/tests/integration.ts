@@ -6,6 +6,7 @@ import { expirerPublies } from "../../pipeline/_lib/expirerPublies.mjs";
 import { appliquer as appliquerDisparus, chargerCandidats } from "../../pipeline/_lib/verifierDisparus.mjs";
 import { marquerReleves } from "../../pipeline/_lib/vuLe.mjs";
 import { appliquerPublicationAuto, VERSION_REGLES } from "../../pipeline/_lib/publicationAuto.mjs";
+import { ligneARattraper, rattraperImage } from "../../pipeline/_lib/rattrapageImage.mjs";
 import { ecrireArchiveEtTrace } from "../../pipeline/_lib/traceScraper.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -3393,6 +3394,51 @@ async function main() {
       );
       const [decision] = await appliquerPublicationAuto(client);
       check("empreinte rejetée par l'admin → jamais publié", decision?.programme === false && decision.motifs.includes("deja_rejete"));
+    });
+
+    // Rattrapage d'image (lot BIOU-1, quarante-troisième amendement) : un
+    // brouillon écarté pour la seule image absente reçoit son image par le
+    // même traitement (image_key, image_source), puis la même fonction de
+    // publication automatique le programme. Un deal illustré n'est pas touché.
+    await dansTransaction(async (client) => {
+      const id = await insererBrouillon(client, { image: null });
+      const illustre = await insererBrouillon(client, { image: "deals/deja.webp" });
+      await client.query("update deals set image_source = 'https://exemple.test/deja.jpg' where public_id = $1", [illustre]);
+      await appliquerPublicationAuto(client);
+      const avant = await client.query<{ statut: string; motifs: string[] }>(
+        "select statut, motifs_publication_auto as motifs from deals where public_id = $1",
+        [id]
+      );
+      check("rattrapage : brouillon écarté pour la seule image absente", avant.rows[0]?.statut === "auto_draft" && JSON.stringify(avant.rows[0]?.motifs) === '["image_absente"]');
+      const { rows: lignes } = await client.query(
+        `select public_id, statut, image_key, image_source, image_purgee_le, motifs_publication_auto,
+                submitter_id is not null as soumis
+           from deals where public_id = any($1::text[])`,
+        [[id, illustre]]
+      );
+      const ligne = ligneARattraper(lignes) as { public_id: string } | null;
+      check("rattrapage : seul le brouillon sans image est retenu", ligne?.public_id === id);
+      if (!ligne) throw new Error("rattrapage : aucune ligne retenue");
+      // Même écriture que traiterImage (images.mjs) une fois l'image stockée ;
+      // le stockage, hors de ce Postgres, est couvert par tests/biou-1.test.mjs.
+      const verdict = await rattraperImage(client, ligne, "https://exemple.test/b.WEBP", {
+        traiter: async (deal: { photo_url: string }, publicId: string, c: PoolClient) => {
+          await c.query("update deals set image_key = $1, image_source = $2 where public_id = $3", [`deals/${publicId}.webp`, deal.photo_url, publicId]);
+          return { statut: "ok" };
+        },
+      });
+      const decisions = await appliquerPublicationAuto(client);
+      const { rows } = await client.query<{ public_id: string; statut: string; image_key: string; image_source: string }>(
+        "select public_id, statut, image_key, image_source from deals where public_id = any($1::text[]) order by public_id",
+        [[id, illustre]]
+      );
+      const rattrape = rows.find((r) => r.public_id === id);
+      const deja = rows.find((r) => r.public_id === illustre);
+      check(
+        "rattrapage : image posée puis programmé par la publication automatique",
+        verdict.statut === "ok" && rattrape?.image_key === `deals/${id}.webp` && rattrape?.statut === "programme" && decisions.some((d) => d.publicId === id && d.programme)
+      );
+      check("rattrapage : deal déjà illustré non modifié", deja?.image_key === "deals/deja.webp" && deja?.image_source === "https://exemple.test/deja.jpg");
     });
 
 

@@ -25,7 +25,8 @@
 import { readFileSync } from "node:fs";
 import { randomInt } from "node:crypto";
 import pg from "pg";
-import { traiterImage, storageDisponible } from "./images.mjs";
+import { traiterImage, storageDisponible, bilanImages } from "./images.mjs";
+import { ligneARattraper, ligneResumeImages, rattraperImage } from "./_lib/rattrapageImage.mjs";
 import { extraireDescription } from "./fiche-produit.mjs";
 import { validateDeal } from "./validation.mjs";
 import { estRemiseSuffisante, SEUIL_REMISE_MIN_PCT } from "./remise.mjs";
@@ -239,6 +240,7 @@ try {
   });
   let reactives = 0;
   let reclasses = 0;
+  let rattrapees = 0;
   let rejetsDoublon = 0;
   // Un produit inséré sur ce run n'est pas dans `fiches`, chargé avant la boucle.
   const empreintesInserees = new Set();
@@ -365,6 +367,15 @@ try {
       // Brouillon « Autre » devenu classable (lot CLS-1).
       const autre = d.categorie === "Autre" ? null : lignesFiche.find((l) => l.statut === "auto_draft" && l.categorie === "Autre");
       if (autre && (await reclasser(client, { id: autre.id, categorie: d.categorie, rayon: d.rayon }))) reclasses++;
+      // Brouillon écarté pour la seule image absente (quarante-troisième
+      // amendement) : il reçoit son image, dans le plafond par enseigne ;
+      // publier-auto le reprend ensuite. Excédent : reporté et signalé.
+      const aRattraper = imagesActivees && d.photo_url ? ligneARattraper(lignesFiche) : null;
+      if (aRattraper) {
+        if (!budget.prendre()) continue;
+        const verdict = await rattraperImage(client, aRattraper, d.photo_url);
+        if (verdict.statut === "ok") rattrapees++;
+      }
       doublons++;
       continue;
     }
@@ -528,6 +539,12 @@ try {
   const { reportesPlafond, reportesDisjoncteur } = budget.bilan;
   const reportes = reportesPlafond + reportesDisjoncteur;
   noterResume(budget.lignes(source));
+  // Images (quarante-troisième amendement) : rattrapées, refus et échecs par
+  // motif, au résumé Discord du run. Aucun refus muet.
+  const images = bilanImages();
+  console.log(`🖼️  Images : ${images.traitees} traitée(s) dont ${rattrapees} rattrapée(s), ${images.petites} petite(s) | refus ${JSON.stringify(images.refus)} | échecs ${JSON.stringify(images.echecs)}`);
+  const ligneImages = ligneResumeImages(source, rattrapees, images);
+  if (ligneImages) noterResume({ [`images-${source}`]: ligneImages });
   const cause = classifierCause({ retenus, inseres: inseres + reactives + reportes });
   await enregistrerRun(client, {
     source,
@@ -544,7 +561,7 @@ try {
   console.log(`👁️  Passage : ${relevesEnCours.length} relevé(s), ${idsVus.length} deal(s) revu(s) (vu_le mis à jour).`);
   // Ligne structurée, capturée par le workflow après cette étape — pour que
   // l'annotation du run reflète la CAUSE réelle plutôt qu'un succès muet.
-  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, ruptureInsertion: rupturesInsertion, prixBarreGonfle: prixBarreGonfles, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees })}`);
+  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, ruptureInsertion: rupturesInsertion, prixBarreGonfle: prixBarreGonfles, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees, imagesRattrapees: rattrapees, imagesPetites: images.petites, imagesRefus: images.refus, imagesEchecs: images.echecs })}`);
   if (remisesNonMesurables > 0) {
     console.log(
       `📉 ${remisesNonMesurables} deal(s) insérable(s) sans remise mesurable (prix barré absent) — ` +

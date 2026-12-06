@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { sniffImageMime } from "@fidwastafid/schemas";
 
 /**
  * Traitement + stockage d'image de deal — commun aux deux voies
@@ -21,29 +22,10 @@ export class ImageProcessingError extends Error {}
  * MIME du navigateur pour l'upload manuel), arbitrairement falsifiable dans
  * les deux cas. Un exécutable renommé `.jpg` ou envoyé avec
  * `Content-Type: image/jpeg` est rejeté ici, avant tout traitement sharp.
+ * Fonction partagée avec le pipeline (packages/schemas, imageMime.ts,
+ * quarante-troisième amendement) : une seule définition des signatures.
  */
-export function sniffImageMime(bytes: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "image/jpeg";
-  }
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a
-  ) {
-    return "image/png";
-  }
-  if (bytes.length >= 12 && bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") {
-    return "image/webp";
-  }
-  return null;
-}
+export { sniffImageMime };
 
 function storageHeaders(extra: HeadersInit = {}): HeadersInit {
   const secretKey = process.env.SUPABASE_SECRET_KEY;

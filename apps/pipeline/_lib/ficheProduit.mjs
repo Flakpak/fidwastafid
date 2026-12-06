@@ -104,7 +104,7 @@ export async function chargerFiches(client, { paires, enseigneId }) {
   const distinctes = [...new Set(empreintes)];
   const { rows: lignes } = await client.query(
     `select d.id, d.public_id, d.statut, d.prix_promo, d.prix_normal, d.date_fin, d.created_at,
-            d.image_key, d.image_source, d.image_purgee_le, d.categorie,
+            d.image_key, d.image_source, d.image_purgee_le, d.categorie, d.motifs_publication_auto,
             d.submitter_id is not null as soumis, dp.protege,
             exists (
               select 1 from journal_audit ja
@@ -213,7 +213,15 @@ async function synchroniserImage(client, ligne, photoUrl, imagesActivees) {
     }
     return;
   }
-  if (imagesActivees) await traiterImage({ photo_url: photoUrl }, ligne.public_id, client);
+  if (!imagesActivees) return;
+  const verdict = await traiterImage({ photo_url: photoUrl }, ligne.public_id, client);
+  // Ligne en mémoire à jour : le rattrapage (quarante-troisième amendement)
+  // ne retélécharge pas une image posée ici dans le même run.
+  if (verdict?.statut === "ok") {
+    ligne.image_key = `deals/${ligne.public_id}.webp`;
+    ligne.image_source = photoUrl;
+    ligne.image_purgee_le = null;
+  }
 }
 
 /** Réactive une ligne expirée : même public_id, donc même URL. */
