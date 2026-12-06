@@ -1,0 +1,36 @@
+# Essai à blanc BIOU-1 (quarante-troisième amendement) — TEMPORAIRE, retiré
+# dans la même branche après l'essai. Aucune écriture : base en lecture seule
+# (transaction READ ONLY), aucun stockage. Débit : 1 requête par seconde au
+# plus, robots.txt compris (scripts/audit/biou-1/essai.mjs).
+name: biou-1-essai
+
+on:
+  push:
+    branches: [biou-1]
+    paths: [.github/workflows/biou-1-essai.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Essai à blanc des images
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: pnpm --filter pipeline exec tsx ../../scripts/audit/biou-1/essai.mjs
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: biou-1-essai
+          path: apps/pipeline/biou-1-essai.json
+          if-no-files-found: error
