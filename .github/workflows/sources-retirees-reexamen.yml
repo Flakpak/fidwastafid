@@ -38,6 +38,11 @@ permissions:
   contents: read
   issues: write
 
+env:
+  # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
+  # client unique apps/pipeline/robots.mjs, jamais affichée.
+  WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
+
 jobs:
   reexamen:
     runs-on: ubuntu-latest
@@ -64,6 +69,15 @@ jobs:
       - name: Une requête par source retirée
         id: reexamen
         run: pnpm --filter pipeline run reexaminer-sources
+
+      # Requêtes refusées, robots.txt injoignable ou requêtes non signées
+      # (lot BOT-1) : même alerte Discord que le run quotidien.
+      - name: Alerte — conformité de la collecte
+        if: always()
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run signaler-robots
 
       - name: Alerte — bestmark.ma redevenue joignable
         if: steps.reexamen.outputs.bestmark_joignable == 'oui'

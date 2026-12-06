@@ -8,6 +8,14 @@
 // run (signaler-robots.mjs). Aucun contournement : ni autre User-Agent, ni
 // nouvel essai.
 //
+// Signature Web Bot Auth (lot BOT-1, quarante-cinquième amendement) : chaque
+// envoi, robots.txt et sauts de redirection compris, est signé
+// (_lib/webBotAuth.mjs). Secret absent ou signature impossible : incident
+// « signature » (alerte Discord de fin de run) et requête envoyée NON signée
+// avec le même User-Agent — le robot reste identifié, rien n'est silencieux.
+// Délai minimal d'une seconde entre deux envois vers un même hôte, pour tous
+// les émetteurs (45ᵉ amendement) ; les délais plus longs des sources restent.
+//
 // robots.txt : lu une fois par run et par domaine. Les étapes du run sont des
 // processus distincts : le cache et les incidents sont des fichiers de
 // RUNNER_TEMP, propre à chaque job GitHub. Hors GitHub : mémoire du processus.
@@ -17,9 +25,13 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import robotsParser from "robots-parser";
+import { creerSignataire } from "./_lib/webBotAuth.mjs";
 
-export const USER_AGENT = "FidwastafidBot/1.0 (+https://fidwastafid.com)";
+export const USER_AGENT = "FidwastafidBot/1.0 (+https://fidwastafid.com/robot)";
 export const DELAI_ROBOTS_MS = 10_000;
+/** Délai minimal entre deux requêtes vers un même hôte (45ᵉ amendement, lot BOT-1). */
+export const DELAI_MIN_PAR_HOTE_MS = 1000;
+const HORLOGE_REELLE = { maintenant: () => Date.now(), dormir: (ms) => new Promise((r) => setTimeout(r, ms)) };
 const MAX_REDIRECTIONS = 10;
 /** Réponses 401/403 consécutives d'un domaine : il bloque le robot, il est suspendu. */
 export const MAX_BLOCAGES = 3;
@@ -55,8 +67,20 @@ async function suivre(url, envoyer, options, avant) {
 /**
  * `dossier` : cache et incidents partagés entre les processus d'un même run ;
  * null = mémoire seule.
+ * `cleSignature` : JWK privé Ed25519 (texte). `undefined` = signature non
+ * configurée (clients de test seulement) ; toute autre valeur, vide comprise,
+ * active la signature et le signalement de son échec.
+ * `delaiMinMs` : délai minimal entre deux envois vers un même hôte.
+ * `horloge` : { maintenant, dormir } (tests).
  */
-export function creerClient({ envoyer = (...a) => fetch(...a), dossier = null } = {}) {
+export function creerClient({
+  envoyer: envoyerBrut = (...a) => fetch(...a),
+  dossier = null,
+  cleSignature,
+  maintenant,
+  delaiMinMs = DELAI_MIN_PAR_HOTE_MS,
+  horloge = HORLOGE_REELLE,
+} = {}) {
   const enMemoire = new Map();
   const blocages = new Map();
   const incidents = [];
@@ -67,6 +91,62 @@ export function creerClient({ envoyer = (...a) => fetch(...a), dossier = null } 
     incidents.push(incident);
     console.error(`::error::robots — ${incident.type} : ${incident.detail}`);
     if (base) appendFileSync(join(base, "incidents.jsonl"), JSON.stringify(incident) + "\n");
+  };
+
+  // Signature : préparée une fois ; un échec est signalé une seule fois par processus.
+  let signataire = null;
+  let echecSignature = false;
+  const echec = (raison) => {
+    if (echecSignature) return;
+    echecSignature = true;
+    signaler({ type: "signature", detail: `requêtes envoyées non signées (${raison})` });
+  };
+  // Préparée au premier envoi : un processus qui n'envoie rien ne signale rien.
+  let prepare = false;
+  const preparer = () => {
+    if (prepare || cleSignature === undefined) return;
+    prepare = true;
+    try {
+      signataire = creerSignataire(cleSignature, maintenant ? { maintenant } : {});
+    } catch (err) {
+      echec(err.message);
+    }
+  };
+  /** En-têtes d'un envoi : User-Agent imposé, en-têtes Web Bot Auth ajoutés si possible. */
+  const entetesEnvoi = (url, initiaux) => {
+    preparer();
+    const headers = new Headers(initiaux);
+    headers.set("User-Agent", USER_AGENT);
+    if (signataire) {
+      try {
+        for (const [k, v] of Object.entries(signataire.entetes(url))) headers.set(k, v);
+      } catch (err) {
+        echec(err.message);
+      }
+    }
+    return headers;
+  };
+  // Délai minimal par hôte (45ᵉ amendement) : chaque envoi réserve son créneau
+  // au moment de l'appel, même en parallèle ; les délais plus longs des sources
+  // (THROTTLE_MS des extracteurs) s'ajoutent en amont et restent inchangés.
+  const prochains = new Map();
+  /** Attend le créneau de `url` sur son hôte : jamais deux envois à moins de `delaiMinMs` sur un même hôte. */
+  const patienter = async (url) => {
+    const hote = new URL(url).host.toLowerCase();
+    const t = Math.max(horloge.maintenant(), prochains.get(hote) ?? 0);
+    prochains.set(hote, t + delaiMinMs);
+    const attente = t - horloge.maintenant();
+    if (attente > 0) await horloge.dormir(attente);
+  };
+  /** Envoi unique : tout passe ici, robots.txt et redirections compris. Signé après l'attente. */
+  const envoyer = async (url, options = {}) => {
+    await patienter(url);
+    return envoyerBrut(url, { ...options, headers: entetesEnvoi(url, options.headers) });
+  };
+  /** Pour un client qui n'envoie pas lui-même (navigateur de discover-site.mjs) : attente puis en-têtes. */
+  const entetes = async (url, initiaux = {}) => {
+    await patienter(url);
+    return Object.fromEntries(entetesEnvoi(url, initiaux));
   };
 
   /** { contenu } (règles), ou { injoignable } (rien d'autorisé). */
@@ -134,12 +214,13 @@ export function creerClient({ envoyer = (...a) => fetch(...a), dossier = null } 
     return res;
   }
 
-  return { autorise, requeter, incidents };
+  return { autorise, requeter, entetes, incidents, signe: () => signataire !== null && !echecSignature };
 }
 
-const client = creerClient({ dossier: process.env.RUNNER_TEMP || null });
+const client = creerClient({ dossier: process.env.RUNNER_TEMP || null, cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY ?? "" });
 export const autorise = client.autorise;
 export const requeter = client.requeter;
+export const entetes = client.entetes;
 
 /** Incidents de tous les processus du run. */
 export function lireIncidents(dossier) {
@@ -154,7 +235,8 @@ export function messageIncidents(incidents, run = "") {
   const nombre = (type) => incidents.filter((i) => i.type === type).length;
   const uniques = [...new Set(incidents.map((i) => `• ${i.type} : ${i.detail}`))];
   return [
-    `⚠️ fidwastafid — collecte : ${nombre("refus")} requête(s) refusée(s), ${nombre("injoignable")} robots.txt injoignable(s), ${nombre("blocage")} domaine(s) suspendu(s)`,
+    `⚠️ fidwastafid — collecte : ${nombre("refus")} requête(s) refusée(s), ${nombre("injoignable")} robots.txt injoignable(s), ${nombre("blocage")} domaine(s) suspendu(s)` +
+      (nombre("signature") ? `, requêtes NON signées (Web Bot Auth) dans ${nombre("signature")} étape(s)` : ""),
     run,
     ...uniques,
   ]

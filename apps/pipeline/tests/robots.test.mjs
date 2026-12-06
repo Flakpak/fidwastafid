@@ -22,6 +22,7 @@ const leve = async (f) => {
 function reseau(pages, dossier = null) {
   const envois = [];
   const client = creerClient({
+    delaiMinMs: 0, // délai par hôte éprouvé à part (web-bot-auth.test.mjs)
     dossier,
     envoyer: async (url, options) => {
       envois.push({ url, ua: new Headers(options.headers).get("user-agent"), redirect: options.redirect });
@@ -73,7 +74,7 @@ console.log("robots — client unique");
   const c = reseau(regles("User-agent: *", "Disallow: /prive"));
   const res = await c.requeter(`${H}/a`, { headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" } });
   check("requête permise", res.status === 200 && (await res.text()) === "corps");
-  check("User-Agent déclaré", USER_AGENT === "FidwastafidBot/1.0 (+https://fidwastafid.com)");
+  check("User-Agent déclaré (45e amendement)", USER_AGENT === "FidwastafidBot/1.0 (+https://fidwastafid.com/robot)");
   check("User-Agent imposé partout, même fourni par l'appelant", c.envois.length === 2 && c.envois.every((e) => e.ua === USER_AGENT));
   const err = await leve(() => c.requeter(`${H}/prive`));
   check("refus : erreur explicite, rien n'est envoyé", err instanceof RefusRobots && err.message.includes("/prive") && c.envois.length === 2);

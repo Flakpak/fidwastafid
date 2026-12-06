@@ -25,6 +25,7 @@ check("API du slug", apiCarrefour("four 50") === "https://backend.carrefour.ma/a
 
 const envoyees = [];
 const client = creerClient({
+  delaiMinMs: 0, // délai par hôte éprouvé à part (web-bot-auth.test.mjs)
   envoyer: async (url) => {
     envoyees.push(url);
     return new Response(url.endsWith("/robots.txt") ? "User-agent: *\nDisallow: /produit/" : "");
