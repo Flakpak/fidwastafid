@@ -1,0 +1,47 @@
+{
+ "description": "Vérité terrain P-GEN-1, établie avant tout passage de la méthode corrigée. Jeu neuf : toutes les pages avec couche texte des catalogues Carrefour en cours (06/12/2026) jamais utilisées par P-0, P-0b ni P-GEN-0 — il n'en reste que 7 (omrkmz 1 et 7 ; tybc3a 1, 3, 6 et 20 ; zzcuxp 1), dont 3 sans offre ; le jeu demandé de 12 pages n'existe pas. Aucun PDF Marjane obtenu (phase 2). Offres lues à la main sur le rendu 150 dpi et les tuiles 300 dpi (coordonnées en pixels 150 dpi). prix_barre null = aucun prix barré imprimé. centre_prix = centre du prix promo ; zone = rectangle de l'offre (photo + libellé + prix) quand elle a un prix barré ; categorie = catégorie attendue (taxonomie du site).",
+ "relecture": "Seconde lecture : chaque prix confronté à la couche texte (pdftotext -layout) de la page : 41 valeurs, aucune divergence (« 24 » de Solis imprimé sans centimes, suivi de « Dh/Lot » ; « -5 » de l'huile Lesieur = remise en caisse, pas un prix barré).",
+ "offres": 28,
+ "avec_prix_barre": 12,
+ "pages": [
+  {"enseigne": "carrefour", "fichier": "carrefour-omrkmz.pdf", "page": 1, "offres": [
+   {"titre": "Huile de table Lesieur 3Graines 5L", "prix_promo": 87.95, "prix_barre": null, "centre_prix": [920, 1430], "zone": null, "categorie": "Alimentaire"}
+  ]},
+  {"enseigne": "carrefour", "fichier": "carrefour-omrkmz.pdf", "page": 7, "offres": [
+   {"titre": "Lot de 3 couscous moyen Amgalita 500g x 3", "prix_promo": 14.95, "prix_barre": 23.95, "centre_prix": [325, 368], "zone": [90, 60, 380, 395], "categorie": "Alimentaire"},
+   {"titre": "Lot de 3 pâtes courtes Dari 500g x 3", "prix_promo": 18.95, "prix_barre": 28.50, "centre_prix": [685, 368], "zone": [460, 60, 740, 395], "categorie": "Alimentaire"},
+   {"titre": "Farine finot de blé dur Moony 5kg + 1kg", "prix_promo": 46.95, "prix_barre": 49.50, "centre_prix": [1010, 700], "zone": [745, 30, 1095, 730], "categorie": "Alimentaire"},
+   {"titre": "Riz Basmati Catania white gold 1kg", "prix_promo": 36.95, "prix_barre": 39.95, "centre_prix": [325, 707], "zone": [120, 410, 380, 735], "categorie": "Alimentaire"},
+   {"titre": "Lot de 3 spaghettis Monte Regale 500g x 3", "prix_promo": 23.95, "prix_barre": 41.90, "centre_prix": [680, 707], "zone": [460, 410, 740, 735], "categorie": "Alimentaire"},
+   {"titre": "Lot de 3 boîtes de maïs doux en grains Oncle fraiche 150g x 3", "prix_promo": 17.95, "prix_barre": 20.90, "centre_prix": [325, 1040], "zone": [75, 750, 380, 1065], "categorie": "Alimentaire"},
+   {"titre": "Lot de 2 boîtes de champignons en morceaux Exotico 230g x 2", "prix_promo": 13.90, "prix_barre": 24.95, "centre_prix": [690, 1040], "zone": [395, 755, 740, 1065], "categorie": "Alimentaire"},
+   {"titre": "Huile d'olive Al Horra 1L", "prix_promo": 42.95, "prix_barre": null, "centre_prix": [1040, 1035], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Pack mixte de 4 thon 3 huiles végétales + 1 sauce tomate ou pimentée / 3 sauce tomate + 1 sauce pimentée Mario 80g x 4", "prix_promo": 32.50, "prix_barre": 44.95, "centre_prix": [650, 1320], "zone": [30, 1070, 735, 1365], "categorie": "Alimentaire"},
+   {"titre": "Pack de 3 thon entier à l'huile Tam 80g x 3", "prix_promo": 23.95, "prix_barre": 27.95, "centre_prix": [1040, 1335], "zone": [765, 1150, 1095, 1365], "categorie": "Alimentaire"},
+   {"titre": "Sauce Fajita 400g", "prix_promo": 36.95, "prix_barre": 41.50, "centre_prix": [325, 1700], "zone": [130, 1375, 380, 1725], "categorie": "Alimentaire"},
+   {"titre": "Lot de moutarde au miel 210ml + mayonnaise 370ml + ketchup 190g Star", "prix_promo": 27.95, "prix_barre": 40.50, "centre_prix": [690, 1700], "zone": [440, 1385, 745, 1725], "categorie": "Alimentaire"},
+   {"titre": "Lot de 3 sauces tomates frito Solis 200g x 3", "prix_promo": 16.95, "prix_barre": 24, "centre_prix": [1003, 1700], "zone": [780, 1380, 1060, 1725], "categorie": "Alimentaire"}
+  ]},
+  {"enseigne": "carrefour", "fichier": "carrefour-tybc3a.pdf", "page": 1, "offres": []},
+  {"enseigne": "carrefour", "fichier": "carrefour-tybc3a.pdf", "page": 3, "offres": [
+   {"titre": "Dattes Ajwa", "prix_promo": 44.90, "prix_barre": null, "centre_prix": [206, 956], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Kiwi import Italie", "prix_promo": 38.95, "prix_barre": null, "centre_prix": [637, 956], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Viande hachée de bœuf", "prix_promo": 99.90, "prix_barre": null, "centre_prix": [206, 1369], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Crevettes grises 60-70", "prix_promo": 84.90, "prix_barre": null, "centre_prix": [637, 1369], "zone": null, "categorie": "Alimentaire"}
+  ]},
+  {"enseigne": "carrefour", "fichier": "carrefour-tybc3a.pdf", "page": 6, "offres": [
+   {"titre": "Merguez de boeuf", "prix_promo": 79.90, "prix_barre": null, "centre_prix": [120, 158], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Brochettes de boeuf", "prix_promo": 129.90, "prix_barre": null, "centre_prix": [822, 137], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Faux filet de bœuf", "prix_promo": 139.90, "prix_barre": null, "centre_prix": [115, 553], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Epaule de boeuf", "prix_promo": 109.90, "prix_barre": null, "centre_prix": [467, 553], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Jarret à os de boeuf", "prix_promo": 124.90, "prix_barre": null, "centre_prix": [820, 553], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Nuggets de poulet premium", "prix_promo": 64.90, "prix_barre": null, "centre_prix": [115, 968], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Filet de dinde", "prix_promo": 59.90, "prix_barre": null, "centre_prix": [468, 968], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Haut de cuisse de poulet nature", "prix_promo": 29.90, "prix_barre": null, "centre_prix": [820, 968], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Pilons de poulet marinés", "prix_promo": 49.90, "prix_barre": null, "centre_prix": [110, 1382], "zone": null, "categorie": "Alimentaire"},
+   {"titre": "Poulet fermier Alhor", "prix_promo": 79.90, "prix_barre": null, "centre_prix": [468, 1405], "zone": null, "categorie": "Alimentaire"}
+  ]},
+  {"enseigne": "carrefour", "fichier": "carrefour-tybc3a.pdf", "page": 20, "offres": []},
+  {"enseigne": "carrefour", "fichier": "carrefour-zzcuxp.pdf", "page": 1, "offres": []}
+ ]
+}

@@ -35,8 +35,8 @@
   {
    "enseigne": "Marjane / Marjane Market (ex-Acima)",
    "cle": "marjane",
-   "statut": "a_qualifier",
-   "motif": "site de l'enseigne bloqué (403 Cloudflare dès robots.txt) ; exception Marjane : PDF du catalogue en cours sur un site tiers (phase 2)",
+   "statut": "bloquee",
+   "motif": "site de l’enseigne bloqué (403 Cloudflare dès robots.txt) ; exception Marjane essayée le 06/12/2026 : 7 sites tiers examinés, 3 bloquent le robot (403), 4 ne donnent aucun lien PDF ; aucun PDF obtenu, essai poursuivi sans Marjane",
    "page_origine": null,
    "decouverte": null,
    "emplacement": null,
@@ -116,8 +116,8 @@
   {
    "enseigne": "Marjane / Marjane Market (ex-Acima)",
    "cle": "marjane_t5",
-   "statut": "active",
-   "motif": "candidat tiers (phase 2)",
+   "statut": "ecartee",
+   "motif": "page lue (sonde 2, run 47681815981) : aucun lien PDF ; candidat écarté",
    "tiers": true,
    "nom_tiers": [
     "midio"
@@ -133,8 +133,8 @@
   {
    "enseigne": "Marjane / Marjane Market (ex-Acima)",
    "cle": "marjane_t6",
-   "statut": "active",
-   "motif": "candidat tiers (phase 2)",
+   "statut": "ecartee",
+   "motif": "page lue (sonde 2, run 47681815981) : aucun lien PDF ; candidat écarté",
    "tiers": true,
    "nom_tiers": [
     "catalogy"
@@ -150,8 +150,8 @@
   {
    "enseigne": "Marjane / Marjane Market (ex-Acima)",
    "cle": "marjane_t7",
-   "statut": "active",
-   "motif": "candidat tiers (phase 2)",
+   "statut": "ecartee",
+   "motif": "page : HTTP 403 (sonde 2), source tierce qui bloque le robot : abandonnée",
    "tiers": true,
    "nom_tiers": [
     "depenseless"
