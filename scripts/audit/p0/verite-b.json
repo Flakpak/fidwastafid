@@ -1,0 +1,2782 @@
+{
+ "description": "Vérité terrain P-0b (jeu neuf) : offres lues à la main avant tout passage des méthodes, sur le rendu 300 dpi découpé en tuiles quadrillées (coordonnées en pixels 150 dpi). zone = rectangle de l'offre (photo + libellé + prix). prix_barre null = pas de prix barré imprimé. variante = second prix imprimé dans la même offre (autre contenance ou couleur). barre_candidats = prix barré peu lisible, valeurs possibles. categorie sert à la règle SEUIL-1 (High-Tech / Électroménager).",
+ "relecture": "seconde lecture : prix relus sur les tuiles 300 dpi et confrontés aux économies imprimées (« ÉCONOMISEZ x Dh », « -x % ») quand elles existent",
+ "offres": 201,
+ "avec_prix_barre": 170,
+ "pages": [
+  {
+   "catalogue": "cmufej4d6005wfblktczzcuxp",
+   "page": 2,
+   "couche_texte": true,
+   "dans_p0": false,
+   "note": "jouets, aucun prix barré",
+   "offres": [
+    {
+     "titre": "Dinosaure télécommandé avec lumière, musique et vapeur",
+     "prix_promo": 199.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      122,
+      256,
+      850,
+      635
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Circuit de parking à monter avec 4 voitures",
+     "prix_promo": 119.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      1403,
+      128,
+      2155,
+      646
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Camion de chantier et pompier",
+     "prix_promo": 69.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      792,
+      769,
+      1595,
+      1095
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Voiture télécommandée avec canon lanceur",
+     "prix_promo": 129.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      44,
+      1066,
+      675,
+      1444
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Voiture de sport 3 assortiments",
+     "prix_promo": 79.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      1531,
+      955,
+      2201,
+      1351
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Baby foot hockey bois",
+     "prix_promo": 289.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      47,
+      1601,
+      839,
+      2090
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Set de boxe pour enfant",
+     "prix_promo": 179.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      1269,
+      1561,
+      2143,
+      1968
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmufej4d6005wfblktczzcuxp",
+   "page": 3,
+   "couche_texte": true,
+   "dans_p0": false,
+   "note": "jouets, aucun prix barré",
+   "offres": [
+    {
+     "titre": "Mallette de maquillage licorne pour enfant avec miroir",
+     "prix_promo": 149.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      163,
+      250,
+      815,
+      763
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Coffret maquillage lavable pour enfant avec miroir",
+     "prix_promo": 99.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      1293,
+      99,
+      1939,
+      687
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Coffret de coiffure pour fille",
+     "prix_promo": 109.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      629,
+      780,
+      1427,
+      1264
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Jeu de perle pour fille",
+     "prix_promo": 79.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      47,
+      1403,
+      716,
+      1834
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Set de 3 poupées princesses articulées",
+     "prix_promo": 129.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      1432,
+      1287,
+      2207,
+      1799
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Jouet perle valise",
+     "prix_promo": 99.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      745,
+      1840,
+      1537,
+      2155
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmufej4d6005wfblktczzcuxp",
+   "page": 4,
+   "couche_texte": true,
+   "dans_p0": false,
+   "note": "jouets, aucun prix barré",
+   "offres": [
+    {
+     "titre": "Jouet karaoké avec double microphone et pied",
+     "prix_promo": 169.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      70,
+      157,
+      862,
+      635
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Jouet karaoké enfant avec microphone",
+     "prix_promo": 169.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      1275,
+      198,
+      1980,
+      687
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Microphone Bluetooth avec haut-parleur KPOP",
+     "prix_promo": 99.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      122,
+      844,
+      873,
+      1351
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Tour de potier pour enfant avec argile et peinture",
+     "prix_promo": 109.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      1054,
+      856,
+      1991,
+      1363
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Cuisine boîte métal",
+     "prix_promo": 109.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      134,
+      1555,
+      990,
+      2085
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Bracelet fille",
+     "prix_promo": 25.9,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      1473,
+      1520,
+      2166,
+      1991
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmufej4d6005wfblktczzcuxp",
+   "page": 5,
+   "couche_texte": true,
+   "dans_p0": false,
+   "offres": [
+    {
+     "titre": "Bonnet de Noël en tissu 30x0,2x38cm",
+     "prix_promo": 9.9,
+     "prix_barre": 19.9,
+     "type": "simple",
+     "zone": [
+      64,
+      233,
+      611,
+      687
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Bonnet Père Noël en tissu pour enfant",
+     "prix_promo": 19.9,
+     "prix_barre": 39.9,
+     "type": "simple",
+     "zone": [
+      804,
+      221,
+      1409,
+      687
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Chapeau Noël adulte en feutrine 40cm",
+     "prix_promo": 7.9,
+     "prix_barre": 11.9,
+     "type": "simple",
+     "zone": [
+      1543,
+      314,
+      2149,
+      728
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Chaussettes Noël en tissu 22x05x40cm",
+     "prix_promo": 15.9,
+     "prix_barre": 29.9,
+     "type": "simple",
+     "zone": [
+      64,
+      891,
+      547,
+      1368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Serre-tête de Noël 3 assortiments",
+     "prix_promo": 9.9,
+     "prix_barre": 19.9,
+     "type": "simple",
+     "zone": [
+      798,
+      920,
+      1328,
+      1409
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Sapin 150cm Prem",
+     "prix_promo": 449.9,
+     "prix_barre": 649.9,
+     "type": "simple",
+     "zone": [
+      1543,
+      844,
+      2201,
+      1398
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Sapin pop-up 150cm (3 modèles)",
+     "prix_promo": 529.9,
+     "prix_barre": 799.9,
+     "type": "simple",
+     "zone": [
+      58,
+      1619,
+      1036,
+      2189
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Sapin Xmas vert 120x64cm",
+     "prix_promo": 129.9,
+     "prix_barre": 169.9,
+     "type": "simple",
+     "zone": [
+      1403,
+      1619,
+      2108,
+      2189
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmufej4d6005wfblktczzcuxp",
+   "page": 6,
+   "couche_texte": true,
+   "dans_p0": false,
+   "offres": [
+    {
+     "titre": "Guirlande lumineuse 10LED WW Hologstar L1,35m",
+     "prix_promo": 59.9,
+     "prix_barre": 89.9,
+     "type": "simple",
+     "zone": [
+      52,
+      233,
+      839,
+      862
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Guirlande Pet cadeau L1,35m (variante)",
+     "prix_promo": 69.9,
+     "prix_barre": 109.9,
+     "type": "simple",
+     "zone": [
+      52,
+      233,
+      839,
+      862
+     ],
+     "categorie": "autre",
+     "variante": true
+    },
+    {
+     "titre": "Mini guirlande déco 13x2x13cm",
+     "prix_promo": 6.9,
+     "prix_barre": 7.9,
+     "type": "simple",
+     "zone": [
+      914,
+      297,
+      1368,
+      903
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Guirlande sapin 2m diverses couleurs",
+     "prix_promo": 15.9,
+     "prix_barre": 22.9,
+     "type": "simple",
+     "zone": [
+      1421,
+      233,
+      2236,
+      571
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Déco Noël posable bois gnome rouge 10x24cm",
+     "prix_promo": 25,
+     "prix_barre": 44.9,
+     "type": "simple",
+     "zone": [
+      58,
+      1002,
+      844,
+      1467
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Déco Noël posable bois doré 12x22cm (variante)",
+     "prix_promo": 25.9,
+     "prix_barre": 45,
+     "type": "simple",
+     "zone": [
+      58,
+      1002,
+      844,
+      1467
+     ],
+     "categorie": "autre",
+     "variante": true
+    },
+    {
+     "titre": "Casse-noisette vert et rouge bois 25cm",
+     "prix_promo": 39.9,
+     "prix_barre": 59.9,
+     "type": "simple",
+     "zone": [
+      932,
+      949,
+      1427,
+      1473
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Gnome décoratif Noël 7x5x21cm",
+     "prix_promo": 15,
+     "prix_barre": 25,
+     "type": "simple",
+     "zone": [
+      1502,
+      844,
+      2131,
+      1432
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lanterne de table 8x8x21cm 3 assortiments",
+     "prix_promo": 79.9,
+     "prix_barre": 139.9,
+     "type": "simple",
+     "zone": [
+      70,
+      1636,
+      710,
+      2038
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Étoile géante en polymère 20cm",
+     "prix_promo": 49.9,
+     "prix_barre": 69.9,
+     "type": "simple",
+     "zone": [
+      804,
+      1654,
+      1502,
+      2038
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Décoration de table Flo 19x12x25cm",
+     "prix_promo": 39.9,
+     "prix_barre": 59.9,
+     "type": "simple",
+     "zone": [
+      1590,
+      1625,
+      2178,
+      2038
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmufej4d6005wfblktczzcuxp",
+   "page": 7,
+   "couche_texte": true,
+   "dans_p0": false,
+   "offres": [
+    {
+     "titre": "Boîte cadeau en paillettes 10cm 2 couleurs",
+     "prix_promo": 11.9,
+     "prix_barre": 25,
+     "type": "simple",
+     "zone": [
+      93,
+      239,
+      769,
+      571
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Mini couronne et déco nœud 11x2x11cm",
+     "prix_promo": 5.9,
+     "prix_barre": 9.9,
+     "type": "simple",
+     "zone": [
+      862,
+      169,
+      1520,
+      571
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Set 15 pommes de pin naturelles 4cm",
+     "prix_promo": 16.9,
+     "prix_barre": 22.9,
+     "type": "simple",
+     "zone": [
+      1578,
+      140,
+      2189,
+      582
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Ensemble de boules dorées mixtes S4 10cm",
+     "prix_promo": 49.9,
+     "prix_barre": 89.9,
+     "type": "simple",
+     "zone": [
+      87,
+      844,
+      687,
+      1275
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Ballon à rayures en plastique 6cm 3 assortiments",
+     "prix_promo": 7.9,
+     "prix_barre": 15,
+     "type": "simple",
+     "zone": [
+      798,
+      769,
+      1497,
+      1275
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Bande décorative Noël olive 65x13cm",
+     "prix_promo": 9.9,
+     "prix_barre": 19.9,
+     "type": "simple",
+     "zone": [
+      1625,
+      873,
+      2131,
+      1275
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Set de 50 balles diverses couleurs",
+     "prix_promo": 79.9,
+     "prix_barre": 129.9,
+     "type": "simple",
+     "zone": [
+      47,
+      1549,
+      745,
+      1922
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Kit boules Noël plastique rouge or 6cm 12pcs",
+     "prix_promo": 25.9,
+     "prix_barre": 45.9,
+     "type": "simple",
+     "zone": [
+      903,
+      1485,
+      1473,
+      1986
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Kit boules Noël plastique 5cm 15pcs",
+     "prix_promo": 39.9,
+     "prix_barre": 69.9,
+     "type": "simple",
+     "zone": [
+      1578,
+      1555,
+      2155,
+      2189
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmufej4d6005wfblktczzcuxp",
+   "page": 8,
+   "couche_texte": true,
+   "dans_p0": false,
+   "offres": [
+    {
+     "titre": "Boules de Noël décoratives en papier 6cm",
+     "prix_promo": 7.9,
+     "prix_barre": 15,
+     "type": "simple",
+     "zone": [
+      140,
+      181,
+      856,
+      518
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Boule de papier 8x8x8cm lot de 2 (variante)",
+     "prix_promo": 9.9,
+     "prix_barre": 19.9,
+     "type": "simple",
+     "zone": [
+      134,
+      501,
+      757,
+      710
+     ],
+     "categorie": "autre",
+     "variante": true
+    },
+    {
+     "titre": "Boule décorative Noël demi-ouverte 8cm (variante)",
+     "prix_promo": 13.9,
+     "prix_barre": 25,
+     "type": "simple",
+     "zone": [
+      122,
+      675,
+      687,
+      868
+     ],
+     "categorie": "autre",
+     "variante": true
+    },
+    {
+     "titre": "Ensemble 6 balles 6cm plateau en papier",
+     "prix_promo": 19.9,
+     "prix_barre": 29.9,
+     "type": "simple",
+     "zone": [
+      1240,
+      151,
+      2195,
+      635
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Boule avec paillettes 8cm 3 couleurs",
+     "prix_promo": 8.9,
+     "prix_barre": 15,
+     "type": "simple",
+     "zone": [
+      157,
+      1013,
+      1042,
+      1409
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Ballon déco 8cm 4 assortiments",
+     "prix_promo": 7.9,
+     "prix_barre": 12.9,
+     "type": "simple",
+     "zone": [
+      1281,
+      961,
+      2021,
+      1409
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Boule à eau Noël mignonne 45mm",
+     "prix_promo": 15.9,
+     "prix_barre": 29.9,
+     "type": "simple",
+     "zone": [
+      52,
+      1531,
+      792,
+      2090
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Boule de neige peluche Papa Noël assis 5x9cm",
+     "prix_promo": 29.9,
+     "prix_barre": 49.9,
+     "type": "simple",
+     "zone": [
+      897,
+      1578,
+      1450,
+      2131
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Boule à eau 10cm / boule à neige Noël rouge 10cm",
+     "prix_promo": 89.9,
+     "prix_barre": 149.9,
+     "type": "simple",
+     "zone": [
+      1636,
+      1625,
+      2143,
+      2189
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumqcf68005cfan2zftybc3a",
+   "page": 9,
+   "couche_texte": true,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "Pack de 8 yaourts à boire Danone Danup 170g x 8",
+     "prix_promo": 23.95,
+     "prix_barre": 32,
+     "type": "multi",
+     "zone": [
+      30,
+      30,
+      738,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 8 pots de fromage frais Jaouda Perly 80g x 8",
+     "prix_promo": 18.95,
+     "prix_barre": 23.95,
+     "type": "simple",
+     "zone": [
+      738,
+      30,
+      1092,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 8 yaourts Danone velouté 110g x 8",
+     "prix_promo": 15.5,
+     "prix_barre": 20,
+     "type": "simple",
+     "zone": [
+      30,
+      368,
+      385,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 4 crème dessert Reina 125g x 4",
+     "prix_promo": 21.95,
+     "prix_barre": 24.95,
+     "type": "simple",
+     "zone": [
+      385,
+      368,
+      738,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Protein pudding au chocolat Zott 200g",
+     "prix_promo": 12.95,
+     "prix_barre": 16.5,
+     "type": "simple",
+     "zone": [
+      738,
+      368,
+      1092,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Dessert Tom Milk 500g",
+     "prix_promo": 13.95,
+     "prix_barre": 17.95,
+     "type": "simple",
+     "zone": [
+      30,
+      707,
+      385,
+      1046
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Liégeois Omira Milch 200g",
+     "prix_promo": 6.95,
+     "prix_barre": 8.95,
+     "type": "simple",
+     "zone": [
+      385,
+      707,
+      738,
+      1046
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Boisson kéfir naturel Reina 500g",
+     "prix_promo": 18.95,
+     "prix_barre": 30.95,
+     "type": "simple",
+     "zone": [
+      738,
+      707,
+      1092,
+      1046
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Boisson Orasi 1L",
+     "prix_promo": 29.95,
+     "prix_barre": 38.95,
+     "type": "simple",
+     "zone": [
+      30,
+      1046,
+      385,
+      1385
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Jus Mojito Andros 1L",
+     "prix_promo": 36.95,
+     "prix_barre": 44.95,
+     "type": "simple",
+     "zone": [
+      385,
+      1046,
+      738,
+      1385
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Beurre demi-sel Paysan Breton 200g",
+     "prix_promo": 33.95,
+     "prix_barre": 40.95,
+     "type": "simple",
+     "zone": [
+      738,
+      1046,
+      1092,
+      1385
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Yaourt kéfir Cremos Flor de Burgos 650g",
+     "prix_promo": 29.95,
+     "prix_barre": 38.25,
+     "type": "simple",
+     "zone": [
+      30,
+      1385,
+      385,
+      1722
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pur jus d'orange Carrefour Bio 900ml",
+     "prix_promo": 45.95,
+     "prix_barre": 48.75,
+     "type": "simple",
+     "zone": [
+      385,
+      1385,
+      738,
+      1722
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Beurre demi-sel d'Isigny de baratte Reflets de France 250g",
+     "prix_promo": 48.95,
+     "prix_barre": 50.5,
+     "type": "simple",
+     "zone": [
+      738,
+      1385,
+      1092,
+      1722
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumqcf68005cfan2zftybc3a",
+   "page": 11,
+   "couche_texte": true,
+   "dans_p0": true,
+   "note": "rangée 707-1015 : photo commune (bandeau) pour les trois offres",
+   "offres": [
+    {
+     "titre": "Lot de 2 filets de truite fumés 100g x 2 + filets de saumon 50g Les Domaines",
+     "prix_promo": 98.95,
+     "prix_barre": 119,
+     "type": "multi",
+     "zone": [
+      30,
+      30,
+      385,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Filets de saumon fumés Les Domaines 100g",
+     "prix_promo": 46.95,
+     "prix_barre": 63.9,
+     "type": "simple",
+     "zone": [
+      385,
+      30,
+      738,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Bâtonnets de surimi saveur crabe Del Pacha 160g",
+     "prix_promo": 15.95,
+     "prix_barre": 25.95,
+     "type": "simple",
+     "zone": [
+      385,
+      368,
+      738,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Miettes de saumon fumé Scandimar 100g",
+     "prix_promo": 21.9,
+     "prix_barre": 35.5,
+     "type": "simple",
+     "zone": [
+      738,
+      30,
+      1092,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 filets d'anchois à l'huile végétale Le P'tit Pêcheur 120g x 2",
+     "prix_promo": 42.95,
+     "prix_barre": 45.95,
+     "type": "multi",
+     "zone": [
+      738,
+      368,
+      1092,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Jambon de bœuf Dindy au kg (prix aux 100g)",
+     "prix_promo": 14.99,
+     "prix_barre": 17.99,
+     "type": "simple",
+     "zone": [
+      30,
+      707,
+      385,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Surimi saveur crabe Del Pacha au kg (prix aux 100g)",
+     "prix_promo": 9.59,
+     "prix_barre": 10.9,
+     "type": "simple",
+     "zone": [
+      385,
+      707,
+      738,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Magret de canard cru Domaine d'Aghbalou au kg (prix aux 100g)",
+     "prix_promo": 21.99,
+     "prix_barre": 25.9,
+     "type": "simple",
+     "zone": [
+      738,
+      707,
+      1092,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Foie gras de canard entier La Maison du Foie Gras 180g",
+     "prix_promo": 189.95,
+     "prix_barre": 240,
+     "type": "simple",
+     "zone": [
+      30,
+      1015,
+      385,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Salami de canard La Maison du Foie Gras 100g",
+     "prix_promo": 26.95,
+     "prix_barre": 32.5,
+     "type": "simple",
+     "zone": [
+      385,
+      1015,
+      738,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Saucisson de canard à l'ail et fines herbes Domaine d'Aghbalou 200g",
+     "prix_promo": 65.95,
+     "prix_barre": 79.9,
+     "type": "simple",
+     "zone": [
+      738,
+      1015,
+      1092,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Jambon de canard fumé aux herbes / à l'ail La Maison du Foie Gras 100g",
+     "prix_promo": 16.95,
+     "prix_barre": 21,
+     "type": "simple",
+     "zone": [
+      30,
+      1355,
+      385,
+      1695
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Mortadelle italienne de canard Domaine d'Aghbalou 100g",
+     "prix_promo": 35.95,
+     "prix_barre": 43.5,
+     "type": "simple",
+     "zone": [
+      385,
+      1355,
+      738,
+      1695
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Délice de canard La Maison du Foie Gras 250g",
+     "prix_promo": 39.95,
+     "prix_barre": 48.5,
+     "type": "simple",
+     "zone": [
+      738,
+      1355,
+      1092,
+      1695
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumqcf68005cfan2zftybc3a",
+   "page": 13,
+   "couche_texte": true,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "Lot de 3 café moulu Carte Noire 200g x 3",
+     "prix_promo": 119.95,
+     "prix_barre": 169.95,
+     "type": "multi",
+     "zone": [
+      30,
+      30,
+      385,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 capsules de café L'Or x 10 unités",
+     "prix_promo": 79.95,
+     "prix_barre": 99.95,
+     "type": "multi",
+     "zone": [
+      385,
+      30,
+      738,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 thé vert chaâra Sultan Khaych 200g x 3",
+     "prix_promo": 29.95,
+     "prix_barre": 34.5,
+     "type": "multi",
+     "zone": [
+      385,
+      368,
+      738,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 café soluble Nescafé 90g x 2",
+     "prix_promo": 49.95,
+     "prix_barre": 84.5,
+     "type": "simple",
+     "zone": [
+      738,
+      30,
+      1092,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 thé vert Bellar 200g x 2 + 100g",
+     "prix_promo": 31.5,
+     "prix_barre": 34.95,
+     "type": "multi",
+     "zone": [
+      738,
+      368,
+      1092,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 thé noir infusion Bellar Golden Black 25 sachets x 2",
+     "prix_promo": 18.95,
+     "prix_barre": 22.95,
+     "type": "multi",
+     "zone": [
+      30,
+      707,
+      385,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 packs d'infusion silhouette + après repas Sultan 20 sachets x 2",
+     "prix_promo": 26.95,
+     "prix_barre": 43.95,
+     "type": "simple",
+     "zone": [
+      385,
+      707,
+      738,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Coffret de 4 mini pots de confiture St Dalfour 28g x 4",
+     "prix_promo": 29.95,
+     "prix_barre": 34.95,
+     "type": "multi",
+     "zone": [
+      738,
+      707,
+      1092,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 pâte à tartiner Révey Buenossimo 350g + Révey Tchico 350g",
+     "prix_promo": 54.95,
+     "prix_barre": 68.95,
+     "type": "multi",
+     "zone": [
+      30,
+      1015,
+      385,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 10 génoises Merendina Big M 52g x 10",
+     "prix_promo": 24.5,
+     "prix_barre": 29.95,
+     "type": "simple",
+     "zone": [
+      385,
+      1015,
+      738,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 12 biscuits Oreo Marvel Legends 52,5g",
+     "prix_promo": 35.95,
+     "prix_barre": 42.95,
+     "type": "simple",
+     "zone": [
+      738,
+      1015,
+      1092,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 6 gaufrettes Pickers 25g x 6",
+     "prix_promo": 14.5,
+     "prix_barre": 18.95,
+     "type": "simple",
+     "zone": [
+      30,
+      1355,
+      385,
+      1695
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 10 gaufrettes Tagger Vibes 35g x 10",
+     "prix_promo": 15.95,
+     "prix_barre": 20.95,
+     "type": "simple",
+     "zone": [
+      385,
+      1355,
+      738,
+      1695
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 chocolats Fond d'Or x 3",
+     "prix_promo": 21.95,
+     "prix_barre": 31.5,
+     "type": "multi",
+     "zone": [
+      738,
+      1355,
+      1092,
+      1695
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumqcf68005cfan2zftybc3a",
+   "page": 15,
+   "couche_texte": true,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "Riz Basmati Tilda Pure Original 1kg",
+     "prix_promo": 44.95,
+     "prix_barre": 72.5,
+     "type": "simple",
+     "zone": [
+      30,
+      30,
+      385,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Farine Ma fleur pâtissière Luxor 10kg + farines offertes",
+     "prix_promo": 53.95,
+     "prix_barre": 57.5,
+     "type": "multi",
+     "zone": [
+      385,
+      30,
+      738,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Huile de table Lesieur 3Graines 5L",
+     "prix_promo": 87.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      385,
+      368,
+      738,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Farine finot de blé dur Moony 5kg + 1kg",
+     "prix_promo": 46.95,
+     "prix_barre": 49.5,
+     "type": "multi",
+     "zone": [
+      738,
+      30,
+      1092,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Huile d'olive Al Horra 1L",
+     "prix_promo": 42.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      738,
+      368,
+      1092,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Riz Risotto Amanhecer 1kg",
+     "prix_promo": 39.95,
+     "prix_barre": 45.25,
+     "type": "simple",
+     "zone": [
+      30,
+      707,
+      385,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 couscous moyen Amgalita 500g x 3",
+     "prix_promo": 14.95,
+     "prix_barre": 23.95,
+     "type": "multi",
+     "zone": [
+      385,
+      707,
+      738,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 pâtes courtes Panzani 500g x 3",
+     "prix_promo": 39.95,
+     "prix_barre": 50.95,
+     "type": "multi",
+     "zone": [
+      738,
+      707,
+      1092,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 pâtes courtes complet Alitkane 500g x 2",
+     "prix_promo": 15.95,
+     "prix_barre": 29.9,
+     "type": "multi",
+     "zone": [
+      30,
+      1015,
+      385,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 spaghettis Monte Regale 500g x 3",
+     "prix_promo": 23.95,
+     "prix_barre": 41.9,
+     "type": "multi",
+     "zone": [
+      385,
+      1015,
+      738,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 pâtes courtes Dari 500g x 3",
+     "prix_promo": 18.95,
+     "prix_barre": 28.95,
+     "type": "multi",
+     "zone": [
+      738,
+      1015,
+      1092,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lasagnes Panzani 500g",
+     "prix_promo": 51.95,
+     "prix_barre": 57.95,
+     "type": "simple",
+     "zone": [
+      30,
+      1355,
+      385,
+      1695
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 boîtes de maïs doux Juver 150g x 3",
+     "prix_promo": 23.95,
+     "prix_barre": 30.95,
+     "type": "simple",
+     "zone": [
+      385,
+      1355,
+      738,
+      1695
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 4 boîtes de champignons émincés Bonduelle 150g x 4",
+     "prix_promo": 39.95,
+     "prix_barre": 57.5,
+     "type": "multi",
+     "zone": [
+      738,
+      1355,
+      1092,
+      1695
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumqcf68005cfan2zftybc3a",
+   "page": 17,
+   "couche_texte": true,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "Boisson pétillante aux fruits Rubicon Spring 500ml",
+     "prix_promo": 15,
+     "prix_barre": 22.5,
+     "type": "simple",
+     "zone": [
+      30,
+      30,
+      385,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Citronnade Calypso 473ml",
+     "prix_promo": 29.95,
+     "prix_barre": 37.5,
+     "type": "simple",
+     "zone": [
+      385,
+      30,
+      738,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Sirop de grenadine / menthe Teisseire 600ml (à partir de)",
+     "prix_promo": 49.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      385,
+      368,
+      738,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Thé glacé Snapple 473ml",
+     "prix_promo": 24.95,
+     "prix_barre": 31.5,
+     "type": "simple",
+     "zone": [
+      738,
+      30,
+      1092,
+      368
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Café glacé Starbucks 250ml",
+     "prix_promo": 28.95,
+     "prix_barre": 32.85,
+     "type": "simple",
+     "zone": [
+      738,
+      368,
+      1092,
+      707
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Apéritif sans alcool pêche / tropical Bavaria 330ml",
+     "prix_promo": 19.95,
+     "prix_barre": 24.5,
+     "type": "simple",
+     "zone": [
+      30,
+      707,
+      385,
+      1015
+     ],
+     "categorie": "autre",
+     "exclu": "produit lié à l'alcool (marque de bière)"
+    },
+    {
+     "titre": "Eau artésienne naturelle Fiji 330ml",
+     "prix_promo": 17.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      385,
+      707,
+      738,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Eau minérale norvégienne Voss 500ml",
+     "prix_promo": 24.95,
+     "prix_barre": 29.95,
+     "type": "simple",
+     "zone": [
+      738,
+      707,
+      1092,
+      1015
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Eau minérale norvégienne Voss 850ml (variante)",
+     "prix_promo": 35.95,
+     "prix_barre": 41.95,
+     "type": "simple",
+     "zone": [
+      738,
+      707,
+      1092,
+      1015
+     ],
+     "categorie": "autre",
+     "variante": true
+    },
+    {
+     "titre": "Boisson gazeuse Monster 500ml",
+     "prix_promo": 16.75,
+     "prix_barre": 20,
+     "type": "simple",
+     "zone": [
+      30,
+      1015,
+      385,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 6 boissons gazeuses Coca-Cola 250ml x 6",
+     "prix_promo": 24.95,
+     "prix_barre": 30,
+     "type": "multi",
+     "zone": [
+      385,
+      1015,
+      738,
+      1355
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Boisson gazeuse Maison Perrier 250ml",
+     "prix_promo": 13.5,
+     "prix_barre": 15.5,
+     "type": "simple",
+     "zone": [
+      738,
+      1015,
+      1092,
+      1355
+     ],
+     "categorie": "autre",
+     "barre_candidats": [
+      15.5,
+      15.6
+     ]
+    },
+    {
+     "titre": "Pur jus de pomme mangue Carrefour Bio 1L",
+     "prix_promo": 29.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      30,
+      1355,
+      385,
+      1695
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pur jus de pomme Carrefour Bio 200ml x 6",
+     "prix_promo": 39.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      385,
+      1355,
+      738,
+      1695
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Sirop de citron Carrefour Bio 500ml",
+     "prix_promo": 40.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      738,
+      1355,
+      1092,
+      1695
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumrenoy005zfan2qzrq8133",
+   "page": 5,
+   "couche_texte": false,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "Pack mixte de 4 thon Mario 80g x 4",
+     "prix_promo": 32.5,
+     "prix_barre": 44.95,
+     "type": "multi",
+     "zone": [
+      30,
+      30,
+      555,
+      450
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Farine Ma fleur pâtissière Luxor 10kg + farines offertes",
+     "prix_promo": 53.95,
+     "prix_barre": 57.95,
+     "type": "multi",
+     "zone": [
+      555,
+      30,
+      1060,
+      450
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Huile de table Maysour 5L",
+     "prix_promo": 80.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      60,
+      460,
+      300,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Huile d'olive Al Horra 1L",
+     "prix_promo": 42.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      330,
+      500,
+      560,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 spaghettis Kayna 500g x 3 (photo de pâtes Dari)",
+     "prix_promo": 18.95,
+     "prix_barre": 28.5,
+     "type": "multi",
+     "zone": [
+      560,
+      520,
+      830,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 spaghettis Kayna 500g x 3",
+     "prix_promo": 18.95,
+     "prix_barre": 25.5,
+     "type": "multi",
+     "zone": [
+      830,
+      480,
+      1060,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Riz Basmati Tilda Pure Original 1kg",
+     "prix_promo": 44.95,
+     "prix_barre": 72.2,
+     "type": "simple",
+     "zone": [
+      80,
+      900,
+      290,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 couscous moyen Amgalita 500g x 3",
+     "prix_promo": 14.95,
+     "prix_barre": 23.95,
+     "type": "multi",
+     "zone": [
+      305,
+      960,
+      560,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 3 thon entier à l'huile Tam 80g x 3",
+     "prix_promo": 23.95,
+     "prix_barre": 27.95,
+     "type": "simple",
+     "zone": [
+      570,
+      930,
+      830,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 boîtes de champignons en morceaux Exotico 230g x 2",
+     "prix_promo": 13.95,
+     "prix_barre": 24.95,
+     "type": "simple",
+     "zone": [
+      850,
+      1000,
+      1090,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Vinaigrette légère saveur échalote 500ml",
+     "prix_promo": 17.95,
+     "prix_barre": 20.25,
+     "type": "simple",
+     "zone": [
+      35,
+      1330,
+      280,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 boîtes de maïs doux en grains Oncle Fraiche 150g x 3",
+     "prix_promo": 17.95,
+     "prix_barre": 20.9,
+     "type": "simple",
+     "zone": [
+      310,
+      1360,
+      560,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 sauces tomate frito Solis 200g x 3",
+     "prix_promo": 16.95,
+     "prix_barre": 24,
+     "type": "simple",
+     "zone": [
+      570,
+      1370,
+      810,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot moutarde au miel 210ml + mayonnaise 370ml + ketchup 190g Star",
+     "prix_promo": 27.95,
+     "prix_barre": 40.5,
+     "type": "multi",
+     "zone": [
+      820,
+      1360,
+      1080,
+      1730
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumrenoy005zfan2qzrq8133",
+   "page": 7,
+   "couche_texte": false,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "Papier hygiénique Selpak 3 plis 16 unités",
+     "prix_promo": 39.95,
+     "prix_barre": 69.95,
+     "type": "multi",
+     "zone": [
+      30,
+      30,
+      555,
+      450
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 lessives liquides Ariel 4kg + 1,8kg",
+     "prix_promo": 138.95,
+     "prix_barre": 184.95,
+     "type": "simple",
+     "zone": [
+      555,
+      30,
+      1060,
+      450
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 bouteilles d'eau de javel Maxis 2,5L x 2",
+     "prix_promo": 19.5,
+     "prix_barre": 29,
+     "type": "multi",
+     "zone": [
+      40,
+      490,
+      280,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 assouplissants Downy 1L x 2",
+     "prix_promo": 38.95,
+     "prix_barre": 55.9,
+     "type": "multi",
+     "zone": [
+      310,
+      500,
+      560,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot détergent liquide 3L + adoucissant 1L ABC",
+     "prix_promo": 47.95,
+     "prix_barre": 66.9,
+     "type": "multi",
+     "zone": [
+      570,
+      470,
+      830,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lessive matic Ariel 6kg",
+     "prix_promo": 114.95,
+     "prix_barre": 119.95,
+     "type": "simple",
+     "zone": [
+      830,
+      470,
+      1080,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 liquides vaisselle Mio 1250ml x 2",
+     "prix_promo": 26.95,
+     "prix_barre": 32.95,
+     "type": "simple",
+     "zone": [
+      60,
+      900,
+      310,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 nettoyants sol Sango 1L x 3",
+     "prix_promo": 22.95,
+     "prix_barre": 38.85,
+     "type": "multi",
+     "zone": [
+      320,
+      900,
+      560,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Bloc WC eau bleue 40g x 2",
+     "prix_promo": 17.95,
+     "prix_barre": 21.25,
+     "type": "simple",
+     "zone": [
+      40,
+      1320,
+      290,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Perles de linge parfumées vanille et coco 275g",
+     "prix_promo": 41.95,
+     "prix_barre": 50.75,
+     "type": "simple",
+     "zone": [
+      315,
+      1320,
+      560,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Papier hygiénique Zeina 3 plis 9 unités",
+     "prix_promo": 24.95,
+     "prix_barre": 32.95,
+     "type": "multi",
+     "zone": [
+      565,
+      930,
+      830,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Essuie-tout Selpak 3 plis 4 unités",
+     "prix_promo": 14.95,
+     "prix_barre": 25.5,
+     "type": "multi",
+     "zone": [
+      835,
+      950,
+      1090,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Couches bébé Shuga",
+     "prix_promo": 53.95,
+     "prix_barre": 65,
+     "type": "simple",
+     "zone": [
+      570,
+      1320,
+      830,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 2 boîtes de mouchoirs Tamara 3 plis x 2",
+     "prix_promo": 12.95,
+     "prix_barre": 28.5,
+     "type": "multi",
+     "zone": [
+      830,
+      1320,
+      1080,
+      1730
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumrenoy005zfan2qzrq8133",
+   "page": 9,
+   "couche_texte": false,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "Pack de 8 pots de fromage frais Jaouda Perly 80g x 8",
+     "prix_promo": 18.95,
+     "prix_barre": 23.95,
+     "type": "simple",
+     "zone": [
+      30,
+      30,
+      555,
+      450
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 6 lait entier UHT Jaouda 1L x 6",
+     "prix_promo": 55.95,
+     "prix_barre": 66,
+     "type": "multi",
+     "zone": [
+      555,
+      30,
+      1060,
+      450
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 8 flans caramel / dessert gourmand chocolat Jaouda 90g x 8",
+     "prix_promo": 15.5,
+     "prix_barre": 19.95,
+     "type": "simple",
+     "zone": [
+      30,
+      530,
+      280,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 8 yaourts Velouté Danone 110g x 8",
+     "prix_promo": 15.5,
+     "prix_barre": 20,
+     "type": "simple",
+     "zone": [
+      300,
+      520,
+      550,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 8 yaourts Chergui Eco crème Jnane 110g x 8",
+     "prix_promo": 13.95,
+     "prix_barre": 19.25,
+     "type": "multi",
+     "zone": [
+      560,
+      520,
+      810,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 8 yaourts Jaouda Tendre 110g x 8",
+     "prix_promo": 14.95,
+     "prix_barre": 19.95,
+     "type": "multi",
+     "zone": [
+      820,
+      500,
+      1080,
+      880
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 8 yaourts à boire Chergui Raïbi 170g x 8",
+     "prix_promo": 13.95,
+     "prix_barre": 19.2,
+     "type": "multi",
+     "zone": [
+      30,
+      890,
+      280,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Nectar d'orange Press Up Jaouda 920g",
+     "prix_promo": 8.5,
+     "prix_barre": 9.95,
+     "type": "simple",
+     "zone": [
+      305,
+      890,
+      550,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lait végétal Elty 1L (à partir de)",
+     "prix_promo": 12.5,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      580,
+      900,
+      810,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot de 3 crèmes de cuisson Olla 200ml x 3",
+     "prix_promo": 20.95,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      840,
+      920,
+      1090,
+      1300
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 3 crème légère fluide 12% MG 200ml x 3",
+     "prix_promo": 45.95,
+     "prix_barre": 48.95,
+     "type": "simple",
+     "zone": [
+      40,
+      1320,
+      280,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Pack de 3 margarines Vital 200g x 3",
+     "prix_promo": 19.95,
+     "prix_barre": 24.95,
+     "type": "multi",
+     "zone": [
+      305,
+      1370,
+      550,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Beurre pasteurisé Jaouda 200g",
+     "prix_promo": 17.95,
+     "prix_barre": 19.9,
+     "type": "simple",
+     "zone": [
+      580,
+      1400,
+      810,
+      1730
+     ],
+     "categorie": "autre"
+    },
+    {
+     "titre": "Lot sauce tacos au fromage Goldium 900ml + crème de cuisson Crem Pro 900ml",
+     "prix_promo": 33.95,
+     "prix_barre": 39.95,
+     "type": "simple",
+     "zone": [
+      820,
+      1350,
+      1080,
+      1730
+     ],
+     "categorie": "autre"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumrfkvx0062fan243yj3yv3",
+   "page": 5,
+   "couche_texte": false,
+   "dans_p0": true,
+   "note": "prix entiers ; les mensualités « X DH x N mois » ne sont pas des offres",
+   "offres": [
+    {
+     "titre": "Réfrigérateur combiné Zenya FR SFR325L/SRF325L Silver",
+     "prix_promo": 3699,
+     "prix_barre": 4299,
+     "type": "simple",
+     "zone": [
+      30,
+      30,
+      365,
+      840
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur Siera DP 27 blanc",
+     "prix_promo": 2699,
+     "prix_barre": 2829,
+     "type": "simple",
+     "zone": [
+      385,
+      35,
+      745,
+      440
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur Siera DP 27 silver (variante)",
+     "prix_promo": 2799,
+     "prix_barre": 2999,
+     "type": "simple",
+     "zone": [
+      385,
+      35,
+      745,
+      440
+     ],
+     "categorie": "Électroménager",
+     "variante": true
+    },
+    {
+     "titre": "Réfrigérateur combiné LG GR-B499NQLM Silver",
+     "prix_promo": 5899,
+     "prix_barre": 6490,
+     "type": "simple",
+     "zone": [
+      775,
+      35,
+      1080,
+      440
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur combiné Ocean CNFIOS400MA Silver",
+     "prix_promo": 5299,
+     "prix_barre": 6499,
+     "type": "simple",
+     "zone": [
+      385,
+      440,
+      745,
+      845
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur Whirlpool WTMF 701421 XNA DNF inox (montre et pèse-personne offerts)",
+     "prix_promo": 6499,
+     "prix_barre": 6799,
+     "type": "multi",
+     "zone": [
+      750,
+      440,
+      1080,
+      845
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur Arthur Martin RTM4302C-S Silver",
+     "prix_promo": 7990,
+     "prix_barre": 9499,
+     "type": "simple",
+     "zone": [
+      35,
+      880,
+      355,
+      1300
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur side by side Candy CFQQ5T817EPS/CSC818FX inox",
+     "prix_promo": 8699,
+     "prix_barre": 14999,
+     "type": "simple",
+     "zone": [
+      375,
+      880,
+      740,
+      1300
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur side by side Candy CHSBSO-6174B15 521L noir (variante)",
+     "prix_promo": 7699,
+     "prix_barre": 9999,
+     "type": "simple",
+     "zone": [
+      375,
+      880,
+      740,
+      1300
+     ],
+     "categorie": "Électroménager",
+     "variante": true
+    },
+    {
+     "titre": "Réfrigérateur combiné Bosch KGN55VI2M9/KGN55VI2M8 Silver",
+     "prix_promo": 8999,
+     "prix_barre": 10499,
+     "type": "simple",
+     "zone": [
+      45,
+      1320,
+      355,
+      1720
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur side by side Haier HSR3918ENPB Série 3 90cm noir",
+     "prix_promo": 9699,
+     "prix_barre": 13599,
+     "type": "simple",
+     "zone": [
+      375,
+      1320,
+      740,
+      1720
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Réfrigérateur combiné Candy CNCQ2T618EBMA/ECN2CQTEB186 noir",
+     "prix_promo": 4699,
+     "prix_barre": 6999,
+     "type": "simple",
+     "zone": [
+      755,
+      880,
+      1090,
+      1720
+     ],
+     "categorie": "Électroménager"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumrfkvx0062fan243yj3yv3",
+   "page": 12,
+   "couche_texte": false,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "Fer à repasser semelle céramique Lucky",
+     "prix_promo": 99,
+     "prix_barre": 249,
+     "type": "simple",
+     "zone": [
+      30,
+      30,
+      740,
+      440
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Fer à repasser Severin BA 3261 inox 85G",
+     "prix_promo": 249,
+     "prix_barre": 349,
+     "type": "simple",
+     "zone": [
+      760,
+      40,
+      1080,
+      400
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Défroisseur à vapeur Kröhler PEDV-1072",
+     "prix_promo": 299,
+     "prix_barre": 349,
+     "type": "simple",
+     "zone": [
+      40,
+      460,
+      370,
+      855
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Aspirateur Hoover Evo Sprint TSBE20 sans sac",
+     "prix_promo": 699,
+     "prix_barre": 999,
+     "type": "simple",
+     "zone": [
+      400,
+      460,
+      720,
+      855
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Aspirateur à main Severin HV7153/7154 (fer à repasser offert)",
+     "prix_promo": 1799,
+     "prix_barre": 1999,
+     "type": "multi",
+     "zone": [
+      750,
+      410,
+      1080,
+      855
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Pèse-personne Solac BS-5134",
+     "prix_promo": 159,
+     "prix_barre": 499,
+     "type": "simple",
+     "zone": [
+      35,
+      920,
+      370,
+      1300
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Lisseur cheveux Nalk & Rey NRHS715",
+     "prix_promo": 129,
+     "prix_barre": 199,
+     "type": "simple",
+     "zone": [
+      445,
+      900,
+      720,
+      1300
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Brosse sécheuse Jata JBSC2211 3 en 1",
+     "prix_promo": 299,
+     "prix_barre": 429,
+     "type": "simple",
+     "zone": [
+      740,
+      920,
+      1080,
+      1300
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Accessoires beauté Lucky (à partir de)",
+     "prix_promo": 99,
+     "prix_barre": null,
+     "type": "autre",
+     "zone": [
+      30,
+      1315,
+      740,
+      1720
+     ],
+     "categorie": "Électroménager"
+    },
+    {
+     "titre": "Tondeuse de cheveux Oraimo OCL-210 avec accessoires",
+     "prix_promo": 199,
+     "prix_barre": 249,
+     "type": "simple",
+     "zone": [
+      760,
+      1320,
+      1080,
+      1720
+     ],
+     "categorie": "Électroménager"
+    }
+   ]
+  },
+  {
+   "catalogue": "cmumrfkvx0062fan243yj3yv3",
+   "page": 14,
+   "couche_texte": false,
+   "dans_p0": true,
+   "offres": [
+    {
+     "titre": "TV LED 43\" Smart Fullteck SV-L43STS2 FHD",
+     "prix_promo": 1799,
+     "prix_barre": 2990,
+     "type": "simple",
+     "zone": [
+      30,
+      30,
+      725,
+      440
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV LED 32\" Smart Fullteck SV-L32STS2 HD",
+     "prix_promo": 999,
+     "prix_barre": 1390,
+     "type": "simple",
+     "zone": [
+      740,
+      95,
+      1080,
+      440
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV LED 32\" Smart Skyworth 32E5500G HD",
+     "prix_promo": 1599,
+     "prix_barre": 2099,
+     "type": "simple",
+     "zone": [
+      40,
+      490,
+      375,
+      860
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV LED 43\" Smart Kröhler TKS-43-SM-01 FHD",
+     "prix_promo": 2249,
+     "prix_barre": 2599,
+     "type": "simple",
+     "zone": [
+      380,
+      485,
+      725,
+      860
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV LED 43\" Smart Skyworth 43E5500G/H FHD",
+     "prix_promo": 2899,
+     "prix_barre": 3199,
+     "type": "simple",
+     "zone": [
+      745,
+      485,
+      1080,
+      860
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV LED 43\" Smart Samsung UA43F6000FUXMV",
+     "prix_promo": 3290,
+     "prix_barre": 3490,
+     "type": "simple",
+     "zone": [
+      30,
+      940,
+      375,
+      1300
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV LED 50\" Smart Zenya ZLE50IR 4K",
+     "prix_promo": 2899,
+     "prix_barre": 3999,
+     "type": "simple",
+     "zone": [
+      390,
+      940,
+      725,
+      1300
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV QLED 50\" Smart Haier H50S80GUX-15 4K",
+     "prix_promo": 4799,
+     "prix_barre": 5299,
+     "type": "simple",
+     "zone": [
+      745,
+      940,
+      1080,
+      1300
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV LED 55\" Smart Samsung UA55U8000HUXMV",
+     "prix_promo": 4990,
+     "prix_barre": 6190,
+     "type": "simple",
+     "zone": [
+      30,
+      1330,
+      725,
+      1720
+     ],
+     "categorie": "High-Tech"
+    },
+    {
+     "titre": "TV QLED 55\" Smart Skyworth 55Q6500H",
+     "prix_promo": 4799,
+     "prix_barre": 5499,
+     "type": "simple",
+     "zone": [
+      735,
+      1370,
+      1080,
+      1720
+     ],
+     "categorie": "High-Tech"
+    }
+   ]
+  }
+ ]
+}
