@@ -107,7 +107,7 @@ const mapDeal = (d) => ({
   description: d.description?.trim().slice(0, 1000) || null,
   photo_url: d.photo_url || null,
   lien: d.lien || null,
-  type: "promo",
+  type: "physique", // TYPE_DEFAUT d'insert-deals
   statut: "auto_draft",
   score: 0,
   date_fin: d.date_fin || null,
