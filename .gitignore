@@ -32,3 +32,6 @@ next-env.d.ts
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code : réglages locaux, jamais commités
+.claude/settings.local.json
