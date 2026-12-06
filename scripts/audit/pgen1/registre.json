@@ -1,0 +1,54 @@
+{
+ "description": "Registre des sources de catalogues (audit P-GEN-1, lecture seule). Seule partie propre à une enseigne avec, au besoin, un petit adaptateur de découverte (acquisition.mjs). Statuts : active, bloquee, ecartee. Constats de P-GEN-0 (docs/audits/P-GEN-0.md) du 06/12/2026.",
+ "sources": [
+  {
+   "enseigne": "Carrefour (Hyper, Market, Express)", "cle": "carrefour", "statut": "active", "motif": null,
+   "page_origine": "https://carrefour.ma/catalogues/",
+   "decouverte": { "adaptateur": "api_carrefour", "url": "https://backend.carrefour.ma/api/catalogues" },
+   "emplacement": "API publique du site (liste, dates startDate/endDate), PDF sur assets.carrefour.ma",
+   "format": "PDF (couche texte sur une partie des catalogues)", "cadence": "2 à 3 semaines", "tiers": false
+  },
+  {
+   "enseigne": "Bricoma", "cle": "bricoma", "statut": "active", "motif": "active pour l'essai (jeu « tri »)",
+   "page_origine": "https://www.bricoma.ma/multimedia/index/depliant",
+   "decouverte": { "adaptateur": "page_liens_pdf", "url": "https://www.bricoma.ma/multimedia/index/depliant", "motif_lien": "^https?://www\\.bricoma\\.ma/pub/media/multimedia_depliant/[^\"'\\s<>]+?\\.pdf$" },
+   "emplacement": "page « Dépliant » du site, PDF sur son serveur", "format": "PDF avec couche texte",
+   "cadence": "saisonnière ; pas de date publiée (date lue dans le PDF)", "tiers": false
+  },
+  {
+   "enseigne": "Marjane / Marjane Market (ex-Acima)", "cle": "marjane", "statut": "a_qualifier", "motif": "site de l'enseigne bloqué (403 Cloudflare dès robots.txt) ; exception Marjane : PDF du catalogue en cours sur un site tiers (phase 2)",
+   "page_origine": null, "decouverte": null, "emplacement": null, "format": null, "cadence": "2 à 3 semaines", "tiers": true,
+   "candidats_tiers": "marjane_t1 à marjane_t4 ci-dessous (repérés par recherche web le 06/12/2026, catalogue du 26/11 au 13/12/2026)"
+  },
+  {
+   "enseigne": "Marjane / Marjane Market (ex-Acima)", "cle": "marjane_t1", "statut": "active", "motif": "candidat tiers (phase 2)", "tiers": true, "nom_tiers": ["promomaroc"],
+   "page_origine": "https://promomaroc.com/catalogue-marjane-du-26-november-au-13-december-2026/",
+   "decouverte": { "adaptateur": "page_liens_pdf", "url": "https://promomaroc.com/catalogue-marjane-du-26-november-au-13-december-2026/", "motif_lien": "\\.pdf", "preference": "marjane" }
+  },
+  {
+   "enseigne": "Marjane / Marjane Market (ex-Acima)", "cle": "marjane_t2", "statut": "active", "motif": "candidat tiers (phase 2)", "tiers": true, "nom_tiers": ["hmizate"],
+   "page_origine": "https://hmizate.ma/deal/catalogue-marjane-du-26-novembre-au-13-decembre-2026-n1178",
+   "decouverte": { "adaptateur": "page_liens_pdf", "url": "https://hmizate.ma/deal/catalogue-marjane-du-26-novembre-au-13-decembre-2026-n1178", "motif_lien": "\\.pdf", "preference": "marjane" }
+  },
+  {
+   "enseigne": "Marjane / Marjane Market (ex-Acima)", "cle": "marjane_t3", "statut": "active", "motif": "candidat tiers (phase 2)", "tiers": true, "nom_tiers": ["promocatalogues"],
+   "page_origine": "https://promocatalogues.ma/fr/catalogue/marjane/novembre",
+   "decouverte": { "adaptateur": "page_liens_pdf", "url": "https://promocatalogues.ma/fr/catalogue/marjane/novembre", "motif_lien": "\\.pdf", "preference": "marjane" }
+  },
+  {
+   "enseigne": "Marjane / Marjane Market (ex-Acima)", "cle": "marjane_t4", "statut": "active", "motif": "candidat tiers (phase 2)", "tiers": true, "nom_tiers": ["toko"],
+   "page_origine": "https://www.toko.ma/catalogues/marjane/catalogue-marjane-hyper-made-in-morocco-2026-44/",
+   "decouverte": { "adaptateur": "page_liens_pdf", "url": "https://www.toko.ma/catalogues/marjane/catalogue-marjane-hyper-made-in-morocco-2026-44/", "motif_lien": "\\.pdf", "preference": "marjane" }
+  },
+  { "enseigne": "Label'Vie", "cle": "labelvie", "statut": "bloquee", "motif": "robots.txt : User-agent: * Disallow: / ; ses catalogues Carrefour passent par carrefour.ma", "page_origine": "https://www.labelvie.ma/", "decouverte": null, "tiers": false },
+  { "enseigne": "Atacadao", "cle": "atacadao", "statut": "bloquee", "motif": "403 Cloudflare « Attention Required! » (score de robot)", "page_origine": "https://www.atacadao.ma/", "decouverte": null, "tiers": false },
+  { "enseigne": "Acima", "cle": "acima", "statut": "bloquee", "motif": "403 Cloudflare « Attention Required! »", "page_origine": "https://www.acima.ma/", "decouverte": null, "tiers": false },
+  { "enseigne": "Electroplanet", "cle": "electroplanet", "statut": "bloquee", "motif": "403 Cloudflare « Attention Required! »", "page_origine": "https://www.electroplanet.ma/", "decouverte": null, "tiers": false },
+  { "enseigne": "Kitea", "cle": "kitea", "statut": "bloquee", "motif": "403 Cloudflare, défi géré sur tout l'hôte (PDF compris)", "page_origine": "https://www.kitea.com/", "decouverte": null, "tiers": false },
+  { "enseigne": "BIM", "cle": "bim", "statut": "ecartee", "motif": "catalogue_sans_texte : « SPOT » hebdomadaire en images JPG", "page_origine": "https://www.bim.ma/", "decouverte": null, "format": "images JPG", "cadence": "hebdomadaire", "tiers": false },
+  { "enseigne": "Aswak Assalam", "cle": "aswakassalam", "statut": "ecartee", "motif": "catalogue_sans_texte : feuilleteur en images, téléchargement désactivé", "page_origine": "https://aswakassalam.com/catalogue/", "decouverte": null, "format": "images (feuilleteur)", "cadence": "mensuelle", "tiers": false },
+  { "enseigne": "Cosmos Electro", "cle": "cosmos", "statut": "ecartee", "motif": "site hors service (certificat, 503) ; dernier catalogue en 2015", "page_origine": "https://cosmoselectro.ma/", "decouverte": null, "tiers": false },
+  { "enseigne": "Biougnach", "cle": "biougnach", "statut": "ecartee", "motif": "aucun catalogue en ligne", "page_origine": "https://www.biougnach.ma/", "decouverte": null, "tiers": false },
+  { "enseigne": "Yatout Home", "cle": "yatout", "statut": "ecartee", "motif": "promotions web seulement, aucun catalogue", "page_origine": "https://yatouthome.ma/promotions/", "decouverte": null, "tiers": false }
+ ]
+}
