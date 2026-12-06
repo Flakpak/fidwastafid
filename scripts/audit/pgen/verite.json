@@ -1,0 +1,2868 @@
+{
+ "description": "Vérité terrain P-GEN-0, établie avant tout passage de la méthode. Jeu neuf : pages jamais utilisées par P-0 ni P-0b (Carrefour) et pages Bricoma. Offres lues à la main sur le rendu 150 dpi et les tuiles 300 dpi (coordonnées en pixels 150 dpi). prix_barre null = aucun prix barré imprimé. centre_prix = centre du prix promo ; zone = rectangle de l offre (photo + libellé + prix) quand elle a un prix barré.",
+ "relecture": "Seconde lecture : chaque valeur confrontée à la couche texte (pdftotext -layout) de la page ; les 31 valeurs absentes de la couche texte sous forme entière sont des jetons scindés (« ,50 », « Dh/Lot 137,50 ») ; aucune divergence.",
+ "offres": 214,
+ "avec_prix_barre": 117,
+ "non_regression": {
+  "description": "Pages avec couche texte de P-0 et P-0b, vérité reprise telle quelle de scripts/audit/p0/verite.json et verite-b.json (yj3yv3 et rq8133 sont aujourd hui publiés sans couche texte : hors jeu).",
+  "sources": [
+   "scripts/audit/p0/verite.json",
+   "scripts/audit/p0/verite-b.json"
+  ],
+  "catalogues": {
+   "carrefour-omrkmz.pdf": "cmuml8gga003zfan21xomrkmz",
+   "carrefour-tybc3a.pdf": "cmumqcf68005cfan2zftybc3a",
+   "carrefour-zzcuxp.pdf": "cmufej4d6005wfblktczzcuxp"
+  }
+ },
+ "pages": [
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 2,
+   "offres": [
+    {
+     "titre": "Entremet noisette Amoud",
+     "prix_promo": 280,
+     "prix_barre": null,
+     "centre_prix": [
+      169,
+      452
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Entremet Alphonso Amoud",
+     "prix_promo": 360,
+     "prix_barre": null,
+     "centre_prix": [
+      560,
+      452
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Entremet forêt noire Amoud",
+     "prix_promo": 190,
+     "prix_barre": null,
+     "centre_prix": [
+      952,
+      452
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Entremet fraisier Mon Quotidien",
+     "prix_promo": 200,
+     "prix_barre": 250,
+     "centre_prix": [
+      76,
+      919
+     ],
+     "zone": [
+      30,
+      820,
+      410,
+      950
+     ],
+     "note": "prix au kg"
+    },
+    {
+     "titre": "Entremet Royale Mon Quotidien",
+     "prix_promo": 170,
+     "prix_barre": 220,
+     "centre_prix": [
+      462,
+      919
+     ],
+     "zone": [
+      420,
+      820,
+      800,
+      950
+     ],
+     "note": "prix au kg"
+    },
+    {
+     "titre": "Entremet Opera Mon Quotidien",
+     "prix_promo": 170,
+     "prix_barre": 220,
+     "centre_prix": [
+      854,
+      919
+     ],
+     "zone": [
+      808,
+      820,
+      1188,
+      950
+     ],
+     "note": "prix au kg"
+    },
+    {
+     "titre": "Mousse de foie gras canard nature & truffe Cocotte",
+     "prix_promo": 33.1,
+     "prix_barre": null,
+     "centre_prix": [
+      71,
+      1376
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Mousse foie poulet forestière Cocotte",
+     "prix_promo": 25,
+     "prix_barre": null,
+     "centre_prix": [
+      457,
+      1376
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Terrine canard Cocotte",
+     "prix_promo": 29.6,
+     "prix_barre": null,
+     "centre_prix": [
+      849,
+      1376
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Assortiment + boulettes fry offert Nki Sushi",
+     "prix_promo": 119,
+     "prix_barre": null,
+     "centre_prix": [
+      109,
+      1839
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Assortiment + rouleau printemps offert Nki Sushi",
+     "prix_promo": 119,
+     "prix_barre": null,
+     "centre_prix": [
+      468,
+      1839
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Assortiment + salade wakame offert Nki Sushi",
+     "prix_promo": 119,
+     "prix_barre": null,
+     "centre_prix": [
+      860,
+      1839
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 4,
+   "offres": [
+    {
+     "titre": "Lamelles de calamar",
+     "prix_promo": 62.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Pavé de saumon",
+     "prix_promo": 48.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Merlan ration",
+     "prix_promo": 73.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Ombrinette",
+     "prix_promo": 75.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Thon",
+     "prix_promo": 65.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Riz jaune",
+     "prix_promo": 11.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Khlii light Ahl Fès",
+     "prix_promo": 44.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Dattes Soukari Janat Al Nakhil",
+     "prix_promo": 43.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Amandes Roussi",
+     "prix_promo": 10.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    },
+    {
+     "titre": "Noix décortiquées",
+     "prix_promo": 10.9,
+     "prix_barre": null,
+     "centre_prix": null,
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 7,
+   "offres": [
+    {
+     "titre": "Nuggets de poulet Seara 300g",
+     "prix_promo": 29.5,
+     "prix_barre": 47.9,
+     "centre_prix": [
+      100,
+      1222
+     ],
+     "zone": [
+      40,
+      1110,
+      265,
+      1260
+     ]
+    },
+    {
+     "titre": "Fromage Baby Edam Kroon 900g",
+     "prix_promo": 104.9,
+     "prix_barre": 143.95,
+     "centre_prix": [
+      705,
+      1222
+     ],
+     "zone": [
+      655,
+      1110,
+      880,
+      1260
+     ]
+    },
+    {
+     "titre": "Pack de 6 lait entier UHT Jaouda 1L x 6",
+     "prix_promo": 55.95,
+     "prix_barre": 66,
+     "centre_prix": [
+      100,
+      1672
+     ],
+     "zone": [
+      40,
+      1555,
+      265,
+      1705
+     ],
+     "note": "5+1 offert"
+    },
+    {
+     "titre": "Crème cuisson semi-épaisse UHT Président 18%MG 500ml",
+     "prix_promo": 26.95,
+     "prix_barre": 38.95,
+     "centre_prix": [
+      715,
+      1670
+     ],
+     "zone": [
+      655,
+      1555,
+      880,
+      1705
+     ]
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 12,
+   "offres": [
+    {
+     "titre": "Boisson gazeuse Fever-Tree Premium 200ml diverses saveurs",
+     "prix_promo": 11.9,
+     "prix_barre": 15.5,
+     "centre_prix": [
+      729,
+      854
+     ],
+     "zone": [
+      672,
+      750,
+      915,
+      895
+     ]
+    },
+    {
+     "titre": "Huile de tournesol Huilor 5L",
+     "prix_promo": 92.95,
+     "prix_barre": null,
+     "centre_prix": [
+      114,
+      1333
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Pâte à tartiner Nutella 600g",
+     "prix_promo": 59.95,
+     "prix_barre": 76.95,
+     "centre_prix": [
+      729,
+      1333
+     ],
+     "zone": [
+      672,
+      1250,
+      915,
+      1375
+     ]
+    },
+    {
+     "titre": "Lot de 2 lessives liquides Ariel 4kg + 1,8kg",
+     "prix_promo": 138.95,
+     "prix_barre": 184.95,
+     "centre_prix": [
+      120,
+      1828
+     ],
+     "zone": [
+      58,
+      1720,
+      295,
+      1860
+     ]
+    },
+    {
+     "titre": "Pack de 2 gels douche réparateur Lactovit Lactourea 600ml x 2",
+     "prix_promo": 39.95,
+     "prix_barre": 90,
+     "centre_prix": [
+      729,
+      1828
+     ],
+     "zone": [
+      672,
+      1720,
+      915,
+      1860
+     ],
+     "note": "1+1 offert"
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 14,
+   "offres": [
+    {
+     "titre": "Lot de 2 céréales Nesquik Nestlé 310g + 150g",
+     "prix_promo": 35.5,
+     "prix_barre": 39.95,
+     "centre_prix": [
+      98,
+      141
+     ],
+     "zone": [
+      33,
+      33,
+      418,
+      175
+     ]
+    },
+    {
+     "titre": "Céréales Nestlé Lion 400g",
+     "prix_promo": 35.5,
+     "prix_barre": 45.95,
+     "centre_prix": [
+      479,
+      114
+     ],
+     "zone": [
+      420,
+      33,
+      800,
+      140
+     ]
+    },
+    {
+     "titre": "Lot de 2 packs de flocons d'avoine petites feuilles Emco 500g x 2",
+     "prix_promo": 24.5,
+     "prix_barre": 27.95,
+     "centre_prix": [
+      860,
+      114
+     ],
+     "zone": [
+      805,
+      33,
+      1185,
+      140
+     ]
+    },
+    {
+     "titre": "Lot céréales de blé Nestlé Cerelac 500g + album photo",
+     "prix_promo": 41.5,
+     "prix_barre": 49.95,
+     "centre_prix": [
+      479,
+      484
+     ],
+     "zone": [
+      420,
+      400,
+      800,
+      510
+     ]
+    },
+    {
+     "titre": "Chocolat assortis Advent Calendar Lindt 172g",
+     "prix_promo": 159.95,
+     "prix_barre": 207.5,
+     "centre_prix": [
+      870,
+      484
+     ],
+     "zone": [
+      805,
+      400,
+      1185,
+      510
+     ]
+    },
+    {
+     "titre": "Chocolat Raffaello 150g",
+     "prix_promo": 44.95,
+     "prix_barre": 65.95,
+     "centre_prix": [
+      92,
+      854
+     ],
+     "zone": [
+      33,
+      770,
+      418,
+      880
+     ]
+    },
+    {
+     "titre": "Bouchées au chocolat Ferrero Rocher 200g",
+     "prix_promo": 59.95,
+     "prix_barre": 79.95,
+     "centre_prix": [
+      479,
+      854
+     ],
+     "zone": [
+      420,
+      770,
+      800,
+      880
+     ]
+    },
+    {
+     "titre": "Bonbons de Noël chocolat au lait Milka",
+     "prix_promo": 50.95,
+     "prix_barre": null,
+     "centre_prix": [
+      860,
+      854
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Biscuit enrobé au chocolat blanc Filipinos 135g",
+     "prix_promo": 15.95,
+     "prix_barre": 22.95,
+     "centre_prix": [
+      87,
+      1219
+     ],
+     "zone": [
+      33,
+      1140,
+      418,
+      1250
+     ]
+    },
+    {
+     "titre": "Pack de 5 barres de chocolat Snickers 50g x 5",
+     "prix_promo": 29.5,
+     "prix_barre": 35.95,
+     "centre_prix": [
+      479,
+      1219
+     ],
+     "zone": [
+      420,
+      1140,
+      800,
+      1250
+     ],
+     "note": "4+1 offert"
+    },
+    {
+     "titre": "Lot de gommes Haribo Ours d'Or + Harry Potter",
+     "prix_promo": 29.95,
+     "prix_barre": 35.95,
+     "centre_prix": [
+      860,
+      1219
+     ],
+     "zone": [
+      805,
+      1140,
+      1185,
+      1250
+     ]
+    },
+    {
+     "titre": "Tuiles Pringles 40g diverses saveurs",
+     "prix_promo": 9.95,
+     "prix_barre": 12.5,
+     "centre_prix": [
+      82,
+      1588
+     ],
+     "zone": [
+      33,
+      1505,
+      418,
+      1615
+     ]
+    },
+    {
+     "titre": "Lot de 2 chips Cheetos Rolitos 96g + Palitos 15g",
+     "prix_promo": 14.95,
+     "prix_barre": 17.95,
+     "centre_prix": [
+      479,
+      1588
+     ],
+     "zone": [
+      420,
+      1505,
+      800,
+      1615
+     ]
+    },
+    {
+     "titre": "Pack de chips Crunchips Barbecue 100g + Pomsticks Salted 85g",
+     "prix_promo": 22.95,
+     "prix_barre": 37.95,
+     "centre_prix": [
+      860,
+      1588
+     ],
+     "zone": [
+      805,
+      1505,
+      1185,
+      1615
+     ]
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 18,
+   "offres": [
+    {
+     "titre": "Pack de 2 shampoings Le Petit Olivier 250ml x 2",
+     "prix_promo": 92.95,
+     "prix_barre": 150,
+     "centre_prix": [
+      98,
+      141
+     ],
+     "zone": [
+      33,
+      33,
+      418,
+      175
+     ]
+    },
+    {
+     "titre": "Lot de 2 shampoings secs Batiste 200ml x 2 divers parfums",
+     "prix_promo": 64.95,
+     "prix_barre": 137.5,
+     "centre_prix": [
+      479,
+      114
+     ],
+     "zone": [
+      420,
+      33,
+      800,
+      140
+     ],
+     "note": "1+1 offert"
+    },
+    {
+     "titre": "Lot de 2 gels douche Le Petit Marseillais 250ml x 2",
+     "prix_promo": 39.95,
+     "prix_barre": 85,
+     "centre_prix": [
+      860,
+      114
+     ],
+     "zone": [
+      805,
+      33,
+      1185,
+      140
+     ],
+     "note": "1+1 offert"
+    },
+    {
+     "titre": "Pack de gel douche 473ml + déodorant 85ml Old Spice Captain",
+     "prix_promo": 77.5,
+     "prix_barre": 114,
+     "centre_prix": [
+      479,
+      484
+     ],
+     "zone": [
+      420,
+      400,
+      800,
+      510
+     ]
+    },
+    {
+     "titre": "Pack de lotion de corps 250ml + déodorant 200ml Lactourea Lactovit",
+     "prix_promo": 59.95,
+     "prix_barre": 88.95,
+     "centre_prix": [
+      860,
+      484
+     ],
+     "zone": [
+      805,
+      400,
+      1185,
+      510
+     ]
+    },
+    {
+     "titre": "Lot de 2 bains de bouche Listerine Total Care 500ml + 250ml",
+     "prix_promo": 46.95,
+     "prix_barre": 92.4,
+     "centre_prix": [
+      92,
+      854
+     ],
+     "zone": [
+      33,
+      770,
+      418,
+      880
+     ]
+    },
+    {
+     "titre": "Pack de savon noir + gant Tiyya",
+     "prix_promo": 35.95,
+     "prix_barre": 60,
+     "centre_prix": [
+      479,
+      854
+     ],
+     "zone": [
+      420,
+      770,
+      800,
+      880
+     ]
+    },
+    {
+     "titre": "Lot de 2 savons liquide Taous 470ml x 2",
+     "prix_promo": 26.95,
+     "prix_barre": null,
+     "centre_prix": [
+      860,
+      854
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Pack de 2 dentifrices Sensodyne Blancheur Répare & Protège 75ml x 2",
+     "prix_promo": 68.95,
+     "prix_barre": 112,
+     "centre_prix": [
+      92,
+      1224
+     ],
+     "zone": [
+      33,
+      1140,
+      418,
+      1250
+     ]
+    },
+    {
+     "titre": "Lingettes pour bébé à l'eau pure Corine de Farme 70 unités",
+     "prix_promo": 29.95,
+     "prix_barre": 36.95,
+     "centre_prix": [
+      479,
+      1224
+     ],
+     "zone": [
+      420,
+      1140,
+      800,
+      1250
+     ]
+    },
+    {
+     "titre": "Lot de 2 packs de serviettes jetables pour visage Extraderm 80 unités x 2",
+     "prix_promo": 54.95,
+     "prix_barre": 90,
+     "centre_prix": [
+      860,
+      1224
+     ],
+     "zone": [
+      805,
+      1140,
+      1185,
+      1250
+     ]
+    },
+    {
+     "titre": "Lot de 2 protège-slip Carefree Large Normal 20 unités x 2",
+     "prix_promo": 28.5,
+     "prix_barre": 73,
+     "centre_prix": [
+      92,
+      1588
+     ],
+     "zone": [
+      33,
+      1505,
+      418,
+      1615
+     ],
+     "note": "1+1 offert"
+    },
+    {
+     "titre": "Déodorant atomiseur parfum floral Carrefour Blanc 200ml",
+     "prix_promo": 18.95,
+     "prix_barre": null,
+     "centre_prix": [
+      479,
+      1588
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Gel douche orchidée Carrefour Soft 250ml",
+     "prix_promo": 15.95,
+     "prix_barre": null,
+     "centre_prix": [
+      860,
+      1588
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-tybc3a.pdf",
+   "page": 19,
+   "offres": [
+    {
+     "titre": "Papier hygiénique Selpak 3 plis 16 unités",
+     "prix_promo": 39.95,
+     "prix_barre": 69.95,
+     "centre_prix": [
+      98,
+      141
+     ],
+     "zone": [
+      33,
+      33,
+      418,
+      175
+     ],
+     "note": "12+4 offert"
+    },
+    {
+     "titre": "Pastilles pour lave-vaisselle Fairy 42 unités + 20 unités Platinum",
+     "prix_promo": 109.95,
+     "prix_barre": 163.95,
+     "centre_prix": [
+      860,
+      120
+     ],
+     "zone": [
+      805,
+      33,
+      1185,
+      140
+     ]
+    },
+    {
+     "titre": "Lot de 3 boîtes de pods 3 en 1 Ariel 25,2g x 15 unités x 3",
+     "prix_promo": 133.95,
+     "prix_barre": 215.85,
+     "centre_prix": [
+      92,
+      484
+     ],
+     "zone": [
+      33,
+      400,
+      418,
+      510
+     ]
+    },
+    {
+     "titre": "Liquide anti-taches Vanish 900ml",
+     "prix_promo": 38.95,
+     "prix_barre": 47.3,
+     "centre_prix": [
+      479,
+      484
+     ],
+     "zone": [
+      420,
+      400,
+      800,
+      510
+     ]
+    },
+    {
+     "titre": "Pack de 2 assouplissants Downy 1L x 2",
+     "prix_promo": 38.95,
+     "prix_barre": 55.9,
+     "centre_prix": [
+      860,
+      484
+     ],
+     "zone": [
+      805,
+      400,
+      1185,
+      510
+     ]
+    },
+    {
+     "titre": "Lessive liquide lavande Omo 5L",
+     "prix_promo": 96.95,
+     "prix_barre": 132.95,
+     "centre_prix": [
+      92,
+      854
+     ],
+     "zone": [
+      33,
+      770,
+      418,
+      880
+     ]
+    },
+    {
+     "titre": "Lot de 2 nettoyants multi-surfaces Carolin 1L x 2",
+     "prix_promo": 44.95,
+     "prix_barre": 85,
+     "centre_prix": [
+      479,
+      854
+     ],
+     "zone": [
+      420,
+      770,
+      800,
+      880
+     ]
+    },
+    {
+     "titre": "Lot de 2 sacs de congélation Folia 25 x 30cm 20 unités x 2",
+     "prix_promo": 23.95,
+     "prix_barre": 56.95,
+     "centre_prix": [
+      860,
+      854
+     ],
+     "zone": [
+      805,
+      770,
+      1185,
+      880
+     ],
+     "note": "1+1 offert"
+    },
+    {
+     "titre": "Papier hygiénique Pandoo 3 plis 24 unités",
+     "prix_promo": 59.95,
+     "prix_barre": 94.95,
+     "centre_prix": [
+      92,
+      1224
+     ],
+     "zone": [
+      33,
+      1140,
+      418,
+      1250
+     ],
+     "note": "20+4 offert"
+    },
+    {
+     "titre": "Pack de 2 essuie-tout réutilisable 3 en 1 Tutto 2 unités x 2",
+     "prix_promo": 34.95,
+     "prix_barre": 65.95,
+     "centre_prix": [
+      479,
+      1224
+     ],
+     "zone": [
+      420,
+      1140,
+      800,
+      1250
+     ],
+     "note": "1+1 offert"
+    },
+    {
+     "titre": "Lot de 3 boîtes de mouchoirs Dalaa 550 unités x 3",
+     "prix_promo": 25.95,
+     "prix_barre": 35.85,
+     "centre_prix": [
+      860,
+      1224
+     ],
+     "zone": [
+      805,
+      1140,
+      1185,
+      1250
+     ]
+    },
+    {
+     "titre": "Pack de 2 couches bébé + lingettes Pampers Jumbo Premium",
+     "prix_promo": 124.95,
+     "prix_barre": 166.95,
+     "centre_prix": [
+      92,
+      1588
+     ],
+     "zone": [
+      33,
+      1505,
+      418,
+      1615
+     ]
+    },
+    {
+     "titre": "Liquide vaisselle Bora Bora Carrefour 750ml",
+     "prix_promo": 18.95,
+     "prix_barre": 21.75,
+     "centre_prix": [
+      479,
+      1588
+     ],
+     "zone": [
+      420,
+      1505,
+      800,
+      1615
+     ]
+    },
+    {
+     "titre": "Terrine pour chien au poulet Carrefour 300g",
+     "prix_promo": 11.5,
+     "prix_barre": 13.75,
+     "centre_prix": [
+      860,
+      1588
+     ],
+     "zone": [
+      805,
+      1505,
+      1185,
+      1615
+     ]
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-omrkmz.pdf",
+   "page": 4,
+   "offres": [
+    {
+     "titre": "Lot de 2 fromage jben frais Jebli 190g x 2",
+     "prix_promo": 21.5,
+     "prix_barre": 26.95,
+     "centre_prix": [
+      354,
+      386
+     ],
+     "zone": [
+      60,
+      80,
+      415,
+      415
+     ]
+    },
+    {
+     "titre": "Fromage nature blanc / cream cheese Milky food 700g",
+     "prix_promo": 29.95,
+     "prix_barre": 35.9,
+     "centre_prix": [
+      751,
+      386
+     ],
+     "zone": [
+      440,
+      30,
+      810,
+      415
+     ]
+    },
+    {
+     "titre": "Fromage Baby Edam Kroon 900g",
+     "prix_promo": 104.9,
+     "prix_barre": 143.95,
+     "centre_prix": [
+      1110,
+      381
+     ],
+     "zone": [
+      860,
+      30,
+      1190,
+      415
+     ]
+    },
+    {
+     "titre": "Fromage fondu en tranches spécial burger Viva 24 tranches",
+     "prix_promo": 17.5,
+     "prix_barre": 31.5,
+     "centre_prix": [
+      354,
+      767
+     ],
+     "zone": [
+      60,
+      500,
+      415,
+      800
+     ]
+    },
+    {
+     "titre": "Pack de 3 fromages à tartiner Jibal Jben 160g x 3",
+     "prix_promo": 25.5,
+     "prix_barre": 33.95,
+     "centre_prix": [
+      1099,
+      762
+     ],
+     "zone": [
+      425,
+      425,
+      1190,
+      795
+     ]
+    },
+    {
+     "titre": "Fromage à tartiner Puck 240g",
+     "prix_promo": 16.9,
+     "prix_barre": null,
+     "centre_prix": [
+      354,
+      1126
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Fromage fondu La Hollandaise 16 portions",
+     "prix_promo": 14.95,
+     "prix_barre": 16.95,
+     "centre_prix": [
+      751,
+      1126
+     ],
+     "zone": [
+      490,
+      830,
+      810,
+      1160
+     ]
+    },
+    {
+     "titre": "Camembert 45% MG 250g Carrefour",
+     "prix_promo": 35.95,
+     "prix_barre": 38.95,
+     "centre_prix": [
+      1132,
+      1126
+     ],
+     "zone": [
+      860,
+      810,
+      1190,
+      1160
+     ]
+    },
+    {
+     "titre": "Pommes frites DelaRoche 1kg",
+     "prix_promo": 15.95,
+     "prix_barre": 25.95,
+     "centre_prix": [
+      354,
+      1452
+     ],
+     "zone": [
+      110,
+      1170,
+      415,
+      1490
+     ]
+    },
+    {
+     "titre": "Nuggets de poulet Seara 300g",
+     "prix_promo": 29.5,
+     "prix_barre": 47.9,
+     "centre_prix": [
+      751,
+      1452
+     ],
+     "zone": [
+      490,
+      1180,
+      810,
+      1490
+     ]
+    },
+    {
+     "titre": "Poulet pané japonais nature / cumin piment Dindy 300g",
+     "prix_promo": 22.9,
+     "prix_barre": 45.95,
+     "centre_prix": [
+      1132,
+      1452
+     ],
+     "zone": [
+      900,
+      1165,
+      1190,
+      1490
+     ]
+    },
+    {
+     "titre": "Crevettes rouges décortiquées Town View 100/200 800g",
+     "prix_promo": 32.9,
+     "prix_barre": 62.76,
+     "centre_prix": [
+      354,
+      1839
+     ],
+     "zone": [
+      125,
+      1500,
+      415,
+      1885
+     ]
+    },
+    {
+     "titre": "Pack de 6 mini pain au chocolat / mini croissant beurre Cho Pain 180g",
+     "prix_promo": 11.9,
+     "prix_barre": 19.5,
+     "centre_prix": [
+      751,
+      1839
+     ],
+     "zone": [
+      455,
+      1500,
+      810,
+      1885
+     ]
+    },
+    {
+     "titre": "Bâtonnets glacé Fruits Exotiques / Fruits Rouges Titan 90ml",
+     "prix_promo": 10.5,
+     "prix_barre": 12.95,
+     "centre_prix": [
+      1132,
+      1839
+     ],
+     "zone": [
+      835,
+      1515,
+      1190,
+      1885
+     ]
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-omrkmz.pdf",
+   "page": 6,
+   "offres": [
+    {
+     "titre": "Lot de 2 chips Cheetos Sticks 96g + Rolitos 15g",
+     "prix_promo": 14.95,
+     "prix_barre": 17.95,
+     "centre_prix": [
+      718,
+      364
+     ],
+     "zone": [
+      35,
+      35,
+      800,
+      405
+     ]
+    },
+    {
+     "titre": "Lot de 2 chips Crunchips Hot & Spicy 100g",
+     "prix_promo": 23.95,
+     "prix_barre": 37,
+     "centre_prix": [
+      1132,
+      375
+     ],
+     "zone": [
+      835,
+      60,
+      1190,
+      405
+     ],
+     "note": "2e à moitié prix"
+    },
+    {
+     "titre": "Chips tuiles Pringles 40g",
+     "prix_promo": 9.95,
+     "prix_barre": null,
+     "centre_prix": [
+      272,
+      767
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Pâte à tartiner Nutella Mono 600g",
+     "prix_promo": 59.95,
+     "prix_barre": 76.95,
+     "centre_prix": [
+      566,
+      762
+     ],
+     "zone": [
+      360,
+      450,
+      560,
+      795
+     ]
+    },
+    {
+     "titre": "Lot de 2 confitures fraise + pomme El Baraka 37cl x 2",
+     "prix_promo": 20.95,
+     "prix_barre": 33.95,
+     "centre_prix": [
+      838,
+      762
+     ],
+     "zone": [
+      625,
+      440,
+      900,
+      795
+     ],
+     "note": "2e à moitié prix"
+    },
+    {
+     "titre": "Café moulu Java Timor Pur Arabica 200g",
+     "prix_promo": 41.95,
+     "prix_barre": 44.95,
+     "centre_prix": [
+      1132,
+      762
+     ],
+     "zone": [
+      950,
+      445,
+      1190,
+      795
+     ]
+    },
+    {
+     "titre": "Lot de 2 céréales Nesquik 310g + 150g",
+     "prix_promo": 35.5,
+     "prix_barre": 39.95,
+     "centre_prix": [
+      354,
+      1126
+     ],
+     "zone": [
+      85,
+      820,
+      415,
+      1160
+     ]
+    },
+    {
+     "titre": "Lot de 3 thé vert Sultan Khaych 200g x 3",
+     "prix_promo": 29.95,
+     "prix_barre": null,
+     "centre_prix": [
+      1099,
+      1115
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Lot de 2 packs de flocons d'avoine petites feuilles Emco 500g x 2",
+     "prix_promo": 24.5,
+     "prix_barre": 27.95,
+     "centre_prix": [
+      354,
+      1452
+     ],
+     "zone": [
+      115,
+      1170,
+      415,
+      1490
+     ],
+     "note": "2e à moitié prix"
+    },
+    {
+     "titre": "Bouchées au chocolat Ferrero Rocher 200g",
+     "prix_promo": 59.95,
+     "prix_barre": 79.95,
+     "centre_prix": [
+      751,
+      1436
+     ],
+     "zone": [
+      480,
+      1170,
+      810,
+      1490
+     ]
+    },
+    {
+     "titre": "Barre de 5 chocolats Snickers 50g x 5",
+     "prix_promo": 29.5,
+     "prix_barre": 35.95,
+     "centre_prix": [
+      1132,
+      1452
+     ],
+     "zone": [
+      835,
+      1200,
+      1190,
+      1490
+     ],
+     "note": "4+1 offert"
+    },
+    {
+     "titre": "Pack de 10 génoises Merendina Big M 52g x 10",
+     "prix_promo": 24.5,
+     "prix_barre": 29.95,
+     "centre_prix": [
+      354,
+      1844
+     ],
+     "zone": [
+      100,
+      1520,
+      415,
+      1885
+     ]
+    },
+    {
+     "titre": "Pack de 10 gaufrettes cacao Tagger 35g x 10",
+     "prix_promo": 15.95,
+     "prix_barre": 20.95,
+     "centre_prix": [
+      751,
+      1844
+     ],
+     "zone": [
+      470,
+      1535,
+      810,
+      1885
+     ]
+    },
+    {
+     "titre": "Café en capsules Espresso corsé Carrefour 10 unités",
+     "prix_promo": 34.5,
+     "prix_barre": 35.5,
+     "centre_prix": [
+      1132,
+      1844
+     ],
+     "zone": [
+      940,
+      1505,
+      1190,
+      1885
+     ]
+    }
+   ]
+  },
+  {
+   "enseigne": "carrefour",
+   "fichier": "carrefour-qt10e4.pdf",
+   "page": 2,
+   "offres": [
+    {
+     "titre": "Pack de 3 margarines Familia 200g x 3",
+     "prix_promo": 16.95,
+     "prix_barre": 20.95,
+     "centre_prix": [
+      332,
+      403
+     ],
+     "zone": [
+      35,
+      40,
+      415,
+      450
+     ],
+     "note": "2+1 offert"
+    },
+    {
+     "titre": "Lot de mortadelle luncheon + kasher piquant Toro 600g x 2",
+     "prix_promo": 29.95,
+     "prix_barre": 35.95,
+     "centre_prix": [
+      724,
+      403
+     ],
+     "zone": [
+      425,
+      40,
+      805,
+      450
+     ]
+    },
+    {
+     "titre": "Riz Basmati Catania White Gold 1Kg",
+     "prix_promo": 36.95,
+     "prix_barre": 39.95,
+     "centre_prix": [
+      1110,
+      397
+     ],
+     "zone": [
+      825,
+      40,
+      1190,
+      450
+     ]
+    },
+    {
+     "titre": "Huile de table Lesieur 3Graines 2L",
+     "prix_promo": 33.95,
+     "prix_barre": null,
+     "centre_prix": [
+      332,
+      794
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Pack de 11 coulis de tomate Olla 110g x 11",
+     "prix_promo": 22.95,
+     "prix_barre": 31.5,
+     "centre_prix": [
+      724,
+      805
+     ],
+     "zone": [
+      425,
+      460,
+      805,
+      860
+     ],
+     "note": "10+1 offert"
+    },
+    {
+     "titre": "Lot de 2 café moulu 200g x 2 + café soluble 45g Java Timor",
+     "prix_promo": 88.95,
+     "prix_barre": 92.5,
+     "centre_prix": [
+      1110,
+      805
+     ],
+     "zone": [
+      810,
+      460,
+      1190,
+      860
+     ]
+    },
+    {
+     "titre": "Pack de 6 biscuits Oreo Pistach-yo 34g x 6",
+     "prix_promo": 29.95,
+     "prix_barre": 35,
+     "centre_prix": [
+      332,
+      1229
+     ],
+     "zone": [
+      60,
+      880,
+      415,
+      1290
+     ]
+    },
+    {
+     "titre": "Lot de 3 packs de madeleines Mary Trini 270g x 2 + 250g",
+     "prix_promo": 23.95,
+     "prix_barre": 25.5,
+     "centre_prix": [
+      724,
+      1235
+     ],
+     "zone": [
+      425,
+      870,
+      805,
+      1290
+     ]
+    },
+    {
+     "titre": "Pack de 12 bouteilles d'eau minérale Aïn Saiss 500ml x 12",
+     "prix_promo": 27.5,
+     "prix_barre": null,
+     "centre_prix": [
+      1110,
+      1224
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Lot de 3 packs de lingettes Ultra Compact 72 unités x 3 + 20 unités",
+     "prix_promo": 31.5,
+     "prix_barre": null,
+     "centre_prix": [
+      332,
+      1659
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Lot de 2 liquides vaisselle Mio 1250ml x 2",
+     "prix_promo": 27.95,
+     "prix_barre": 32.95,
+     "centre_prix": [
+      724,
+      1670
+     ],
+     "zone": [
+      440,
+      1310,
+      805,
+      1720
+     ]
+    },
+    {
+     "titre": "Bouilloire électrique PEBT-802 Kröhler 1,5L 2200W",
+     "prix_promo": 99,
+     "prix_barre": 179,
+     "centre_prix": [
+      1099,
+      1659
+     ],
+     "zone": [
+      850,
+      1310,
+      1190,
+      1720
+     ]
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 2,
+   "offres": [
+    {
+     "titre": "Chauffage électrique 2400W PRMB",
+     "prix_promo": 1299,
+     "prix_barre": null,
+     "centre_prix": [
+      95,
+      135
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffage à gaz HOTSPOT avec kit d'installation",
+     "prix_promo": 2499,
+     "prix_barre": null,
+     "centre_prix": [
+      840,
+      105
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Détendeur CLESSE 1.8m bar - 28m bar",
+     "prix_promo": 69,
+     "prix_barre": 79,
+     "centre_prix": [
+      1455,
+      125
+     ],
+     "zone": [
+      1300,
+      40,
+      1730,
+      180
+     ]
+    },
+    {
+     "titre": "Tuyau à gaz 1m",
+     "prix_promo": 19,
+     "prix_barre": 21,
+     "centre_prix": [
+      1630,
+      305
+     ],
+     "zone": [
+      1305,
+      185,
+      1730,
+      400
+     ],
+     "note": "prix au mètre"
+    },
+    {
+     "titre": "Chauffage soufflant électrique 2400W TROPICANO",
+     "prix_promo": 299,
+     "prix_barre": null,
+     "centre_prix": [
+      1365,
+      600
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffage à gaz proto avec kit d'installation",
+     "prix_promo": 2099,
+     "prix_barre": null,
+     "centre_prix": [
+      835,
+      578
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffage à gaz LISBONNE avec kit d'installation",
+     "prix_promo": 1649,
+     "prix_barre": null,
+     "centre_prix": [
+      1200,
+      578
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffage soufflant électrique 2000W ATACAMA 2002",
+     "prix_promo": 599,
+     "prix_barre": null,
+     "centre_prix": [
+      1565,
+      930
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffage soufflant électrique 2000W OREA",
+     "prix_promo": 1249,
+     "prix_barre": null,
+     "centre_prix": [
+      165,
+      1135
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 4,
+   "offres": [
+    {
+     "titre": "Chauffage mobile CERAMDUO 2022 TAURUS",
+     "prix_promo": 2199,
+     "prix_barre": null,
+     "centre_prix": [
+      620,
+      90
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Convecteur WallHeat 2000W",
+     "prix_promo": 1299,
+     "prix_barre": null,
+     "centre_prix": [
+      1050,
+      170
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Radiateur TurboHeat",
+     "prix_promo": 1149,
+     "prix_barre": null,
+     "centre_prix": [
+      1440,
+      530
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Radiateur SmartHeat Touch",
+     "prix_promo": 1049,
+     "prix_barre": null,
+     "centre_prix": [
+      1160,
+      665
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Convecteur à air chaud 2000W SENCOR",
+     "prix_promo": 899,
+     "prix_barre": null,
+     "centre_prix": [
+      1665,
+      665
+     ],
+     "zone": null
+    },
+    {
+     "titre": "FlameHeat Wi-Fi céramique PTC",
+     "prix_promo": 1149,
+     "prix_barre": null,
+     "centre_prix": [
+      1160,
+      765
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Convecteur SCF 2003 SENCOR",
+     "prix_promo": 749,
+     "prix_barre": null,
+     "centre_prix": [
+      1665,
+      765
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 5,
+   "offres": [
+    {
+     "titre": "Sèche serviette MAX Blanc 400w 745x500mm avec thermostat d'ambiance",
+     "prix_promo": 1990,
+     "prix_barre": 2375,
+     "centre_prix": [
+      100,
+      355
+     ],
+     "zone": [
+      20,
+      220,
+      505,
+      635
+     ]
+    },
+    {
+     "titre": "Chauffage soufflant électrique 2000W FACTOR CONNECT",
+     "prix_promo": 899,
+     "prix_barre": null,
+     "centre_prix": [
+      635,
+      465
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Sèche serviette UNO CURVO Noir 500w 1170x500mm avec thermostat d'ambiance",
+     "prix_promo": 2690,
+     "prix_barre": 2879,
+     "centre_prix": [
+      150,
+      820
+     ],
+     "zone": [
+      20,
+      645,
+      505,
+      1170
+     ]
+    },
+    {
+     "titre": "Sèche serviette UNO chromé (existe aussi en chromé)",
+     "prix_promo": 1779,
+     "prix_barre": 1899,
+     "centre_prix": [
+      555,
+      780
+     ],
+     "zone": [
+      512,
+      520,
+      630,
+      800
+     ],
+     "note": "variante de l'UNO blanc"
+    },
+    {
+     "titre": "Sèche serviette UNO blanc 400w 760x500mm",
+     "prix_promo": 999,
+     "prix_barre": 1125,
+     "centre_prix": [
+      750,
+      1175
+     ],
+     "zone": [
+      512,
+      570,
+      965,
+      1200
+     ]
+    },
+    {
+     "titre": "Chauffage électrique mural pour salle de bain 2000W",
+     "prix_promo": 999,
+     "prix_barre": null,
+     "centre_prix": [
+      1185,
+      1140
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffage électrique mural pour salle de bain 2000W",
+     "prix_promo": 899,
+     "prix_barre": null,
+     "centre_prix": [
+      1500,
+      1140
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Radiateur écran LED GLASSHEAT PRO WIFI 2000W",
+     "prix_promo": 899,
+     "prix_barre": null,
+     "centre_prix": [
+      1240,
+      1200
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffage soufflant 3 réglages de puissance",
+     "prix_promo": 359,
+     "prix_barre": null,
+     "centre_prix": [
+      1700,
+      1200
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 6,
+   "offres": [
+    {
+     "titre": "Kit cheminée DECO 3 pcs",
+     "prix_promo": 899,
+     "prix_barre": null,
+     "centre_prix": [
+      140,
+      290
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Serviteur bouton d'or",
+     "prix_promo": 329,
+     "prix_barre": null,
+     "centre_prix": [
+      1125,
+      110
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Grille fer plat moucheté",
+     "prix_promo": 329,
+     "prix_barre": null,
+     "centre_prix": [
+      1605,
+      125
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Serviteur XENON",
+     "prix_promo": 339,
+     "prix_barre": null,
+     "centre_prix": [
+      1050,
+      445
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Grille ARQUS",
+     "prix_promo": 349,
+     "prix_barre": null,
+     "centre_prix": [
+      1360,
+      420
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Coquille standard noir",
+     "prix_promo": 349,
+     "prix_barre": null,
+     "centre_prix": [
+      1005,
+      565
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Coquille RELAX",
+     "prix_promo": 199,
+     "prix_barre": null,
+     "centre_prix": [
+      1390,
+      555
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Panier grille pour bûches",
+     "prix_promo": 199,
+     "prix_barre": null,
+     "centre_prix": [
+      1665,
+      560
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Kit cheminée STANDARD 4 pcs",
+     "prix_promo": 1049,
+     "prix_barre": null,
+     "centre_prix": [
+      165,
+      805
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Kit cheminée STANDARD UP moucheté 4 pcs",
+     "prix_promo": 1150,
+     "prix_barre": null,
+     "centre_prix": [
+      1600,
+      870
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 7,
+   "offres": [
+    {
+     "titre": "Chauffe terrasse à gaz FLAGRANTI carré noir mat",
+     "prix_promo": 3299,
+     "prix_barre": null,
+     "centre_prix": [
+      320,
+      140
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe terrasse à gaz PRESTIGE",
+     "prix_promo": 3199,
+     "prix_barre": null,
+     "centre_prix": [
+      765,
+      255
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe terrasse CHAMPIGNON",
+     "prix_promo": 1999,
+     "prix_barre": null,
+     "centre_prix": [
+      1160,
+      360
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe terrasse à gaz PYRAMIDAL en acier inoxydable",
+     "prix_promo": 3199,
+     "prix_barre": null,
+     "centre_prix": [
+      1590,
+      560
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe terrasse Bronze AMERICAN STYLE",
+     "prix_promo": 2289,
+     "prix_barre": null,
+     "centre_prix": [
+      760,
+      725
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe terrasse à gaz LUXURY noir mat",
+     "prix_promo": 3999,
+     "prix_barre": null,
+     "centre_prix": [
+      1065,
+      725
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe terrasse à gaz TAVIRA",
+     "prix_promo": 3499,
+     "prix_barre": null,
+     "centre_prix": [
+      1375,
+      725
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe terrasse à gaz FLAGRANTI carré grille noir",
+     "prix_promo": 3999,
+     "prix_barre": null,
+     "centre_prix": [
+      1685,
+      725
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-bricoma-catalogue-chauffage-2026-.pdf",
+   "page": 8,
+   "offres": [
+    {
+     "titre": "Chauffe-eau électrique à accumulation 30 litres ZANUSSI",
+     "prix_promo": 1490,
+     "prix_barre": 1899,
+     "centre_prix": [
+      110,
+      545
+     ],
+     "zone": [
+      22,
+      405,
+      420,
+      1140
+     ]
+    },
+    {
+     "titre": "Chauffe-eau électrique à accumulation ZANUSSI 50L",
+     "prix_promo": 1690,
+     "prix_barre": 2099,
+     "centre_prix": [
+      300,
+      570
+     ],
+     "zone": [
+      22,
+      405,
+      420,
+      1140
+     ],
+     "note": "variante"
+    },
+    {
+     "titre": "Chauffe-eau électrique à accumulation ZANUSSI 80L",
+     "prix_promo": 1890,
+     "prix_barre": 2499,
+     "centre_prix": [
+      300,
+      600
+     ],
+     "zone": [
+      22,
+      405,
+      420,
+      1140
+     ],
+     "note": "variante"
+    },
+    {
+     "titre": "Chauffe-eau électrique REC 50 litres vertical 1800w Chaffoteaux",
+     "prix_promo": 1689,
+     "prix_barre": 1799,
+     "centre_prix": [
+      790,
+      445
+     ],
+     "zone": [
+      440,
+      405,
+      940,
+      1140
+     ]
+    },
+    {
+     "titre": "Chauffe-eau électrique REC 80L",
+     "prix_promo": 1899,
+     "prix_barre": 2099,
+     "centre_prix": [
+      815,
+      510
+     ],
+     "zone": [
+      440,
+      405,
+      940,
+      1140
+     ],
+     "note": "variante"
+    },
+    {
+     "titre": "Chauffe-eau électrique REC 100L",
+     "prix_promo": 2190,
+     "prix_barre": 2349,
+     "centre_prix": [
+      815,
+      540
+     ],
+     "zone": [
+      440,
+      405,
+      940,
+      1140
+     ],
+     "note": "variante"
+    },
+    {
+     "titre": "Chauffe-eau électrique Slim Silver 30 litres MEGALIFE",
+     "prix_promo": 1899,
+     "prix_barre": null,
+     "centre_prix": [
+      1215,
+      505
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe-eau électrique Slim Silver 50L",
+     "prix_promo": 2690,
+     "prix_barre": null,
+     "centre_prix": [
+      1070,
+      540
+     ],
+     "zone": null,
+     "note": "variante"
+    },
+    {
+     "titre": "Chauffe-eau électrique Slim Silver 80L",
+     "prix_promo": 3099,
+     "prix_barre": null,
+     "centre_prix": [
+      1075,
+      572
+     ],
+     "zone": null,
+     "note": "variante"
+    },
+    {
+     "titre": "Chauffe-eau à gaz 6L MEGALIFE HELPG-HYS SILVER",
+     "prix_promo": 1849,
+     "prix_barre": null,
+     "centre_prix": [
+      1450,
+      140
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Chauffe-eau à gaz MEGALIFE 10L",
+     "prix_promo": 2390,
+     "prix_barre": null,
+     "centre_prix": [
+      1665,
+      158
+     ],
+     "zone": null,
+     "note": "variante"
+    },
+    {
+     "titre": "Chauffe-eau à gaz 6L TAURUS RIVER",
+     "prix_promo": 1390,
+     "prix_barre": 1449,
+     "centre_prix": [
+      1550,
+      675
+     ],
+     "zone": [
+      1355,
+      590,
+      1735,
+      1140
+     ]
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 4,
+   "offres": [
+    {
+     "titre": "Peinture décorative effets élégance original et conféré 20 kg",
+     "prix_promo": 499,
+     "prix_barre": 519,
+     "centre_prix": [
+      420,
+      655
+     ],
+     "zone": null,
+     "note": "ligne de petit texte"
+    },
+    {
+     "titre": "Peinture décorative effets nacrés et sablés 20kg",
+     "prix_promo": 1090,
+     "prix_barre": null,
+     "centre_prix": [
+      850,
+      657
+     ],
+     "zone": null,
+     "note": "ligne de petit texte"
+    },
+    {
+     "titre": "Peinture décorative Stella ST12 20 kg",
+     "prix_promo": 789,
+     "prix_barre": 835,
+     "centre_prix": [
+      290,
+      682
+     ],
+     "zone": null,
+     "note": "ligne de petit texte"
+    },
+    {
+     "titre": "Peinture décorative effets nacrés et sablés 2,5 kg",
+     "prix_promo": 235,
+     "prix_barre": 249,
+     "centre_prix": [
+      730,
+      682
+     ],
+     "zone": null,
+     "note": "ligne de petit texte"
+    },
+    {
+     "titre": "Peinture décorative effets élégance original et conféré 5 kg",
+     "prix_promo": 179,
+     "prix_barre": 195,
+     "centre_prix": [
+      370,
+      706
+     ],
+     "zone": null,
+     "note": "ligne de petit texte"
+    },
+    {
+     "titre": "COLOPISCINE 5KG",
+     "prix_promo": 279,
+     "prix_barre": 299,
+     "centre_prix": [
+      1435,
+      595
+     ],
+     "zone": [
+      1290,
+      385,
+      1735,
+      715
+     ]
+    },
+    {
+     "titre": "Peinture vinylique Anfavinyl blanc 30kg",
+     "prix_promo": 310,
+     "prix_barre": null,
+     "centre_prix": [
+      210,
+      815
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Peinture vinylique COLOVINYL 600 extra 30kg",
+     "prix_promo": 360,
+     "prix_barre": null,
+     "centre_prix": [
+      540,
+      815
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Peinture vinylique COLOVINYL 900 Très blanc 30kg",
+     "prix_promo": 390,
+     "prix_barre": null,
+     "centre_prix": [
+      860,
+      815
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Peinture d'étanchéité COLOFLEX 20Kg",
+     "prix_promo": 409,
+     "prix_barre": 429,
+     "centre_prix": [
+      1150,
+      870
+     ],
+     "zone": [
+      960,
+      735,
+      1270,
+      1200
+     ]
+    },
+    {
+     "titre": "Peinture à eau écologique Ecolabel 15 Kg",
+     "prix_promo": 499,
+     "prix_barre": null,
+     "centre_prix": [
+      1650,
+      915
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Peinture à eau écologique Ecolabel 4 Kg",
+     "prix_promo": 155,
+     "prix_barre": null,
+     "centre_prix": [
+      1340,
+      1070
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 6,
+   "offres": [
+    {
+     "titre": "Vase en verre vague",
+     "prix_promo": 159,
+     "prix_barre": null,
+     "centre_prix": [
+      220,
+      110
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Vase en verre cactus",
+     "prix_promo": 129,
+     "prix_barre": null,
+     "centre_prix": [
+      575,
+      110
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Vase en verre floral",
+     "prix_promo": 119,
+     "prix_barre": null,
+     "centre_prix": [
+      885,
+      110
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Vase en verre coquillage",
+     "prix_promo": 149,
+     "prix_barre": null,
+     "centre_prix": [
+      1215,
+      105
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Armoire sur pied pour bijoux avec miroir",
+     "prix_promo": 999,
+     "prix_barre": 1099,
+     "centre_prix": [
+      1395,
+      400
+     ],
+     "zone": [
+      1335,
+      25,
+      1735,
+      1215
+     ]
+    },
+    {
+     "titre": "Vase en verre silhouette",
+     "prix_promo": 119,
+     "prix_barre": null,
+     "centre_prix": [
+      240,
+      660
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Vase en verre martelé",
+     "prix_promo": 199,
+     "prix_barre": null,
+     "centre_prix": [
+      540,
+      660
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Vase en verre fleurs",
+     "prix_promo": 79,
+     "prix_barre": null,
+     "centre_prix": [
+      885,
+      670
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Bougeoirs décoratifs",
+     "prix_promo": 25,
+     "prix_barre": null,
+     "centre_prix": [
+      1330,
+      635
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 9,
+   "offres": [
+    {
+     "titre": "Verre synthétique prédécoupé",
+     "prix_promo": 29,
+     "prix_barre": null,
+     "centre_prix": [
+      940,
+      140
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Panneaux PVC expansé",
+     "prix_promo": 79,
+     "prix_barre": null,
+     "centre_prix": [
+      1165,
+      215
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Plaques polycarbonate alvéolaire",
+     "prix_promo": 15,
+     "prix_barre": null,
+     "centre_prix": [
+      1445,
+      235
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Cornières aluminium inégale",
+     "prix_promo": 25,
+     "prix_barre": null,
+     "centre_prix": [
+      355,
+      1155
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Cornières aluminium finition",
+     "prix_promo": 29,
+     "prix_barre": null,
+     "centre_prix": [
+      735,
+      1170
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Cornières PVC finition",
+     "prix_promo": 6,
+     "prix_barre": null,
+     "centre_prix": [
+      1180,
+      1170
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Profil plat aluminium finition",
+     "prix_promo": 25,
+     "prix_barre": null,
+     "centre_prix": [
+      1635,
+      1170
+     ],
+     "zone": null
+    }
+   ]
+  },
+  {
+   "enseigne": "bricoma",
+   "fichier": "bricoma-brochure-sp-ciale-d-coration-com.pdf",
+   "page": 10,
+   "offres": [
+    {
+     "titre": "Ruban adhésif transparent 6 pièces 50mm x 90m",
+     "prix_promo": 59.5,
+     "prix_barre": null,
+     "centre_prix": [
+      235,
+      140
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Bande de réparation 48mmx45m argenté",
+     "prix_promo": 65,
+     "prix_barre": null,
+     "centre_prix": [
+      455,
+      145
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Pinceau plat spalter pro 80x10x57mm",
+     "prix_promo": 34,
+     "prix_barre": 40,
+     "centre_prix": [
+      775,
+      475
+     ],
+     "zone": [
+      560,
+      260,
+      840,
+      530
+     ]
+    },
+    {
+     "titre": "Pinceau rond pro N°18 30x76mm",
+     "prix_promo": 41,
+     "prix_barre": 49,
+     "centre_prix": [
+      865,
+      370
+     ],
+     "zone": [
+      845,
+      260,
+      1100,
+      530
+     ]
+    },
+    {
+     "titre": "Manchon mini en velours pour peinture 16X12X6X100",
+     "prix_promo": 11.5,
+     "prix_barre": 14,
+     "centre_prix": [
+      1230,
+      350
+     ],
+     "zone": [
+      1105,
+      260,
+      1320,
+      500
+     ]
+    },
+    {
+     "titre": "Manchon mini en velours pour peinture 30x8x100mm",
+     "prix_promo": 15.5,
+     "prix_barre": 19,
+     "centre_prix": [
+      1440,
+      440
+     ],
+     "zone": [
+      1325,
+      260,
+      1520,
+      500
+     ]
+    },
+    {
+     "titre": "2 Manchons mousse mini murs et façades 15x20x6x100mm",
+     "prix_promo": 21.5,
+     "prix_barre": 26,
+     "centre_prix": [
+      1665,
+      355
+     ],
+     "zone": [
+      1525,
+      260,
+      1735,
+      500
+     ]
+    },
+    {
+     "titre": "Ruban adhésif masking 45m",
+     "prix_promo": 8.9,
+     "prix_barre": null,
+     "centre_prix": [
+      225,
+      510
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Scotch double face larg. 48mm long. 5m",
+     "prix_promo": 20,
+     "prix_barre": null,
+     "centre_prix": [
+      360,
+      550
+     ],
+     "zone": null
+    },
+    {
+     "titre": "Platoir en acier inoxydable 270x130mm",
+     "prix_promo": 63,
+     "prix_barre": 76,
+     "centre_prix": [
+      600,
+      650
+     ],
+     "zone": [
+      555,
+      540,
+      840,
+      750
+     ]
+    },
+    {
+     "titre": "Platoir en ABS 270x130mm",
+     "prix_promo": 24,
+     "prix_barre": 29,
+     "centre_prix": [
+      885,
+      650
+     ],
+     "zone": [
+      845,
+      540,
+      1110,
+      750
+     ]
+    },
+    {
+     "titre": "Manchon laqueur en velours pour peinture",
+     "prix_promo": 32,
+     "prix_barre": 38,
+     "centre_prix": [
+      1315,
+      625
+     ],
+     "zone": [
+      1130,
+      540,
+      1480,
+      750
+     ]
+    },
+    {
+     "titre": "Manchon peinture en velours 48x8x8x250mm",
+     "prix_promo": 28.5,
+     "prix_barre": 35,
+     "centre_prix": [
+      1655,
+      615
+     ],
+     "zone": [
+      1485,
+      540,
+      1735,
+      750
+     ]
+    },
+    {
+     "titre": "Bâche de protection LDPAI 4x5m",
+     "prix_promo": 24,
+     "prix_barre": 29,
+     "centre_prix": [
+      245,
+      920
+     ],
+     "zone": [
+      25,
+      740,
+      310,
+      1215
+     ]
+    },
+    {
+     "titre": "Bâche de protection avec masking",
+     "prix_promo": 38.5,
+     "prix_barre": 47,
+     "centre_prix": [
+      395,
+      1185
+     ],
+     "zone": [
+      318,
+      740,
+      545,
+      1215
+     ]
+    },
+    {
+     "titre": "Seau de peinture rond polypropylène 20 litres",
+     "prix_promo": 76.5,
+     "prix_barre": 88,
+     "centre_prix": [
+      830,
+      810
+     ],
+     "zone": [
+      560,
+      780,
+      990,
+      1140
+     ]
+    },
+    {
+     "titre": "Seau de peinture carré polypropylène 20 litres",
+     "prix_promo": 64.5,
+     "prix_barre": 75,
+     "centre_prix": [
+      1265,
+      820
+     ],
+     "zone": [
+      995,
+      780,
+      1400,
+      1140
+     ]
+    },
+    {
+     "titre": "Rouleau de peinture avec grille 180mm",
+     "prix_promo": 26,
+     "prix_barre": 30,
+     "centre_prix": [
+      1665,
+      860
+     ],
+     "zone": [
+      1405,
+      775,
+      1735,
+      1140
+     ]
+    }
+   ]
+  }
+ ]
+}
