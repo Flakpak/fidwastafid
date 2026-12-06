@@ -662,6 +662,17 @@ Résultat du test depuis les runners GitHub (05/12/2026, workflow src-ht-essai) 
 Marjane Mall répondent 403 dès robots.txt (robot bloqué), elles ne sont pas activées ; seule
 Biougnach est collectée.
 
+**Amendement du 06/12/2026 — images du pipeline (quarante-troisième amendement conscient de la
+liste fermée).** Fait générateur : lot BIOU-1 (74 brouillons Biougnach en `image_absente` au run du
+06/12/2026 : images servies en `application/octet-stream`, refusées sur leur Content-Type).
+
+43ᵉ amendement — Images du pipeline. Le pipeline reconnaît une image à ses premiers octets (JPEG,
+PNG ou WebP), jamais au Content-Type annoncé par le site, comme l'upload admin, et la stocke avec le
+type ainsi reconnu. Une image est retenue si elle se décode et mesure au moins 200 px sur son plus
+petit côté ; le poids du fichier n'est pas un critère. Tout autre fichier est refusé et compté dans
+le rapport du run. Un deal en brouillon dont le seul motif est image_absente et qui est revu dans
+l'extraction reçoit son image au run suivant, puis repasse par la règle de publication automatique.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

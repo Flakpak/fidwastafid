@@ -8,3 +8,4 @@ export * from "./me.js";
 export * from "./slug.js";
 export * from "./jourMaroc.js";
 export * from "./contenuExclu.js";
+export * from "./imageMime.js";

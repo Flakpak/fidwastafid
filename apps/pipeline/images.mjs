@@ -15,16 +15,80 @@
 // extrémités du pipeline.
 //
 // Aucune erreur ici ne doit jamais faire échouer l'insertion d'un deal :
-// une image ratée laisse image_key à NULL et le traitement continue.
+// une image ratée laisse image_key à NULL et le traitement continue. Elle
+// n'est jamais muette pour autant (quarante-troisième amendement) : chaque
+// refus ou échec est compté par motif (bilanImages) et remonte au résumé
+// Discord du run.
+//
+// Reconnaissance (quarante-troisième amendement, lot BIOU-1) : par les
+// premiers octets (JPEG, PNG, WebP), jamais par le Content-Type annoncé —
+// Biougnach sert ses images en application/octet-stream. Retenue si elle se
+// décode et mesure au moins 200 px sur son plus petit côté ; le poids n'est
+// pas un critère.
 // ============================================================
 
 import sharp from "sharp";
+import { sniffImageMime } from "@fidwastafid/schemas";
 import { requeter } from "./robots.mjs";
 
 const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 10 * 1024 * 1024; // 10 Mo
 const MAX_COTE = 1200; // px, côté le plus long
 const WEBP_QUALITE = 80;
+/** Plus petit côté minimal d'une image retenue (quarante-troisième amendement). */
+export const COTE_MIN_PX = 200;
+
+/** Refus nommés (quarante-troisième amendement). */
+export const REFUS = {
+  formatInconnu: "image_format_inconnu",
+  illisible: "image_illisible",
+  tropPetite: "image_trop_petite",
+};
+
+/**
+ * Verdict sur des octets téléchargés, sans réseau ni stockage. Pur (hors
+ * décodage sharp) : utilisé par traiterImage et par l'essai à blanc.
+ * @returns {Promise<{ ok: true, mime: string, largeur: number, hauteur: number } | { ok: false, motif: string }>}
+ */
+export async function examinerImage(octets) {
+  const mime = sniffImageMime(octets);
+  if (!mime) return { ok: false, motif: REFUS.formatInconnu };
+  let meta;
+  try {
+    meta = await sharp(octets).metadata();
+  } catch {
+    return { ok: false, motif: REFUS.illisible };
+  }
+  const { width: largeur, height: hauteur } = meta;
+  if (!(largeur > 0 && hauteur > 0)) return { ok: false, motif: REFUS.illisible };
+  if (Math.min(largeur, hauteur) < COTE_MIN_PX) return { ok: false, motif: REFUS.tropPetite };
+  return { ok: true, mime, largeur, hauteur };
+}
+
+/** Échecs (hors refus) par étape : comptés, jamais muets. */
+const MOTIF_ECHEC = {
+  "téléchargement": "image_echec_telechargement",
+  "reconnaissance": "image_echec_reconnaissance",
+  "traitement sharp": "image_echec_reencodage",
+  "upload storage": "image_echec_stockage",
+  "mise à jour image_key": "image_echec_ecriture",
+};
+
+// Bilan du processus (un processus insert-deals = une source).
+const bilan = { traitees: 0, refus: {}, echecs: {} };
+const compter = (table, motif) => (table[motif] = (table[motif] ?? 0) + 1);
+
+/** Copie du bilan : images traitées, refus et échecs par motif. */
+export function bilanImages() {
+  return { traitees: bilan.traitees, refus: { ...bilan.refus }, echecs: { ...bilan.echecs } };
+}
+
+/** Remise à zéro (tests). */
+export function reinitialiserBilanImages() {
+  bilan.traitees = 0;
+  bilan.refus = {};
+  bilan.echecs = {};
+}
 
 /**
  * Retire un segment /cache/<filtre>/ d'une URL Sylius (ex. sylius_medium)
@@ -41,20 +105,16 @@ function enleverSegmentCache(url) {
 /**
  * Télécharge photo_url avec garde-fous : timeout (AbortController), taille
  * max vérifiée sur Content-Length ET sur le flux réel (un serveur peut
- * mentir ou omettre l'en-tête), Content-Type qui doit commencer par
- * "image/". Retourne un Buffer ou lève.
+ * mentir ou omettre l'en-tête). Le Content-Type n'est PAS un critère
+ * (quarante-troisième amendement) : le type est reconnu ensuite par les
+ * premiers octets (examinerImage). Retourne un Buffer ou lève.
  */
-async function telechargerImage(url) {
+export async function telechargerImage(url, { envoyer = requeter } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await requeter(url, { signal: controller.signal });
+    const res = await envoyer(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    const contentType = res.headers.get("content-type") || "";
-    if (!contentType.startsWith("image/")) {
-      throw new Error(`content-type inattendu : "${contentType || "(absent)"}"`);
-    }
 
     const contentLength = Number(res.headers.get("content-length") || 0);
     if (contentLength > MAX_BYTES) {
@@ -108,13 +168,19 @@ function storageAuthHeaders() {
  * backend de stockage (même logique que fetchImageFromStorage côté route
  * proxy du dépôt frère, en sens inverse).
  */
-async function uploaderVersStorage(publicId, webpBuffer) {
+async function uploaderVersStorage(publicId, webpBuffer, envoyer = fetch) {
+  // Type du fichier stocké reconnu par ses premiers octets (quarante-troisième
+  // amendement), jamais repris du Content-Type d'origine. Le fichier stocké
+  // est toujours le WebP ré-encodé par sharp (§6, comme l'upload admin) :
+  // image/webp, le type que sert /img/deals/[publicId].
+  const type = sniffImageMime(webpBuffer);
+  if (type !== "image/webp") throw new Error(`fichier ré-encodé non reconnu comme WebP (${type ?? "inconnu"})`);
   const url = `${process.env.SUPABASE_URL}/storage/v1/object/deals-images/deals/${publicId}.webp`;
-  const res = await fetch(url, {
+  const res = await envoyer(url, {
     method: "POST",
     headers: {
       ...storageAuthHeaders(),
-      "Content-Type": "image/webp",
+      "Content-Type": type,
       // Une fiche réactivée peut remplacer son image (lot SEO-2i).
       "x-upsert": "true",
     },
@@ -141,16 +207,24 @@ export function storageDisponible() {
  * pool : le client pg déjà ouvert par insert-deals.mjs (pg.Client), passé
  * tel quel — Client et Pool partagent la même interface .query(), donc ce
  * paramètre fonctionne avec l'un ou l'autre sans adaptation.
+ *
+ * Verdict retourné, et compté dans bilanImages() :
+ * - { statut: "ok" } : image stockée, image_key et image_source écrits ;
+ * - { statut: "refus", motif } : fichier téléchargé mais refusé (REFUS) ;
+ * - { statut: "echec", motif } : téléchargement, ré-encodage, upload ou
+ *   écriture en échec ;
+ * - { statut: "ignore" } : pas de photo_url, ou stockage non configuré.
+ * `options` (tests) : telecharger, envoyerStockage.
  */
-export async function traiterImage(deal, publicId, pool) {
-  if (!deal.photo_url) return;
+export async function traiterImage(deal, publicId, pool, { telecharger = telechargerImage, envoyerStockage = fetch } = {}) {
+  if (!deal.photo_url) return { statut: "ignore" };
 
   if (!storageDisponible()) {
     // Garde de dernier recours : le garde principal (avertissement one-shot
     // en début de run) vit dans insert-deals.mjs et évite normalement
     // d'arriver jusqu'ici. On n'insiste pas, on abandonne proprement.
     console.log(`  🖼️  [${publicId}] image ignorée (variables storage manquantes)`);
-    return;
+    return { statut: "ignore" };
   }
 
   const urlOriginale = enleverSegmentCache(deal.photo_url);
@@ -161,23 +235,31 @@ export async function traiterImage(deal, publicId, pool) {
     let original;
     if (aUneVarianteOriginale) {
       try {
-        original = await telechargerImage(urlOriginale);
+        original = await telecharger(urlOriginale);
         console.log(`  🖼️  [${publicId}] source originale utilisée (segment cache retiré)`);
       } catch (err) {
         console.log(`  🖼️  [${publicId}] originale indisponible (${err.message}) — repli sur le thumbnail`);
-        original = await telechargerImage(deal.photo_url);
+        original = await telecharger(deal.photo_url);
         console.log(`  🖼️  [${publicId}] thumbnail utilisé (fallback)`);
       }
     } else {
-      original = await telechargerImage(deal.photo_url);
+      original = await telecharger(deal.photo_url);
       console.log(`  🖼️  [${publicId}] URL d'origine utilisée (aucun segment cache détecté)`);
+    }
+
+    etape = "reconnaissance";
+    const verdict = await examinerImage(original);
+    if (!verdict.ok) {
+      compter(bilan.refus, verdict.motif);
+      console.log(`  🖼️  ⚠️  [${publicId}] image refusée (${verdict.motif}) : ${deal.photo_url}`);
+      return { statut: "refus", motif: verdict.motif };
     }
 
     etape = "traitement sharp";
     const webp = await traiterAvecSharp(original);
 
     etape = "upload storage";
-    await uploaderVersStorage(publicId, webp);
+    await uploaderVersStorage(publicId, webp, envoyerStockage);
 
     etape = "mise à jour image_key";
     await pool.query("update deals set image_key = $1, image_source = $2 where public_id = $3", [
@@ -186,10 +268,15 @@ export async function traiterImage(deal, publicId, pool) {
       publicId,
     ]);
 
+    bilan.traitees++;
     console.log(`  🖼️  [${publicId}] image traitée (${webp.length} octets webp).`);
+    return { statut: "ok" };
   } catch (err) {
     // image_key reste NULL — une image ratée ne bloque jamais le deal, qui
-    // reste inséré et valide sans image.
+    // reste inséré et valide sans image. Comptée, jamais muette.
+    const motif = MOTIF_ECHEC[etape] ?? "image_echec";
+    compter(bilan.echecs, motif);
     console.log(`  🖼️  ⚠️  [${publicId}] échec image (${etape}) : ${err.message}`);
+    return { statut: "echec", motif };
   }
 }
