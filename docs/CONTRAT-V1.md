@@ -428,6 +428,12 @@ liste fermée).** Fait générateur : lot SRC-1.
 - **Maintien de la collecte** malgré les clauses de Bringo, carrefour.ma et Kiabi : décision prise par
   Kamel le 01/12/2026, à réexaminer sur demande d'une enseigne.
 
+**Amendement du 06/12/2026 — robot signé (quarante-cinquième amendement conscient de la liste
+fermée).** Fait générateur : lots P-GEN-0 (Atacadao, Acima, Electroplanet et Kitea bloquent le robot
+via Cloudflare) et BOT-1. Modifie le trente-deuxième (User-Agent) et fixe un délai minimal par site.
+
+45ᵉ amendement — Robot signé. Toutes les requêtes du robot sont signées selon le protocole Web Bot Auth, avec une clé dont la partie publique est publiée sur fidwastafid.com et la partie privée conservée comme secret. Le robot s'identifie par le User-Agent « FidwastafidBot/1.0 (+https://fidwastafid.com/robot) » ; la page /robot décrit publiquement son comportement. Le client commun impose un délai minimal d'une seconde entre deux requêtes vers un même site, sans réduire les délais plus longs déjà fixés pour une source. La signature ne sert qu'à identifier le robot : elle ne modifie ni le respect du robots.txt, ni l'interdiction de contourner un blocage.
+
 **Amendement du 01/12/2026 — plafond d'insertion et publication par vagues (trente-troisième
 amendement conscient de la liste fermée).** Fait générateur : lot SRC-2. Modifie le vingt-quatrième.
 
