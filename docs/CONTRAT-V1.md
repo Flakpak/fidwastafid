@@ -673,6 +673,22 @@ ni sa taille ni son poids ne sont des critères de refus. Tout fichier refusé e
 rapport du run. Un deal en brouillon dont le seul motif est image_absente et qui est revu dans
 l'extraction reçoit son image au run suivant, puis repasse par la règle de publication automatique.
 
+**Amendement du 06/12/2026 — seuil de remise, disjoncteur et journal des écartés
+(quarante-quatrième amendement conscient de la liste fermée).** Fait générateur : lots SEUIL-0 et
+SEUIL-1 (le seuil de 30 % écartait l'essentiel du high-tech et de l'électroménager, où les baisses
+réelles sont faibles en pourcentage ; insertion à 30 %, publication automatique et vérification
+d'expiration à 20-80 % : trois règles différentes pour une même remise).
+
+44ᵉ amendement — Seuil de remise, disjoncteur et journal des écartés. Un deal est retenu si sa
+remise atteint 30 %, ou si sa remise atteint 10 % avec une économie d'au moins 50 DH, ou, dans les
+catégories High-Tech et Électroménager, si son prix est réellement baissé avec une économie d'au
+moins 100 DH ; l'économie est la différence entre le prix barré et le prix, et la remise reste
+plafonnée à 80 %. La même règle s'applique à l'insertion, à la publication automatique et au maintien
+d'un deal lors de la vérification d'expiration. Le disjoncteur est fixé à 3 000 publiés actifs, avec
+une information Discord à 2 500, en attendant la mesure de la consommation Vercel ; le plafond de 100
+nouveaux deals par enseigne et par run est maintenu. Chaque produit écarté à l'insertion est
+enregistré avec son motif dans un journal conservé 30 jours, résumé dans le rapport Discord du lundi.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

@@ -3362,8 +3362,12 @@ async function main() {
       ["vu il y a 49 h", { vuIlYaHeures: 49 }, "non_revu_48h"],
       ["prix d'origine absent", { prixNormal: null }, "prix_origine_invalide"],
       ["prix d'origine égal au prix promo", { prixPromo: 100, prixNormal: 100 }, "prix_origine_invalide"],
-      ["remise de 19 %", { prixPromo: 81 }, "remise_hors_bornes"],
+      // Règle unique (quarante-quatrième amendement, remise.mjs) : 30 %, ou 10 % et 50 DH,
+      // ou baisse réelle de 100 DH en High-Tech/Électroménager ; 80 % au plus.
+      ["remise de 20 % et 20 DH", { prixPromo: 80 }, "remise_hors_bornes"],
       ["remise de 81 %", { prixPromo: 19 }, "remise_hors_bornes"],
+      ["4,8 % et 500 DH en Mode", { prixPromo: 10000, prixNormal: 10500 }, "remise_hors_bornes"],
+      ["10 % et 49 DH", { prixPromo: 441, prixNormal: 490 }, "remise_hors_bornes"],
       ["catégorie Autre", { categorie: "Autre" }, "categorie_autre"],
       ["image absente", { image: null }, "image_absente"],
       ["titre de 9 caractères", { titre: "Neuf lett" }, "titre_trop_court"],
@@ -3374,8 +3378,11 @@ async function main() {
       check(`${label} → reste brouillon, motif ${motif}`, r.statut === "auto_draft" && r.motifs.includes(motif));
     }
     for (const [label, cas] of [
-      ["remise de 20 % pile", { prixPromo: 80 }],
+      ["remise de 30 % pile", { prixPromo: 70 }],
       ["remise de 80 % pile", { prixPromo: 20 }],
+      ["10 % et 50 DH pile", { prixPromo: 450, prixNormal: 500 }],
+      ["4,8 % et 500 DH en High-Tech", { prixPromo: 10000, prixNormal: 10500, categorie: "High-Tech" }],
+      ["3 % et 240 DH en Électroménager", { prixPromo: 8000, prixNormal: 8240, categorie: "Électroménager" }],
       ["titre de 10 caractères", { titre: "Dix lettre" }],
       ["date de fin aujourd'hui", { dateFinDecalage: 0 }],
       ["vu il y a 47 h", { vuIlYaHeures: 47 }],
@@ -3825,6 +3832,12 @@ async function main() {
         const un = lancer("un");
         check("plafond : 100 insérés, 30 reportés", un.resume.inseres === 100 && un.resume.reportesPlafond === 30);
         check("plafond : signalé dans le résumé Discord", un.discord.includes("30 reporté"));
+        // Journal des écartés (quarante-quatrième amendement) : les 30 reportés, motif report_plafond.
+        const journal = await query<{ motif: string; n: number }>(
+          "select motif, count(*)::int as n from pipeline_ecartes where source = 'test-plafond' group by motif"
+        );
+        check("journal des écartés : 30 report_plafond", journal.length === 1 && journal[0]?.motif === "report_plafond" && journal[0].n === 30);
+        check("journal des écartés : ligne du rapport quotidien", un.discord.includes("test-plafond : écartés : 30 (report_plafond 30)"));
         const enBase = await query<{ titre: string }>(
           "select titre from deals where enseigne_id = (select id from enseignes where slug = $1)",
           [SLUG]
@@ -3835,23 +3848,35 @@ async function main() {
         const deux = lancer("deux");
         check(
           "run suivant : les 100 déjà en base hors plafond, les 30 reportés insérés",
-          deux.resume.doublons === 100 && deux.resume.inseres === 30 && deux.resume.reportesPlafond === 0 && deux.discord === ""
+          deux.resume.doublons === 100 && deux.resume.inseres === 30 && deux.resume.reportesPlafond === 0 &&
+            !deux.discord.includes("reporté") && deux.discord.includes("test-plafond : écartés : 0")
         );
 
-        // Disjoncteur : 1 500 publiés actifs, supprimés à la fin.
+        // Information à 2 500 puis disjoncteur à 3 000 publiés actifs (quarante-quatrième
+        // amendement), supprimés à la fin.
         await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
-        await query(
-          `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, statut, score)
-           select translate(lpad(i::text, 10, '0'), '01', 'xy'), 'Disjoncteur ' || i, (select id from enseignes where slug = $1), 'Maison', 'en_ligne', 10, 'publie', 0
-             from generate_series(1, 1500) i`,
-          [SLUG]
-        );
+        const actifsAvant = (await query<{ n: number }>(
+          "select count(*)::int as n from deals where statut in ('publie', 'programme') and supprime_le is null and (date_fin is null or date_fin >= public.jour_maroc())"
+        ))[0]!.n;
+        const publier = (de: number, a: number) =>
+          query(
+            `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, statut, score)
+             select translate(lpad(i::text, 10, '0'), '01', 'xy'), 'Disjoncteur ' || i, (select id from enseignes where slug = $1), 'Maison', 'en_ligne', 10, 'publie', 0
+               from generate_series($2::int, $3::int) i`,
+            [SLUG, de, a]
+          );
+        await publier(1, 2500 - actifsAvant);
+        const info = lancer("information");
+        check("2 500 actifs : information Discord, insertion permise", info.discord.includes("Information : 2") && !info.discord.includes("Disjoncteur") && (info.resume.inseres ?? 0) > 0);
+        await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1) and statut <> 'publie'", [SLUG]);
+        await publier(2501 - actifsAvant, 3000 - actifsAvant);
         const coupe = lancer("coupe");
         check("disjoncteur : aucune insertion", coupe.resume.inseres === 0 && coupe.resume.reportesDisjoncteur === 130);
         check("disjoncteur : alerte Discord", coupe.discord.includes("Disjoncteur"));
       } finally {
         rmSync(dossier, { recursive: true, force: true });
         await query("delete from pipeline_runs where source = 'test-plafond'");
+        await query("delete from pipeline_ecartes where source = 'test-plafond'");
         await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from enseignes where slug = $1", [SLUG]);

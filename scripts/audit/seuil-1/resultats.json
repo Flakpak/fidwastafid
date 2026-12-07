@@ -1,0 +1,628 @@
+{
+ "debut": "2026-12-06T07:31:46.307Z",
+ "fin": "2026-12-06T07:31:48.747Z",
+ "dossier": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\biou1-art",
+ "sources": {
+  "bringo-casablanca": {
+   "enseigne": "carrefour",
+   "lus": 1140,
+   "plafondAtteint": true,
+   "archive": 718,
+   "enCours": 718,
+   "sha256": "778d17f60e739ce3512c5ed7ba04f804b37a722a0334f5cb02098cc405885f58"
+  },
+  "inwi": {
+   "enseigne": "inwi",
+   "lus": 6,
+   "plafondAtteint": false,
+   "archive": 5,
+   "enCours": 5,
+   "sha256": "328ff1d6283c33ea11475e937587403323b82d772e2d3e3c1da0c9b6a103aa7e"
+  },
+  "universparadiscount": {
+   "enseigne": "universparadiscount",
+   "lus": 198,
+   "plafondAtteint": false,
+   "archive": 80,
+   "enCours": 80,
+   "sha256": "6eb40ec16071c9ec447c40a54684d01c5bcd54e93b6bffab270847a8cca716aa"
+  },
+  "ab-maroc": {
+   "enseigne": "ab-maroc",
+   "lus": 544,
+   "plafondAtteint": false,
+   "archive": 544,
+   "enCours": 544,
+   "sha256": "83f4b7f9a1b4eda62a2255c5e9dce518dd198cf10924f8b2178badb71fd30700"
+  },
+  "carrefour": {
+   "enseigne": "carrefour",
+   "lus": 326,
+   "plafondAtteint": false,
+   "archive": 290,
+   "enCours": 43,
+   "sha256": "4202e5c1ae5b84a41db043d670ef83924951bb3bc689b22c3fefd82b0c8341b1"
+  },
+  "kiabi": {
+   "enseigne": "kiabi",
+   "lus": 1250,
+   "plafondAtteint": true,
+   "archive": 40,
+   "enCours": 40,
+   "sha256": "97664aebd6b348fca1df0c3a046df36a2045d7c10db47df27f5cd5bbd9e4c673"
+  },
+  "aswakassalam": {
+   "enseigne": "aswakassalam",
+   "lus": 420,
+   "plafondAtteint": false,
+   "archive": 420,
+   "enCours": 420,
+   "sha256": "26a41902c8126cfdb0ab6d36fbe39410d181b5eecb73900a4a1d6af678eaacd4"
+  },
+  "biougnach": {
+   "enseigne": "biougnach",
+   "lus": 3701,
+   "plafondAtteint": false,
+   "archive": 595,
+   "enCours": 595,
+   "sha256": "5c75c58fe32a37d52c01c94b5e179c6944b7de6d7f931d8435b8b227ac343bdb"
+  }
+ },
+ "capacite": {
+  "actifs": 962,
+  "brouillonsImage": 74,
+  "A0": 1036,
+  "expires14": 105,
+  "expirationsJour": 7.5,
+  "flux14": [
+   {
+    "jour": "2026-11-21T23:00:00.000Z",
+    "inseres": 15
+   },
+   {
+    "jour": "2026-11-22T23:00:00.000Z",
+    "inseres": 278
+   },
+   {
+    "jour": "2026-11-23T23:00:00.000Z",
+    "inseres": 4
+   },
+   {
+    "jour": "2026-11-24T23:00:00.000Z",
+    "inseres": 3
+   },
+   {
+    "jour": "2026-11-25T23:00:00.000Z",
+    "inseres": 2
+   },
+   {
+    "jour": "2026-11-26T23:00:00.000Z",
+    "inseres": 4
+   },
+   {
+    "jour": "2026-11-27T23:00:00.000Z",
+    "inseres": 3
+   },
+   {
+    "jour": "2026-11-28T23:00:00.000Z",
+    "inseres": 0
+   },
+   {
+    "jour": "2026-11-29T23:00:00.000Z",
+    "inseres": 83
+   },
+   {
+    "jour": "2026-11-30T23:00:00.000Z",
+    "inseres": 101
+   },
+   {
+    "jour": "2026-12-01T23:00:00.000Z",
+    "inseres": 101
+   },
+   {
+    "jour": "2026-12-02T23:00:00.000Z",
+    "inseres": 87
+   },
+   {
+    "jour": "2026-12-03T23:00:00.000Z",
+    "inseres": 44
+   },
+   {
+    "jour": "2026-12-04T23:00:00.000Z",
+    "inseres": 28
+   }
+  ],
+  "fluxJour": 21.5,
+  "brouillonsRemise": 0,
+  "brouillonsDebloques": 0,
+  "publiesActifs": 962,
+  "publiesHorsRegle": 3
+ },
+ "ecriture": {
+  "avant": {
+   "deals": 4545,
+   "dernier_deal": "4552",
+   "runs": 890,
+   "dernier_run": "2026-12-06T05:17:08.944Z"
+  },
+  "apres": {
+   "deals": 4545,
+   "dernier_deal": "4552",
+   "runs": 890,
+   "dernier_run": "2026-12-06T05:17:08.944Z"
+  },
+  "identique": true
+ },
+ "totaux": {
+  "ajouts": 1127,
+  "ajoutsSous10": 155,
+  "suspectsSous10": 0,
+  "rejetes": 221,
+  "rejetesParMotif": {
+   "memoire_curation": 12,
+   "epuise": 209
+  },
+  "entrants": 898,
+  "reportes": 496,
+  "runsMax": 3,
+  "projete7j": 2032,
+  "medianeEconomieAjouts": 300
+ },
+ "arrets": {
+  "A1": {
+   "attendu": "≤ 10 % des ajouts < 10 % avec prix barré suspect",
+   "obtenu": 0,
+   "atteint": false
+  },
+  "A2": {
+   "attendu": "publiés actifs projetés à 7 jours ≤ 4000",
+   "obtenu": 2032,
+   "atteint": false
+  }
+ },
+ "parSource": {
+  "bringo-casablanca": {
+   "promo": 718,
+   "retenusActuel": 313,
+   "retenusNouvelle": 415,
+   "ajouts": 115,
+   "ajoutsSous10": 5,
+   "rejetes": 12,
+   "base": 5,
+   "entrants": 98,
+   "retires": 1,
+   "suspectsSous10": 0
+  },
+  "inwi": {
+   "promo": 5,
+   "retenusActuel": 3,
+   "retenusNouvelle": 5,
+   "ajouts": 2,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 1,
+   "entrants": 1,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "universparadiscount": {
+   "promo": 80,
+   "retenusActuel": 75,
+   "retenusNouvelle": 75,
+   "ajouts": 0,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 0,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "ab-maroc": {
+   "promo": 544,
+   "retenusActuel": 58,
+   "retenusNouvelle": 343,
+   "ajouts": 320,
+   "ajoutsSous10": 3,
+   "rejetes": 34,
+   "base": 1,
+   "entrants": 285,
+   "retires": 1,
+   "suspectsSous10": 0
+  },
+  "carrefour": {
+   "promo": 43,
+   "retenusActuel": 16,
+   "retenusNouvelle": 19,
+   "ajouts": 3,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 3,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "kiabi": {
+   "promo": 40,
+   "retenusActuel": 16,
+   "retenusNouvelle": 17,
+   "ajouts": 1,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 1,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "aswakassalam": {
+   "promo": 420,
+   "retenusActuel": 69,
+   "retenusNouvelle": 297,
+   "ajouts": 228,
+   "ajoutsSous10": 42,
+   "rejetes": 0,
+   "base": 1,
+   "entrants": 227,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "biougnach": {
+   "promo": 595,
+   "retenusActuel": 79,
+   "retenusNouvelle": 362,
+   "ajouts": 458,
+   "ajoutsSous10": 105,
+   "rejetes": 175,
+   "base": 0,
+   "entrants": 283,
+   "retires": 0,
+   "suspectsSous10": 0
+  }
+ },
+ "parCategorie": {
+  "Enfants & Jouets": {
+   "promo": 37,
+   "retenusActuel": 11,
+   "retenusNouvelle": 10,
+   "ajouts": 0,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 0,
+   "retires": 1,
+   "suspectsSous10": 0
+  },
+  "Maison": {
+   "promo": 419,
+   "retenusActuel": 260,
+   "retenusNouvelle": 297,
+   "ajouts": 39,
+   "ajoutsSous10": 0,
+   "rejetes": 2,
+   "base": 0,
+   "entrants": 37,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "Mode": {
+   "promo": 91,
+   "retenusActuel": 38,
+   "retenusNouvelle": 50,
+   "ajouts": 12,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 12,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "Électroménager": {
+   "promo": 826,
+   "retenusActuel": 139,
+   "retenusNouvelle": 619,
+   "ajouts": 582,
+   "ajoutsSous10": 101,
+   "rejetes": 102,
+   "base": 6,
+   "entrants": 474,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "Beauté": {
+   "promo": 149,
+   "retenusActuel": 91,
+   "retenusNouvelle": 91,
+   "ajouts": 0,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 0,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "Autre": {
+   "promo": 10,
+   "retenusActuel": 5,
+   "retenusNouvelle": 6,
+   "ajouts": 1,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 1,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "Alimentaire": {
+   "promo": 141,
+   "retenusActuel": 9,
+   "retenusNouvelle": 11,
+   "ajouts": 2,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 2,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "High-Tech": {
+   "promo": 205,
+   "retenusActuel": 13,
+   "retenusNouvelle": 97,
+   "ajouts": 167,
+   "ajoutsSous10": 51,
+   "rejetes": 83,
+   "base": 0,
+   "entrants": 84,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "Bricolage & Jardin": {
+   "promo": 557,
+   "retenusActuel": 58,
+   "retenusNouvelle": 343,
+   "ajouts": 320,
+   "ajoutsSous10": 3,
+   "rejetes": 34,
+   "base": 1,
+   "entrants": 285,
+   "retires": 1,
+   "suspectsSous10": 0
+  },
+  "Téléphonie & Internet": {
+   "promo": 5,
+   "retenusActuel": 3,
+   "retenusNouvelle": 5,
+   "ajouts": 2,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 1,
+   "entrants": 1,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "Sport": {
+   "promo": 3,
+   "retenusActuel": 1,
+   "retenusNouvelle": 3,
+   "ajouts": 2,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 2,
+   "retires": 0,
+   "suspectsSous10": 0
+  },
+  "Fournitures scolaires": {
+   "promo": 2,
+   "retenusActuel": 1,
+   "retenusNouvelle": 1,
+   "ajouts": 0,
+   "ajoutsSous10": 0,
+   "rejetes": 0,
+   "base": 0,
+   "entrants": 0,
+   "retires": 0,
+   "suspectsSous10": 0
+  }
+ },
+ "entrantsParEnseigne": {
+  "carrefour": {
+   "entrants": 101,
+   "parSource": {
+    "bringo-casablanca": 98,
+    "carrefour": 3
+   },
+   "reportes": 1,
+   "runs": 2
+  },
+  "inwi": {
+   "entrants": 1,
+   "parSource": {
+    "inwi": 1
+   },
+   "reportes": 0,
+   "runs": 1
+  },
+  "ab-maroc": {
+   "entrants": 285,
+   "parSource": {
+    "ab-maroc": 285
+   },
+   "reportes": 185,
+   "runs": 3
+  },
+  "kiabi": {
+   "entrants": 1,
+   "parSource": {
+    "kiabi": 1
+   },
+   "reportes": 0,
+   "runs": 1
+  },
+  "aswakassalam": {
+   "entrants": 227,
+   "parSource": {
+    "aswakassalam": 227
+   },
+   "reportes": 127,
+   "runs": 3
+  },
+  "biougnach": {
+   "entrants": 283,
+   "parSource": {
+    "biougnach": 283
+   },
+   "reportes": 183,
+   "runs": 3
+  }
+ },
+ "exemples": {
+  "High-Tech": [
+   {
+    "source": "biougnach",
+    "titre": "PC PORTABLE HP PAV X360 I5-1335U 8Go 512SSD W11 Natural Silver Touch",
+    "prix_promo": 8299,
+    "prix_normal": 9199,
+    "remise": 9.8,
+    "economie": 900,
+    "issue": "epuise"
+   },
+   {
+    "source": "biougnach",
+    "titre": "HP 15 AMD R7-7730U (Copilot) 15,6\" 16Go 512Go SSD W11H Natural Silver 12M",
+    "prix_promo": 10490,
+    "prix_normal": 10999,
+    "remise": 4.6,
+    "economie": 509,
+    "issue": "nouveau"
+   },
+   {
+    "source": "biougnach",
+    "titre": "HP 15 Ultra 7-155H (Copilot) 15.6'' 32Go 1To SSD W11H Natural Silver 12 Mois",
+    "prix_promo": 16490,
+    "prix_normal": 17290,
+    "remise": 4.6,
+    "economie": 800,
+    "issue": "nouveau"
+   },
+   {
+    "source": "biougnach",
+    "titre": "PC PORTABLE ASUS VIVOBOOK X1605VA Ultra 5-120U 16\"8 Go 512 Go SSD W11H COOL SILVER 12M",
+    "prix_promo": 7490,
+    "prix_normal": 7999,
+    "remise": 6.4,
+    "economie": 509,
+    "issue": "nouveau"
+   },
+   {
+    "source": "biougnach",
+    "titre": "PC PORTABLE HP 15 i5-1335U 8Go 512SSD Nvidia GeForce MX550 W10 Silver",
+    "prix_promo": 7399,
+    "prix_normal": 8199,
+    "remise": 9.8,
+    "economie": 800,
+    "issue": "epuise"
+   },
+   {
+    "source": "biougnach",
+    "titre": "LENOVO LAPTOP LOQ 15ARP10E 15,6'' AMD Ryzen 5-7535HS 16Go 1To SSD GC RTX3050_6GB Win11 Home Gris 24M",
+    "prix_promo": 9490,
+    "prix_normal": 9999,
+    "remise": 5.1,
+    "economie": 509,
+    "issue": "nouveau"
+   },
+   {
+    "source": "biougnach",
+    "titre": "TV SAMSUNG OLED UHD SMART 55\"",
+    "prix_promo": 9999,
+    "prix_normal": 10999,
+    "remise": 9.1,
+    "economie": 1000,
+    "issue": "epuise"
+   },
+   {
+    "source": "biougnach",
+    "titre": "PC PORTABLE HP 15 i7-1355U 15,6\" 8Go 512Go SSD WiN11H Natural Silver 12M",
+    "prix_promo": 7699,
+    "prix_normal": 8490,
+    "remise": 9.3,
+    "economie": 791,
+    "issue": "epuise"
+   }
+  ],
+  "Électroménager": [
+   {
+    "source": "aswakassalam",
+    "titre": "HOTTE TELESCOPIQUE 60CM INOX CTB6407X BEKO",
+    "prix_promo": 1199,
+    "prix_normal": 1299,
+    "remise": 7.7,
+    "economie": 100,
+    "issue": "nouveau"
+   },
+   {
+    "source": "biougnach",
+    "titre": "REFRIGERATEUR LG NO-FROST I Dark Grey 410L",
+    "prix_promo": 6699,
+    "prix_normal": 7099,
+    "remise": 5.6,
+    "economie": 400,
+    "issue": "nouveau"
+   },
+   {
+    "source": "biougnach",
+    "titre": "Combiné SAMSUNG NOIR 340l",
+    "prix_promo": 7099,
+    "prix_normal": 7499,
+    "remise": 5.3,
+    "economie": 400,
+    "issue": "nouveau"
+   },
+   {
+    "source": "biougnach",
+    "titre": "REFRIGERATEUR LG NO-FROST INOX 438L",
+    "prix_promo": 8799,
+    "prix_normal": 9499,
+    "remise": 7.4,
+    "economie": 700,
+    "issue": "nouveau"
+   },
+   {
+    "source": "aswakassalam",
+    "titre": "REFRIGERATEUR COMBINE DUAL 301L A+ NO FROST INOX WBMF 605342 XNA WHIRLPOOL",
+    "prix_promo": 5399,
+    "prix_normal": 5799,
+    "remise": 6.9,
+    "economie": 400,
+    "issue": "nouveau"
+   },
+   {
+    "source": "biougnach",
+    "titre": "CHAUFFAGE A GAZ TAURUS HOTSPOT",
+    "prix_promo": 2349,
+    "prix_normal": 2499,
+    "remise": 6,
+    "economie": 150,
+    "issue": "nouveau"
+   },
+   {
+    "source": "aswakassalam",
+    "titre": "REFRIGERATEUR COMBINE 300L SILVER A++ B3RCNA400HSX BEKO",
+    "prix_promo": 5599,
+    "prix_normal": 5699,
+    "remise": 1.8,
+    "economie": 100,
+    "issue": "nouveau"
+   },
+   {
+    "source": "aswakassalam",
+    "titre": "REFRIGERATEUR 460L A+ INOX RT38CG6400S9MA SAMSUNG",
+    "prix_promo": 7899,
+    "prix_normal": 8299,
+    "remise": 4.8,
+    "economie": 400,
+    "issue": "nouveau"
+   }
+  ]
+ }
+}

@@ -11,12 +11,13 @@
 // soumission communautaire reste soumise à la modération manuelle.
 // ============================================================
 
+import { evaluerRemise, MOTIFS_REMISE } from "../remise.mjs";
 import { estPurgeSql } from "./rejetPurge.mjs";
 import { UTILISATEUR_SYSTEME_ID } from "./utilisateurSysteme.mjs";
 import { vaguesAVenir } from "./vagues.mjs";
 
 /** Consignée dans chaque ligne de journal_audit : à changer avec les règles. */
-export const VERSION_REGLES = "2026-12-01.1";
+export const VERSION_REGLES = "2026-12-06.1";
 export const ACTEUR = "publication-auto";
 
 /**
@@ -48,8 +49,12 @@ end`;
  * Évalue et applique les règles. À appeler dans une transaction : l'appelant
  * valide ou annule.
  *
- * Bornes de remise en produit croisé (promo ≤ 0,80 × normal), sans division :
- * 20 % et 80 % pile restent inclus, sans arrondi.
+ * Remise : la règle UNIQUE du quarante-quatrième amendement (remise.mjs,
+ * evaluerRemise, avec la catégorie du brouillon), évaluée en JavaScript sur
+ * les brouillons verrouillés (`for update`) dans la transaction de l'appelant,
+ * puis passée à la requête : aucune copie des seuils en SQL. Seuls les
+ * brouillons ainsi évalués sont décidés ; un brouillon arrivé entre-temps
+ * l'est à l'appel suivant. Motif `remise_hors_bornes` (nom inchangé).
  *
  * Ne publie pas : passe en `programme`, la vague publie (public.publier_vague,
  * migration 0039). Répartition : les éligibles, rangés par enseigne puis par
@@ -69,6 +74,22 @@ end`;
  * @returns {Promise<{ source: string, publicId: string, programme: boolean, vague: string | null, motifs: string[] }[]>}
  */
 export async function appliquerPublicationAuto(client, vagues = vaguesAVenir()) {
+  const { rows: brouillons } = await client.query(
+    `select d.id, d.prix_promo, d.prix_normal, d.categorie
+       from deals d
+      where d.statut = 'auto_draft' and d.supprime_le is null and d.submitter_id is null
+      order by d.id
+        for update`
+  );
+  const evalues = brouillons.map((b) => b.id);
+  // Prix barré absent ou pas au-dessus du prix : motif prix_origine_invalide, déjà en SQL.
+  const horsRegle = brouillons
+    .filter((b) => {
+      const r = evaluerRemise(b.prix_promo, b.prix_normal, b.categorie);
+      return !r.retenu && r.motif !== MOTIFS_REMISE.barreAbsent && r.economie > 0;
+    })
+    .map((b) => b.id);
+
   const { rows } = await client.query(
     `with base as (
        select d.id, d.public_id, d.enseigne_id, src.source,
@@ -77,9 +98,7 @@ export async function appliquerPublicationAuto(client, vagues = vaguesAVenir()) 
                 case when not (src.source = any($1::text[])) then 'source_hors_cron' end,
                 case when d.vu_le < now() - interval '48 hours' then 'non_revu_48h' end,
                 case when d.prix_normal is null or d.prix_normal <= d.prix_promo then 'prix_origine_invalide' end,
-                case when d.prix_normal > d.prix_promo
-                      and (d.prix_promo > 0.80 * d.prix_normal or d.prix_promo < 0.20 * d.prix_normal)
-                     then 'remise_hors_bornes' end,
+                case when d.id = any($6::bigint[]) then 'remise_hors_bornes' end,
                 case when d.categorie = 'Autre' then 'categorie_autre' end,
                 case when d.image_key is null or d.image_purgee_le is not null then 'image_absente' end,
                 case when char_length(trim(d.titre)) < 10 then 'titre_trop_court' end,
@@ -117,6 +136,7 @@ export async function appliquerPublicationAuto(client, vagues = vaguesAVenir()) 
         where d.statut = 'auto_draft'
           and d.supprime_le is null
           and d.submitter_id is null
+          and d.id = any($7::bigint[])
      ),
      decides as (
        select id, public_id, source, motifs,
@@ -165,7 +185,7 @@ export async function appliquerPublicationAuto(client, vagues = vaguesAVenir()) 
        left join programmes p on p.public_id = x.public_id
        left join audit a on a.cible_id = x.public_id
       order by x.source, x.public_id`,
-    [SOURCES_CRON, vagues, UTILISATEUR_SYSTEME_ID, ACTEUR, VERSION_REGLES]
+    [SOURCES_CRON, vagues, UTILISATEUR_SYSTEME_ID, ACTEUR, VERSION_REGLES, horsRegle, evalues]
   );
 
   for (const r of rows) {

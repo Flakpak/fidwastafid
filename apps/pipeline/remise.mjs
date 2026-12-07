@@ -1,5 +1,14 @@
 // ============================================================
-// FIDWASTAFID — Seuil de remise minimum (règle éditoriale partagée)
+// FIDWASTAFID — Règle de remise UNIQUE (règle éditoriale partagée,
+// CONTRAT-V1 §3, quarante-quatrième amendement, lot SEUIL-1 du 06/12/2026)
+//
+// SOURCE UNIQUE des seuils de remise : insertion (insert-deals.mjs),
+// publication automatique (_lib/publicationAuto.mjs) et maintien d'un deal
+// lors de la vérification d'expiration (_lib/ficheProduit.mjs,
+// _lib/verifierDisparus.mjs). Aucune autre copie des seuils dans le code.
+//
+// Historique ci-dessous : le seuil de 30 % (02/08/2026), conservé comme
+// première branche de la règle.
 //
 // FAIT GÉNÉRATEUR (02/08/2026) : audit des quatre scrapers en production
 // (bringo, inwi, universparadiscount, decathlon). AUCUN n'appliquait de
@@ -34,13 +43,34 @@
 // effet de bord — elle se relit ici avant d'être modifiée.
 // ============================================================
 
-/** Remise minimale, en pourcentage, pour qu'un deal entre en file. */
+/** Remise qui suffit seule, quelle que soit la catégorie (en %). */
 export const SEUIL_REMISE_MIN_PCT = 30;
+/** Remise réduite, retenue avec une économie d'au moins ECONOMIE_REDUITE_MIN_DH. */
+export const REMISE_REDUITE_MIN_PCT = 10;
+export const ECONOMIE_REDUITE_MIN_DH = 50;
+/** Catégories où une baisse réelle suffit, avec une économie d'au moins ECONOMIE_BAISSE_MIN_DH. */
+export const CATEGORIES_BAISSE_REELLE = Object.freeze(["High-Tech", "Électroménager"]);
+export const ECONOMIE_BAISSE_MIN_DH = 100;
+/** Remise maximale, toutes branches : au-delà, prix barré invraisemblable. */
+export const REMISE_MAX_PCT = 80;
+
+/** Motifs d'écart rendus par evaluerRemise. */
+export const MOTIFS_REMISE = Object.freeze({
+  insuffisante: "remise_insuffisante",
+  excessive: "remise_excessive",
+  barreAbsent: "prix_barre_absent",
+});
+
+const centimes = (v) => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) : null;
+};
 
 /**
  * Pourcentage de remise, ou null si non mesurable (prix normal absent ou
- * nul). `null` signifie « on ne sait pas », jamais « zéro » — la distinction
- * porte la décision de estRemiseSuffisante() ci-dessous.
+ * nul). `null` signifie « on ne sait pas », jamais « zéro ». Information
+ * (journaux, tri) : la DÉCISION passe par evaluerRemise.
  */
 export function pourcentageRemise(prixPromo, prixNormal) {
   const promo = Number(prixPromo);
@@ -50,28 +80,39 @@ export function pourcentageRemise(prixPromo, prixNormal) {
 }
 
 /**
- * Décide si un deal passe le seuil.
+ * La règle unique. Retenu si :
+ *   - remise ≥ 30 % ;
+ *   - ou remise ≥ 10 % et économie (prix barré − prix) ≥ 50 DH ;
+ *   - ou catégorie High-Tech ou Électroménager, prix barré > prix et
+ *     économie ≥ 100 DH ;
+ * et, dans tous les cas, remise ≤ 80 %.
  *
- * Retourne { ok, pct, mesurable } plutôt qu'un booléen : l'appelant doit
- * pouvoir distinguer « remise trop faible » (rejet net) de « remise non
- * mesurable » (prix normal absent). Ce second cas EXISTE en production —
- * scraper-bringo produit des deals dont `discount > 0` mais dont le prix
- * barré n'est pas exposé.
+ * Calcul en centimes entiers et en produits croisés, sans division : les
+ * bornes (30 %, 10 %, 80 %, 50 DH, 100 DH) sont incluses, sans arrondi
+ * flottant (70 → 100 vaut exactement 30 %).
  *
- * Choix explicite : un deal non mesurable PASSE. Le rejeter reviendrait à
- * lui prêter une remise faible qu'on n'a pas constatée, exactement le
- * « prix deviné » que le CONTRAT interdit — en négatif. Il est compté et
- * journalisé à part par l'appelant, pour que ce trou reste visible plutôt
- * que de se fondre dans les compteurs.
+ * Prix barré absent, nul ou illisible : motif `prix_barre_absent`. C'est à
+ * l'appelant de décider : l'insertion laisse passer un deal sans remise
+ * mesurable (décision du 02/08/2026, inchangée), la publication automatique
+ * et la vérification d'expiration ne le retiennent pas.
+ *
+ * @param {number|string|null} prix prix actuel (promo)
+ * @param {number|string|null} prixBarre prix barré (normal)
+ * @param {string|null} categorie catégorie Fidwastafid (après classement CLS-1)
+ * @returns {{ retenu: boolean, motif: string | null, remise: number | null, economie: number | null }}
  */
-export function estRemiseSuffisante(prixPromo, prixNormal, seuil = SEUIL_REMISE_MIN_PCT) {
-  const pct = pourcentageRemise(prixPromo, prixNormal);
-  if (pct === null) return { ok: true, pct: null, mesurable: false };
-  // Tolérance de comparaison, et elle n'est pas cosmétique : un rabais de
-  // 70 → 100, mathématiquement 30 %, se calcule en flottant à
-  // 30.000000000000004 — et l'écart peut tomber du mauvais côté selon les
-  // valeurs. Sans cette marge, un deal pile au seuil serait accepté ou
-  // rejeté selon les décimales de son prix, ce qui est indéfendable devant
-  // un curateur. 1e-9 est très en dessous de toute remise réelle.
-  return { ok: pct >= seuil - 1e-9, pct, mesurable: true };
+export function evaluerRemise(prix, prixBarre, categorie) {
+  const p = centimes(prix);
+  const b = centimes(prixBarre);
+  if (b === null || b <= 0) return { retenu: false, motif: MOTIFS_REMISE.barreAbsent, remise: null, economie: null };
+  if (p === null || p <= 0) return { retenu: false, motif: MOTIFS_REMISE.insuffisante, remise: null, economie: null };
+  const eco = b - p;
+  const resultat = (retenu, motif) => ({ retenu, motif, remise: (100 * eco) / b, economie: eco / 100 });
+  if (eco <= 0) return resultat(false, MOTIFS_REMISE.insuffisante);
+  const auMoins = (pct) => 100 * eco >= pct * b;
+  if (100 * eco > REMISE_MAX_PCT * b) return resultat(false, MOTIFS_REMISE.excessive);
+  if (auMoins(SEUIL_REMISE_MIN_PCT)) return resultat(true, null);
+  if (auMoins(REMISE_REDUITE_MIN_PCT) && eco >= ECONOMIE_REDUITE_MIN_DH * 100) return resultat(true, null);
+  if (CATEGORIES_BAISSE_REELLE.includes(categorie) && eco >= ECONOMIE_BAISSE_MIN_DH * 100) return resultat(true, null);
+  return resultat(false, MOTIFS_REMISE.insuffisante);
 }

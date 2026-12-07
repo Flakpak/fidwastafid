@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { creerBudget, DISJONCTEUR, parRemise, PLAFOND_ENSEIGNE, PREALERTE } from "../_lib/plafondInsertion.mjs";
+import { creerBudget, DISJONCTEUR, parRemise, PLAFOND_ENSEIGNE, SEUIL_INFORMATION } from "../_lib/plafondInsertion.mjs";
 import { lireResume, messageResume, noterResume } from "../_lib/resumeRun.mjs";
 import { HEURES_VAGUES, vaguesAVenir } from "../_lib/vagues.mjs";
 import { messageReportees, PLAFOND_VERIFICATIONS } from "../_lib/verifierDisparus.mjs";
@@ -33,15 +33,19 @@ check("sous le plafond : rien à signaler", Object.keys(creerBudget({ enseigne: 
 
 console.log("Disjoncteur");
 const coupe = creerBudget({ enseigne: "x", actifs: DISJONCTEUR });
-check("1 500 actifs → aucune insertion, alerte", DISJONCTEUR === 1500 && !coupe.prendre() && "disjoncteur" in coupe.lignes("x") && coupe.bilan.reportesDisjoncteur === 1);
-const presque = creerBudget({ enseigne: "x", actifs: 1499 });
-check("1 499 actifs → une seule insertion", prendre(presque, 10) === 1);
-check("les insertions du run comptent, d'un processus à l'autre", prendre(creerBudget({ enseigne: "y", actifs: 1390, dossier }), 100) === 5);
-check("1 200 actifs → pré-alerte, insertion permise", (() => {
-  const b = creerBudget({ enseigne: "x", actifs: PREALERTE });
-  return PREALERTE === 1200 && "prealerte" in b.lignes("x") && b.prendre();
+check("3 000 actifs → aucune insertion, alerte (44ᵉ amendement)", DISJONCTEUR === 3000 && !coupe.prendre() && "disjoncteur" in coupe.lignes("x") && coupe.bilan.reportesDisjoncteur === 1);
+const presque = creerBudget({ enseigne: "x", actifs: 2999 });
+check("2 999 actifs → une seule insertion", prendre(presque, 10) === 1);
+check("les insertions du run comptent, d'un processus à l'autre", prendre(creerBudget({ enseigne: "y", actifs: 2890, dossier }), 100) === 5);
+check("2 500 actifs → information, insertion permise", (() => {
+  const b = creerBudget({ enseigne: "x", actifs: SEUIL_INFORMATION });
+  return SEUIL_INFORMATION === 2500 && "information" in b.lignes("x") && b.prendre();
 })());
-check("1 199 actifs → pas de pré-alerte", !("prealerte" in creerBudget({ enseigne: "x", actifs: 1199 }).lignes("x")));
+check("2 499 actifs → pas d'information", !("information" in creerBudget({ enseigne: "x", actifs: 2499 }).lignes("x")));
+check("1 500 actifs (ancien disjoncteur) → insertion permise, rien à signaler", (() => {
+  const b = creerBudget({ enseigne: "x", actifs: 1500 });
+  return b.prendre() && Object.keys(b.lignes("x")).length === 0;
+})());
 
 console.log("Résumé Discord");
 noterResume({ a: "ligne a", b: "ligne b" }, dossier);

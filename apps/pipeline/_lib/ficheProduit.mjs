@@ -7,8 +7,9 @@
 // revient chez sa source :
 // - ligne expirée non rejetée → réactivée (même public_id), en `auto_draft`,
 //   puis publication automatique normale ;
-// - ligne publiée active à un autre prix → mise à jour si la nouvelle remise
-//   respecte les critères de publication automatique, sinon expirée ;
+// - ligne publiée active à un autre prix → mise à jour si le nouveau prix
+//   satisfait toujours la règle de remise unique (remise.mjs, evaluerRemise,
+//   quarante-quatrième amendement), sinon expirée ;
 // - rejet admin → bloque le produit seulement si aucune de ses fiches n'a
 //   jamais été publiée (lot SEO-2k). Sinon c'est le rejet d'un doublon : le
 //   produit met à jour ou réactive sa fiche conservée.
@@ -22,25 +23,19 @@
 // ============================================================
 
 import { traiterImage } from "../images.mjs";
+import { evaluerRemise } from "../remise.mjs";
 import { estAncienLien, lienCanoniqueSql } from "./lienCarrefour.mjs";
 import { SOURCE_SQL } from "./publicationAuto.mjs";
 import { estPurgeSql } from "./rejetPurge.mjs";
 import { UTILISATEUR_SYSTEME_ID } from "./utilisateurSysteme.mjs";
 
-export const VERSION_REGLES_FICHE = "2026-11-23.1";
+export const VERSION_REGLES_FICHE = "2026-12-06.1";
 export const ACTEUR_FICHE = "fiche-produit";
 /** Garde-fou du vingt-troisième amendement : part maximale expirée par run. */
 export const PART_MAX_EXPIRATIONS = 0.25;
 
 const centimes = (n) => (n === null || n === undefined ? null : Math.round(Number(n) * 100));
 
-/** Critères de remise de la publication automatique : 20 % à 80 % inclus. */
-export function remiseConforme(prix, prixNormal) {
-  const promo = centimes(prix);
-  const normal = centimes(prixNormal);
-  if (promo === null || normal === null || normal <= promo) return false;
-  return 5 * promo <= 4 * normal && 5 * promo >= normal;
-}
 
 function plusRecente(a, b) {
   return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
@@ -81,7 +76,8 @@ export function deciderLigneActive(lignes, produit) {
   if (actives.some((l) => centimes(l.prix_promo) === prix)) return { action: "aucune" };
   const triees = [...actives].sort(plusRecente);
   const ligne = triees.find((l) => l.statut === "publie") ?? triees.find((l) => l.statut === "programme") ?? triees[0];
-  if (ligne.statut === "auto_draft" || remiseConforme(produit.prix, produit.prixNormal)) {
+  // Catégorie de la fiche (après classement CLS-1), pas celle de la source.
+  if (ligne.statut === "auto_draft" || evaluerRemise(produit.prix, produit.prixNormal, ligne.categorie).retenu) {
     return { action: "maj", ligne };
   }
   return { action: "expirer", ligne };
