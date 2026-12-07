@@ -1,0 +1,69 @@
+# Index des décisions
+
+Le contrat `docs/CONTRAT-V1.md` reste le document qui fait foi ; cet index ne fait que lister ses amendements et renvoyer à la section qui les contient.
+
+Règle : tout nouvel amendement ajoute sa ligne ici, dans la même PR que l'amendement.
+
+Statuts : « en vigueur » ; « modifié par n » (une partie a été changée par un amendement plus récent) ; « en partie remplacé par n » ; « en attente » (amendement rédigé dans une PR non fusionnée).
+
+## Amendements numérotés
+
+| N° | Date | Titre court | Domaine | Statut | Section du contrat |
+|---|---|---|---|---|---|
+| 1 | 16/07/2026 | Espace membre : accès, rectification, effacement (loi 09-08) | Membres | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 2 | 18/07/2026 | Consentement WhatsApp public | Membres | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine), [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 3 | 19/07/2026 | Édition curateur complète et récupération d'image | Admin | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine), [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 4 | 20/07/2026 | Cron quotidien et route `/api/revalidate` | Pipeline | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 5 | 21/07/2026 | Taxonomie v2 | Catégories | modifié par 22 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 6 | 22/07/2026 | Surface plateforme (RLS) | Sécurité | en vigueur | [§9](../CONTRAT-V1.md#9--sécurité-by-design) |
+| 7 | 27/07/2026 | Compte de résultats (`GET /api/v1/deals/compte`) | API | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 8 | 02/08/2026 | Diffusion communautaire (Telegram) | Diffusion | en partie remplacé par 17 | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 9 | 05/08/2026 | La file admin filtre en base | Admin | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 10 | 05/08/2026 | Suppression douce | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 11 | 05/08/2026 | Mémoire de curation | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 12 | 05/08/2026 | Critère de protection contre la purge | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 13 | 05/08/2026 | Purge d'images | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 14 | 05/08/2026 | Purge automatique des lignes | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 15 | 05/08/2026 | Recherche insensible aux accents | Recherche | modifié par 29 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 16 | 05/08/2026 | État voté persistant | Membres | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 17 | 08/08/2026 | Mode de diffusion explicite, fail-closed | Diffusion | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 18 | 12/08/2026 | Indexabilité des deals expirés liée à une publication réelle | SEO | en vigueur | [§1](../CONTRAT-V1.md#1--identité--slugs-des-deals) |
+| 19 | 15/08/2026 | Diffusion en masse | Diffusion | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 20 | 15/08/2026 | « Tout sélectionner » généralisé | Admin | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 21 | 15/08/2026 | Partage WhatsApp manuel | Diffusion | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 22 | 22/11/2026 | Pages hub SEO et taxonomie v3 | SEO | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 23 | 23/11/2026 | Fraîcheur des deals | Pipeline | en partie remplacé par 31 (règles d'expiration) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 24 | 23/11/2026 | Publication automatique des deals scrapés | Pipeline | modifié par 28 et 33 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 25 | 23/11/2026 | Un produit, une fiche | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 26 | 23/11/2026 | Fusion des fiches en double | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 27 | 30/11/2026 | Pages événement | SEO | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 28 | 30/11/2026 | Jour marocain à décalage fixe | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 29 | 01/12/2026 | Déclenchement à heure fixe (pg_cron) | Exploitation | modifié par 30 et 39 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 30 | 01/12/2026 | Appels HTTP sortants de la base | Exploitation | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 31 | 01/12/2026 | Expiration automatique des deals disparus | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 32 | 01/12/2026 | Conformité de la collecte | Collecte | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 33 | 01/12/2026 | Plafond d'insertion et publication par vagues | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 34 | 01/12/2026 | Calendrier des promos | SEO | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 35 | 02/12/2026 | Contenu exclu à l'insertion, règle « champagne », carrefour.ma par l'API | Contenu | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 36 | 02/12/2026 | Expression « à champagne » | Contenu | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 37 | 02/12/2026 | Produits et historique des prix | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 38 | 02/12/2026 | Couche de consultation des données | Données | modifié par 40 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 39 | 03/12/2026 | Stabilisation des runs quotidiens et exceptions d'exclusion | Exploitation | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 40 | 03/12/2026 | Fiabilité des indicateurs | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 41 | 03/12/2026 | Refonte visuelle des pages événement | Site | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 42 | 05/12/2026 | Sources high-tech | Collecte | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 43 | 06/12/2026 | Images du pipeline | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 44 | 06/12/2026 | Seuil de remise, disjoncteur et journal des écartés | Pipeline | en attente (PR #268) | §3 après fusion |
+| 45 | 06/12/2026 | Robot signé (Web Bot Auth) et délai minimal d'une seconde par site | Collecte | en attente (PR #271) | §3 après fusion |
+
+## Amendements non numérotés
+
+| Date | Titre court | Domaine | Section du contrat |
+|---|---|---|---|
+| 18/07/2026 | Soumission terrain | Membres | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 24/07/2026 | Palette « Tadelakt » | Design | [§8](../CONTRAT-V1.md#8--design-tokens-déjà-tranchés-non-négociables) |
+| 27/07/2026 | Qui exécute les migrations en production | Base | [§7](../CONTRAT-V1.md#7--conventions-base-de-données) |
+| 15/08/2026 | Variante og:image versionnée dans le chemin | Site | [§6](../CONTRAT-V1.md#6--schéma-durl-des-images) |
+| 15/08/2026 | Le prix d'appliquer avant de fusionner, et l'ordre par défaut | Base | [§7](../CONTRAT-V1.md#7--conventions-base-de-données) |
+
+Pour retrouver un amendement dans sa section : chercher « Amendement du JJ/MM/AAAA » suivi du titre.
