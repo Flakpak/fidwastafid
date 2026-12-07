@@ -697,6 +697,12 @@ doublon).
 
 46ᵉ amendement — Fiches de deals expirés et doublons. La fiche d'un deal publié puis expiré reste en ligne et indexable, sort du sitemap, n'affiche plus aucun lien ni aucune mention de disponibilité chez l'enseigne, et présente jusqu'à six promos en cours de la même catégorie. Un deal jamais publié reste servi en noindex et une fiche exclue par la règle alcool et porc répond 404, comme aujourd'hui. Un deal rejeté comme doublon dont la fiche conservée est connue redirige vers celle-ci (301).
 
+**Amendement du 07/12/2026 — historique du prix (quarante-huitième amendement conscient de la
+liste fermée).** Fait générateur : lot SEO-5b (119 fiches « explorées, actuellement non indexées »
+dans la Search Console ; l'historique du prix est une information que l'enseigne ne donne pas).
+
+48ᵉ amendement — Historique du prix. La fiche deal affiche l'encadré « Historique du prix » sous le prix lorsque le produit compte au moins 3 relevés sur au moins 14 jours de suivi : prix le plus bas relevé et sa date, date de début du suivi, et badge « prix le plus bas » si le prix actuel est le plus bas depuis au moins 30 jours. Aucun chiffre n'est extrapolé ; sans historique suffisant, l'encadré n'est pas affiché.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

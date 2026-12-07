@@ -16,6 +16,9 @@ import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import { fetchDealsLies, fetchPromosMemeCategorie } from "../../api/v1/_lib/dealsLies.js";
 import { estActifSeo, fetchCibleDoublon, fetchCibleFusion, fetchProtege } from "../../api/v1/_lib/deals.js";
 import { SuggestionsFiche } from "./SuggestionsFiche.js";
+import { EncadreHistoriquePrix } from "./EncadreHistoriquePrix.js";
+import { fetchRelevesDeal } from "../../api/v1/_lib/historiquePrix.js";
+import { calculerHistorique } from "../../../lib/historiquePrix.js";
 import { FilAriane } from "../../../components/FilAriane.js";
 import { hubParCategorie } from "../../../lib/hubs.js";
 import { CommentForm } from "./CommentForm.js";
@@ -190,14 +193,18 @@ export default async function DealPage({ params }: PageParams) {
   // mention de disponibilité chez l'enseigne, promos en cours de la même
   // catégorie. Un expiré jamais publié (noindex) n'est pas concerné.
   const ficheTerminee = expire && (await fetchProtege(deal.publicId));
-  const [resultatCommentaires, monVote, dealsLies, promosMemeCategorie] = await Promise.all([
+  const [resultatCommentaires, monVote, dealsLies, promosMemeCategorie, releves] = await Promise.all([
     fetchCommentaires(deal.publicId),
     utilisateurCourant
       ? fetchMesVotes(utilisateurCourant.id, [deal.publicId]).then((v) => v[deal.publicId] ?? null)
       : Promise.resolve(undefined),
     ficheTerminee ? Promise.resolve([]) : fetchDealsLies(deal),
     ficheTerminee ? fetchPromosMemeCategorie(deal) : Promise.resolve([]),
+    fetchRelevesDeal(deal.publicId),
   ]);
+  // Historique du prix (quarante-huitième amendement) : une fiche expirée n'a plus de
+  // prix actuel, donc jamais de badge « prix le plus bas ».
+  const historique = calculerHistorique(releves, !expire);
   const pct = reduction(deal);
   const urg = urgence(deal);
   const montrerEnseigne = Boolean(deal.enseigneNom) && !ficheTerminee;
@@ -327,6 +334,9 @@ export default async function DealPage({ params }: PageParams) {
                   <span className="text-sm font-bold bg-accent-soft text-accent rounded-full px-3 py-1 tabular-nums">-{pct}%</span>
                 )}
               </div>
+
+              {/* d-bis. Historique du prix (lot SEO-5b), absent sans historique suffisant. */}
+              {historique && <EncadreHistoriquePrix historique={historique} />}
 
               {/* e. Méta : enseigne/vendeur/ville/urgence. */}
               {aMeta && (
