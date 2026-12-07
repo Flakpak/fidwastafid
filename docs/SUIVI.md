@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-02, sur `main` à `d695dd6`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-07, sur `main` à `e7503e0` (SEUIL-1, DOC-1, STRUCT-1, CI-1 et BOT-1a : voir « Derniers lots livrés »). Mise à jour précédente : 2026-12-02, sur `main` à `d695dd6`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -311,6 +311,9 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| SEUIL-1 — règle de remise unique, disjoncteur 3 000, journal des écartés | #268 | 07/12 | Quarante-quatrième amendement, migration 0048 (appliquée en prod le 07/12 à 20:18 UTC). Un deal est retenu si sa remise atteint 30 %, ou 10 % avec une économie d'au moins 50 DH, ou, en High-Tech et Électroménager, une baisse réelle avec une économie d'au moins 100 DH (remise plafonnée à 80 %) ; même règle (`evaluerRemise`, `remise.mjs`) à l'insertion, à la publication automatique et à la vérification d'expiration. Disjoncteur à 3 000 publiés actifs, information Discord à 2 500, plafond de 100 par enseigne et par run maintenu. Journal `public.pipeline_ecartes` (motif, 30 jours, RLS sans politique, aucune lecture anonyme), ligne « écartés » dans le rapport du run, section « Écartés de la semaine » dans le résumé du lundi. Simulation (phase 1) : critères d'arrêt A1, A2 et A3 non atteints (2 032 publiés actifs projetés à 7 jours). Premier run au cron de 05:07 UTC le 08/12. |
+| DOC-1, STRUCT-1, CI-1 — documentation et structure du dépôt, CI limitée à `main` | #276, #277, #278 | 07/12 | DOC-1 : index des amendements `docs/decisions/INDEX.md`, règle de mise à jour du DAT et du DEX (tenus hors dépôt) dans la skill et `CLAUDE.md`. STRUCT-1 : README, CONTRIBUTING, LICENSE, `.env.example`, retrait du dossier `public/` racine inutilisé. CI-1 : `ci.yml` déclenché sur push et PR vers `main` seulement, permissions en lecture ; cron de 04:20 et déclenchement manuel gardés. |
+| BOT-1a — répertoire de clés du robot, page /robot | #272 | 06/12 | Commit de fusion `684e10e`. Répertoire `/.well-known/http-message-signatures-directory` et page `/robot`, préalables aux requêtes signées. BOT-1b (#271, quarante-cinquième amendement) reste ouverte : fusion après le contrôle du premier run de SEUIL-1 (08/12). |
 | BIOU-1 — images reconnues par leurs premiers octets, rattrapage des brouillons image_absente | #265 | 06/12 | Quarante-troisième amendement (texte remplacé le 06/12 : ni taille ni poids ne sont des critères de refus). Cause : run du 06/12, 74 images Biougnach servies en `application/octet-stream`, refusées sur leur Content-Type. Le pipeline reconnaît JPEG, PNG et WebP par leurs premiers octets (`sniffImageMime` partagée avec l’admin, `packages/schemas`), refus nommés `image_format_inconnu` et `image_illisible`, images de moins de 200 px comptées sans refus ; `obtenirImage`, chemin unique (originale, vignette en repli). Rattrapage toutes sources : brouillon au seul motif `image_absente` revu dans l’extraction → image, dans le plafond par enseigne, puis publication automatique. Résumé Discord : images rattrapées, refus, échecs, petites. Essai à blanc depuis un runner sur le chemin réel (run 47620467633) : 74/74 brouillons, 93/93 concordants avec l’ancien code, 1,05 s minimum entre deux requêtes. Premier passage au cron de 05:07 UTC le 07/12. |
 | SRC-HT-1 — source Biougnach, règles « épuisé » et « prix barré gonflé » | #256 | 05/12 | Quarante-deuxième amendement. Essai depuis les runners (#254, #255, workflow `src-ht-essai`) : Duga, UltraPC et Marjane Mall répondent 403 dès robots.txt, non activées ; Biougnach activée (API JSON, 55 sous-rayons high-tech et électroménager, enseigne `biougnach` créée en prod le 05/12). `rupture_insertion` (produit épuisé jamais inséré) et `prix_barre_gonfle` (barré > 2 × le prix actuel le plus bas ailleurs, par EAN ou référence fabricant) pour toutes les sources. Simulation Biougnach : 3 701 lus, 79 retenus, 218 épuisés, 298 sous 30 %, 0 % « Autre ». Premier run réel au cron de 05:07 UTC le 06/12. |
 | EV-1b — refonte visuelle des pages événement et du calendrier | #251 | 03/12 | Quarante-et-unième amendement. Une seule mise en page pendant et hors édition (en-tête thématique, bandeau des remises, textes existants) pour /bons-plans/[evenement] et /bons-plans. Livré le 03/12/2026. |
@@ -371,6 +374,8 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 ## 2 — Ce qui reste ouvert
 
 ### Pull requests
+
+**Au 07/12/2026 :** #271 (BOT-1b) ouverte, en attente du contrôle du premier run de SEUIL-1 (08/12/2026, 05:07 UTC).
 
 **Aucune PR ouverte au 15/08/2026** (hors celle-ci, en cours) — #142 à #151 (onze lots, voir
 tableau ci-dessus) fusionnées ce jour, #133 et #134 (spike + scraper carrefour.ma) la veille.
