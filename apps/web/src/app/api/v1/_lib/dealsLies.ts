@@ -1,6 +1,36 @@
 import { query } from "@fidwastafid/db";
 import type { Deal } from "@fidwastafid/schemas";
 import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
+import { CONDITION_ACTIF } from "./hubs.js";
+
+/** Bloc « Promos en cours dans la même catégorie » d'une fiche expirée (quarante-sixième amendement). */
+export const LIMITE_PROMOS_MEME_CATEGORIE = 6;
+
+/**
+ * Promos en cours de la même catégorie, pour la fiche d'un deal publié puis
+ * expiré (CONTRAT-V1 §3, quarante-sixième amendement) : deals publiés actifs
+ * (`CONDITION_ACTIF`, même définition que les pages hub), hors contenus
+ * exclus (`public.contenu_exclu`), triés par remise décroissante comme les
+ * pages événement. Liste vide → bloc masqué.
+ */
+export async function fetchPromosMemeCategorie(deal: Pick<Deal, "publicId" | "categorie">): Promise<Deal[]> {
+  if (!deal.categorie) return [];
+
+  const rows = await query<DealRow>(
+    `select ${DEAL_SELECT}
+       ${DEAL_FROM}
+      where ${CONDITION_ACTIF}
+        and d.categorie = $1
+        and d.public_id <> $2
+        and not public.contenu_exclu(d.titre, d.rayon, d.categorie)
+      order by case when d.prix_normal > d.prix_promo and d.prix_normal > 0
+                    then 1 - d.prix_promo / d.prix_normal end desc nulls last,
+               d.score desc, d.created_at desc
+      limit $3`,
+    [deal.categorie, deal.publicId, LIMITE_PROMOS_MEME_CATEGORIE]
+  );
+  return rows.map(toDeal);
+}
 
 /** Quelques-uns, pas une liste — une fiche deal n'est pas un second feed. */
 const LIMITE_DEALS_LIES = 4;

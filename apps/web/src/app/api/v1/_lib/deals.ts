@@ -349,6 +349,36 @@ export async function fetchCibleFusion(publicId: string): Promise<{ publicId: st
 }
 
 /**
+ * Fiche conservée d'un deal rejeté comme doublon (CONTRAT-V1 §3,
+ * quarante-sixième amendement). `fusionne_dans` ne peut porter que sur un
+ * `expire` (contrainte `deals_fusionne_dans_expire`, migration 0031) : pour
+ * un `rejete`, l'équivalent existant est la fiche produit (`produit_id`,
+ * « un produit, une fiche », vingt-sixième amendement). Cible : le deal
+ * publié du même produit, le plus récemment mis à jour. `null` si le deal
+ * n'est pas un doublon rejeté ou si aucune fiche publiée n'existe : la page
+ * reste alors en 404, comme avant.
+ */
+export async function fetchCibleDoublon(publicId: string): Promise<{ publicId: string; titre: string } | null> {
+  const rows = await query<{ public_id: string; titre: string }>(
+    `select c.public_id, c.titre
+       from deals d
+       join deals c on c.produit_id = d.produit_id and c.public_id <> d.public_id
+      where d.public_id = $1
+        and d.statut = 'rejete'
+        and lower(trim(d.motif_rejet)) = 'doublon'
+        and d.supprime_le is null
+        and c.statut = 'publie'
+        and c.supprime_le is null
+        and c.fusionne_dans is null
+      order by c.updated_at desc
+      limit 1`,
+    [publicId]
+  );
+  const cible = rows[0];
+  return cible ? { publicId: cible.public_id, titre: cible.titre } : null;
+}
+
+/**
  * `protege` d'un deal précis (`deals_protection`, migration 0015) — vue
  * unconditionnelle : une ligne existe pour tout `public_id` réel, jamais
  * de repli nécessaire pour un deal déjà résolu par ailleurs.

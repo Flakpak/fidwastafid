@@ -1,5 +1,5 @@
 import { withTransaction, closePool, query, getPool, type PoolClient } from "@fidwastafid/db";
-import { CAS_CONTENU_EXCLU, contenuExclu, generatePublicId, jourMaroc, MOTIF_CONTENU_EXCLU, type Deal } from "@fidwastafid/schemas";
+import { CAS_CONTENU_EXCLU, CATEGORIES, contenuExclu, generatePublicId, jourMaroc, MOTIF_CONTENU_EXCLU, type Deal } from "@fidwastafid/schemas";
 import { purgerImages, DELAI_JOURS_PURGE_IMAGES, UTILISATEUR_SYSTEME_ID } from "../../pipeline/purger-images.mjs";
 import { purgerLignes, DELAI_JOURS_PURGE_LIGNES } from "../../pipeline/purger-lignes.mjs";
 import { expirerPublies } from "../../pipeline/_lib/expirerPublies.mjs";
@@ -19,8 +19,10 @@ import { GET as getSitemapIndex } from "../src/app/sitemap.xml/route.js";
 import { GET as getSitemapHubs } from "../src/app/sitemap-hubs.xml/route.js";
 import { GET as getSitemapDeals } from "../src/app/sitemap-deals.xml/route.js";
 import { fetchDealsEvenement, categoriesFiltre, compterCategories, compterEnseignes } from "../src/app/api/v1/_lib/hubs.js";
-import { fetchDealsLies } from "../src/app/api/v1/_lib/dealsLies.js";
-import { DEAL_FROM, DEAL_SELECT, fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
+import { fetchDealsLies, fetchPromosMemeCategorie, LIMITE_PROMOS_MEME_CATEGORIE } from "../src/app/api/v1/_lib/dealsLies.js";
+import { DEAL_FROM, DEAL_SELECT, fetchCibleDoublon, fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
+import { CONDITION_ACTIF } from "../src/app/api/v1/_lib/hubs.js";
+import { resolveDealImageKey } from "../src/app/img/deals/_lib/lookup.js";
 import { annuler, diffuser } from "../src/app/api/v1/_lib/diffusion.js";
 import { PUBLIC_IDS_FIXTURES, PUBLIC_ID_INEXISTANT } from "./fixtures.js";
 import { POST as postDeal, GET as getDealsList } from "../src/app/api/v1/deals/route.js";
@@ -3158,6 +3160,122 @@ async function main() {
     }
   }
 
+  // ----------------------------------------------------------------
+  // Fiches de deals expirés et doublons (lot EXP-2, CONTRAT-V1 §3,
+  // quarante-sixième amendement).
+  // ----------------------------------------------------------------
+  console.log("\nfiches expirées et doublons — sitemap, image, promos de la même catégorie, redirection (EXP-2)");
+  {
+    const CAT = "Maison";
+    const ids = {
+      expiree: generatePublicId(),
+      jamaisPubliee: generatePublicId(),
+      active40: generatePublicId(),
+      active60: generatePublicId(),
+      activeFinie: generatePublicId(),
+      activeExclue: generatePublicId(),
+      doublonAvecCible: generatePublicId(),
+      cibleDoublon: generatePublicId(),
+      doublonSansCible: generatePublicId(),
+      soeurRejetee: generatePublicId(),
+    };
+    const produits: number[] = [];
+    const inserer = (
+      id: string,
+      titre: string,
+      statut: string,
+      prixPromo: number,
+      opts: { motif?: string; produitId?: number | null; dateFin?: string | null; categorie?: string } = {}
+    ) =>
+      query(
+        `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, statut, score,
+                            motif_rejet, produit_id, date_fin, image_key)
+         values ($1, $2, (select id from enseignes where slug = 'kiabi'), $3, 'en_ligne', $4, 100, $5, $6, 0, $7, $8, $9::date,
+                 'deals/fixture-exp2.webp')`,
+        [id, titre, opts.categorie ?? CAT, prixPromo, `https://exemple.test/exp2/${id}`, statut, opts.motif ?? null,
+         opts.produitId ?? null, opts.dateFin ?? null]
+      );
+    const publier = (id: string) =>
+      query(
+        `insert into journal_audit (admin_id, action, cible_type, cible_id, details)
+         values ($1, 'update_deal', 'deal', $2, '{"statut":{"avant":"auto_draft","apres":"publie"},"champs":{}}')`,
+        [userId, id]
+      );
+    try {
+      await query("insert into enseignes (slug, nom) values ('kiabi', 'kiabi') on conflict (slug) do nothing");
+      for (const titre of ["EXP-2 produit doublon avec cible", "EXP-2 produit doublon sans cible"]) {
+        const [p] = await query<{ id: number }>(
+          `insert into produits (enseigne_id, lien_canonique, titre, categorie)
+           values ((select id from enseignes where slug = 'kiabi'), $1, $2, $3) returning id`,
+          [`https://exemple.test/exp2/produit/${produits.length}`, titre, CAT]
+        );
+        produits.push(p!.id);
+      }
+      await inserer(ids.expiree, "EXP-2 fiche expirée", "expire", 50);
+      await publier(ids.expiree);
+      await inserer(ids.jamaisPubliee, "EXP-2 jamais publiée", "expire", 50);
+      await inserer(ids.active40, "EXP-2 active moins 40", "publie", 60);
+      await inserer(ids.active60, "EXP-2 active moins 60", "publie", 40);
+      await inserer(ids.activeFinie, "EXP-2 active date de fin passée", "publie", 10, { dateFin: "2020-01-01" });
+      await inserer(ids.activeExclue, "Champagne brut 75 cl", "publie", 5, { categorie: "Alimentaire" });
+      await inserer(ids.cibleDoublon, "EXP-2 produit doublon avec cible", "publie", 50, { produitId: produits[0] });
+      await inserer(ids.doublonAvecCible, "EXP-2 produit doublon avec cible", "rejete", 50, { motif: "Doublon", produitId: produits[0] });
+      await inserer(ids.soeurRejetee, "EXP-2 produit doublon sans cible", "rejete", 50, { produitId: produits[1] });
+      await inserer(ids.doublonSansCible, "EXP-2 produit doublon sans cible", "rejete", 50, { motif: "Doublon", produitId: produits[1] });
+
+      // Sitemap : plus aucun deal expiré, même publié auparavant.
+      const sitemap = await (await getSitemapDeals(new Request("http://localhost/sitemap-deals.xml"))).text();
+      check("fiche publiée puis expirée absente du sitemap", !sitemap.includes(ids.expiree));
+      check("fiche jamais publiée absente du sitemap", !sitemap.includes(ids.jamaisPubliee));
+      check("deal publié présent dans le sitemap", sitemap.includes(ids.active40));
+      const expiresAuSitemap = await query<{ n: number }>(
+        `select count(*)::int as n from deals where statut = 'expire' and position(public_id in $1) > 0`,
+        [sitemap]
+      );
+      check("sitemap : aucun deal expiré", expiresAuSitemap[0]?.n === 0);
+
+      // Fiche expirée : toujours servie (API 200), image servie si publiée auparavant.
+      check("fiche publiée puis expirée → API 200", (await getDeal(new Request("http://localhost/x"), { params: Promise.resolve({ publicId: ids.expiree }) })).status === 200);
+      check("fiche publiée puis expirée → image servie", (await resolveDealImageKey(ids.expiree)) === "deals/fixture-exp2.webp");
+      check("fiche jamais publiée → image non servie", (await resolveDealImageKey(ids.jamaisPubliee)) === null);
+
+      // Promos de la même catégorie : actives seulement, remise décroissante, hors exclus, sans la fiche elle-même.
+      const promos = await fetchPromosMemeCategorie({ publicId: ids.expiree, categorie: CAT });
+      const promosIds = promos.map((d) => d.publicId);
+      check(`promos de la même catégorie : au plus ${LIMITE_PROMOS_MEME_CATEGORIE}`, promos.length <= LIMITE_PROMOS_MEME_CATEGORIE);
+      check("promos : toutes de la même catégorie et publiées", promos.every((d) => d.categorie === CAT && d.statut === "publie"));
+      check("promos : ni la fiche elle-même ni un deal à date de fin passée", !promosIds.includes(ids.expiree) && !promosIds.includes(ids.activeFinie));
+      const i60 = promosIds.indexOf(ids.active60);
+      const i40 = promosIds.indexOf(ids.active40);
+      check("promos : triées par remise décroissante (−60 % avant −40 %)", i60 !== -1 && (i40 === -1 || i60 < i40));
+      const remises = promos.map((d) => (d.prixNormal ? 1 - d.prixPromo / d.prixNormal : 0));
+      check("promos : remises décroissantes", remises.every((r, i) => i === 0 || r <= remises[i - 1]! + 1e-9));
+      const exclues = await fetchPromosMemeCategorie({ publicId: ids.expiree, categorie: "Alimentaire" });
+      check("promos : contenu exclu jamais proposé", !exclues.some((d) => d.publicId === ids.activeExclue));
+      const vide = await query<{ categorie: string }>(
+        `select c as categorie from unnest($1::text[]) c
+          where not exists (select 1 from deals d where d.categorie = c and ${CONDITION_ACTIF})
+          limit 1`,
+        [Array.from(CATEGORIES)]
+      );
+      check("une catégorie sans promo active existe pour le test", Boolean(vide[0]));
+      if (vide[0]) {
+        check("catégorie sans promo active → aucune promo (bloc masqué)", (await fetchPromosMemeCategorie({ publicId: ids.expiree, categorie: vide[0].categorie as Deal["categorie"] })).length === 0);
+      }
+
+      // Doublons : redirection vers la fiche publiée du même produit, sinon 404 inchangé.
+      check("doublon dont la fiche conservée est publiée → redirection", (await fetchCibleDoublon(ids.doublonAvecCible))?.publicId === ids.cibleDoublon);
+      check("doublon sans fiche publiée → pas de redirection (404)", (await fetchCibleDoublon(ids.doublonSansCible)) === null);
+      check("doublon sans fiche publiée → API 404", (await getDeal(new Request("http://localhost/x"), { params: Promise.resolve({ publicId: ids.doublonSansCible }) })).status === 404);
+      check("deal publié → jamais redirigé comme doublon", (await fetchCibleDoublon(ids.cibleDoublon)) === null);
+      check("rejet sans motif Doublon → pas de redirection", (await fetchCibleDoublon(ids.soeurRejetee)) === null);
+    } finally {
+      await query("delete from journal_audit where cible_type = 'deal' and cible_id = any($1::text[])", [Object.values(ids)]);
+      await query("delete from deals where public_id = any($1::text[])", [Object.values(ids)]);
+      await query("delete from produits where id = any($1::bigint[])", [produits]);
+    }
+  }
+
   console.log("\nfusion des fiches — redirection, sitemap, fiche conservée");
   {
     const MARQUEUR_LUS = 8888;
@@ -3906,7 +4024,7 @@ async function main() {
       const plans: Record<string, string> = {
         sitemap: `select d.public_id, d.titre, d.updated_at, d.statut, dp.protege from deals d
                     join deals_protection dp on dp.public_id = d.public_id
-                   where d.supprime_le is null and d.fusionne_dans is null and d.statut = any(array['publie', 'expire'])
+                   where d.supprime_le is null and d.fusionne_dans is null and d.statut = 'publie'
                    order by d.updated_at desc`,
         fiche: `select protege from deals_protection where public_id = translate(lpad('700', 10, '0'), '01', 'xy')`,
         accueil: `select ${DEAL_SELECT} ${DEAL_FROM} where d.statut = 'publie' and d.supprime_le is null
