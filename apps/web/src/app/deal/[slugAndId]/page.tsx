@@ -15,8 +15,7 @@ import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import { fetchDealsLies, fetchPromosMemeCategorie } from "../../api/v1/_lib/dealsLies.js";
 import { estActifSeo, fetchCibleDoublon, fetchCibleFusion, fetchProtege } from "../../api/v1/_lib/deals.js";
-import { PromosMemeCategorie } from "./PromosMemeCategorie.js";
-import { DealCardMini } from "../../../components/DealCardMini.js";
+import { SuggestionsFiche } from "./SuggestionsFiche.js";
 import { FilAriane } from "../../../components/FilAriane.js";
 import { hubParCategorie } from "../../../lib/hubs.js";
 import { CommentForm } from "./CommentForm.js";
@@ -196,7 +195,7 @@ export default async function DealPage({ params }: PageParams) {
     utilisateurCourant
       ? fetchMesVotes(utilisateurCourant.id, [deal.publicId]).then((v) => v[deal.publicId] ?? null)
       : Promise.resolve(undefined),
-    fetchDealsLies(deal),
+    ficheTerminee ? Promise.resolve([]) : fetchDealsLies(deal),
     ficheTerminee ? fetchPromosMemeCategorie(deal) : Promise.resolve([]),
   ]);
   const pct = reduction(deal);
@@ -473,30 +472,15 @@ export default async function DealPage({ params }: PageParams) {
           </div>
         )}
 
-        {/* Fiche d'un deal publié puis expiré (quarante-sixième amendement) :
-            promos en cours de la même catégorie, masqué si aucune. */}
-        {ficheTerminee && (
-          <PromosMemeCategorie
-            deals={promosMemeCategorie}
-            cheminCategorie={hubCategorie ? `/categorie/${hubCategorie.slug}` : null}
-          />
-        )}
-
-        {/* CARTE 2-bis — deals liés (état des lieux SEO du 08/08/2026 :
-            « aucun chemin entre les fiches, aujourd'hui inexistant »).
-            Même enseigne d'abord, puis même catégorie ; publiés
-            uniquement (fetchDealsLies). Omise si rien à montrer — un
-            titre suivi de rien serait pire que son absence. */}
-        {dealsLies.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-lg font-black">Autres bons plans qui pourraient t&apos;intéresser</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {dealsLies.map((d) => (
-                <DealCardMini key={d.publicId} deal={d} />
-              ))}
-            </div>
-          </div>
-        )}
+        {/* CARTE 2-bis — suggestions : promos de la même catégorie sur une
+            fiche publiée puis expirée (quarante-sixième amendement), deals
+            liés partout ailleurs. Un seul bloc (SuggestionsFiche). */}
+        <SuggestionsFiche
+          ficheTerminee={ficheTerminee}
+          dealsLies={dealsLies}
+          promosMemeCategorie={promosMemeCategorie}
+          cheminCategorie={hubCategorie ? `/categorie/${hubCategorie.slug}` : null}
+        />
 
         {/* CARTE 3 — commentaires. */}
         <section id="commentaires" className="bg-surface rounded-2xl border border-border shadow-[0_1px_2px_rgba(26,24,21,0.05)] p-6 md:p-8 flex flex-col gap-4">

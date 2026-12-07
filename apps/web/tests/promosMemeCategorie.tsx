@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Deal } from "@fidwastafid/schemas";
 import { PromosMemeCategorie } from "../src/app/deal/[slugAndId]/PromosMemeCategorie.js";
+import { SuggestionsFiche } from "../src/app/deal/[slugAndId]/SuggestionsFiche.js";
 
 /**
  * Bloc « Promos en cours dans la même catégorie » (lot EXP-2, CONTRAT-V1 §3,
@@ -58,6 +59,32 @@ console.log("bloc « Promos en cours dans la même catégorie » (EXP-2)");
 
   const sansPage = renderToStaticMarkup(<PromosMemeCategorie deals={deals} cheminCategorie={null} />);
   check("catégorie sans page → bouton masqué, cartes présentes", !sansPage.includes("Voir les promos") && sansPage.includes(deals[0]!.publicId));
+}
+
+console.log("\nsuggestions de bas de fiche — un seul bloc (EXP-2, option A)");
+{
+  const lies = [deal(55), deal(65)];
+  const promos = [deal(30), deal(45)];
+  const TITRE_LIES = "Autres bons plans qui pourraient t&#x27;intéresser";
+  const TITRE_PROMOS = "Promos en cours dans la même catégorie";
+
+  const expiree = renderToStaticMarkup(
+    <SuggestionsFiche ficheTerminee dealsLies={lies} promosMemeCategorie={promos} cheminCategorie="/categorie/maison" />
+  );
+  check("fiche expirée : bloc « Autres bons plans… » absent", !expiree.includes(TITRE_LIES) && !lies.some((d) => expiree.includes(d.publicId)));
+  check("fiche expirée : bloc « Promos en cours dans la même catégorie » présent", expiree.includes(TITRE_PROMOS) && promos.every((d) => expiree.includes(d.publicId)));
+  check("fiche expirée : un seul titre de bloc", (expiree.match(/<h2/g) ?? []).length === 1);
+
+  const active = renderToStaticMarkup(
+    <SuggestionsFiche ficheTerminee={false} dealsLies={lies} promosMemeCategorie={[]} cheminCategorie="/categorie/maison" />
+  );
+  check("fiche active : bloc « Autres bons plans… » présent", active.includes(TITRE_LIES) && lies.every((d) => active.includes(d.publicId)));
+  check("fiche active : pas de bloc « Promos en cours… »", !active.includes(TITRE_PROMOS) && !active.includes("Voir les promos"));
+
+  const activeSansLies = renderToStaticMarkup(
+    <SuggestionsFiche ficheTerminee={false} dealsLies={[]} promosMemeCategorie={[]} cheminCategorie={null} />
+  );
+  check("fiche active sans deal lié : rien (comme avant)", activeSansLies === "");
 }
 
 console.log(`\n${pass} passés, ${fail} échoués`);
