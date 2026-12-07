@@ -4136,8 +4136,18 @@ async function main() {
         sans[0] === `⚠️ fidwastafid — db-backup.yml : aucun déclenchement pg_cron aujourd'hui (${jour})`
       );
       check("pipeline absent de pipeline_runs signalé", sans[2]?.includes("pipeline_runs depuis 05:07 UTC") === true);
+      // Migration 0049 : un seul message groupé par contrôle ; les écarts comptent aussi les
+      // tâches fws-* de la base de test (jamais exécutées, donc absentes).
+      const { rows: attendu } = await client.query<{ ecarts: number; envois: number }>(
+        `select cardinality(e) as ecarts, cardinality(http_prive.message_controle(e, public.jour_maroc())) as envois
+           from (select http_prive.ecarts_du_jour() || http_prive.ecarts_taches(now(), 'fws-%') as e) x`
+      );
       const envoi = await leve("select public.verifier_declenchements()");
-      check("envoi vers l'URL factice → exception, écarts et échecs comptés", envoi?.includes("3 écart(s), 3 envoi(s) Discord en échec") === true);
+      check("message groupé : moins d'envois que d'écarts", attendu[0]!.ecarts >= 3 && attendu[0]!.envois < attendu[0]!.ecarts);
+      check(
+        "envoi vers l'URL factice → exception, écarts et échecs comptés",
+        envoi?.includes(`${attendu[0]!.ecarts} écart(s), ${attendu[0]!.envois} envoi(s) Discord en échec`) === true
+      );
       check("l'exception ne contient pas l'URL du webhook", envoi?.includes(WEBHOOK_FACTICE) === false);
 
       await baseGithub("http://api-factice-ci.invalid");
