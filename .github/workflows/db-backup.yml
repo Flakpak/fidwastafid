@@ -7,9 +7,13 @@
 #   2. Vérifie que le dump est complet (marqueur de fin) et non vide.
 #   3. RESTAURE le dump dans un Postgres jetable et ÉCHOUE si les données ne reviennent pas.
 #      → « Un backup non testé n'existe pas. »
-#   4. Compresse et stocke le backup HORS Supabase :
-#         - toujours : artefact GitHub (protection immédiate, rétention 30 j) ;
-#         - si secrets R2 configurés : Cloudflare R2 (durable, S3-compatible → portable).
+#   4. Compresse puis CHIFFRE le dump (gpg symétrique AES256, secret BACKUP_PASSPHRASE)
+#      et publie UNIQUEMENT le fichier chiffré (.gpg) en artefact GitHub (30 j).
+#      Le dépôt est public : un artefact se télécharge par tout compte GitHub. Le
+#      dump en clair n'est JAMAIS publié ni affiché (lot URG-1, 07/12/2026,
+#      docs/INCIDENTS.md). Secret absent ou chiffrement en échec : aucun artefact,
+#      alerte Discord « sauvegarde non publiée », run en échec.
+#      La copie hors GitHub est traitée par le lot BACKUP-1.
 #   5. En cas d'échec (n'importe quelle étape) : OUVRE UNE ISSUE GitHub — un run de
 #      cron n'envoie d'e-mail à personne. Voir l'étape « Alerte » en fin de fichier.
 #      Le chemin d'alerte s'éprouve à la main : Run workflow → simuler_echec.
@@ -17,13 +21,8 @@
 # SECRETS À CONFIGURER (Settings → Secrets and variables → Actions) :
 #   SUPABASE_DB_URL   (obligatoire) chaîne du SESSION POOLER (IPv4), format :
 #     postgresql://postgres.<ref>:<motdepasse>@aws-0-<region>.pooler.supabase.com:5432/postgres
-#   R2_ACCOUNT_ID     (optionnel) id de compte Cloudflare
-#   R2_BUCKET         (optionnel) nom du bucket R2
-#   R2_ACCESS_KEY_ID  (optionnel) clé d'accès R2
-#   R2_SECRET_ACCESS_KEY (optionnel)
-#
-# Tant que les secrets R2 ne sont pas mis, le backup part quand même en artefact GitHub :
-# tu es protégé dès le premier run, R2 peut venir juste après.
+#   BACKUP_PASSPHRASE (obligatoire) phrase de chiffrement, copie dans le gestionnaire
+#     de mots de passe de Kamel. Déchiffrer : gpg --decrypt fichier.sql.gz.gpg > fichier.sql.gz
 
 name: Backup base de données (pg_dump quotidien)
 
@@ -111,9 +110,6 @@ jobs:
 
     env:
       DUMP_FILE: fidwastafid_${{ github.run_id }}.sql
-      # Remontés au niveau job pour pouvoir les tester dans les `if:` d'étape.
-      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
 
     steps:
       # Nécessaire pour `uses: ./.github/actions/alerte-issue` (action locale) :
@@ -194,8 +190,9 @@ jobs:
           echo "Tables restaurées dans public : $TABLES"
           if [ "${TABLES:-0}" -lt 1 ]; then
             echo "::error::Aucune table métier restaurée — backup inexploitable."
-            echo '----- extrait du log de restauration -----'
-            tail -n 40 restore.log || true
+            # Nombre d'erreurs seulement : une ligne d'erreur COPY cite la ligne
+            # de données fautive, donc jamais d'extrait du log (lot URG-1).
+            echo "Erreurs de restauration : $(grep -c 'ERROR' restore.log || true)"
             exit 1
           fi
 
@@ -210,27 +207,81 @@ jobs:
           gzip -9 "$DUMP_FILE"
           echo "STAMP=$(date -u +%Y%m%d_%H%M%S)" >> "$GITHUB_ENV"
 
-      # Protection immédiate : marche sans aucune config supplémentaire.
-      - name: Archiver en artefact GitHub (hors Supabase)
+      # Lot URG-1 (07/12/2026) : le dépôt est public, tout artefact est
+      # téléchargeable. Seul un fichier chiffré peut sortir du runner. Cette
+      # étape n'échoue jamais elle-même : elle dit `publie=oui|non` et le motif,
+      # l'alerte et l'échec du run viennent plus bas (la restauration de test,
+      # faite avant, a déjà validé le dump en clair resté dans le runner).
+      - name: Chiffrer le backup (gpg symétrique AES256)
+        id: chiffre
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -uo pipefail
+          CLAIR="${DUMP_FILE}.gz"
+          CHIFFRE="${CLAIR}.gpg"
+          if [ -z "${BACKUP_PASSPHRASE}" ]; then
+            echo "publie=non" >> "$GITHUB_OUTPUT"
+            echo "motif=BACKUP_PASSPHRASE absent" >> "$GITHUB_OUTPUT"
+            echo "::error::Sauvegarde non publiée : BACKUP_PASSPHRASE absent."
+            exit 0
+          fi
+          # Phrase passée par un descripteur, jamais en argument ni dans un fichier.
+          if gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 \
+                 --symmetric --cipher-algo AES256 --output "$CHIFFRE" "$CLAIR" \
+                 3<<<"$BACKUP_PASSPHRASE" \
+             && test -s "$CHIFFRE" \
+             && [ "$(gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+                      --decrypt "$CHIFFRE" 3<<<"$BACKUP_PASSPHRASE" | sha256sum | cut -d' ' -f1)" \
+                  = "$(sha256sum "$CLAIR" | cut -d' ' -f1)" ]; then
+            echo "publie=oui" >> "$GITHUB_OUTPUT"
+            echo "Backup chiffré : $(du -h "$CHIFFRE" | cut -f1)"
+          else
+            rm -f "$CHIFFRE"
+            echo "publie=non" >> "$GITHUB_OUTPUT"
+            echo "motif=chiffrement gpg en échec" >> "$GITHUB_OUTPUT"
+            echo "::error::Sauvegarde non publiée : chiffrement gpg en échec."
+          fi
+
+      - name: Archiver le backup chiffré en artefact GitHub
+        if: ${{ steps.chiffre.outputs.publie == 'oui' }}
         uses: actions/upload-artifact@v7
         with:
           name: db-backup-${{ env.STAMP }}
-          path: ${{ env.DUMP_FILE }}.gz
+          path: ${{ env.DUMP_FILE }}.gz.gpg
+          if-no-files-found: error
           retention-days: 30
 
-      # Stockage durable : ne s'exécute que si les secrets R2 sont présents.
-      - name: Envoyer vers Cloudflare R2 (durable)
-        if: ${{ env.R2_ACCOUNT_ID != '' && env.R2_BUCKET != '' }}
+      - name: Alerte — sauvegarde non publiée
+        if: ${{ !cancelled() && steps.chiffre.outputs.publie == 'non' }}
+        uses: ./.github/actions/alerte-issue
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        with:
+          label: alerte-backup
+          depot: ${{ github.repository }}
+          assignes: Flakpak
+          labels-supplementaires: urgent
+          discord-toujours: "true"
+          titre: "Sauvegarde non publiée : ${{ steps.chiffre.outputs.motif }}"
+          corps: |
+            **Sauvegarde non publiée : ${{ steps.chiffre.outputs.motif }}.**
+
+            Le dump a été fait et restauré avec succès dans le runner, mais aucun
+            artefact n'a été publié : le dépôt est public et seul un fichier chiffré
+            peut sortir (lot URG-1). La production n'a pas de sauvegarde publiée du jour.
+
+            | | |
+            |---|---|
+            | Run | ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} |
+            | Correction | créer ou corriger le secret `BACKUP_PASSPHRASE` (Settings → Secrets and variables → Actions) |
+
+      - name: Échec du run — sauvegarde non publiée
+        if: ${{ steps.chiffre.outputs.publie == 'non' }}
         run: |
-          set -euo pipefail
-          KEY="fidwastafid/${STAMP}.sql.gz"
-          aws s3 cp "${DUMP_FILE}.gz" "s3://${R2_BUCKET}/${KEY}" \
-            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          echo "Backup durable : s3://${R2_BUCKET}/${KEY}"
+          echo "::error::Sauvegarde non publiée : ${{ steps.chiffre.outputs.motif }}."
+          exit 1
 
       # Sauvegarde venue du secours de 10:07 (lot STAB-1) : pg_cron n'a produit
       # aucune sauvegarde réussie aujourd'hui. Signalée dans le résumé du run.
@@ -260,8 +311,9 @@ jobs:
       # Mécanique d'ouverture/dédoublonnage factorisée dans
       # .github/actions/alerte-issue (partagée avec le pipeline quotidien).
       # ------------------------------------------------------------------
+      # Sauvegarde non publiée : déjà alertée par l'étape dédiée ci-dessus.
       - name: Alerte — échec du backup
-        if: failure()
+        if: ${{ failure() && steps.chiffre.outputs.publie != 'non' }}
         uses: ./.github/actions/alerte-issue
         env:
           GH_TOKEN: ${{ github.token }}
