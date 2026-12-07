@@ -207,6 +207,8 @@ jobs:
       - run: pnpm --filter @fidwastafid/web test:integration
       # Produits et relevés de prix (lot SEO-5a), couche analytique (lot DATA-1) : écritures, rétention, vues, droits.
       - run: pnpm --filter pipeline run test:db
+      # Surveillance de toutes les tâches pg_cron (lot BACKUP-1, migration 0049).
+      - run: pnpm --filter @fidwastafid/db run test:surveillance
 
   migrations-check:
     runs-on: ubuntu-latest
