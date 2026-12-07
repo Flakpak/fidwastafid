@@ -697,6 +697,13 @@ doublon).
 
 46ᵉ amendement — Fiches de deals expirés et doublons. La fiche d'un deal publié puis expiré reste en ligne et indexable, sort du sitemap, n'affiche plus aucun lien ni aucune mention de disponibilité chez l'enseigne, et présente jusqu'à six promos en cours de la même catégorie. Un deal jamais publié reste servi en noindex et une fiche exclue par la règle alcool et porc répond 404, comme aujourd'hui. Un deal rejeté comme doublon dont la fiche conservée est connue redirige vers celle-ci (301).
 
+**Amendement du 07/12/2026 — sauvegarde externe et surveillance des tâches (quarante-septième
+amendement conscient de la liste fermée).** Fait générateur : lots DOC-1, URG-1 et SEC-0 (la copie
+hors GitHub de la sauvegarde n'a jamais tourné ; les dumps étaient publiés en clair dans un dépôt
+public ; les échecs de quatre tâches pg_cron ne remontaient nulle part).
+
+47ᵉ amendement — Sauvegarde externe et surveillance des tâches. La sauvegarde quotidienne de la base est chiffrée avant toute publication ; le NAS de Kamel en récupère chaque nuit une copie, sans détenir la phrase de chiffrement, et conserve 30 copies quotidiennes et 12 copies mensuelles. Le contrôle de 06:00 vérifie toutes les tâches planifiées des dernières 24 heures et alerte sur Discord en cas d'échec ou d'absence d'exécution.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

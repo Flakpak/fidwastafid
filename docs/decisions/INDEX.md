@@ -56,6 +56,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 44 | 06/12/2026 | Seuil de remise, disjoncteur et journal des écartés | Pipeline | en vigueur (PR #268, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 45 | 06/12/2026 | Robot signé (Web Bot Auth) et délai minimal d'une seconde par site | Collecte | en attente (PR #271) | §3 après fusion |
 | 46 | 07/12/2026 | Fiches de deals expirés et doublons | Site | en vigueur (PR #280, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 47 | 07/12/2026 | Sauvegarde externe et surveillance des tâches | Exploitation | en attente (PR surveillance-1) | §3 après fusion |
 
 ## Amendements non numérotés
 
