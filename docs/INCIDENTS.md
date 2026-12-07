@@ -28,6 +28,20 @@ gpg (AES256, secret `BACKUP_PASSPHRASE`) avant toute publication ; sans secret o
 chiffrement échoue, rien n'est publié et une alerte Discord part ; le journal de restauration
 n'est plus affiché (une erreur COPY cite la ligne de données) ; étape R2 inopérante retirée.
 
+**Suites (lot SEC-0, 07/12/2026).**
+- Sauvegarde chiffrée vérifiée : un seul artefact `.sql.gz.gpg`, déchiffrement contrôlé dans le
+  runner, illisible sans la phrase, aucune alerte.
+- Sessions : Supabase n'offre pas de déconnexion par l'API d'administration sans le jeton de
+  chaque utilisateur ; les 1 214 sessions et 1 214 jetons de rafraîchissement ont été supprimés
+  de `auth.sessions` et `auth.refresh_tokens` (0 restant). Les jetons d'accès déjà émis expirent
+  d'eux-mêmes (durée de vie d'une heure au plus). Nouvelle connexion vérifiée par la CI.
+- Comptes : 6 comptes inventoriés sans donnée personnelle, aucun modifié.
+- Artefact d'essai `biou-1-essai` (2 fichiers) supprimé : il portait des identifiants publics
+  de deals, brouillons compris. Les autres artefacts (extractions du pipeline, essais sans accès
+  à la base) ne contiennent aucune donnée de la base.
+- Renouvellement des secrets Vault, du jeton GitHub et du webhook Discord : lot SEC-2, après le
+  09/12/2026, pour ne pas exposer les runs du pipeline.
+
 **Leçon.** Dans un dépôt public, un artefact est une publication. Tout ce qui sort d'un runner
 est public par défaut et doit être chiffré ou absent.
 
