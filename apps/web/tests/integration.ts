@@ -3191,7 +3191,7 @@ async function main() {
         `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, statut, score,
                             motif_rejet, produit_id, date_fin, image_key)
          values ($1, $2, (select id from enseignes where slug = 'kiabi'), $3, 'en_ligne', $4, 100, $5, $6, 0, $7, $8, $9::date,
-                 'deals/fixture-exp2.webp')`,
+                 'deals/' || $1 || '.webp')`,
         [id, titre, opts.categorie ?? CAT, prixPromo, `https://exemple.test/exp2/${id}`, statut, opts.motif ?? null,
          opts.produitId ?? null, opts.dateFin ?? null]
       );
@@ -3236,7 +3236,7 @@ async function main() {
 
       // Fiche expirée : toujours servie (API 200), image servie si publiée auparavant.
       check("fiche publiée puis expirée → API 200", (await getDeal(new Request("http://localhost/x"), { params: Promise.resolve({ publicId: ids.expiree }) })).status === 200);
-      check("fiche publiée puis expirée → image servie", (await resolveDealImageKey(ids.expiree)) === "deals/fixture-exp2.webp");
+      check("fiche publiée puis expirée → image servie", (await resolveDealImageKey(ids.expiree)) === `deals/${ids.expiree}.webp`);
       check("fiche jamais publiée → image non servie", (await resolveDealImageKey(ids.jamaisPubliee)) === null);
 
       // Promos de la même catégorie : actives seulement, remise décroissante, hors exclus, sans la fiche elle-même.
