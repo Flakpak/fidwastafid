@@ -689,6 +689,14 @@ une information Discord à 2 500, en attendant la mesure de la consommation Verc
 nouveaux deals par enseigne et par run est maintenu. Chaque produit écarté à l'insertion est
 enregistré avec son motif dans un journal conservé 30 jours, résumé dans le rapport Discord du lundi.
 
+**Amendement du 07/12/2026 — fiches de deals expirés et doublons (quarante-sixième amendement
+conscient de la liste fermée).** Fait générateur : lots EXP-1 (arrêté) et EXP-2 (une fiche de deal
+publié puis expiré répondait 200 mais affichait encore la disponibilité chez l'enseigne, le lien vers
+l'enseigne, et restait dans le sitemap ; la Search Console signalait en 404 une fiche rejetée comme
+doublon).
+
+46ᵉ amendement — Fiches de deals expirés et doublons. La fiche d'un deal publié puis expiré reste en ligne et indexable, sort du sitemap, n'affiche plus aucun lien ni aucune mention de disponibilité chez l'enseigne, et présente jusqu'à six promos en cours de la même catégorie. Un deal jamais publié reste servi en noindex et une fiche exclue par la règle alcool et porc répond 404, comme aujourd'hui. Un deal rejeté comme doublon dont la fiche conservée est connue redirige vers celle-ci (301).
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
