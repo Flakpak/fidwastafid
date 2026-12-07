@@ -48,6 +48,8 @@ import { POST as postImageDepuisLien } from "../src/app/api/v1/admin/deals/[publ
 import { GET as getDealImage, POST as postDealImage } from "../src/app/api/v1/admin/deals/[publicId]/image/route.js";
 import { GET as getImgProxy } from "../src/app/img/deals/[publicId]/route.js";
 import { GET as getOgImage } from "../src/app/img/deals/[publicId]/[version]/og.jpg/route.js";
+import { fetchRelevesDeal } from "../src/app/api/v1/_lib/historiquePrix.js";
+import { calculerHistorique } from "../src/lib/historiquePrix.js";
 
 /**
  * Tests d'intégration (plan v2, Phase 3 : "soumission, validation, vote") —
@@ -4448,6 +4450,42 @@ async function main() {
       );
       check("plafond de production : 100 000 lignes", PLAFOND_EXPORT === 100_000);
     } finally {
+      await query("delete from produits where id = $1", [prod!.id]);
+    }
+  }
+
+  console.log("\nhistorique du prix — fetchRelevesDeal (lot SEO-5b, quarante-huitième amendement)");
+  {
+    check("deal sans produit → aucun relevé, pas d'encadré", (await fetchRelevesDeal(DEAL_PUBLIC_ID)).length === 0);
+    const [ens] = await query<{ id: number }>("select id from enseignes where slug = $1", [ENSEIGNE_SLUG]);
+    const [prod] = await query<{ id: number }>(
+      `insert into produits (enseigne_id, lien_canonique, titre) values ($1, $2, 'Produit historique SEO-5b') returning id`,
+      [ens!.id, "https://test-integration.ma/produit/historique-seo5b"]
+    );
+    try {
+      await query("update deals set produit_id = $1 where public_id = $2", [prod!.id, DEAL_PUBLIC_ID]);
+      // Reprise avant le premier jour fiable : ignorée. Relevé suspect : ignoré.
+      await query(
+        `insert into releves_prix (produit_id, jour, prix, source_releve, suspect) values
+           ($1, public.jour_maroc() - 60, 10, 'reprise', false),
+           ($1, public.jour_maroc() - 40, 120, 'scraping', false),
+           ($1, public.jour_maroc() - 30, 110, 'scraping', false),
+           ($1, public.jour_maroc() - 20, 1, 'scraping', true),
+           ($1, public.jour_maroc() - 5, 99, 'scraping', false)`,
+        [prod!.id]
+      );
+      const [{ f }] = (await query<{ f: string }>("select analytique.premier_jour_fiable()::text as f")) as [{ f: string }];
+      const [{ j40 }] = (await query<{ j40: string }>("select (public.jour_maroc() - 40)::text as j40")) as [{ j40: string }];
+      check("premier jour fiable = premier relevé de scraping de l'essai", f === j40);
+      const releves = await fetchRelevesDeal(DEAL_PUBLIC_ID);
+      check(
+        "relevés lus : jours fiables, non suspects, triés (120, 110, 99)",
+        releves.map((r) => r.prix).join(",") === "120,110,99" && releves[0]!.jour === j40
+      );
+      const h = calculerHistorique(releves);
+      check("encadré avec badge « depuis 35 jours », minimum 99", h?.badgeJours === 35 && h.prixMin === 99 && h.premierJour === j40);
+    } finally {
+      await query("update deals set produit_id = null where public_id = $1", [DEAL_PUBLIC_ID]);
       await query("delete from produits where id = $1", [prod!.id]);
     }
   }
