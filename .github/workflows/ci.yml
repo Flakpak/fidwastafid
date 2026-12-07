@@ -28,8 +28,14 @@
 name: CI
 
 on:
+  # CI-1 (07/12/2026) : un push sur une branche avec PR lançait la CI deux fois
+  # (événements push et pull_request), soit environ 1 200 min sur 1 746 de push
+  # en 30 jours. La CI tourne désormais sur les PR vers main et sur main seul.
+  # Une branche sans PR n'a plus de CI : ouvrir la PR pour la lancer.
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
   # Exécution planifiée quotidienne — ajoutée le 24/07/2026 (docs/INCIDENTS.md).
   #
   # Pourquoi : une défaillance externe intermittente (API admin Supabase, projet
@@ -65,6 +71,13 @@ on:
   # nécessaire pour vérifier ce déclencheur planifié sans attendre la nuit.
   workflow_dispatch: {}
 
+# Jeton GITHUB_TOKEN en lecture seule (CI-1) : aucun job n'écrit sur le dépôt.
+# `contents: read` suffit à actions/checkout ; le cache pnpm et le cache Docker
+# (type=gha) passent par le jeton d'exécution des runners, pas par GITHUB_TOKEN.
+permissions:
+  contents: read
+
+# Un nouveau commit sur la même PR (ou sur main) annule le run devenu obsolète.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
