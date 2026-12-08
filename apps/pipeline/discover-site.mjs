@@ -11,7 +11,7 @@
 
 import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { autorise, USER_AGENT } from "./robots.mjs";
+import { autorise, entetes, USER_AGENT } from "./robots.mjs";
 
 const [, , PAGE_CIBLE, NOM] = process.argv;
 if (!PAGE_CIBLE || !NOM) {
@@ -25,10 +25,11 @@ console.log("🚀 Lancement du navigateur (FENÊTRE VISIBLE — observe ce que l
 const browser = await chromium.launch({ headless: false });
 const page = await browser.newPage({ userAgent: USER_AGENT });
 
-// robots.txt et User-Agent déclaré, comme tout le pipeline (lot SRC-1).
+// robots.txt, User-Agent déclaré, délai d'1 s par hôte et signature Web Bot Auth, comme tout le
+// pipeline (lots SRC-1 et BOT-1) : en-têtes du client unique sur chaque requête.
 await page.route(/^https?:/, async (route) => {
   const url = route.request().url();
-  if (await autorise(url)) return route.continue();
+  if (await autorise(url)) return route.continue({ headers: await entetes(url, route.request().headers()) });
   console.error(`  ⛔ refusé par robots.txt : ${url}`);
   return route.abort();
 });

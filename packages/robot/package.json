@@ -1,0 +1,19 @@
+{
+  "name": "@fidwastafid/robot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./client.d.ts",
+      "default": "./client.mjs"
+    },
+    "./web-bot-auth": {
+      "types": "./webBotAuth.d.ts",
+      "default": "./webBotAuth.mjs"
+    }
+  },
+  "dependencies": {
+    "robots-parser": "3.1.2"
+  }
+}

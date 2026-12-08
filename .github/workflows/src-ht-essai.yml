@@ -3,10 +3,11 @@
 # Rejoue la simulation de l'audit SRC-HT-0 (scripts/audit/src-ht-0.ts) depuis
 # l'infrastructure du pipeline : une source qui répond depuis un poste mais
 # bloque les runners (403, challenge Cloudflare, délai dépassé) n'est pas
-# activée. Aucune base, aucune insertion, aucun secret.
+# activée. Aucune base, aucune insertion ; un seul secret, la clé de signature.
 #
-# Mêmes règles que l'audit : robot déclaré, robots.txt lu avant toute requête,
-# 40 requêtes au plus par site, 1 requête toutes les 2 s au minimum.
+# Mêmes règles que l'audit : client commun du pipeline (robot déclaré, requêtes
+# signées Web Bot Auth, robots.txt lu avant toute requête), 40 requêtes au plus
+# par site, 1 requête toutes les 2 s au minimum.
 
 name: src-ht-essai
 
@@ -23,6 +24,11 @@ permissions:
 concurrency:
   group: src-ht-essai
   cancel-in-progress: false
+
+env:
+  # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
+  # client unique apps/pipeline/robots.mjs, jamais affichée.
+  WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
 
 jobs:
   essai:

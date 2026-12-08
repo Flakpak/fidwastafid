@@ -26,6 +26,11 @@ concurrency:
   group: bringo-inventaire
   cancel-in-progress: false
 
+env:
+  # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
+  # client unique apps/pipeline/robots.mjs, jamais affichée.
+  WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
+
 jobs:
   inventaire:
     runs-on: ubuntu-latest

@@ -4,23 +4,13 @@ import { requireAdmin } from "@fidwastafid/auth";
 import { apiError, withAuthErrors } from "../../../../_lib/errors.js";
 import { DEAL_ADMIN_SELECT, DEAL_FROM, toDealAdmin, type DealAdminRow } from "../../../../_lib/deals.js";
 import { logAudit } from "../../../../_lib/audit.js";
-import { safeFetch, readLimited, SsrfGuardError } from "../../../../_lib/ssrf.js";
-import { extractImageUrl } from "../../../../_lib/ogImage.js";
+import { clientRobot } from "../../../../_lib/robot.js";
+import { recupererImageDepuisLien } from "../../../../_lib/imageDepuisLien.js";
 import { processAndStoreDealImage, InvalidImageError, ImageProcessingError } from "../../../../_lib/dealImage.js";
 
 export const runtime = "nodejs";
 
 type Context = { params: Promise<{ publicId: string }> };
-
-const MAX_HTML_BYTES = 5 * 1024 * 1024;
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const FETCH_TIMEOUT_MS = 10_000;
-
-/** UA de navigateur standard — un UA de bot générique se fait souvent
- *  bloquer par les pages marchandes (Jumia et similaires), ce que la
- *  page produit servie normalement aux visiteurs n'est pas. */
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 /**
  * POST /api/v1/admin/deals/:publicId/image-depuis-lien — requireAdmin
@@ -34,6 +24,10 @@ const USER_AGENT =
  * dimensionné à 2 connexions pour du serverless (packages/db/src/client.ts),
  * un verrou tenu tout ce temps affamerait le reste du service. Lecture puis
  * écriture séparées, pas de FOR UPDATE.
+ *
+ * Requêtes vers le site du lien : client du robot (lot BOT-1b, voir
+ * _lib/robot.ts et _lib/imageDepuisLien.ts) — User-Agent du robot, robots.txt,
+ * une seconde par site, arrêt au premier blocage. Pas encore signées (BOT-1c).
  */
 export const POST = withAuthErrors<Context>(async (request, { params }) => {
   const admin = await requireAdmin(request);
@@ -47,44 +41,9 @@ export const POST = withAuthErrors<Context>(async (request, { params }) => {
   if (!deal) return apiError("NOT_FOUND", "Deal introuvable.");
   if (!deal.lien) return apiError("VALIDATION_ERROR", "Ce deal n'a pas de lien.");
 
-  let html: string;
-  try {
-    const pageResponse = await safeFetch(
-      deal.lien,
-      { headers: { "User-Agent": USER_AGENT, Accept: "text/html" } },
-      { timeoutMs: FETCH_TIMEOUT_MS }
-    );
-    if (!pageResponse.ok) {
-      return apiError("VALIDATION_ERROR", "Impossible de récupérer la page du lien.");
-    }
-    const htmlBuffer = await readLimited(pageResponse, MAX_HTML_BYTES);
-    html = htmlBuffer.toString("utf-8");
-  } catch (err) {
-    if (err instanceof SsrfGuardError) return apiError("VALIDATION_ERROR", "Lien non autorisé.");
-    return apiError("VALIDATION_ERROR", "Impossible de récupérer la page du lien.");
-  }
-
-  const imageUrl = extractImageUrl(html, deal.lien);
-  if (!imageUrl) {
-    return apiError("VALIDATION_ERROR", "Aucune image trouvée sur la page (og:image absent).");
-  }
-
-  let imageBuffer: Buffer;
-  try {
-    const imageResponse = await safeFetch(
-      imageUrl,
-      { headers: { "User-Agent": USER_AGENT, Accept: "image/*" } },
-      { timeoutMs: FETCH_TIMEOUT_MS }
-    );
-    const contentType = imageResponse.headers.get("content-type") ?? "";
-    if (!imageResponse.ok || !contentType.startsWith("image/")) {
-      return apiError("VALIDATION_ERROR", "Image introuvable ou invalide.");
-    }
-    imageBuffer = await readLimited(imageResponse, MAX_IMAGE_BYTES);
-  } catch (err) {
-    if (err instanceof SsrfGuardError) return apiError("VALIDATION_ERROR", "Lien non autorisé.");
-    return apiError("VALIDATION_ERROR", "Image introuvable ou invalide.");
-  }
+  const recuperation = await recupererImageDepuisLien(deal.lien, clientRobot());
+  if (!recuperation.ok) return apiError("VALIDATION_ERROR", recuperation.message);
+  const imageBuffer = recuperation.image;
 
   let imageKey: string;
   try {

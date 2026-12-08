@@ -33,7 +33,7 @@ Les règles complètes sont dans `docs/CONTRAT-V1.md` (souverain) et dans la ski
 
 | Règle | Détail |
 |---|---|
-| Robot déclaré | User-Agent `FidwastafidBot/1.0 (+https://fidwastafid.com)`, robots.txt lu avant toute requête |
+| Robot déclaré | User-Agent `FidwastafidBot/1.0 (+https://fidwastafid.com/robot)`, robots.txt lu avant toute requête |
 | Aucun contournement | Blocage = source suspendue et alerte ; ni proxy, ni IP résidentielle, ni changement de User-Agent |
 | Sites exclus | Aucune requête vers un site concurrent (sites de deals ou comparateurs) |
 | Contenu | Seuil de remise et plafonds fixés par le contrat ; aucun produit lié à l'alcool ou au porc ; produit épuisé jamais inséré ; prix barré gonflé rejeté |
