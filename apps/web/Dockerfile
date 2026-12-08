@@ -12,6 +12,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/schemas/package.json packages/schemas/package.json
 COPY packages/db/package.json packages/db/package.json
 COPY packages/auth/package.json packages/auth/package.json
+COPY packages/robot/package.json packages/robot/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --frozen-lockfile
 

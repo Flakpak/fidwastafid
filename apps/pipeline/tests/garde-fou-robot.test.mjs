@@ -5,7 +5,10 @@
 //      WEB_BOT_AUTH_PRIVATE_KEY ;
 //   3. un fichier de collecte ou d'essai (apps/pipeline, scripts) envoie une
 //      requête HTTP lui-même au lieu de passer par le client commun
-//      (apps/pipeline/robots.mjs).
+//      (packages/robot/client.mjs, instancié par apps/pipeline/robots.mjs) ;
+//   4. le site (apps/web) porte un User-Agent de navigateur ou un autre
+//      User-Agent que celui du robot, ou envoie une requête vers un site
+//      externe sans passer par le module partagé (apps/web/src/app/api/v1/_lib/robot.ts).
 // Toute exception est listée ci-dessous, avec sa raison.
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -74,7 +77,7 @@ console.log("garde-fou — tout envoi de collecte ou d'essai passe par le client
 {
   // Exceptions : le client lui-même, et nos propres services (jamais une enseigne).
   const ADMIS = new Map([
-    ["apps/pipeline/robots.mjs", "le client commun"],
+    ["packages/robot/client.mjs", "le client commun"],
     ["apps/pipeline/extract-catalogue.mjs", "API Anthropic"],
     ["apps/pipeline/purger-images.mjs", "Supabase Storage"],
     ["apps/pipeline/verifier-purge-storage.mjs", "Supabase Storage"],
@@ -83,6 +86,7 @@ console.log("garde-fou — tout envoi de collecte ou d'essai passe par le client
   const sources = [
     ...fichiers(join(RACINE, "apps", "pipeline"), [".mjs", ".js", ".cjs", ".ts"]),
     ...fichiers(join(RACINE, "scripts"), [".mjs", ".js", ".cjs", ".ts"]),
+    ...fichiers(join(RACINE, "packages", "robot"), [".mjs", ".js"]),
   ]
     .map(chemin)
     .filter((f) => !f.startsWith("apps/pipeline/tests/"));
@@ -94,10 +98,72 @@ console.log("garde-fou — tout envoi de collecte ou d'essai passe par le client
   }
   check(`aucun autre émetteur HTTP (${sources.length} fichiers lus)${fautifs.length ? " : " + fautifs.join(", ") : ""}`, fautifs.length === 0);
   for (const [f, raison] of ADMIS) {
-    if (f.endsWith("robots.mjs")) continue;
+    if (f === "packages/robot/client.mjs") continue;
     const src = readFileSync(join(RACINE, f), "utf8");
     const cibles = [...src.matchAll(/fetch\(\s*([^,)]+)/g)].map((m) => m[1]);
     check(`exception ${f} (${raison}) : fetch direct vers ce service seulement`, cibles.length > 0 && cibles.every((c) => /anthropic|SUPABASE_URL|url\b/.test(c)));
+  }
+}
+
+console.log("garde-fou — site (apps/web) : User-Agent du robot et module partagé");
+{
+  const sansCommentaires = (src) => src.replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const web = [
+    ...fichiers(join(RACINE, "apps", "web", "src"), [".ts", ".tsx", ".js", ".mjs"]),
+    ...fichiers(join(RACINE, "apps", "web", "scripts"), [".ts", ".tsx", ".js", ".mjs"]),
+  ].map(chemin);
+  const code = (f) => sansCommentaires(readFileSync(join(RACINE, f), "utf8"));
+
+  // User-Agent de navigateur, où qu'il soit (site, module partagé, collecte, essai).
+  const NAVIGATEUR = /Mozilla\/|Chrome\/|Safari\/|AppleWebKit/;
+  const sources = [
+    ...web,
+    ...fichiers(join(RACINE, "packages", "robot"), [".mjs", ".js", ".ts"]).map(chemin),
+    ...fichiers(join(RACINE, "apps", "pipeline"), [".mjs", ".js", ".ts"]).map(chemin).filter((f) => !f.startsWith("apps/pipeline/tests/")),
+    ...fichiers(join(RACINE, "scripts"), [".mjs", ".js", ".ts"]).map(chemin),
+  ];
+  const navigateur = sources.filter((f) => NAVIGATEUR.test(code(f)));
+  check(`aucun User-Agent de navigateur (${sources.length} fichiers lus)${navigateur.length ? " : " + navigateur.join(", ") : ""}`, navigateur.length === 0);
+  // Tout en-tête User-Agent posé dans le code vaut la constante du robot.
+  const autres = sources.filter((f) =>
+    [...code(f).matchAll(/["']User-Agent["']\s*[:,]\s*([^,)}\n]+)/gi)].some((m) => m[1].trim() !== "USER_AGENT"),
+  );
+  check(`aucun autre User-Agent que celui du robot${autres.length ? " : " + autres.join(", ") : ""}`, autres.length === 0);
+
+  // Exceptions : nos propres services, jamais un site externe. [raison, marque du service dans le fichier]
+  const ADMIS_WEB = new Map([
+    ["apps/web/src/app/api/v1/_lib/ssrf.ts", ["envoi du module partagé : garde SSRF, User-Agent du robot imposé", /headers\.set\("User-Agent", USER_AGENT\)/]],
+    ["apps/web/src/app/api/v1/_lib/dealImage.ts", ["Supabase Storage", /process\.env\.SUPABASE_URL/]],
+    ["apps/web/src/lib/dealImageStorage.ts", ["Supabase Storage", /process\.env\.SUPABASE_URL/]],
+    ["apps/web/src/app/api/v1/_lib/supabaseAdmin.ts", ["Supabase, API d'administration", /process\.env\.SUPABASE_URL/]],
+    ["apps/web/src/lib/supabaseAuthClient.ts", ["Supabase Auth", /readEnv\("SUPABASE_URL"\)/]],
+    ["apps/web/src/app/api/v1/_lib/discord.ts", ["Discord, webhook de nos alertes", /process\.env\.DISCORD_WEBHOOK_URL/]],
+    ["apps/web/src/app/api/v1/_lib/telegram.ts", ["Telegram, notre bot de diffusion", /"https:\/\/api\.telegram\.org"/]],
+    ["apps/web/src/app/api/v1/_lib/turnstile.ts", ["Cloudflare Turnstile, anti-robot de nos formulaires", /"https:\/\/challenges\.cloudflare\.com\/turnstile\//]],
+  ]);
+  const LIB = /from ["'](undici|axios|got|node-fetch|superagent|node:https?|https?)["']|require\(["'](undici|axios|got|node-fetch|https?|node:https?)["']\)/;
+  // Appel vers notre propre API : URL relative, chaîne commençant par « / »,
+  // ou fabrique urlXxx( du même fichier dont chaque `return` commence par « /api/ ».
+  const RELATIF = /^\s*["'`]\//;
+  const FABRIQUE = /^\s*`?\$?\{?(url[A-Z]\w*)\(/;
+  const fabriqueRelative = (src, nom) => {
+    const debut = src.indexOf(`function ${nom}(`);
+    if (debut < 0) return false;
+    const corps = src.slice(debut, src.indexOf("\n  }\n", debut));
+    const retours = [...corps.matchAll(/\breturn\s+(\S+)/g)].map((m) => m[1]);
+    return retours.length > 0 && retours.every((r) => /^["'`]\/api\//.test(r));
+  };
+  const fautifs = [];
+  for (const f of web) {
+    if (ADMIS_WEB.has(f)) continue;
+    const src = code(f);
+    const appels = [...src.matchAll(/\bfetch\(([^\n]*)/g)].map((m) => m[1]);
+    const relatif = (a) => RELATIF.test(a) || (FABRIQUE.test(a) && fabriqueRelative(src, a.match(FABRIQUE)[1]));
+    if (LIB.test(src) || !appels.every(relatif)) fautifs.push(f);
+  }
+  check(`aucune requête externe hors module partagé (${web.length} fichiers lus)${fautifs.length ? " : " + fautifs.join(", ") : ""}`, fautifs.length === 0);
+  for (const [f, [raison, marque]] of ADMIS_WEB) {
+    check(`exception ${f} (${raison})`, web.includes(f) && marque.test(readFileSync(join(RACINE, f), "utf8")));
   }
 }
 

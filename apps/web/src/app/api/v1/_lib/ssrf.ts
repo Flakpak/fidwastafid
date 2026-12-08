@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIPv4, isIPv6 } from "node:net";
+import { USER_AGENT } from "@fidwastafid/robot";
 
 /**
  * Garde SSRF — POST /api/v1/admin/deals/:publicId/image-depuis-lien
@@ -68,8 +69,8 @@ export function isPrivateOrReservedIp(ip: string): boolean {
 
 /**
  * Valide protocole + résolution DNS d'une URL avant de la fetcher — appelée
- * avant la requête initiale ET avant chaque hop de redirection (cf.
- * safeFetch). `dns.lookup` sur un littéral IP (ex. un hostname déjà
+ * avant la requête initiale ET avant chaque saut de redirection (cf.
+ * envoiPublic). `dns.lookup` sur un littéral IP (ex. un hostname déjà
  * "127.0.0.1") court-circuite en local sans requête réseau — la garde reste
  * déterministe et testable hors ligne pour ce cas.
  */
@@ -97,45 +98,33 @@ export async function assertPublicUrl(rawUrl: string): Promise<URL> {
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
-const MAX_REDIRECTS = 3;
 
 /**
- * fetch() protégé SSRF — `redirect: "manual"` : chaque redirection est
- * interceptée et son URL cible revalidée (protocole + DNS) avant d'être
- * suivie, jamais déléguée au fetch natif qui suivrait aveuglément vers un
- * hôte non revérifié. Plafonné à `maxRedirects` hops (défaut 3).
+ * Envoi protégé SSRF d'UN saut, sans jamais suivre de redirection
+ * (`redirect: "manual"`) — lot BOT-1b. Les redirections sont suivies par le
+ * client commun du robot (packages/robot/client.mjs, via ./robot.ts), qui
+ * relit robots.txt à chaque saut et rappelle cet envoi : chaque cible est donc
+ * revalidée ici (protocole + DNS) avant d'être demandée. User-Agent du robot
+ * imposé à toute requête sortante, quel que soit l'appelant.
  */
-export async function safeFetch(
+export async function envoiPublic(
   rawUrl: string,
   init: RequestInit = {},
-  opts: { timeoutMs?: number; maxRedirects?: number } = {}
+  opts: { timeoutMs?: number } = {}
 ): Promise<Response> {
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const maxRedirects = opts.maxRedirects ?? MAX_REDIRECTS;
-
-  let currentUrl = rawUrl;
-  for (let hop = 0; hop <= maxRedirects; hop++) {
-    const url = await assertPublicUrl(currentUrl);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let response: Response;
-    try {
-      response = await fetch(url, { ...init, redirect: "manual", signal: controller.signal });
-    } catch {
-      throw new SsrfGuardError("Requête réseau impossible ou expirée.");
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get("location");
-      if (!location) throw new SsrfGuardError("Redirection sans Location.");
-      currentUrl = new URL(location, url).toString();
-      continue;
-    }
-    return response;
+  const url = await assertPublicUrl(rawUrl);
+  const headers = new Headers(init.headers);
+  headers.set("User-Agent", USER_AGENT);
+  try {
+    return await fetch(url, {
+      ...init,
+      headers,
+      redirect: "manual",
+      signal: init.signal ?? AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+    });
+  } catch {
+    throw new SsrfGuardError("Requête réseau impossible ou expirée.");
   }
-  throw new SsrfGuardError("Trop de redirections.");
 }
 
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;

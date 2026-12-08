@@ -38,6 +38,9 @@ importers:
 
   apps/pipeline:
     dependencies:
+      '@fidwastafid/robot':
+        specifier: workspace:*
+        version: link:../../packages/robot
       '@fidwastafid/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
@@ -81,6 +84,9 @@ importers:
       '@fidwastafid/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@fidwastafid/robot':
+        specifier: workspace:*
+        version: link:../../packages/robot
       '@fidwastafid/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
@@ -174,6 +180,12 @@ importers:
       typescript:
         specifier: ^5.6.3
         version: 5.9.3
+
+  packages/robot:
+    dependencies:
+      robots-parser:
+        specifier: 3.1.2
+        version: 3.1.2
 
   packages/schemas:
     dependencies:
