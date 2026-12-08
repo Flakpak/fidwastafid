@@ -13,7 +13,8 @@
     "check-migrations-sync": "tsx src/checkMigrationsSync.ts",
     "check-migrations-rls": "tsx src/checkMigrationsRls.ts",
     "rejeter-contenu-exclu": "tsx src/rejeterContenuExclu.ts",
-    "ajouter-enseigne": "tsx src/ajouterEnseigne.ts"
+    "ajouter-enseigne": "tsx src/ajouterEnseigne.ts",
+    "test:surveillance": "node tests/surveillance-db.test.mjs"
   },
   "dependencies": {
     "@fidwastafid/schemas": "workspace:*",
