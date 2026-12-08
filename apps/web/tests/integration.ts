@@ -4138,8 +4138,18 @@ async function main() {
         sans[0] === `⚠️ fidwastafid — db-backup.yml : aucun déclenchement pg_cron aujourd'hui (${jour})`
       );
       check("pipeline absent de pipeline_runs signalé", sans[2]?.includes("pipeline_runs depuis 05:07 UTC") === true);
+      // Migration 0049 : un seul message groupé par contrôle ; les écarts comptent aussi les
+      // tâches fws-* de la base de test (jamais exécutées, donc absentes).
+      const { rows: attendu } = await client.query<{ ecarts: number; envois: number }>(
+        `select cardinality(e) as ecarts, cardinality(http_prive.message_controle(e, public.jour_maroc())) as envois
+           from (select http_prive.ecarts_du_jour() || http_prive.ecarts_taches(now(), 'fws-%') as e) x`
+      );
       const envoi = await leve("select public.verifier_declenchements()");
-      check("envoi vers l'URL factice → exception, écarts et échecs comptés", envoi?.includes("3 écart(s), 3 envoi(s) Discord en échec") === true);
+      check("message groupé : moins d'envois que d'écarts", attendu[0]!.ecarts >= 3 && attendu[0]!.envois < attendu[0]!.ecarts);
+      check(
+        "envoi vers l'URL factice → exception, écarts et échecs comptés",
+        envoi?.includes(`${attendu[0]!.ecarts} écart(s), ${attendu[0]!.envois} envoi(s) Discord en échec`) === true
+      );
       check("l'exception ne contient pas l'URL du webhook", envoi?.includes(WEBHOOK_FACTICE) === false);
 
       await baseGithub("http://api-factice-ci.invalid");
@@ -4184,8 +4194,9 @@ async function main() {
       check("code 401 → un seul écart, code cité", avec401.length === 1 && avec401[0]!.includes("code HTTP 401 au lieu de 204"));
 
       await client.query("insert into public.declenchements (workflow, status_code) values ('db-backup.yml', 204)");
-      const { rows: r3 } = await client.query<{ n: number }>("select public.verifier_declenchements() as n");
-      check("un 204 dans la journée suffit → 0 écart, aucun envoi", r3[0]!.n === 0);
+      // Écarts de déclenchement seuls : depuis la migration 0049, verifier_declenchements compte
+      // aussi les tâches fws-* de la base de test, jamais exécutées (surveillance-db.test.mjs).
+      check("un 204 dans la journée suffit → 0 écart de déclenchement", (await ecarts()).length === 0);
       await client.query("update public.declenchements set demande_le = demande_le - interval '1 day'");
       check("204 de la veille → écart", (await ecarts()).length === 2);
 
