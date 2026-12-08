@@ -1,6 +1,6 @@
 # SUIVI — état à date et file de travail
 
-*Dernière mise à jour : 2026-12-08, sur `main` à `52039e3` (SURVEILLANCE-1, SEO-5b, EXP-2, SEUIL-1, DOC-1, STRUCT-1, CI-1 et BOT-1a : voir « Derniers lots livrés »). Mise à jour précédente : 2026-12-02, sur `main` à `d695dd6`. Rattrape les lots SEO des 22 et
+*Dernière mise à jour : 2026-12-08, sur `main` à `45f23aa` (BOT-1b, SURVEILLANCE-1, SEO-5b, EXP-2, SEUIL-1, DOC-1, STRUCT-1, CI-1 et BOT-1a : voir « Derniers lots livrés »). Mise à jour précédente : 2026-12-02, sur `main` à `d695dd6`. Rattrape les lots SEO des 22 et
 23/11 : entités HTML des titres décodées (0023/0024), expiration automatique des deals publiés,
 taxonomie v3 et reclassement de « Autre » (0026), **pages hub SEO livrées** (`/categorie`,
 `/bons-plans`, maillage, sitemap découpé), une seule navigation par catégorie (SEO-3b), puis
@@ -311,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| BOT-1b — robot signé, délai d'une seconde par site, garde-fou en CI | #271 | 08/12 | Quarante-cinquième amendement en vigueur, commit de fusion `45f23aa`. Client unique partagé `packages/robot` (pipeline, scripts d'essai et d'audit, site) : User-Agent « FidwastafidBot/1.0 (+https://fidwastafid.com/robot) », robots.txt avant toute requête et à chaque redirection, une seconde au moins entre deux requêtes vers un même site (délais plus longs des sources conservés), requêtes signées Web Bot Auth (secret `WEB_BOT_AUTH_PRIVATE_KEY`, aussi passé à `src-ht-essai`). Route d'admin image-depuis-lien conforme : User-Agent de navigateur retiré, robots.txt, une seconde par site, arrêt au premier blocage (403, 429, page de défi), messages d'erreur inchangés ; **pas encore signée** (aucune clé sur Vercel, BOT-1c). Garde-fou en CI (`garde-fou-robot.test.mjs`) : ancien User-Agent ou User-Agent de navigateur interdit, secret présent dans tout workflow de collecte ou d'essai, aucune requête externe hors client commun (exceptions commentées : Anthropic, Supabase, Discord, Telegram, Cloudflare Turnstile). **Premier run signé : cron de 05:07 UTC le 09/12**, environ 35 s de plus attendues. |
 | SURVEILLANCE-1 (BACKUP-1, PR B) — surveillance de toutes les tâches planifiées | #286 | 08/12 | Quarante-septième amendement, migration 0049 (appliquée en prod le 08/12 à 10:51 UTC, port 5432). Le contrôle de 06:00 vérifie, en plus des déclenchements du jour, les 10 tâches `fws-*` actives sur 24 h (échec, bloquée plus d’une heure, occurrence attendue sans exécution) et envoie un seul message Discord groupé, aucun si tout va bien. Appel manuel unique le 08/12 : 0 écart. `migrations-check` vert sur `main`. Copie chiffrée de la sauvegarde récupérée chaque nuit par le NAS, en service depuis le 07/12 (BACKUP-1, PR A, #285). |
 | SEO-5b — encadré « Historique du prix » | #287 | 07/12 | Quarante-huitième amendement. Sous le prix de la fiche deal (active et expirée) : prix le plus bas relevé et sa date, début du suivi, badge « Prix le plus bas depuis n jours » si n ≥ 30 (jamais sur une fiche expirée). Affiché à partir de 3 relevés sur 14 jours ; seuls les relevés non suspects à partir du 03/12 comptent (reprise du 02/12 exclue), n compté jusqu’au dernier relevé. Une lecture par fiche sur des index existants, aucune migration. **0 fiche concernée au 07/12, premiers encadrés attendus le 17/12** (contrôle au DEX). Données structurées, title et meta description inchangés. |
 | EXP-2 — fiches de deals expirés et doublons | #280 | 07/12 | Quarante-sixième amendement. Fiche d'un deal publié puis expiré : 200 et indexable, bandeau « Ce bon plan est expiré » conservé, plus aucun lien ni mention de disponibilité chez l'enseigne, un seul bloc de suggestions « Promos en cours dans la même catégorie » (6 au plus, remise décroissante, bouton « Voir les promos » vers la catégorie ; l'ancien bloc « Autres bons plans… » masqué sur ces fiches, décision de Kamel au contrôle de la preview). **225 deals expirés sortis du sitemap** (1 254 URL de fiches avant, 1 029 après, toutes publiées). Doublon rejeté dont la fiche du même produit est publiée : redirection permanente (0 cas au 07/12 ; sv8suxyc64 reste en 404, aucune fiche publiée du même produit). Jamais publié (200 noindex) et exclu (404) inchangés. Aucun changement du pipeline ni de la base. EXP-1 (90 jours puis 410) arrêté au constat, rien poussé. |
@@ -378,7 +379,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 ### Pull requests
 
-**Au 08/12/2026 :** #271 (BOT-1b) ouverte et à jour avec `main`, CI verte, **non fusionnée** : le workflow manuel `src-ht-essai` (client `scripts/audit/client.ts`) émet des requêtes non signées avec l’ancien User-Agent, contraire au 45ᵉ amendement ; décision de Kamel attendue.
+**Au 08/12/2026 :** aucune PR de lot ouverte ; #271 (BOT-1b) fusionnée le 08/12.
 
 **Aucune PR ouverte au 15/08/2026** (hors celle-ci, en cours) — #142 à #151 (onze lots, voir
 tableau ci-dessus) fusionnées ce jour, #133 et #134 (spike + scraper carrefour.ma) la veille.
@@ -540,6 +541,10 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
 ## 3 — File de travail, par ordre de priorité
 
 Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
+
+### À faire — BOT-1c : signature côté site
+
+La route d'admin image-depuis-lien passe par le client du robot mais n'est pas signée : aucune clé Web Bot Auth sur Vercel. Kamel ajoute `WEB_BOT_AUTH_PRIVATE_KEY` aux variables de Vercel (production), puis un lot branche `cleSignature` dans `apps/web/src/app/api/v1/_lib/robot.ts`.
 
 ### 3.1 — E-mails transactionnels *(priorité 1)*
 
