@@ -29,7 +29,8 @@ import { traiterImage, storageDisponible, bilanImages } from "./images.mjs";
 import { ligneARattraper, ligneResumeImages, rattraperImage } from "./_lib/rattrapageImage.mjs";
 import { extraireDescription } from "./fiche-produit.mjs";
 import { validateDeal } from "./validation.mjs";
-import { estRemiseSuffisante, SEUIL_REMISE_MIN_PCT } from "./remise.mjs";
+import { evaluerRemise, MOTIFS_REMISE } from "./remise.mjs";
+import { creerJournalEcartes, enregistrerEcartes, ligneResumeEcartes, retirerDejaEnBase } from "./_lib/journalEcartes.mjs";
 import { decoderEntitesHtml } from "./entites-html.mjs";
 import { resoudreFichierArgument } from "./argv.mjs";
 import { sourceDepuisFichier, classifierCause, enregistrerRun } from "./_lib/pipelineRuns.mjs";
@@ -255,7 +256,7 @@ try {
   } catch (err) {
     noterResume({ [`releves-${source}`]: `⚠️ Relevés de prix ${source} non écrits : ${err.message}`.slice(0, 300) });
   }
-  console.log(`📉 Seuil de remise minimum : ${SEUIL_REMISE_MIN_PCT} % (règle partagée, remise.mjs).`);
+  console.log("📉 Règle de remise : 44ᵉ amendement (evaluerRemise, remise.mjs, règle unique).");
 
   // Plafond par enseigne et disjoncteur (lot SRC-2) : les plus fortes remises
   // d'abord, le reste est repris au prochain run.
@@ -279,6 +280,9 @@ try {
     actifs: await compterActifs(client),
     dossier: process.env.RUNNER_TEMP || null,
   });
+  // Journal des écartés (quarante-quatrième amendement) : chaque produit écarté
+  // ci-dessous est noté avec son motif ; écrit après la boucle.
+  const ecartes = creerJournalEcartes({ source, runId: Number(process.env.GITHUB_RUN_ID) || 0 });
 
   for (const raw of parRemise(dealsEnCours)) {
     const d = mapDeal(raw);
@@ -295,29 +299,34 @@ try {
       continue;
     }
 
-    if (exclusion.ecarter(d)) continue;
+    if (exclusion.ecarter(d)) {
+      ecartes.noter(d, "contenu_exclu");
+      continue;
+    }
 
     // Épuisé à la source (lot SRC-HT-1) : jamais inséré ni réactivé. Source
     // sans donnée de disponibilité : inchangé.
     if (estEpuise(raw, relevesParLien)) {
       rupturesInsertion++;
+      ecartes.noter(d, "epuise");
       console.log(`  ⤫ Rejeté (rupture_insertion, épuisé à la source) : ${d.titre}`);
       continue;
     }
 
-    // Seuil de remise (remise.mjs) — règle ÉDITORIALE, appliquée ici parce
-    // que c'est le seul point de passage commun à toutes les sources. Une
-    // promotion cohérente mais dérisoire n'a pas sa place dans un site de
-    // bons plans ; jusqu'au 02/08/2026, aucun scraper ne posait cette
-    // question. Le cas « remise non mesurable » (prix barré absent, cf.
-    // bringo) passe, mais se compte à part : un trou visible vaut mieux
-    // qu'un trou fondu dans les compteurs.
-    const remise = estRemiseSuffisante(d.prix_promo, d.prix_normal);
-    if (!remise.mesurable) {
+    // Règle de remise UNIQUE (remise.mjs, quarante-quatrième amendement) —
+    // règle ÉDITORIALE, appliquée ici parce que c'est le seul point de
+    // passage commun à toutes les sources ; la même fonction décide de la
+    // publication automatique et du maintien à l'expiration. Le cas « remise
+    // non mesurable » (prix barré absent, cf. bringo) passe à l'insertion,
+    // mais se compte à part : un trou visible vaut mieux qu'un trou fondu dans
+    // les compteurs.
+    const remise = evaluerRemise(d.prix_promo, d.prix_normal, d.categorie);
+    if (remise.motif === MOTIFS_REMISE.barreAbsent) {
       remisesNonMesurables++;
-    } else if (!remise.ok) {
+    } else if (!remise.retenu) {
       rejetesRemise++;
-      console.log(`  ⤫ Rejeté (remise ${remise.pct.toFixed(1)} % < ${SEUIL_REMISE_MIN_PCT} %) : ${d.titre}`);
+      ecartes.noter(d, remise.motif);
+      console.log(`  ⤫ Rejeté (${remise.motif} : remise ${remise.remise?.toFixed(1) ?? "?"} %, économie ${remise.economie ?? "?"} DH) : ${d.titre}`);
       continue;
     }
 
@@ -326,6 +335,7 @@ try {
     const gonfle = prixBarreGonfle({ prixNormal: d.prix_normal, cles: clesDe(raw) }, prixAilleurs);
     if (gonfle) {
       prixBarreGonfles++;
+      ecartes.noter(d, "prix_barre_gonfle");
       console.log(`  ⤫ Rejeté (prix_barre_gonfle : barré ${d.prix_normal} > 2 × ${gonfle.prixAilleurs} ailleurs, ${gonfle.cle}) : ${d.titre}`);
       continue;
     }
@@ -442,7 +452,11 @@ try {
       continue;
     }
 
-    if (!budget.prendre()) continue;
+    // Plafond par enseigne ou disjoncteur : nouveau produit reporté, journalisé.
+    if (!budget.prendre()) {
+      ecartes.noter(d, "report_plafond");
+      continue;
+    }
 
     // Description depuis la fiche produit — Bringo uniquement, jamais
     // bloquant (extraireDescription retourne null sur tout échec, cf.
@@ -493,7 +507,7 @@ try {
 
   console.log(
     `\n✅ Terminé : ${inseres} insérés | ${doublons} doublons ignorés | ` +
-      `${rejetes} rejetés (validation) | ${rejetesRemise} rejetés (remise < ${SEUIL_REMISE_MIN_PCT} %) | ` +
+      `${rejetes} rejetés (validation) | ${rejetesRemise} rejetés (remise, 44ᵉ amendement) | ` +
       `${rejetesEnseigne} rejetés (enseigne inconnue) | ${rejetesMemoire} rejetés (mémoire de curation) | ` +
       `${rupturesInsertion} rejetés (rupture_insertion) | ${prixBarreGonfles} rejetés (prix_barre_gonfle)`
   );
@@ -545,6 +559,24 @@ try {
   console.log(`🖼️  Images : ${images.traitees} traitée(s) dont ${rattrapees} rattrapée(s), ${images.petites} petite(s) | refus ${JSON.stringify(images.refus)} | échecs ${JSON.stringify(images.echecs)}`);
   const ligneImages = ligneResumeImages(source, rattrapees, images);
   if (ligneImages) noterResume({ [`images-${source}`]: ligneImages });
+  // Journal des écartés : produits déjà en base retirés, écriture et purge à
+  // 30 jours. Table absente ou écriture en échec : signalé, jamais bloquant.
+  let ecartesNouveaux = ecartes.lignes;
+  try {
+    ecartesNouveaux = await retirerDejaEnBase(client, ecartes.lignes, { enseigneId: enseigneTrace, fiches, empreintesInserees });
+    const ecriture = await enregistrerEcartes(client, ecartesNouveaux);
+    if (ecriture.statut === "absente") {
+      noterResume({
+        [`ecartes-absente-${source}`]: `⚠️ Journal des écartés : table pipeline_ecartes absente (migration 0048 non appliquée), ${ecartesNouveaux.length} écarté(s) de ${source} non enregistré(s). Deals insérés normalement.`,
+      });
+    } else {
+      console.log(`🗑️  Journal des écartés : ${ecriture.ecrits} écrit(s), ${ecriture.purges} ligne(s) de plus de 30 jours purgée(s).`);
+    }
+  } catch (err) {
+    noterResume({ [`ecartes-echec-${source}`]: `⚠️ Journal des écartés (${source}) non écrit : ${err.message}`.slice(0, 300) });
+  }
+  noterResume({ [`ecartes-${source}`]: ligneResumeEcartes(source, ecartesNouveaux) });
+
   const cause = classifierCause({ retenus, inseres: inseres + reactives + reportes });
   await enregistrerRun(client, {
     source,

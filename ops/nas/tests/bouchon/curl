@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Faux curl des tests : sert les réponses GitHub depuis $FIXTURES et note les messages
+# Discord dans $FIXTURES/discord.log. Aucun accès réseau.
+set -u
+sortie="" donnees="" format="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) sortie="$2"; shift 2 ;;
+    -d) donnees="$2"; shift 2 ;;
+    -w) format="$2"; shift 2 ;;
+    -H|-m) shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+
+case "$url" in
+  https://discord.test/*)
+    printf '%s\n' "$donnees" >> "$FIXTURES/discord.log"
+    code="$(cat "$FIXTURES/discord_code" 2>/dev/null || echo 204)"
+    [ -n "$format" ] && printf '%s' "$code"
+    exit 0 ;;
+  */actions/workflows/*/runs*) f="$FIXTURES/runs.json" ;;
+  */actions/runs/*/artifacts) r="${url%/artifacts}"; f="$FIXTURES/artefacts_${r##*/}.json" ;;
+  */actions/artifacts/*/zip) a="${url%/zip}"; f="$FIXTURES/artefact_${a##*/}.zip" ;;
+  *) exit 6 ;;
+esac
+
+[ -f "$f" ] || exit 22
+if [ -n "$sortie" ]; then cp "$f" "$sortie"; else cat "$f"; fi

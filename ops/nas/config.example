@@ -1,0 +1,14 @@
+# Configuration de la récupération de la sauvegarde par le NAS (lot BACKUP-1).
+# Copier ce fichier en « config » dans le même dossier, remplir les valeurs,
+# puis droits 600 (lecture et écriture par root seulement) :
+#   chmod 600 config
+# Ne jamais mettre ce fichier rempli dans le dépôt.
+
+# Jeton GitHub à grain fin : dépôt Flakpak/fidwastafid seul, Actions en lecture seule.
+GITHUB_TOKEN=
+
+# Webhook Discord du salon d'alertes (le même que les alertes de production).
+DISCORD_WEBHOOK_URL=
+
+# Dossier du NAS où ranger les sauvegardes (chemin DSM, par exemple /volume1/sauvegardes/fidwastafid).
+DOSSIER_SAUVEGARDES=

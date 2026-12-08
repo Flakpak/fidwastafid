@@ -104,10 +104,11 @@ interface DealRow {
 }
 
 /**
- * Fiches deal — règles INCHANGÉES par rapport à l'ancien sitemap unique :
- * statuts publics (`publie` + `expire`), filtrés par `estActifSeo()`, SOURCE
- * UNIQUE partagée avec la balise robots de la fiche (CONTRAT-V1 §1,
- * dix-huitième amendement conscient).
+ * Fiches deal — deals `publie` seulement (CONTRAT-V1 §3, quarante-sixième
+ * amendement : un deal publié puis expiré reste indexable mais sort du
+ * sitemap). `estActifSeo()` reste le filtre partagé avec la balise robots
+ * de la fiche (dix-huitième amendement conscient) : le sitemap ne liste
+ * jamais une fiche `noindex`.
  */
 export async function entreesDeals(): Promise<UrlEntry[]> {
   const bruts = await query<DealRow>(
@@ -116,7 +117,7 @@ export async function entreesDeals(): Promise<UrlEntry[]> {
        join deals_protection dp on dp.public_id = d.public_id
       where d.supprime_le is null
         and d.fusionne_dans is null
-        and d.statut = any(array['publie', 'expire'])
+        and d.statut = 'publie'
       order by d.updated_at desc`
   );
   return bruts

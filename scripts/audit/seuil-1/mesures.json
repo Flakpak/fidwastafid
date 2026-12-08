@@ -1,0 +1,42 @@
+{
+ "date": "2026-12-06T07:33Z",
+ "decision": "A3 réévalué à 3 000 publiés, projection prudente pour la base et le stockage (décision de Kamel, SEUIL-1 reprise)",
+ "methode": {
+  "prudente": "mesure actuelle × 3 000 / publiés actifs (962), tout l'historique grandit au même rythme que les publiés",
+  "sitemap": "URL actuelles − publiés (931) + 3 000 ; temps proportionnel au nombre d'URL"
+ },
+ "base": {
+  "actuel_octets": 49564819,
+  "projete_octets": 154568043,
+  "limite_octets": 500000000,
+  "part": 30.9
+ },
+ "stockage": {
+  "actuel_octets": 155761228,
+  "objets": 6456,
+  "moyenne_image_publiee_octets": 36242,
+  "projete_octets": 485741875,
+  "limite_octets": 1000000000,
+  "part": 48.6
+ },
+ "sitemap": {
+  "urls_actuelles": 1146,
+  "temps_s": {
+   "froid": 1.36,
+   "chaud": [
+    0.35,
+    0.18
+   ]
+  },
+  "urls_projetees": 3215,
+  "limite_urls": 50000,
+  "part": 6.4,
+  "temps_projete_s": 3.8
+ },
+ "cpu_vercel": "non mesuré (API de facturation : costs_not_found ; observabilité : 404/400 ; aucune session Vercel dans le navigateur intégré)",
+ "duree_max_fonctions": "non mesurée (même raison)",
+ "A3": {
+  "seuil_part": 60,
+  "atteint": false
+ }
+}

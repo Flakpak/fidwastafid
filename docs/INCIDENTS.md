@@ -10,6 +10,43 @@ en a appris. Une leçon gravée ici a vocation à être citée depuis le code ou
 
 ---
 
+## 2026-12-07 — Sauvegardes de la base publiées en clair dans un dépôt public
+
+**Symptôme.** Le dépôt est public : tout compte GitHub connecté peut télécharger les artefacts
+des workflows. `db-backup.yml` publiait chaque nuit le dump complet de la base, compressé mais
+**non chiffré**, en artefact conservé 30 jours.
+
+**Nature et durée.** Artefacts de sauvegarde non chiffrés accessibles publiquement. Première
+sauvegarde réussie le 11/07/2026 ; la date de passage du dépôt en public n'est pas connue.
+Le 07/12/2026, 30 artefacts étaient en ligne (du 08/11/2026 au 07/12/2026). Le dump portait
+toute la base, schéma `auth` compris (comptes, empreintes de mots de passe, sessions et jetons
+de rafraîchissement, adresses IP de session) et `vault.secrets` (valeurs chiffrées). Aucun
+téléchargement n'est vérifiable : GitHub ne journalise pas les téléchargements d'artefacts.
+
+**Correctif (lot URG-1).** Les 30 artefacts supprimés le 07/12/2026 ; le dump est chiffré par
+gpg (AES256, secret `BACKUP_PASSPHRASE`) avant toute publication ; sans secret ou si le
+chiffrement échoue, rien n'est publié et une alerte Discord part ; le journal de restauration
+n'est plus affiché (une erreur COPY cite la ligne de données) ; étape R2 inopérante retirée.
+
+**Suites (lot SEC-0, 07/12/2026).**
+- Sauvegarde chiffrée vérifiée : un seul artefact `.sql.gz.gpg`, déchiffrement contrôlé dans le
+  runner, illisible sans la phrase, aucune alerte.
+- Sessions : Supabase n'offre pas de déconnexion par l'API d'administration sans le jeton de
+  chaque utilisateur ; les 1 214 sessions et 1 214 jetons de rafraîchissement ont été supprimés
+  de `auth.sessions` et `auth.refresh_tokens` (0 restant). Les jetons d'accès déjà émis expirent
+  d'eux-mêmes (durée de vie d'une heure au plus). Nouvelle connexion vérifiée par la CI.
+- Comptes : 6 comptes inventoriés sans donnée personnelle, aucun modifié.
+- Artefact d'essai `biou-1-essai` (2 fichiers) supprimé : il portait des identifiants publics
+  de deals, brouillons compris. Les autres artefacts (extractions du pipeline, essais sans accès
+  à la base) ne contiennent aucune donnée de la base.
+- Renouvellement des secrets Vault, du jeton GitHub et du webhook Discord : lot SEC-2, après le
+  09/12/2026, pour ne pas exposer les runs du pipeline.
+
+**Leçon.** Dans un dépôt public, un artefact est une publication. Tout ce qui sort d'un runner
+est public par défaut et doit être chiffré ou absent.
+
+---
+
 ## 2026-12-03 — Pipeline exécuté deux fois : le cron de secours GitHub parti avant pg_cron
 
 **Symptôme.** Le 03/12, `pipeline-quotidien.yml` a tourné deux fois : run 47036712395

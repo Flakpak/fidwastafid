@@ -13,9 +13,12 @@ import { Avatar } from "../../../components/Avatar.js";
 import { Badge } from "../../../components/Badge.js";
 import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
-import { fetchDealsLies } from "../../api/v1/_lib/dealsLies.js";
-import { estActifSeo, fetchCibleFusion, fetchProtege } from "../../api/v1/_lib/deals.js";
-import { DealCardMini } from "../../../components/DealCardMini.js";
+import { fetchDealsLies, fetchPromosMemeCategorie } from "../../api/v1/_lib/dealsLies.js";
+import { estActifSeo, fetchCibleDoublon, fetchCibleFusion, fetchProtege } from "../../api/v1/_lib/deals.js";
+import { SuggestionsFiche } from "./SuggestionsFiche.js";
+import { EncadreHistoriquePrix } from "./EncadreHistoriquePrix.js";
+import { fetchRelevesDeal } from "../../api/v1/_lib/historiquePrix.js";
+import { calculerHistorique } from "../../../lib/historiquePrix.js";
 import { FilAriane } from "../../../components/FilAriane.js";
 import { hubParCategorie } from "../../../lib/hubs.js";
 import { CommentForm } from "./CommentForm.js";
@@ -158,6 +161,12 @@ export default async function DealPage({ params }: PageParams) {
   const cibleFusion = await fetchCibleFusion(publicId);
   if (cibleFusion) permanentRedirect(`/deal/${dealUrlSlug(cibleFusion.titre, cibleFusion.publicId)}`);
 
+  // Doublon rejeté dont la fiche conservée est publiée (quarante-sixième
+  // amendement) : même redirection permanente que la fusion. Sans fiche
+  // conservée publiée, fetchDeal ne trouve rien et la page reste en 404.
+  const cibleDoublon = await fetchCibleDoublon(publicId);
+  if (cibleDoublon) permanentRedirect(`/deal/${dealUrlSlug(cibleDoublon.titre, cibleDoublon.publicId)}`);
+
   const deal = await fetchDeal(publicId);
   if (!deal) notFound();
 
@@ -179,17 +188,28 @@ export default async function DealPage({ params }: PageParams) {
   // qu'aucun utilisateur n'est connu (visiteur anonyme) : CardVote ne
   // l'applique alors jamais, comportement identique à avant ce lot.
   const utilisateurCourant = await resolveCurrentUser();
-  const [resultatCommentaires, monVote, dealsLies] = await Promise.all([
+  const expire = deal.statut === "expire";
+  // Deal publié puis expiré (quarante-sixième amendement) : ni lien ni
+  // mention de disponibilité chez l'enseigne, promos en cours de la même
+  // catégorie. Un expiré jamais publié (noindex) n'est pas concerné.
+  const ficheTerminee = expire && (await fetchProtege(deal.publicId));
+  const [resultatCommentaires, monVote, dealsLies, promosMemeCategorie, releves] = await Promise.all([
     fetchCommentaires(deal.publicId),
     utilisateurCourant
       ? fetchMesVotes(utilisateurCourant.id, [deal.publicId]).then((v) => v[deal.publicId] ?? null)
       : Promise.resolve(undefined),
-    fetchDealsLies(deal),
+    ficheTerminee ? Promise.resolve([]) : fetchDealsLies(deal),
+    ficheTerminee ? fetchPromosMemeCategorie(deal) : Promise.resolve([]),
+    fetchRelevesDeal(deal.publicId),
   ]);
-  const expire = deal.statut === "expire";
+  // Historique du prix (quarante-huitième amendement) : une fiche expirée n'a plus de
+  // prix actuel, donc jamais de badge « prix le plus bas ».
+  const historique = calculerHistorique(releves, !expire);
   const pct = reduction(deal);
   const urg = urgence(deal);
-  const aMeta = Boolean(deal.enseigneNom || deal.nomVendeur || deal.ville || urg);
+  const montrerEnseigne = Boolean(deal.enseigneNom) && !ficheTerminee;
+  const lienEnseigne = ficheTerminee ? null : deal.lien;
+  const aMeta = Boolean(montrerEnseigne || (!deal.enseigneNom && deal.nomVendeur) || deal.ville || urg);
   // Numéro jamais en texte dans la page (CONTRAT-V1 §4, amendement du
   // 18/07/2026) — uniquement dans le href wa.me, présent seulement si
   // whatsappContact est exposé (donc le soumetteur a consenti à sa
@@ -315,10 +335,14 @@ export default async function DealPage({ params }: PageParams) {
                 )}
               </div>
 
+              {/* d-bis. Historique du prix (lot SEO-5b), absent sans historique suffisant. */}
+              {historique && <EncadreHistoriquePrix historique={historique} />}
+
               {/* e. Méta : enseigne/vendeur/ville/urgence. */}
               {aMeta && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm font-bold text-ink-muted">
                   {deal.enseigneNom ? (
+                    montrerEnseigne && (
                     // Lien interne le plus rentable de la fiche (état des
                     // lieux SEO du 08/08/2026) : jusqu'ici du texte brut,
                     // aucun poids ne remontait vers les 9 pages enseigne,
@@ -335,6 +359,7 @@ export default async function DealPage({ params }: PageParams) {
                         <strong className="text-ink">{deal.enseigneNom}</strong>
                       )}
                     </span>
+                    )
                   ) : (
                     deal.nomVendeur && (
                       <span>
@@ -395,9 +420,9 @@ export default async function DealPage({ params }: PageParams) {
                   vendeur (secondaire, CONTRAT-V1 §4 amendement du 18/07/2026 :
                   visible uniquement si le soumetteur a consenti). */}
               <div className="flex flex-col sm:flex-row gap-2 mt-2">
-                {deal.lien && (
+                {lienEnseigne && (
                   <a
-                    href={deal.lien}
+                    href={lienEnseigne}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                     className="font-arabic flex-1 text-center bg-accent text-white rounded-2xl px-8 py-4 text-xl font-bold shadow-sm hover:bg-accent-hi transition-colors duration-[130ms] active:translate-y-px motion-reduce:transition-none"
@@ -444,9 +469,9 @@ export default async function DealPage({ params }: PageParams) {
               <p className="text-[15px] text-ink leading-relaxed whitespace-pre-line">{deal.description}</p>
             )}
 
-            {deal.lien && (
+            {lienEnseigne && (
               <a
-                href={deal.lien}
+                href={lienEnseigne}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 className="self-start text-accent font-bold hover:underline"
@@ -457,21 +482,15 @@ export default async function DealPage({ params }: PageParams) {
           </div>
         )}
 
-        {/* CARTE 2-bis — deals liés (état des lieux SEO du 08/08/2026 :
-            « aucun chemin entre les fiches, aujourd'hui inexistant »).
-            Même enseigne d'abord, puis même catégorie ; publiés
-            uniquement (fetchDealsLies). Omise si rien à montrer — un
-            titre suivi de rien serait pire que son absence. */}
-        {dealsLies.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <h2 className="text-lg font-black">Autres bons plans qui pourraient t&apos;intéresser</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {dealsLies.map((d) => (
-                <DealCardMini key={d.publicId} deal={d} />
-              ))}
-            </div>
-          </div>
-        )}
+        {/* CARTE 2-bis — suggestions : promos de la même catégorie sur une
+            fiche publiée puis expirée (quarante-sixième amendement), deals
+            liés partout ailleurs. Un seul bloc (SuggestionsFiche). */}
+        <SuggestionsFiche
+          ficheTerminee={ficheTerminee}
+          dealsLies={dealsLies}
+          promosMemeCategorie={promosMemeCategorie}
+          cheminCategorie={hubCategorie ? `/categorie/${hubCategorie.slug}` : null}
+        />
 
         {/* CARTE 3 — commentaires. */}
         <section id="commentaires" className="bg-surface rounded-2xl border border-border shadow-[0_1px_2px_rgba(26,24,21,0.05)] p-6 md:p-8 flex flex-col gap-4">

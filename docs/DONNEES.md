@@ -155,3 +155,19 @@ CSV UTF-8 avec BOM, séparateur « ; », virgule décimale, dates JJ/MM/AAAA (ho
 JJ/MM/AAAA HH:MM, heure marocaine), en-têtes en français, en flux ; au-delà de 100 000 lignes,
 refus explicite (400) plutôt qu'un fichier tronqué. Chaque export : une ligne `journal_audit`
 (`exporter_donnees`, compte, vue, filtres, nombre de lignes).
+
+## 8 — Historique du prix sur la fiche deal (lot SEO-5b, quarante-huitième amendement)
+
+Relevés du produit rattaché au deal (`deals.produit_id`), **non suspects** et de **jours fiables**
+seulement (`jour >= analytique.premier_jour_fiable()`, §5) : les relevés de la reprise, partiels,
+ne comptent pas. Une lecture par fiche (`apps/web/src/app/api/v1/_lib/historiquePrix.ts`), calcul
+dans `apps/web/src/lib/historiquePrix.ts`.
+
+| Élément | Définition |
+|---|---|
+| Affichage | au moins 3 relevés et au moins 14 jours entre le premier et le dernier ; sinon, ou sans produit, aucun encadré |
+| Prix le plus bas | minimum des relevés ; en cas d'égalité, le relevé le plus récent |
+| Début du suivi | jour du premier relevé |
+| Prix actuel | prix du dernier relevé |
+| n | jours entre le dernier relevé strictement inférieur au prix actuel (sinon le premier relevé) et le dernier relevé ; jamais compté jusqu'à aujourd'hui |
+| Badge | n ≥ 30, fiche non expirée |

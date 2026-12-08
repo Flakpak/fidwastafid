@@ -65,8 +65,11 @@ check("1,1 % d'écart → prix différent", o({ disponible: true, prix: 101.1, b
 check("prix différent, prix barré, remise conforme → mis à jour", o({ disponible: true, prix: 120, barre: 200 }) === "prix_mis_a_jour");
 check("prix différent sans prix barré → promo terminée", o({ disponible: true, prix: 200, barre: null }) === "promo_terminee");
 check("prix barré égal au prix → promo terminée", o({ disponible: true, prix: 200, barre: 200 }) === "promo_terminee");
-check("remise de 20 % pile après changement → mis à jour", o({ disponible: true, prix: 160, barre: 200 }) === "prix_mis_a_jour");
-check("remise de 19 % après changement → promo terminée", o({ disponible: true, prix: 162, barre: 200 }) === "promo_terminee");
+// Règle unique (quarante-quatrième amendement) : 30 %, ou 10 % et 50 DH, ou baisse réelle de 100 DH
+// en High-Tech/Électroménager ; 80 % au plus.
+check("remise de 30 % pile après changement → mis à jour", o({ disponible: true, prix: 140, barre: 200 }) === "prix_mis_a_jour");
+check("remise de 20 % et 40 DH après changement → promo terminée", o({ disponible: true, prix: 160, barre: 200 }) === "promo_terminee");
+check("remise de 10 % et 50 DH après changement → mis à jour", o({ disponible: true, prix: 450, barre: 500 }, 400) === "prix_mis_a_jour");
 check("remise de 80 % pile → mis à jour", o({ disponible: true, prix: 40, barre: 200 }) === "prix_mis_a_jour");
 check("remise de 81 % → promo terminée", o({ disponible: true, prix: 38, barre: 200 }) === "promo_terminee");
 check("offre illisible → inconclusif", o(null) === "inconclusif");

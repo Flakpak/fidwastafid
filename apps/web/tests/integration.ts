@@ -1,5 +1,5 @@
 import { withTransaction, closePool, query, getPool, type PoolClient } from "@fidwastafid/db";
-import { CAS_CONTENU_EXCLU, contenuExclu, generatePublicId, jourMaroc, MOTIF_CONTENU_EXCLU, type Deal } from "@fidwastafid/schemas";
+import { CAS_CONTENU_EXCLU, CATEGORIES, contenuExclu, generatePublicId, jourMaroc, MOTIF_CONTENU_EXCLU, type Deal } from "@fidwastafid/schemas";
 import { purgerImages, DELAI_JOURS_PURGE_IMAGES, UTILISATEUR_SYSTEME_ID } from "../../pipeline/purger-images.mjs";
 import { purgerLignes, DELAI_JOURS_PURGE_LIGNES } from "../../pipeline/purger-lignes.mjs";
 import { expirerPublies } from "../../pipeline/_lib/expirerPublies.mjs";
@@ -19,8 +19,10 @@ import { GET as getSitemapIndex } from "../src/app/sitemap.xml/route.js";
 import { GET as getSitemapHubs } from "../src/app/sitemap-hubs.xml/route.js";
 import { GET as getSitemapDeals } from "../src/app/sitemap-deals.xml/route.js";
 import { fetchDealsEvenement, categoriesFiltre, compterCategories, compterEnseignes } from "../src/app/api/v1/_lib/hubs.js";
-import { fetchDealsLies } from "../src/app/api/v1/_lib/dealsLies.js";
-import { DEAL_FROM, DEAL_SELECT, fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
+import { fetchDealsLies, fetchPromosMemeCategorie, LIMITE_PROMOS_MEME_CATEGORIE } from "../src/app/api/v1/_lib/dealsLies.js";
+import { DEAL_FROM, DEAL_SELECT, fetchCibleDoublon, fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
+import { CONDITION_ACTIF } from "../src/app/api/v1/_lib/hubs.js";
+import { resolveDealImageKey } from "../src/app/img/deals/_lib/lookup.js";
 import { annuler, diffuser } from "../src/app/api/v1/_lib/diffusion.js";
 import { PUBLIC_IDS_FIXTURES, PUBLIC_ID_INEXISTANT } from "./fixtures.js";
 import { POST as postDeal, GET as getDealsList } from "../src/app/api/v1/deals/route.js";
@@ -46,6 +48,8 @@ import { POST as postImageDepuisLien } from "../src/app/api/v1/admin/deals/[publ
 import { GET as getDealImage, POST as postDealImage } from "../src/app/api/v1/admin/deals/[publicId]/image/route.js";
 import { GET as getImgProxy } from "../src/app/img/deals/[publicId]/route.js";
 import { GET as getOgImage } from "../src/app/img/deals/[publicId]/[version]/og.jpg/route.js";
+import { fetchRelevesDeal } from "../src/app/api/v1/_lib/historiquePrix.js";
+import { calculerHistorique } from "../src/lib/historiquePrix.js";
 
 /**
  * Tests d'intégration (plan v2, Phase 3 : "soumission, validation, vote") —
@@ -3158,6 +3162,122 @@ async function main() {
     }
   }
 
+  // ----------------------------------------------------------------
+  // Fiches de deals expirés et doublons (lot EXP-2, CONTRAT-V1 §3,
+  // quarante-sixième amendement).
+  // ----------------------------------------------------------------
+  console.log("\nfiches expirées et doublons — sitemap, image, promos de la même catégorie, redirection (EXP-2)");
+  {
+    const CAT = "Maison";
+    const ids = {
+      expiree: generatePublicId(),
+      jamaisPubliee: generatePublicId(),
+      active40: generatePublicId(),
+      active60: generatePublicId(),
+      activeFinie: generatePublicId(),
+      activeExclue: generatePublicId(),
+      doublonAvecCible: generatePublicId(),
+      cibleDoublon: generatePublicId(),
+      doublonSansCible: generatePublicId(),
+      soeurRejetee: generatePublicId(),
+    };
+    const produits: number[] = [];
+    const inserer = (
+      id: string,
+      titre: string,
+      statut: string,
+      prixPromo: number,
+      opts: { motif?: string; produitId?: number | null; dateFin?: string | null; categorie?: string } = {}
+    ) =>
+      query(
+        `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, statut, score,
+                            motif_rejet, produit_id, date_fin, image_key)
+         values ($1, $2, (select id from enseignes where slug = 'kiabi'), $3, 'en_ligne', $4, 100, $5, $6, 0, $7, $8, $9::date,
+                 'deals/' || $1 || '.webp')`,
+        [id, titre, opts.categorie ?? CAT, prixPromo, `https://exemple.test/exp2/${id}`, statut, opts.motif ?? null,
+         opts.produitId ?? null, opts.dateFin ?? null]
+      );
+    const publier = (id: string) =>
+      query(
+        `insert into journal_audit (admin_id, action, cible_type, cible_id, details)
+         values ($1, 'update_deal', 'deal', $2, '{"statut":{"avant":"auto_draft","apres":"publie"},"champs":{}}')`,
+        [userId, id]
+      );
+    try {
+      await query("insert into enseignes (slug, nom) values ('kiabi', 'kiabi') on conflict (slug) do nothing");
+      for (const titre of ["EXP-2 produit doublon avec cible", "EXP-2 produit doublon sans cible"]) {
+        const [p] = await query<{ id: number }>(
+          `insert into produits (enseigne_id, lien_canonique, titre, categorie)
+           values ((select id from enseignes where slug = 'kiabi'), $1, $2, $3) returning id`,
+          [`https://exemple.test/exp2/produit/${produits.length}`, titre, CAT]
+        );
+        produits.push(p!.id);
+      }
+      await inserer(ids.expiree, "EXP-2 fiche expirée", "expire", 50);
+      await publier(ids.expiree);
+      await inserer(ids.jamaisPubliee, "EXP-2 jamais publiée", "expire", 50);
+      await inserer(ids.active40, "EXP-2 active moins 40", "publie", 60);
+      await inserer(ids.active60, "EXP-2 active moins 60", "publie", 40);
+      await inserer(ids.activeFinie, "EXP-2 active date de fin passée", "publie", 10, { dateFin: "2020-01-01" });
+      await inserer(ids.activeExclue, "Champagne brut 75 cl", "publie", 5, { categorie: "Alimentaire" });
+      await inserer(ids.cibleDoublon, "EXP-2 produit doublon avec cible", "publie", 50, { produitId: produits[0] });
+      await inserer(ids.doublonAvecCible, "EXP-2 produit doublon avec cible", "rejete", 50, { motif: "Doublon", produitId: produits[0] });
+      await inserer(ids.soeurRejetee, "EXP-2 produit doublon sans cible", "rejete", 50, { produitId: produits[1] });
+      await inserer(ids.doublonSansCible, "EXP-2 produit doublon sans cible", "rejete", 50, { motif: "Doublon", produitId: produits[1] });
+
+      // Sitemap : plus aucun deal expiré, même publié auparavant.
+      const sitemap = await (await getSitemapDeals(new Request("http://localhost/sitemap-deals.xml"))).text();
+      check("fiche publiée puis expirée absente du sitemap", !sitemap.includes(ids.expiree));
+      check("fiche jamais publiée absente du sitemap", !sitemap.includes(ids.jamaisPubliee));
+      check("deal publié présent dans le sitemap", sitemap.includes(ids.active40));
+      const expiresAuSitemap = await query<{ n: number }>(
+        `select count(*)::int as n from deals where statut = 'expire' and position(public_id in $1) > 0`,
+        [sitemap]
+      );
+      check("sitemap : aucun deal expiré", expiresAuSitemap[0]?.n === 0);
+
+      // Fiche expirée : toujours servie (API 200), image servie si publiée auparavant.
+      check("fiche publiée puis expirée → API 200", (await getDeal(new Request("http://localhost/x"), { params: Promise.resolve({ publicId: ids.expiree }) })).status === 200);
+      check("fiche publiée puis expirée → image servie", (await resolveDealImageKey(ids.expiree)) === `deals/${ids.expiree}.webp`);
+      check("fiche jamais publiée → image non servie", (await resolveDealImageKey(ids.jamaisPubliee)) === null);
+
+      // Promos de la même catégorie : actives seulement, remise décroissante, hors exclus, sans la fiche elle-même.
+      const promos = await fetchPromosMemeCategorie({ publicId: ids.expiree, categorie: CAT });
+      const promosIds = promos.map((d) => d.publicId);
+      check(`promos de la même catégorie : au plus ${LIMITE_PROMOS_MEME_CATEGORIE}`, promos.length <= LIMITE_PROMOS_MEME_CATEGORIE);
+      check("promos : toutes de la même catégorie et publiées", promos.every((d) => d.categorie === CAT && d.statut === "publie"));
+      check("promos : ni la fiche elle-même ni un deal à date de fin passée", !promosIds.includes(ids.expiree) && !promosIds.includes(ids.activeFinie));
+      const i60 = promosIds.indexOf(ids.active60);
+      const i40 = promosIds.indexOf(ids.active40);
+      check("promos : triées par remise décroissante (−60 % avant −40 %)", i60 !== -1 && (i40 === -1 || i60 < i40));
+      const remises = promos.map((d) => (d.prixNormal ? 1 - d.prixPromo / d.prixNormal : 0));
+      check("promos : remises décroissantes", remises.every((r, i) => i === 0 || r <= remises[i - 1]! + 1e-9));
+      const exclues = await fetchPromosMemeCategorie({ publicId: ids.expiree, categorie: "Alimentaire" });
+      check("promos : contenu exclu jamais proposé", !exclues.some((d) => d.publicId === ids.activeExclue));
+      const vide = await query<{ categorie: string }>(
+        `select c as categorie from unnest($1::text[]) c
+          where not exists (select 1 from deals d where d.categorie = c and ${CONDITION_ACTIF})
+          limit 1`,
+        [Array.from(CATEGORIES)]
+      );
+      check("une catégorie sans promo active existe pour le test", Boolean(vide[0]));
+      if (vide[0]) {
+        check("catégorie sans promo active → aucune promo (bloc masqué)", (await fetchPromosMemeCategorie({ publicId: ids.expiree, categorie: vide[0].categorie as Deal["categorie"] })).length === 0);
+      }
+
+      // Doublons : redirection vers la fiche publiée du même produit, sinon 404 inchangé.
+      check("doublon dont la fiche conservée est publiée → redirection", (await fetchCibleDoublon(ids.doublonAvecCible))?.publicId === ids.cibleDoublon);
+      check("doublon sans fiche publiée → pas de redirection (404)", (await fetchCibleDoublon(ids.doublonSansCible)) === null);
+      check("doublon sans fiche publiée → API 404", (await getDeal(new Request("http://localhost/x"), { params: Promise.resolve({ publicId: ids.doublonSansCible }) })).status === 404);
+      check("deal publié → jamais redirigé comme doublon", (await fetchCibleDoublon(ids.cibleDoublon)) === null);
+      check("rejet sans motif Doublon → pas de redirection", (await fetchCibleDoublon(ids.soeurRejetee)) === null);
+    } finally {
+      await query("delete from journal_audit where cible_type = 'deal' and cible_id = any($1::text[])", [Object.values(ids)]);
+      await query("delete from deals where public_id = any($1::text[])", [Object.values(ids)]);
+      await query("delete from produits where id = any($1::bigint[])", [produits]);
+    }
+  }
+
   console.log("\nfusion des fiches — redirection, sitemap, fiche conservée");
   {
     const MARQUEUR_LUS = 8888;
@@ -3362,8 +3482,12 @@ async function main() {
       ["vu il y a 49 h", { vuIlYaHeures: 49 }, "non_revu_48h"],
       ["prix d'origine absent", { prixNormal: null }, "prix_origine_invalide"],
       ["prix d'origine égal au prix promo", { prixPromo: 100, prixNormal: 100 }, "prix_origine_invalide"],
-      ["remise de 19 %", { prixPromo: 81 }, "remise_hors_bornes"],
+      // Règle unique (quarante-quatrième amendement, remise.mjs) : 30 %, ou 10 % et 50 DH,
+      // ou baisse réelle de 100 DH en High-Tech/Électroménager ; 80 % au plus.
+      ["remise de 20 % et 20 DH", { prixPromo: 80 }, "remise_hors_bornes"],
       ["remise de 81 %", { prixPromo: 19 }, "remise_hors_bornes"],
+      ["4,8 % et 500 DH en Mode", { prixPromo: 10000, prixNormal: 10500 }, "remise_hors_bornes"],
+      ["10 % et 49 DH", { prixPromo: 441, prixNormal: 490 }, "remise_hors_bornes"],
       ["catégorie Autre", { categorie: "Autre" }, "categorie_autre"],
       ["image absente", { image: null }, "image_absente"],
       ["titre de 9 caractères", { titre: "Neuf lett" }, "titre_trop_court"],
@@ -3374,8 +3498,11 @@ async function main() {
       check(`${label} → reste brouillon, motif ${motif}`, r.statut === "auto_draft" && r.motifs.includes(motif));
     }
     for (const [label, cas] of [
-      ["remise de 20 % pile", { prixPromo: 80 }],
+      ["remise de 30 % pile", { prixPromo: 70 }],
       ["remise de 80 % pile", { prixPromo: 20 }],
+      ["10 % et 50 DH pile", { prixPromo: 450, prixNormal: 500 }],
+      ["4,8 % et 500 DH en High-Tech", { prixPromo: 10000, prixNormal: 10500, categorie: "High-Tech" }],
+      ["3 % et 240 DH en Électroménager", { prixPromo: 8000, prixNormal: 8240, categorie: "Électroménager" }],
       ["titre de 10 caractères", { titre: "Dix lettre" }],
       ["date de fin aujourd'hui", { dateFinDecalage: 0 }],
       ["vu il y a 47 h", { vuIlYaHeures: 47 }],
@@ -3825,6 +3952,12 @@ async function main() {
         const un = lancer("un");
         check("plafond : 100 insérés, 30 reportés", un.resume.inseres === 100 && un.resume.reportesPlafond === 30);
         check("plafond : signalé dans le résumé Discord", un.discord.includes("30 reporté"));
+        // Journal des écartés (quarante-quatrième amendement) : les 30 reportés, motif report_plafond.
+        const journal = await query<{ motif: string; n: number }>(
+          "select motif, count(*)::int as n from pipeline_ecartes where source = 'test-plafond' group by motif"
+        );
+        check("journal des écartés : 30 report_plafond", journal.length === 1 && journal[0]?.motif === "report_plafond" && journal[0].n === 30);
+        check("journal des écartés : ligne du rapport quotidien", un.discord.includes("test-plafond : écartés : 30 (report_plafond 30)"));
         const enBase = await query<{ titre: string }>(
           "select titre from deals where enseigne_id = (select id from enseignes where slug = $1)",
           [SLUG]
@@ -3835,23 +3968,35 @@ async function main() {
         const deux = lancer("deux");
         check(
           "run suivant : les 100 déjà en base hors plafond, les 30 reportés insérés",
-          deux.resume.doublons === 100 && deux.resume.inseres === 30 && deux.resume.reportesPlafond === 0 && deux.discord === ""
+          deux.resume.doublons === 100 && deux.resume.inseres === 30 && deux.resume.reportesPlafond === 0 &&
+            !deux.discord.includes("reporté") && deux.discord.includes("test-plafond : écartés : 0")
         );
 
-        // Disjoncteur : 1 500 publiés actifs, supprimés à la fin.
+        // Information à 2 500 puis disjoncteur à 3 000 publiés actifs (quarante-quatrième
+        // amendement), supprimés à la fin.
         await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
-        await query(
-          `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, statut, score)
-           select translate(lpad(i::text, 10, '0'), '01', 'xy'), 'Disjoncteur ' || i, (select id from enseignes where slug = $1), 'Maison', 'en_ligne', 10, 'publie', 0
-             from generate_series(1, 1500) i`,
-          [SLUG]
-        );
+        const actifsAvant = (await query<{ n: number }>(
+          "select count(*)::int as n from deals where statut in ('publie', 'programme') and supprime_le is null and (date_fin is null or date_fin >= public.jour_maroc())"
+        ))[0]!.n;
+        const publier = (de: number, a: number) =>
+          query(
+            `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, statut, score)
+             select translate(lpad(i::text, 10, '0'), '01', 'xy'), 'Disjoncteur ' || i, (select id from enseignes where slug = $1), 'Maison', 'en_ligne', 10, 'publie', 0
+               from generate_series($2::int, $3::int) i`,
+            [SLUG, de, a]
+          );
+        await publier(1, 2500 - actifsAvant);
+        const info = lancer("information");
+        check("2 500 actifs : information Discord, insertion permise", info.discord.includes("Information : 2") && !info.discord.includes("Disjoncteur") && (info.resume.inseres ?? 0) > 0);
+        await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1) and statut <> 'publie'", [SLUG]);
+        await publier(2501 - actifsAvant, 3000 - actifsAvant);
         const coupe = lancer("coupe");
         check("disjoncteur : aucune insertion", coupe.resume.inseres === 0 && coupe.resume.reportesDisjoncteur === 130);
         check("disjoncteur : alerte Discord", coupe.discord.includes("Disjoncteur"));
       } finally {
         rmSync(dossier, { recursive: true, force: true });
         await query("delete from pipeline_runs where source = 'test-plafond'");
+        await query("delete from pipeline_ecartes where source = 'test-plafond'");
         await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from produits where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         await query("delete from enseignes where slug = $1", [SLUG]);
@@ -3881,7 +4026,7 @@ async function main() {
       const plans: Record<string, string> = {
         sitemap: `select d.public_id, d.titre, d.updated_at, d.statut, dp.protege from deals d
                     join deals_protection dp on dp.public_id = d.public_id
-                   where d.supprime_le is null and d.fusionne_dans is null and d.statut = any(array['publie', 'expire'])
+                   where d.supprime_le is null and d.fusionne_dans is null and d.statut = 'publie'
                    order by d.updated_at desc`,
         fiche: `select protege from deals_protection where public_id = translate(lpad('700', 10, '0'), '01', 'xy')`,
         accueil: `select ${DEAL_SELECT} ${DEAL_FROM} where d.statut = 'publie' and d.supprime_le is null
@@ -4305,6 +4450,42 @@ async function main() {
       );
       check("plafond de production : 100 000 lignes", PLAFOND_EXPORT === 100_000);
     } finally {
+      await query("delete from produits where id = $1", [prod!.id]);
+    }
+  }
+
+  console.log("\nhistorique du prix — fetchRelevesDeal (lot SEO-5b, quarante-huitième amendement)");
+  {
+    check("deal sans produit → aucun relevé, pas d'encadré", (await fetchRelevesDeal(DEAL_PUBLIC_ID)).length === 0);
+    const [ens] = await query<{ id: number }>("select id from enseignes where slug = $1", [ENSEIGNE_SLUG]);
+    const [prod] = await query<{ id: number }>(
+      `insert into produits (enseigne_id, lien_canonique, titre) values ($1, $2, 'Produit historique SEO-5b') returning id`,
+      [ens!.id, "https://test-integration.ma/produit/historique-seo5b"]
+    );
+    try {
+      await query("update deals set produit_id = $1 where public_id = $2", [prod!.id, DEAL_PUBLIC_ID]);
+      // Reprise avant le premier jour fiable : ignorée. Relevé suspect : ignoré.
+      await query(
+        `insert into releves_prix (produit_id, jour, prix, source_releve, suspect) values
+           ($1, public.jour_maroc() - 60, 10, 'reprise', false),
+           ($1, public.jour_maroc() - 40, 120, 'scraping', false),
+           ($1, public.jour_maroc() - 30, 110, 'scraping', false),
+           ($1, public.jour_maroc() - 20, 1, 'scraping', true),
+           ($1, public.jour_maroc() - 5, 99, 'scraping', false)`,
+        [prod!.id]
+      );
+      const [{ f }] = (await query<{ f: string }>("select analytique.premier_jour_fiable()::text as f")) as [{ f: string }];
+      const [{ j40 }] = (await query<{ j40: string }>("select (public.jour_maroc() - 40)::text as j40")) as [{ j40: string }];
+      check("premier jour fiable = premier relevé de scraping de l'essai", f === j40);
+      const releves = await fetchRelevesDeal(DEAL_PUBLIC_ID);
+      check(
+        "relevés lus : jours fiables, non suspects, triés (120, 110, 99)",
+        releves.map((r) => r.prix).join(",") === "120,110,99" && releves[0]!.jour === j40
+      );
+      const h = calculerHistorique(releves);
+      check("encadré avec badge « depuis 35 jours », minimum 99", h?.badgeJours === 35 && h.prixMin === 99 && h.premierJour === j40);
+    } finally {
+      await query("update deals set produit_id = null where public_id = $1", [DEAL_PUBLIC_ID]);
       await query("delete from produits where id = $1", [prod!.id]);
     }
   }

@@ -679,6 +679,36 @@ ni sa taille ni son poids ne sont des critères de refus. Tout fichier refusé e
 rapport du run. Un deal en brouillon dont le seul motif est image_absente et qui est revu dans
 l'extraction reçoit son image au run suivant, puis repasse par la règle de publication automatique.
 
+**Amendement du 06/12/2026 — seuil de remise, disjoncteur et journal des écartés
+(quarante-quatrième amendement conscient de la liste fermée).** Fait générateur : lots SEUIL-0 et
+SEUIL-1 (le seuil de 30 % écartait l'essentiel du high-tech et de l'électroménager, où les baisses
+réelles sont faibles en pourcentage ; insertion à 30 %, publication automatique et vérification
+d'expiration à 20-80 % : trois règles différentes pour une même remise).
+
+44ᵉ amendement — Seuil de remise, disjoncteur et journal des écartés. Un deal est retenu si sa
+remise atteint 30 %, ou si sa remise atteint 10 % avec une économie d'au moins 50 DH, ou, dans les
+catégories High-Tech et Électroménager, si son prix est réellement baissé avec une économie d'au
+moins 100 DH ; l'économie est la différence entre le prix barré et le prix, et la remise reste
+plafonnée à 80 %. La même règle s'applique à l'insertion, à la publication automatique et au maintien
+d'un deal lors de la vérification d'expiration. Le disjoncteur est fixé à 3 000 publiés actifs, avec
+une information Discord à 2 500, en attendant la mesure de la consommation Vercel ; le plafond de 100
+nouveaux deals par enseigne et par run est maintenu. Chaque produit écarté à l'insertion est
+enregistré avec son motif dans un journal conservé 30 jours, résumé dans le rapport Discord du lundi.
+
+**Amendement du 07/12/2026 — fiches de deals expirés et doublons (quarante-sixième amendement
+conscient de la liste fermée).** Fait générateur : lots EXP-1 (arrêté) et EXP-2 (une fiche de deal
+publié puis expiré répondait 200 mais affichait encore la disponibilité chez l'enseigne, le lien vers
+l'enseigne, et restait dans le sitemap ; la Search Console signalait en 404 une fiche rejetée comme
+doublon).
+
+46ᵉ amendement — Fiches de deals expirés et doublons. La fiche d'un deal publié puis expiré reste en ligne et indexable, sort du sitemap, n'affiche plus aucun lien ni aucune mention de disponibilité chez l'enseigne, et présente jusqu'à six promos en cours de la même catégorie. Un deal jamais publié reste servi en noindex et une fiche exclue par la règle alcool et porc répond 404, comme aujourd'hui. Un deal rejeté comme doublon dont la fiche conservée est connue redirige vers celle-ci (301).
+
+**Amendement du 07/12/2026 — historique du prix (quarante-huitième amendement conscient de la
+liste fermée).** Fait générateur : lot SEO-5b (119 fiches « explorées, actuellement non indexées »
+dans la Search Console ; l'historique du prix est une information que l'enseigne ne donne pas).
+
+48ᵉ amendement — Historique du prix. La fiche deal affiche l'encadré « Historique du prix » sous le prix lorsque le produit compte au moins 3 relevés sur au moins 14 jours de suivi : prix le plus bas relevé et sa date, date de début du suivi, et badge « prix le plus bas » si le prix actuel est le plus bas depuis au moins 30 jours. Aucun chiffre n'est extrapolé ; sans historique suffisant, l'encadré n'est pas affiché.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
