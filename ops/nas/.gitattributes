@@ -1,0 +1,4 @@
+*.sh text eol=lf
+Dockerfile text eol=lf
+config.example text eol=lf
+tests/bouchon/curl text eol=lf
