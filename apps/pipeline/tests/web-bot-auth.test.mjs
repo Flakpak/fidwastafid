@@ -2,15 +2,11 @@
 // La vérification passe par la bibliothèque de référence de Cloudflare
 // (npm web-bot-auth, citée par developers.cloudflare.com), indépendante du code signé.
 import { generateKeyPairSync } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { jwkToKeyID, verify } from "web-bot-auth";
 import { verifierFromJWK } from "web-bot-auth/crypto";
 import { creerSignataire, DUREE_MAX_S, empreinteJwk, REPERTOIRE_CLES } from "../_lib/webBotAuth.mjs";
 import { creerClient, messageIncidents, USER_AGENT } from "../robots.mjs";
 
-const ICI = dirname(fileURLToPath(import.meta.url));
 /** Empreinte calculée par la bibliothèque de référence (RFC 7638 / RFC 8037 A.3). */
 const empreinteRef = (jwk) => jwkToKeyID(jwk, (b) => crypto.subtle.digest("SHA-256", b), (h) => Buffer.from(h).toString("base64url"));
 let echecs = 0;
@@ -101,6 +97,25 @@ console.log("web-bot-auth — client unique");
   const test = reseau(undefined);
   await test.requeter(`${H}/z`);
   check("client de test sans clé : aucun incident", test.incidents.length === 0);
+}
+
+console.log("web-bot-auth — observateur (client d'essai et d'audit)");
+{
+  const vus = [];
+  const client = creerClient({
+    delaiMinMs: 0,
+    cleSignature: prive,
+    maintenant: () => T0,
+    observateur: {
+      avant: async (url) => void vus.push(`avant ${url}`),
+      apres: (url, r) => void vus.push(`apres ${url} ${r.statut}`),
+    },
+    envoyer: async (url) =>
+      url.endsWith("/robots.txt") ? new Response("User-agent: *\nAllow: /", { status: 200 }) : new Response("ok", { status: 200 }),
+  });
+  await client.requeter("https://exemple.ma/p");
+  check("avant/apres appelés pour robots.txt puis la page", vus.join("|") === "avant https://exemple.ma/robots.txt|apres https://exemple.ma/robots.txt 200|avant https://exemple.ma/p|apres https://exemple.ma/p 200");
+  check("regles() expose le robots.txt lu", (await client.regles("https://exemple.ma")) !== undefined);
 }
 
 console.log("web-bot-auth — délai minimal d'une seconde par hôte (45e amendement)");
@@ -197,29 +212,7 @@ console.log("web-bot-auth — délai minimal d'une seconde par hôte (45e amende
   }
 }
 
-console.log("web-bot-auth — tous les envois vers les enseignes passent par le client unique");
-{
-  // fetch direct admis : services internes uniquement (Supabase Storage, API Anthropic), jamais une enseigne.
-  const ADMIS = new Set(["robots.mjs", "purger-images.mjs", "verifier-purge-storage.mjs", "extract-catalogue.mjs"]);
-  const racine = join(ICI, "..");
-  const fichiers = [
-    ...readdirSync(racine).filter((f) => f.endsWith(".mjs")),
-    ...readdirSync(join(racine, "_lib")).filter((f) => f.endsWith(".mjs")).map((f) => `_lib/${f}`),
-  ];
-  const fautifs = [];
-  for (const f of fichiers) {
-    const src = readFileSync(join(racine, f), "utf8").replace(/^\s*\/\/.*$/gm, "");
-    const nom = f.split("/").pop();
-    if (/\bfetch\(|from "(undici|axios|got|node-fetch)"|require\("https?"\)|from "node:https?"/.test(src) && !ADMIS.has(nom)) fautifs.push(f);
-    if (/from "playwright"/.test(src) && !/route\.continue\(\{ headers: await entetes\(/.test(src)) fautifs.push(`${f} (navigateur non signé)`);
-  }
-  check(`aucun autre émetteur HTTP (${fichiers.length} fichiers lus)${fautifs.length ? " : " + fautifs.join(", ") : ""}`, fautifs.length === 0);
-  for (const f of ["extract-catalogue.mjs", "purger-images.mjs", "verifier-purge-storage.mjs"]) {
-    const src = readFileSync(join(racine, f), "utf8");
-    const cibles = [...src.matchAll(/fetch\(\s*([^,)]+)/g)].map((m) => m[1]);
-    check(`${f} : fetch direct vers un service interne seulement`, cibles.every((c) => /anthropic|SUPABASE_URL|url\b/.test(c)));
-  }
-}
+// Tout envoi passe par le client commun : garde-fou-robot.test.mjs (dépôt entier).
 
 if (echecs) {
   console.error(`\n${echecs} échec(s)`);

@@ -70,8 +70,13 @@ async function suivre(url, envoyer, options, avant) {
  * `cleSignature` : JWK privé Ed25519 (texte). `undefined` = signature non
  * configurée (clients de test seulement) ; toute autre valeur, vide comprise,
  * active la signature et le signalement de son échec.
- * `delaiMinMs` : délai minimal entre deux envois vers un même hôte.
+ * `delaiMinMs` : délai minimal entre deux envois vers un même hôte (un délai
+ * plus long s'ajoute en amont, ou dans `observateur.avant`).
  * `horloge` : { maintenant, dormir } (tests).
+ * `observateur` : { avant(url), apres(url, { statut } | { erreur }) }, appelés
+ * autour de chaque envoi, robots.txt et redirections compris (scripts d'essai :
+ * budget, journal, attente plus longue). `avant` peut attendre ou lever ; il ne
+ * remplace jamais l'envoi du client.
  */
 export function creerClient({
   envoyer: envoyerBrut = (...a) => fetch(...a),
@@ -80,6 +85,7 @@ export function creerClient({
   maintenant,
   delaiMinMs = DELAI_MIN_PAR_HOTE_MS,
   horloge = HORLOGE_REELLE,
+  observateur = null,
 } = {}) {
   const enMemoire = new Map();
   const blocages = new Map();
@@ -141,7 +147,16 @@ export function creerClient({
   /** Envoi unique : tout passe ici, robots.txt et redirections compris. Signé après l'attente. */
   const envoyer = async (url, options = {}) => {
     await patienter(url);
-    return envoyerBrut(url, { ...options, headers: entetesEnvoi(url, options.headers) });
+    await observateur?.avant?.(url);
+    let res;
+    try {
+      res = await envoyerBrut(url, { ...options, headers: entetesEnvoi(url, options.headers) });
+    } catch (err) {
+      observateur?.apres?.(url, { erreur: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message) });
+      throw err;
+    }
+    observateur?.apres?.(url, { statut: res.status });
+    return res;
   };
   /** Pour un client qui n'envoie pas lui-même (navigateur de discover-site.mjs) : attente puis en-têtes. */
   const entetes = async (url, initiaux = {}) => {
@@ -214,7 +229,10 @@ export function creerClient({
     return res;
   }
 
-  return { autorise, requeter, entetes, incidents, signe: () => signataire !== null && !echecSignature };
+  /** Règles robots.txt d'une origine, lues par le client lui-même : { contenu } ou { injoignable }. */
+  const regles = (origine) => lire(new URL(origine).origin);
+
+  return { autorise, requeter, entetes, regles, incidents, signe: () => signataire !== null && !echecSignature };
 }
 
 const client = creerClient({ dossier: process.env.RUNNER_TEMP || null, cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY ?? "" });

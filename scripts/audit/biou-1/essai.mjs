@@ -45,16 +45,21 @@ const SOURCES = ["bringo-casablanca", "inwi", "universparadiscount", "kiabi", "c
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Limiteur unique : TOUTE requête réseau (robots.txt, redirections, images).
+// Envoi, User-Agent et signature Web Bot Auth : client commun (BOT-1, 45ᵉ amendement) ;
+// le limiteur global de l'essai s'ajoute par son observateur.
 const envois = [];
 let dernier = 0;
-async function envoyerLimite(url, options) {
-  const attente = dernier + INTERVALLE_MS - Date.now();
-  if (attente > 0) await attendre(attente);
-  dernier = Date.now();
-  envois.push({ t: dernier, origine: new URL(String(url)).origin });
-  return fetch(url, options);
-}
-const client = creerClient({ envoyer: envoyerLimite });
+const client = creerClient({
+  cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY ?? "",
+  observateur: {
+    async avant(url) {
+      const attente = dernier + INTERVALLE_MS - Date.now();
+      if (attente > 0) await attendre(attente);
+      dernier = Date.now();
+      envois.push({ t: dernier, origine: new URL(String(url)).origin });
+    },
+  },
+});
 
 // --- Nouveau code : la fonction du pipeline, rien de recopié.
 const telechargerNouveau = (url) => telechargerImage(url, { envoyer: client.requeter });
