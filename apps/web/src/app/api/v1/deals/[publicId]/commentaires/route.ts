@@ -3,6 +3,7 @@ import { query } from "@fidwastafid/db";
 import { requireUser } from "@fidwastafid/auth";
 import { commentaireInputSchema, commentaireSchema } from "@fidwastafid/schemas";
 import { apiError, withAuthErrors } from "../../../_lib/errors.js";
+import { apresEcritureDeals } from "../../../../../../lib/cacheDonnees.js";
 import { parseJsonBody } from "../../../_lib/validation.js";
 import { PUBLIC_STATUTS } from "../../../_lib/deals.js";
 import { isRateLimited } from "../../../_lib/rateLimit.js";
@@ -155,5 +156,5 @@ export const POST = withAuthErrors<Context>(async (request, { params }) => {
     createdAt: new Date(row.created_at).toISOString(),
   });
 
-  return NextResponse.json(commentaire, { status: 201 });
+  return apresEcritureDeals(NextResponse.json(commentaire, { status: 201 }), [publicId]);
 });

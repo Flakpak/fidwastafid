@@ -3,6 +3,7 @@ import { query, withTransaction, type PoolClient } from "@fidwastafid/db";
 import { requireUser } from "@fidwastafid/auth";
 import { meUpdateSchema } from "@fidwastafid/schemas";
 import { apiError, withAuthErrors } from "../_lib/errors.js";
+import { TAGS, revaliderTags } from "../../../../lib/cacheDonnees.js";
 import { parseJsonBody } from "../_lib/validation.js";
 import { isRateLimited } from "../_lib/rateLimit.js";
 import { buildMe } from "../_lib/me.js";
@@ -52,6 +53,9 @@ export const PATCH = withAuthErrors(async (request) => {
     throw err;
   }
 
+  // Lot CPU-1 : pseudo et couleur d'avatar apparaissent dans les fiches,
+  // listes et commentaires en cache — action rare, invalidation globale.
+  revaliderTags([TAGS.tout]);
   return NextResponse.json(await buildMe(user));
 });
 
@@ -92,5 +96,7 @@ export const DELETE = withAuthErrors(async (request) => {
     }
   });
 
+  // Lot CPU-1 : pseudo du compte effacé partout (fiches, listes, commentaires).
+  revaliderTags([TAGS.tout]);
   return NextResponse.json({ ok: true });
 });

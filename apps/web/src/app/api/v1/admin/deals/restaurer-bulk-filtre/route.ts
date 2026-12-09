@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { query, withTransaction } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
 import { apiError, withAuthErrors } from "../../../_lib/errors.js";
+import { apresEcritureDeals } from "../../../../../../lib/cacheDonnees.js";
 import { DEAL_FROM } from "../../../_lib/deals.js";
 import { lireFiltresAdmin, conditionsFiltresAdmin } from "../../../_lib/adminDealsFilters.js";
 import { appliquerLotRestauration } from "../../../_lib/adminDealsRestaurerBulk.js";
@@ -52,5 +53,5 @@ export const POST = withAuthErrors(async (request: Request): Promise<NextRespons
   const publicIds = candidats.map((c) => c.public_id);
   const restaures = await withTransaction((client) => appliquerLotRestauration({ client, admin, publicIds, lot }));
 
-  return NextResponse.json({ restaures, lot, touched: restaures.length });
+  return apresEcritureDeals(NextResponse.json({ restaures, lot, touched: restaures.length }), publicIds);
 });

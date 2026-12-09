@@ -3,6 +3,7 @@ import { withTransaction } from "@fidwastafid/db";
 import { requireUser } from "@fidwastafid/auth";
 import { voteInputSchema } from "@fidwastafid/schemas";
 import { apiError, withAuthErrors } from "../../../_lib/errors.js";
+import { apresEcritureDeals } from "../../../../../../lib/cacheDonnees.js";
 import { parseJsonBody } from "../../../_lib/validation.js";
 import { toDeal, lockDealIdByPublicId, recalculateScore, fetchDealById } from "../../../_lib/deals.js";
 import { isRateLimited } from "../../../_lib/rateLimit.js";
@@ -43,7 +44,7 @@ export const POST = withAuthErrors<Context>(async (request, { params }) => {
   });
 
   if (!result) return apiError("NOT_FOUND", "Deal introuvable.");
-  return NextResponse.json(toDeal(result));
+  return apresEcritureDeals(NextResponse.json(toDeal(result)), [publicId]);
 });
 
 /** DELETE /api/v1/deals/:publicId/votes — retirer son vote, même recalcul synchrone. */
@@ -62,5 +63,5 @@ export const DELETE = withAuthErrors<Context>(async (request, { params }) => {
   });
 
   if (!result) return apiError("NOT_FOUND", "Deal introuvable.");
-  return NextResponse.json(toDeal(result));
+  return apresEcritureDeals(NextResponse.json(toDeal(result)), [publicId]);
 });

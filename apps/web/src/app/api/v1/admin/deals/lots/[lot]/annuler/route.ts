@@ -3,6 +3,7 @@ import { withTransaction } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
 import { dealStatutSchema } from "@fidwastafid/schemas";
 import { withAuthErrors, apiError } from "../../../../../_lib/errors.js";
+import { apresEcritureDeals } from "../../../../../../../../lib/cacheDonnees.js";
 import { logAudit } from "../../../../../_lib/audit.js";
 import { fetchEntreesLot } from "../../../../../_lib/adminDealsLots.js";
 
@@ -82,5 +83,5 @@ export const POST = withAuthErrors<Context>(async (request, { params }) => {
     }
   });
 
-  return NextResponse.json({ lot, revertes: revertes.length, sautes: sautes.length });
+  return apresEcritureDeals(NextResponse.json({ lot, revertes: revertes.length, sautes: sautes.length }), revertes);
 });

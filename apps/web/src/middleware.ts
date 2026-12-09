@@ -97,9 +97,37 @@ export function middleware(request: NextRequest) {
   return response;
 }
 
+/**
+ * Matcher limité aux navigations vers des pages HTML (lot CPU-1) : le
+ * middleware s'exécute AVANT le cache Vercel, donc sur chaque requête qu'il
+ * couvre, même servie depuis le cache. Seul un document HTML a besoin du
+ * nonce CSP, et la canonicalisation ne concerne que les URL de pages.
+ *
+ * Exclus (aucun document HTML) :
+ * - /_next/ (assets, images optimisées), /api/ (JSON), /img/ (images des
+ *   deals), /.well-known/ ;
+ * - les routes d'images générées : icon, icon-512, apple-icon,
+ *   opengraph-image, twitter-image ;
+ * - les fichiers à extension connue (sitemap*.xml, robots.txt, favicon.ico,
+ *   manifest.webmanifest, openapi.json, public/brand/*…) — liste fermée :
+ *   un slug de page ne contient jamais de point (slugify), mais une URL
+ *   inconnue avec un point reste couverte ;
+ * - les requêtes RSC (navigation client, préchargement de liens) : elles
+ *   renvoient un flux de composants, pas un document ; le CSP qui
+ *   s'applique reste celui du document déjà chargé.
+ *
+ * Testé dans tests/middlewareMatcher.ts (cas inclus ET exclus).
+ */
 export const config = {
   matcher: [
-    // Exclut les assets statiques (pas des documents, pas besoin de nonce).
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    {
+      source:
+        "/((?!_next/|api/|img/|\\.well-known/|(?:icon|icon-512|apple-icon|opengraph-image|twitter-image)$|.*\\.(?:xml|txt|ico|png|jpe?g|gif|svg|webp|avif|json|webmanifest|js|css|map|woff2?)$).*)",
+      missing: [
+        { type: "header", key: "rsc" },
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
   ],
 };

@@ -5,6 +5,7 @@ import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
 import type { HubCategorie } from "../../../../../content/hubs.js";
 import { hubParCategorie, estCategorieIndexable, REMISE_MIN_EVENEMENT, REMISE_MAX_EVENEMENT } from "../../../../lib/hubs.js";
 import { lireDateTest, maintenantDuJour } from "../../../../lib/dateTest.js";
+import { DUREE_LISTE, TAGS, enCache } from "../../../../lib/cacheDonnees.js";
 
 /**
  * Accès base des pages hub (lot SEO-3). Règles pures : src/lib/hubs.ts.
@@ -53,16 +54,30 @@ export interface CompteCategorie {
   derniereMaj: string;
 }
 
-/** Deals publiés actifs par catégorie. Mis en cache par requête (accueil + pied de page). */
-export const compterCategories = cache(async (): Promise<CompteCategorie[]> => {
-  const rows = await query<{ categorie: string; nombre: number; derniere_maj: string }>(
-    `select d.categorie, count(*)::int as nombre, max(d.updated_at) as derniere_maj
-       from deals d
-      where ${CONDITION_ACTIF}
-      group by d.categorie`
-  );
-  return rows.map((r) => ({ categorie: r.categorie, nombre: r.nombre, derniereMaj: r.derniere_maj }));
-});
+/**
+ * Deals publiés actifs par catégorie. Mis en cache par requête (accueil + pied
+ * de page) et dans le Data Cache, 15 min, tag accueil (lot CPU-1) — date en
+ * chaîne ISO, sérialisable sans perte.
+ */
+export const compterCategories = cache(
+  enCache(
+    async (): Promise<CompteCategorie[]> => {
+      const rows = await query<{ categorie: string; nombre: number; derniere_maj: string }>(
+        `select d.categorie, count(*)::int as nombre, max(d.updated_at) as derniere_maj
+           from deals d
+          where ${CONDITION_ACTIF}
+          group by d.categorie`
+      );
+      return rows.map((r) => ({
+        categorie: r.categorie,
+        nombre: r.nombre,
+        derniereMaj: new Date(r.derniere_maj).toISOString(),
+      }));
+    },
+    "compter-categories",
+    { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
+  )
+);
 
 export interface CategorieIndexable {
   hub: HubCategorie;
@@ -113,16 +128,21 @@ const SELECTION_EVENEMENT = `${CONDITION_ACTIF}
 /** `vuLe` n'est pas dans le schéma public du deal : il ne sert qu'à la carte événement. */
 export type DealEvenement = Deal & { vuLe: string | null };
 
-export async function fetchDealsEvenement(limite: number): Promise<DealEvenement[]> {
-  const rows = await query<DealRow & { vu_le: string | null }>(
-    `select ${DEAL_SELECT}, d.vu_le ${DEAL_FROM}
-      where ${SELECTION_EVENEMENT}
-      ${ORDRE_REMISE}
-      limit $1`,
-    [limite]
-  );
-  return rows.map((r) => ({ ...toDeal(r), vuLe: r.vu_le ? new Date(r.vu_le).toISOString() : null }));
-}
+/** Data Cache 15 min, tag accueil (lot CPU-1). */
+export const fetchDealsEvenement = enCache(
+  async (limite: number): Promise<DealEvenement[]> => {
+    const rows = await query<DealRow & { vu_le: string | null }>(
+      `select ${DEAL_SELECT}, d.vu_le ${DEAL_FROM}
+        where ${SELECTION_EVENEMENT}
+        ${ORDRE_REMISE}
+        limit $1`,
+      [limite]
+    );
+    return rows.map((r) => ({ ...toDeal(r), vuLe: r.vu_le ? new Date(r.vu_le).toISOString() : null }));
+  },
+  "deals-evenement",
+  { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
+);
 
 /** lastmod d'un hub événement : mêmes règles de sélection que la page. */
 export async function derniereMajEvenement(): Promise<string | null> {
@@ -139,12 +159,23 @@ export interface CompteEnseigne {
 }
 
 /** Deals publiés actifs par enseigne (toutes les enseignes, 0 compris). */
-export const compterEnseignes = cache(async (): Promise<CompteEnseigne[]> => {
-  const rows = await query<{ slug: string; nombre: number; derniere_maj: string | null }>(
-    `select e.slug, count(d.id)::int as nombre, max(d.updated_at) as derniere_maj
-       from enseignes e
-       left join deals d on d.enseigne_id = e.id and ${CONDITION_ACTIF}
-      group by e.slug`
-  );
-  return rows.map((r) => ({ slug: r.slug, nombre: r.nombre, derniereMaj: r.derniere_maj }));
-});
+export const compterEnseignes = cache(
+  // Data Cache 15 min, tags accueil et enseignes (lot CPU-1) — date en chaîne ISO.
+  enCache(
+    async (): Promise<CompteEnseigne[]> => {
+      const rows = await query<{ slug: string; nombre: number; derniere_maj: string | null }>(
+        `select e.slug, count(d.id)::int as nombre, max(d.updated_at) as derniere_maj
+           from enseignes e
+           left join deals d on d.enseigne_id = e.id and ${CONDITION_ACTIF}
+          group by e.slug`
+      );
+      return rows.map((r) => ({
+        slug: r.slug,
+        nombre: r.nombre,
+        derniereMaj: r.derniere_maj ? new Date(r.derniere_maj).toISOString() : null,
+      }));
+    },
+    "compter-enseignes",
+    { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil, TAGS.enseignes] }
+  )
+);

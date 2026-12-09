@@ -9,6 +9,7 @@ import {
   type DealType,
 } from "@fidwastafid/schemas";
 import { apiError, withAuthErrors } from "../../../_lib/errors.js";
+import { apresEcritureDeals, tagsDeals } from "../../../../../../lib/cacheDonnees.js";
 import { parseJsonBody } from "../../../_lib/validation.js";
 import { DEAL_ADMIN_SELECT, DEAL_FROM, toDealAdmin, type DealAdminRow } from "../../../_lib/deals.js";
 import { logAudit } from "../../../_lib/audit.js";
@@ -84,6 +85,9 @@ export const PATCH = withAuthErrors<Context>(async (request, { params }) => {
   const parsed = await parseJsonBody(request, dealAdminUpdateSchema);
   if (!parsed.success) return parsed.response;
   const patch = parsed.data;
+  // Lot CPU-1 : tags lus AVANT l'écriture — un changement de catégorie ou
+  // d'enseigne doit aussi invalider l'ancienne liste.
+  const tagsAvant = await tagsDeals([publicId]);
 
   const result = await withTransaction(async (client) => {
     const before = await client.query<DealEditableRow>(
@@ -258,7 +262,7 @@ export const PATCH = withAuthErrors<Context>(async (request, { params }) => {
   if (result.kind === "not_found") return apiError("NOT_FOUND", "Deal introuvable.");
   if (result.kind === "invalid") return apiError("VALIDATION_ERROR", result.message, result.fields);
   if (!result.row) return apiError("NOT_FOUND", "Deal introuvable.");
-  return NextResponse.json(toDealAdmin(result.row));
+  return apresEcritureDeals(NextResponse.json(toDealAdmin(result.row)), [publicId], tagsAvant);
 });
 
 /**
@@ -305,5 +309,5 @@ export const DELETE = withAuthErrors<Context>(async (request, { params }) => {
 
   if (result.kind === "not_found") return apiError("NOT_FOUND", "Deal introuvable.");
   if (result.kind === "already") return apiError("CONFLICT", "Ce deal est déjà supprimé.");
-  return NextResponse.json({ ok: true });
+  return apresEcritureDeals(NextResponse.json({ ok: true }), [publicId]);
 });

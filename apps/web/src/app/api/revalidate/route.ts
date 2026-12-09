@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { revalidatePath } from "next/cache";
 import { query } from "@fidwastafid/db";
+import { TAGS, revaliderTags, tagsDeals } from "../../../lib/cacheDonnees.js";
 
 /**
  * POST /api/revalidate — VOLONTAIREMENT hors /api/v1 (CONTRAT-V1 §4, la
@@ -42,13 +42,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Jeton invalide." }, { status: 401 });
   }
 
-  revalidatePath("/");
-  revalidatePath("/sitemap.xml");
+  // Lot CPU-1 : les pages HTML sont rendues à chaque requête (nonce CSP) —
+  // revalider leurs chemins ne servait à rien. Ce qui est en cache, ce sont
+  // les données publiques (Data Cache) et les sitemaps (CDN), sous des tags :
+  // seuls ceux des deals touchés depuis le run précédent sont invalidés
+  // (fiche, enseigne, catégorie), plus l'accueil et les sitemaps, jamais tout
+  // le site. Fenêtre de 25 h : le run est quotidien, une heure de marge.
+  // Une écriture qui suivrait cet appel (ex. expiration des deals disparus,
+  // plus loin dans le workflow) apparaît à l'échéance du cache (1 h au plus).
+  const touches = await query<{ public_id: string }>(
+    "select public_id from deals where updated_at >= now() - interval '25 hours'"
+  );
+  const tags = revaliderTags([TAGS.accueil, TAGS.sitemap, ...(await tagsDeals(touches.map((t) => t.public_id)))]);
 
-  const enseignes = await query<{ slug: string }>("select slug from enseignes");
-  for (const { slug } of enseignes) {
-    revalidatePath(`/enseigne/${slug}`);
-  }
-
-  return NextResponse.json({ ok: true, enseignesRevalidees: enseignes.length });
+  return NextResponse.json({ ok: true, dealsTouches: touches.length, tagsRevalides: tags.length });
 }

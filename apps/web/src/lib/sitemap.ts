@@ -13,6 +13,7 @@ import {
   compterEnseignes,
   derniereMajEvenement,
 } from "../app/api/v1/_lib/hubs.js";
+import { DUREE_FICHE, TAGS } from "./cacheDonnees.js";
 
 /**
  * Sitemap découpé (lot SEO-3, CONTRAT-V1 §3 vingt-deuxième amendement) :
@@ -88,6 +89,12 @@ export function reponseXml(request: Request, body: string, lastmods: (string | u
     "Last-Modified": (dernier ? new Date(dernier) : new Date()).toUTCString(),
     ETag: etag,
     "Cache-Control": "public, max-age=0, must-revalidate",
+    // Lot CPU-1 : le CDN Vercel garde la réponse 1 h (en-tête lu par le CDN
+    // seul, jamais transmis au client : Cache-Control ci-dessus inchangé),
+    // invalidée plus tôt par revalidateTag("sitemap") (lib/cacheDonnees.ts).
+    // La route reste dynamique : jamais générée au build, ETag/304 inchangés.
+    "Vercel-CDN-Cache-Control": `public, max-age=${DUREE_FICHE}`,
+    "Vercel-Cache-Tag": TAGS.sitemap,
   };
   if (request.headers.get("if-none-match") === etag) {
     return new NextResponse(null, { status: 304, headers });

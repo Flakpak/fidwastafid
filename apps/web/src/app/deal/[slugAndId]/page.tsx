@@ -13,11 +13,19 @@ import { Avatar } from "../../../components/Avatar.js";
 import { Badge } from "../../../components/Badge.js";
 import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
-import { fetchDealsLies, fetchPromosMemeCategorie } from "../../api/v1/_lib/dealsLies.js";
-import { estActifSeo, fetchCibleDoublon, fetchCibleFusion, fetchProtege } from "../../api/v1/_lib/deals.js";
+import {
+  fetchDealsLies as lireDealsLies,
+  fetchPromosMemeCategorie as lirePromosMemeCategorie,
+} from "../../api/v1/_lib/dealsLies.js";
+import {
+  estActifSeo,
+  fetchCibleDoublon as lireCibleDoublon,
+  fetchCibleFusion as lireCibleFusion,
+  fetchProtege as lireProtege,
+} from "../../api/v1/_lib/deals.js";
 import { SuggestionsFiche } from "./SuggestionsFiche.js";
 import { EncadreHistoriquePrix } from "./EncadreHistoriquePrix.js";
-import { fetchRelevesDeal } from "../../api/v1/_lib/historiquePrix.js";
+import { fetchRelevesDeal as lireRelevesDeal } from "../../api/v1/_lib/historiquePrix.js";
 import { calculerHistorique } from "../../../lib/historiquePrix.js";
 import { FilAriane } from "../../../components/FilAriane.js";
 import { hubParCategorie } from "../../../lib/hubs.js";
@@ -30,9 +38,48 @@ import { urgence } from "../../../lib/urgence.js";
 import { SITE_URL } from "../../../lib/siteUrl.js";
 import { fetchDealImageBytes } from "../../../lib/dealImageStorage.js";
 import { imageDimensions } from "../../../lib/ogImageJpeg.js";
+import { DUREE_FICHE, NonMisEnCache, TAGS, enCache } from "../../../lib/cacheDonnees.js";
 
 /** SSR par requête — mêmes raisons que la page d'accueil (voir app/page.tsx). */
 export const dynamic = "force-dynamic";
+
+/**
+ * Lectures publiques de la fiche, en Data Cache 1 h (lot CPU-1) : la page
+ * reste rendue à chaque requête (nonce CSP, en-tête connecté), seules ces
+ * lectures sans session sont mémorisées. Tag du deal pour toutes ; les listes
+ * de deals voisins portent aussi l'enseigne et la catégorie. L'état voté de
+ * l'utilisateur (fetchMesVotes) reste hors cache.
+ */
+const tagsFiche = (publicId: string) => [TAGS.deal(publicId)];
+const fetchProtege = enCache(lireProtege, "fiche-protege", { revalidate: DUREE_FICHE, tags: tagsFiche });
+const fetchCibleFusion = enCache(lireCibleFusion, "fiche-cible-fusion", { revalidate: DUREE_FICHE, tags: tagsFiche });
+const fetchCibleDoublon = enCache(lireCibleDoublon, "fiche-cible-doublon", { revalidate: DUREE_FICHE, tags: tagsFiche });
+const fetchRelevesDeal = enCache(lireRelevesDeal, "fiche-releves", { revalidate: DUREE_FICHE, tags: tagsFiche });
+
+const tagsVoisins = (publicId: string, enseigneSlug: string | null, categorie: Deal["categorie"]) => [
+  TAGS.deal(publicId),
+  TAGS.categorie(categorie),
+  ...(enseigneSlug ? [TAGS.enseigne(enseigneSlug)] : []),
+];
+/** Seuls publicId, enseigneSlug et categorie sont lus par ces deux requêtes : la clé de cache s'y limite. */
+const dealsLiesEnCache = enCache(
+  (publicId: string, enseigneSlug: string | null, categorie: Deal["categorie"]) =>
+    lireDealsLies({ publicId, enseigneSlug: enseigneSlug ?? undefined, categorie } as Deal),
+  "fiche-deals-lies",
+  { revalidate: DUREE_FICHE, tags: tagsVoisins }
+);
+const promosEnCache = enCache(
+  (publicId: string, enseigneSlug: string | null, categorie: Deal["categorie"]) =>
+    lirePromosMemeCategorie({ publicId, categorie }),
+  "fiche-promos-categorie",
+  { revalidate: DUREE_FICHE, tags: tagsVoisins }
+);
+function fetchDealsLies(deal: Deal): Promise<Deal[]> {
+  return dealsLiesEnCache(deal.publicId, deal.enseigneSlug ?? null, deal.categorie);
+}
+function fetchPromosMemeCategorie(deal: Deal): Promise<Deal[]> {
+  return promosEnCache(deal.publicId, deal.enseigneSlug ?? null, deal.categorie);
+}
 
 type PageParams = { params: Promise<{ slugAndId: string }> };
 
@@ -49,26 +96,38 @@ function reduction(deal: Deal): number | null {
   return Math.round((1 - deal.prixPromo / deal.prixNormal) * 100);
 }
 
-async function fetchDeal(publicId: string): Promise<Deal | null> {
-  const response = await getDealHandler(new Request(`http://localhost/api/v1/deals/${publicId}`), {
-    params: Promise.resolve({ publicId }),
-  });
-  if (response.status === 404) return null;
-  const deal = (await response.json()) as Deal;
-  // Expiré sans jamais avoir été publié : /img ne sert pas sa photo.
-  if (deal.imageKey && !estActifSeo(deal.statut, deal.statut === "publie" || (await fetchProtege(publicId)))) {
-    return { ...deal, imageKey: undefined };
-  }
-  return deal;
-}
-
-function fetchCommentaires(publicId: string): Promise<ResultatCommentaires> {
-  return lireCommentaires(publicId, () =>
-    getCommentairesHandler(new Request(`http://localhost/api/v1/deals/${publicId}/commentaires`), {
+const fetchDeal = enCache(
+  async (publicId: string): Promise<Deal | null> => {
+    const response = await getDealHandler(new Request(`http://localhost/api/v1/deals/${publicId}`), {
       params: Promise.resolve({ publicId }),
-    })
-  );
-}
+    });
+    if (response.status === 404) return null;
+    const deal = (await response.json()) as Deal;
+    if (!response.ok) throw new NonMisEnCache(deal);
+    // Expiré sans jamais avoir été publié : /img ne sert pas sa photo.
+    if (deal.imageKey && !estActifSeo(deal.statut, deal.statut === "publie" || (await lireProtege(publicId)))) {
+      return { ...deal, imageKey: undefined };
+    }
+    return deal;
+  },
+  "fiche-deal",
+  { revalidate: DUREE_FICHE, tags: tagsFiche }
+);
+
+/** Un échec de lecture ({ ok: false }) est renvoyé tel quel, jamais mis en cache. */
+const fetchCommentaires = enCache(
+  async (publicId: string): Promise<ResultatCommentaires> => {
+    const resultat = await lireCommentaires(publicId, () =>
+      getCommentairesHandler(new Request(`http://localhost/api/v1/deals/${publicId}/commentaires`), {
+        params: Promise.resolve({ publicId }),
+      })
+    );
+    if (!resultat.ok) throw new NonMisEnCache(resultat);
+    return resultat;
+  },
+  "fiche-commentaires",
+  { revalidate: DUREE_FICHE, tags: tagsFiche }
+);
 
 /** Image OG générique du site (app/opengraph-image.tsx — mêmes valeurs que
  *  ses exports `size`/`contentType`, dupliquées ici volontairement : ce
@@ -101,23 +160,34 @@ const IMAGE_OG_GENERIQUE = { url: new URL("/opengraph-image", SITE_URL).toString
  * Dimensions lues à la volée (imageDimensions) plutôt que stockées en base :
  * le resize à l'upload est `fit: "inside"` (ratio préservé, jamais un carré
  * forcé) donc variable par deal — pas de raccourci sans lire l'image.
- * Coût accepté : un aller-retour Storage de plus par rendu de page deal
- * (force-dynamic), pour une image de quelques dizaines à ~200 Ko.
+ * Lot CPU-1 : ce coût (aller-retour Storage + lecture sharp) n'est plus payé
+ * à chaque rendu — résultat en Data Cache 1 h, clé = deal + image + version,
+ * tag du deal. Le repli générique dû à un échec de lecture n'est jamais mis
+ * en cache (seul le repli « pas d'image » l'est).
  */
+type ImagesOg = { url: string; width: number; height: number; type: string }[];
+const imagesOgEnCache = enCache(
+  async (publicId: string, imageKey: string | null, updatedAt: string): Promise<ImagesOg> => {
+    if (!imageKey) return [IMAGE_OG_GENERIQUE];
+
+    const bytes = await fetchDealImageBytes(imageKey);
+    if (!bytes) throw new NonMisEnCache([IMAGE_OG_GENERIQUE]);
+
+    try {
+      const { width, height } = await imageDimensions(bytes);
+      const version = Date.parse(updatedAt);
+      const url = new URL(`/img/deals/${publicId}/${version}/og.jpg`, SITE_URL).toString();
+      return [{ url, width, height, type: "image/jpeg" }];
+    } catch {
+      throw new NonMisEnCache([IMAGE_OG_GENERIQUE]);
+    }
+  },
+  "fiche-images-og",
+  { revalidate: DUREE_FICHE, tags: (publicId) => tagsFiche(publicId) }
+);
+
 async function dealOgImages(deal: Deal): Promise<NonNullable<NonNullable<Metadata["openGraph"]>["images"]>> {
-  if (!deal.imageKey) return [IMAGE_OG_GENERIQUE];
-
-  const bytes = await fetchDealImageBytes(deal.imageKey);
-  if (!bytes) return [IMAGE_OG_GENERIQUE];
-
-  try {
-    const { width, height } = await imageDimensions(bytes);
-    const version = Date.parse(deal.updatedAt);
-    const url = new URL(`/img/deals/${deal.publicId}/${version}/og.jpg`, SITE_URL).toString();
-    return [{ url, width, height, type: "image/jpeg" }];
-  } catch {
-    return [IMAGE_OG_GENERIQUE];
-  }
+  return imagesOgEnCache(deal.publicId, deal.imageKey ?? null, deal.updatedAt);
 }
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { withTransaction } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
 import { apiError, withAuthErrors } from "../../../../_lib/errors.js";
+import { apresEcritureDeals } from "../../../../../../../lib/cacheDonnees.js";
 import { DEAL_ADMIN_SELECT, DEAL_FROM, toDealAdmin, type DealAdminRow } from "../../../../_lib/deals.js";
 import { logAudit } from "../../../../_lib/audit.js";
 
@@ -50,5 +51,5 @@ export const POST = withAuthErrors<Context>(async (request, { params }) => {
   if (result.kind === "not_found") return apiError("NOT_FOUND", "Deal introuvable.");
   if (result.kind === "not_deleted") return apiError("CONFLICT", "Ce deal n'est pas supprimé.");
   if (!result.row) return apiError("NOT_FOUND", "Deal introuvable.");
-  return NextResponse.json(toDealAdmin(result.row));
+  return apresEcritureDeals(NextResponse.json(toDealAdmin(result.row)), [publicId]);
 });
