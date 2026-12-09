@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
 import { apiError, withAuthErrors } from "../../../../_lib/errors.js";
+import { apresEcritureDeals } from "../../../../../../../lib/cacheDonnees.js";
 import { DEAL_ADMIN_SELECT, DEAL_FROM, toDealAdmin, type DealAdminRow } from "../../../../_lib/deals.js";
 import { logAudit } from "../../../../_lib/audit.js";
 import { clientRobot } from "../../../../_lib/robot.js";
@@ -68,5 +69,5 @@ export const POST = withAuthErrors<Context>(async (request, { params }) => {
   const result = updated[0];
   if (!result) throw new Error("Deal introuvable juste après mise à jour — ne devrait pas arriver.");
 
-  return NextResponse.json(toDealAdmin(result));
+  return apresEcritureDeals(NextResponse.json(toDealAdmin(result)), [publicId]);
 });

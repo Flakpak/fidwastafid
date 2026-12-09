@@ -11,29 +11,47 @@ import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import { compterEnseignes } from "../../api/v1/_lib/hubs.js";
 import { robotsEnseigne } from "../../../lib/hubs.js";
 import { avecSuffixe } from "../../../lib/titre.js";
+import { DUREE_FICHE, NonMisEnCache, TAGS, enCache } from "../../../lib/cacheDonnees.js";
 
 /** SSR par requête — mêmes raisons que le feed (voir app/page.tsx). */
 export const dynamic = "force-dynamic";
 
 type PageParams = { params: Promise<{ slug: string }> };
 
+/** Liste des enseignes en Data Cache 1 h, tag enseignes (lot CPU-1). */
+const lireEnseignes = enCache(
+  async (): Promise<Enseigne[]> => {
+    const response = await getEnseignesHandler();
+    const body = (await response.json()) as { data: Enseigne[] };
+    if (!response.ok) throw new NonMisEnCache(body.data);
+    return body.data;
+  },
+  "enseignes",
+  { revalidate: DUREE_FICHE, tags: () => [TAGS.enseignes] }
+);
+
 async function fetchEnseigne(slug: string): Promise<Enseigne | null> {
-  const response = await getEnseignesHandler();
-  const body = (await response.json()) as { data: Enseigne[] };
-  return body.data.find((e) => e.slug === slug) ?? null;
+  const enseignes = await lireEnseignes();
+  return enseignes.find((e) => e.slug === slug) ?? null;
 }
 
 /** Pas de `?statut=` : `lireFiltres()` retombe sur `publie` par défaut
  *  (`_lib/dealsFilters.ts`) — cette page ne peut donc jamais lier vers un
  *  deal `noindex` (CONTRAT-V1 §1, dix-huitième amendement conscient) : un
- *  lien interne vers une page non indexable gaspillerait le signal. */
-async function fetchDeals(slug: string): Promise<Deal[]> {
-  const response = await getDealsHandler(
-    new Request(`http://localhost/api/v1/deals?enseigne=${encodeURIComponent(slug)}&limit=24`)
-  );
-  const body = (await response.json()) as { data: Deal[] };
-  return body.data;
-}
+ *  lien interne vers une page non indexable gaspillerait le signal.
+ *  Data Cache 1 h, tag de l'enseigne (lot CPU-1). */
+const fetchDeals = enCache(
+  async (slug: string): Promise<Deal[]> => {
+    const response = await getDealsHandler(
+      new Request(`http://localhost/api/v1/deals?enseigne=${encodeURIComponent(slug)}&limit=24`)
+    );
+    const body = (await response.json()) as { data: Deal[] };
+    if (!response.ok) throw new NonMisEnCache(body.data);
+    return body.data;
+  },
+  "deals-enseigne",
+  { revalidate: DUREE_FICHE, tags: (slug) => [TAGS.enseigne(slug)] }
+);
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
   const { slug } = await params;

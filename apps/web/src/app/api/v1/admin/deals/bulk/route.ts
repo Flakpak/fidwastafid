@@ -5,6 +5,7 @@ import { withTransaction } from "@fidwastafid/db";
 import { requireAdmin } from "@fidwastafid/auth";
 import { publicIdSchema, dealStatutModerationSchema } from "@fidwastafid/schemas";
 import { withAuthErrors } from "../../../_lib/errors.js";
+import { apresEcritureDeals } from "../../../../../../lib/cacheDonnees.js";
 import { parseJsonBody } from "../../../_lib/validation.js";
 import { appliquerLotStatut } from "../../../_lib/adminDealsBulk.js";
 
@@ -62,5 +63,5 @@ export const POST = withAuthErrors(async (request: Request): Promise<NextRespons
     appliquerLotStatut({ client, admin, publicIds, statut, motifRejet, lot })
   );
 
-  return NextResponse.json({ updated, lot });
+  return apresEcritureDeals(NextResponse.json({ updated, lot }), publicIds);
 });
