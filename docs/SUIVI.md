@@ -311,6 +311,7 @@ appliquée en prod le 2026-08-02 19:45 UTC. Repo et prod sont alignés (vérifi�
 
 | Lot | PR | Fusionné | Contenu |
 |---|---|---|---|
+| CPU-1 — middleware limité aux pages HTML, données publiques en cache | #291 | 09/12 | Aucun amendement (option A). Matcher du middleware : pages HTML seulement (plus de CSP ni de redirection sur `/img`, `/api`, `/_next`, sitemaps, icônes, RSC). Données publiques en cache par tags (`deal:`, `enseigne:`, `categorie:`, `accueil`, `sitemap`), 15 min pour flux et compteurs, 1 h pour fiches et enseignes. Sitemaps 1 h au CDN. `/api/revalidate` par tags. Écritures admin, votes, commentaires : invalidation du deal touché. Le nonce CSP empêche l'ISR : les pages HTML restent dynamiques. Baisse du CPU à confirmer sur le graphique Vercel ; mesure des robots par User-Agent non faite (journaux Vercel sans User-Agent). |
 | BOT-1b — robot signé, délai d'une seconde par site, garde-fou en CI | #271 | 08/12 | Quarante-cinquième amendement en vigueur, commit de fusion `45f23aa`. Client unique partagé `packages/robot` (pipeline, scripts d'essai et d'audit, site) : User-Agent « FidwastafidBot/1.0 (+https://fidwastafid.com/robot) », robots.txt avant toute requête et à chaque redirection, une seconde au moins entre deux requêtes vers un même site (délais plus longs des sources conservés), requêtes signées Web Bot Auth (secret `WEB_BOT_AUTH_PRIVATE_KEY`, aussi passé à `src-ht-essai`). Route d'admin image-depuis-lien conforme : User-Agent de navigateur retiré, robots.txt, une seconde par site, arrêt au premier blocage (403, 429, page de défi), messages d'erreur inchangés ; **pas encore signée** (aucune clé sur Vercel, BOT-1c). Garde-fou en CI (`garde-fou-robot.test.mjs`) : ancien User-Agent ou User-Agent de navigateur interdit, secret présent dans tout workflow de collecte ou d'essai, aucune requête externe hors client commun (exceptions commentées : Anthropic, Supabase, Discord, Telegram, Cloudflare Turnstile). **Premier run signé : cron de 05:07 UTC le 09/12**, environ 35 s de plus attendues. |
 | SURVEILLANCE-1 (BACKUP-1, PR B) — surveillance de toutes les tâches planifiées | #286 | 08/12 | Quarante-septième amendement, migration 0049 (appliquée en prod le 08/12 à 10:51 UTC, port 5432). Le contrôle de 06:00 vérifie, en plus des déclenchements du jour, les 10 tâches `fws-*` actives sur 24 h (échec, bloquée plus d’une heure, occurrence attendue sans exécution) et envoie un seul message Discord groupé, aucun si tout va bien. Appel manuel unique le 08/12 : 0 écart. `migrations-check` vert sur `main`. Copie chiffrée de la sauvegarde récupérée chaque nuit par le NAS, en service depuis le 07/12 (BACKUP-1, PR A, #285). |
 | SEO-5b — encadré « Historique du prix » | #287 | 07/12 | Quarante-huitième amendement. Sous le prix de la fiche deal (active et expirée) : prix le plus bas relevé et sa date, début du suivi, badge « Prix le plus bas depuis n jours » si n ≥ 30 (jamais sur une fiche expirée). Affiché à partir de 3 relevés sur 14 jours ; seuls les relevés non suspects à partir du 03/12 comptent (reprise du 02/12 exclue), n compté jusqu’au dernier relevé. Une lecture par fiche sur des index existants, aucune migration. **0 fiche concernée au 07/12, premiers encadrés attendus le 17/12** (contrôle au DEX). Données structurées, title et meta description inchangés. |
@@ -541,6 +542,12 @@ domaine) — il manque un bucket R2 et quatre secrets, pas un fournisseur.
 ## 3 — File de travail, par ordre de priorité
 
 Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
+
+### À faire — suites de CPU-1
+
+- Corriger `/icon` : `apps/web/public/brand/mark-16.svg` est introuvable en production (ENOENT à chaque régénération, du CPU gaspillé).
+- Mettre à jour la phrase du contrat sur `/api/revalidate` (« revalide le feed, chaque page enseigne et le sitemap ») : elle ne revalide plus que les enseignes touchées. Amendement à numéroter.
+- Confirmer la baisse du CPU sur le graphique Vercel (2 jours) et vérifier en production la vague de 12:00 UTC (home, fiche et sitemap à jour).
 
 ### À faire — BOT-1c : signature côté site
 
