@@ -1,0 +1,1607 @@
+{
+ "debut": "2026-12-06T07:18:27.891Z",
+ "fin": "2026-12-06T07:18:29.567Z",
+ "dossier": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\biou1-art",
+ "sources": {
+  "bringo-casablanca": {
+   "enseigne": "carrefour",
+   "lus": 1140,
+   "plafondAtteint": true,
+   "interrompu": false,
+   "archive": 718,
+   "enCours": 718,
+   "releves": 1120,
+   "sha256": "778d17f60e739ce3512c5ed7ba04f804b37a722a0334f5cb02098cc405885f58"
+  },
+  "inwi": {
+   "enseigne": "inwi",
+   "lus": 6,
+   "plafondAtteint": false,
+   "interrompu": false,
+   "archive": 5,
+   "enCours": 5,
+   "releves": 6,
+   "sha256": "328ff1d6283c33ea11475e937587403323b82d772e2d3e3c1da0c9b6a103aa7e"
+  },
+  "universparadiscount": {
+   "enseigne": "universparadiscount",
+   "lus": 198,
+   "plafondAtteint": false,
+   "interrompu": false,
+   "archive": 80,
+   "enCours": 80,
+   "releves": 198,
+   "sha256": "6eb40ec16071c9ec447c40a54684d01c5bcd54e93b6bffab270847a8cca716aa"
+  },
+  "ab-maroc": {
+   "enseigne": "ab-maroc",
+   "lus": 544,
+   "plafondAtteint": false,
+   "interrompu": false,
+   "archive": 544,
+   "enCours": 544,
+   "releves": 544,
+   "sha256": "83f4b7f9a1b4eda62a2255c5e9dce518dd198cf10924f8b2178badb71fd30700"
+  },
+  "carrefour": {
+   "enseigne": "carrefour",
+   "lus": 326,
+   "plafondAtteint": false,
+   "interrompu": false,
+   "archive": 290,
+   "enCours": 43,
+   "releves": 43,
+   "sha256": "4202e5c1ae5b84a41db043d670ef83924951bb3bc689b22c3fefd82b0c8341b1"
+  },
+  "kiabi": {
+   "enseigne": "kiabi",
+   "lus": 1250,
+   "plafondAtteint": true,
+   "interrompu": false,
+   "archive": 40,
+   "enCours": 40,
+   "releves": 1267,
+   "sha256": "97664aebd6b348fca1df0c3a046df36a2045d7c10db47df27f5cd5bbd9e4c673"
+  },
+  "aswakassalam": {
+   "enseigne": "aswakassalam",
+   "lus": 420,
+   "plafondAtteint": false,
+   "interrompu": false,
+   "archive": 420,
+   "enCours": 420,
+   "releves": 420,
+   "sha256": "26a41902c8126cfdb0ab6d36fbe39410d181b5eecb73900a4a1d6af678eaacd4"
+  },
+  "biougnach": {
+   "enseigne": "biougnach",
+   "lus": 3701,
+   "plafondAtteint": false,
+   "interrompu": false,
+   "archive": 595,
+   "enCours": 595,
+   "releves": 3701,
+   "sha256": "5c75c58fe32a37d52c01c94b5e179c6944b7de6d7f931d8435b8b227ac343bdb"
+  }
+ },
+ "capacite": {
+  "actifs": 962,
+  "brouillonsImage": 74,
+  "A0": 1036,
+  "expires14": 105,
+  "expirationsJour": 7.5,
+  "flux14": [
+   {
+    "jour": "2026-11-21T23:00:00.000Z",
+    "inseres": 15
+   },
+   {
+    "jour": "2026-11-22T23:00:00.000Z",
+    "inseres": 278
+   },
+   {
+    "jour": "2026-11-23T23:00:00.000Z",
+    "inseres": 4
+   },
+   {
+    "jour": "2026-11-24T23:00:00.000Z",
+    "inseres": 3
+   },
+   {
+    "jour": "2026-11-25T23:00:00.000Z",
+    "inseres": 2
+   },
+   {
+    "jour": "2026-11-26T23:00:00.000Z",
+    "inseres": 4
+   },
+   {
+    "jour": "2026-11-27T23:00:00.000Z",
+    "inseres": 3
+   },
+   {
+    "jour": "2026-11-28T23:00:00.000Z",
+    "inseres": 0
+   },
+   {
+    "jour": "2026-11-29T23:00:00.000Z",
+    "inseres": 83
+   },
+   {
+    "jour": "2026-11-30T23:00:00.000Z",
+    "inseres": 101
+   },
+   {
+    "jour": "2026-12-01T23:00:00.000Z",
+    "inseres": 101
+   },
+   {
+    "jour": "2026-12-02T23:00:00.000Z",
+    "inseres": 87
+   },
+   {
+    "jour": "2026-12-03T23:00:00.000Z",
+    "inseres": 44
+   },
+   {
+    "jour": "2026-12-04T23:00:00.000Z",
+    "inseres": 28
+   }
+  ],
+  "fluxJour": 21.5,
+  "prealerte": 1200,
+  "disjoncteur": 1500
+ },
+ "ecriture": {
+  "avant": {
+   "deals": 4545,
+   "dernier_deal": "4552",
+   "runs": 890,
+   "dernier_run": "2026-12-06T05:17:08.944Z"
+  },
+  "apres": {
+   "deals": 4545,
+   "dernier_deal": "4552",
+   "runs": 890,
+   "dernier_run": "2026-12-06T05:17:08.944Z"
+  },
+  "identique": true
+ },
+ "resultats": {
+  "0": {
+   "totaux": {
+    "promo": 2445,
+    "retenus": 629,
+    "ajouts": 0,
+    "ajoutsHT": 0,
+    "ajoutsEM": 0,
+    "ajoutsAlim": 0,
+    "ajoutsAutres": 0,
+    "ajoutsBase": 0,
+    "ajoutsRejetes": 0,
+    "ajoutsEntrants": 0,
+    "medianeEconomie": null,
+    "reportesPlafond": 0,
+    "runsNecessaires": 0,
+    "projete7j": 1134,
+    "projete7jPublicationInchangee": 1134,
+    "partSous10DH": 0,
+    "partPrixBarreSuspect": 0,
+    "ajoutsRejetesParMotif": {}
+   },
+   "criteres": {
+    "capacite": {
+     "obtenu": 1134,
+     "ok": true
+    },
+    "prixBarre": {
+     "obtenu": 0,
+     "ok": true
+    },
+    "sous10DH": {
+     "obtenu": 0,
+     "ok": true
+    }
+   },
+   "viable": true,
+   "parSource": {
+    "bringo-casablanca": {
+     "promo": 718,
+     "retenus": 313,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "inwi": {
+     "promo": 5,
+     "retenus": 3,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "universparadiscount": {
+     "promo": 80,
+     "retenus": 75,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "ab-maroc": {
+     "promo": 544,
+     "retenus": 58,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "carrefour": {
+     "promo": 43,
+     "retenus": 16,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "kiabi": {
+     "promo": 40,
+     "retenus": 16,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "aswakassalam": {
+     "promo": 420,
+     "retenus": 69,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "biougnach": {
+     "promo": 595,
+     "retenus": 79,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    }
+   },
+   "entrantsParEnseigne": {},
+   "exemples": []
+  },
+  "a": {
+   "totaux": {
+    "promo": 2445,
+    "retenus": 903,
+    "ajouts": 374,
+    "ajoutsHT": 83,
+    "ajoutsEM": 165,
+    "ajoutsAlim": 0,
+    "ajoutsAutres": 126,
+    "ajoutsBase": 5,
+    "ajoutsRejetes": 100,
+    "ajoutsEntrants": 269,
+    "medianeEconomie": 900,
+    "reportesPlafond": 0,
+    "runsNecessaires": 1,
+    "projete7j": 1403,
+    "projete7jPublicationInchangee": 1308,
+    "partSous10DH": 0,
+    "partPrixBarreSuspect": 0,
+    "ajoutsRejetesParMotif": {
+     "memoire_curation": 2,
+     "epuise": 98
+    }
+   },
+   "criteres": {
+    "capacite": {
+     "obtenu": 1403,
+     "ok": false
+    },
+    "prixBarre": {
+     "obtenu": 0,
+     "ok": true
+    },
+    "sous10DH": {
+     "obtenu": 0,
+     "ok": true
+    }
+   },
+   "viable": false,
+   "parSource": {
+    "bringo-casablanca": {
+     "promo": 718,
+     "retenus": 334,
+     "ajouts": 23,
+     "ajoutsBase": 4,
+     "ajoutsRejetes": 2,
+     "ajoutsEntrants": 17,
+     "ajoutsHT": 0,
+     "ajoutsEM": 19,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 4,
+     "medianeEconomie": 400
+    },
+    "inwi": {
+     "promo": 5,
+     "retenus": 3,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "universparadiscount": {
+     "promo": 80,
+     "retenus": 75,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "ab-maroc": {
+     "promo": 544,
+     "retenus": 145,
+     "ajouts": 104,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 17,
+     "ajoutsEntrants": 86,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 104,
+     "medianeEconomie": 533
+    },
+    "carrefour": {
+     "promo": 43,
+     "retenus": 17,
+     "ajouts": 1,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 1,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 1,
+     "medianeEconomie": 700
+    },
+    "kiabi": {
+     "promo": 40,
+     "retenus": 16,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "aswakassalam": {
+     "promo": 420,
+     "retenus": 136,
+     "ajouts": 67,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 67,
+     "ajoutsHT": 15,
+     "ajoutsEM": 35,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 17,
+     "medianeEconomie": 899.9999999999995
+    },
+    "biougnach": {
+     "promo": 595,
+     "retenus": 177,
+     "ajouts": 179,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 81,
+     "ajoutsEntrants": 98,
+     "ajoutsHT": 68,
+     "ajoutsEM": 111,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": 1200
+    }
+   },
+   "entrantsParEnseigne": {
+    "carrefour": {
+     "entrants": 18,
+     "publiablesActuel": 13,
+     "runs": 1
+    },
+    "ab-maroc": {
+     "entrants": 86,
+     "publiablesActuel": 56,
+     "runs": 1
+    },
+    "aswakassalam": {
+     "entrants": 67,
+     "publiablesActuel": 40,
+     "runs": 1
+    },
+    "biougnach": {
+     "entrants": 98,
+     "publiablesActuel": 65,
+     "runs": 1
+    }
+   },
+   "exemples": [
+    {
+     "source": "biougnach",
+     "titre": "Réfrigérateur SAMSUNG SIDEBYSIDE Quatres portes - 468L Net -INOX",
+     "categorie": "Électroménager",
+     "prix_promo": 16699,
+     "prix_normal": 20999,
+     "remise": 20.5,
+     "economie": 4300,
+     "issue": "nouveau"
+    },
+    {
+     "source": "bringo-casablanca",
+     "titre": "Aspirateur à Réservoir Cylindrique Sans sac Bosch Bleu 550W",
+     "categorie": "Électroménager",
+     "prix_promo": 1499,
+     "prix_normal": 1999,
+     "remise": 25,
+     "economie": 500,
+     "issue": "nouveau"
+    },
+    {
+     "source": "biougnach",
+     "titre": "PLAQUE DE CUISSON THOMSON A GAZ 4 FEUX INOX 60CM",
+     "categorie": "Électroménager",
+     "prix_promo": 1499,
+     "prix_normal": 1899,
+     "remise": 21.1,
+     "economie": 400,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "LASER LIGNES GLL 2-20 G BOSCH PROFESSIONAL 0601065000",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 2795,
+     "prix_normal": 3408,
+     "remise": 18,
+     "economie": 613,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "PERCEUSE-VISSEUSE SANS FIL GSR 180-LI PROFESSIONAL",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 1459,
+     "prix_normal": 1769,
+     "remise": 17.5,
+     "economie": 310,
+     "issue": "nouveau"
+    },
+    {
+     "source": "aswakassalam",
+     "titre": "MATELAS 160*200CM AMBIANCE SALIDOR",
+     "categorie": "Maison",
+     "prix_promo": 1519.9,
+     "prix_normal": 1849.9,
+     "remise": 17.8,
+     "economie": 330,
+     "issue": "nouveau"
+    },
+    {
+     "source": "aswakassalam",
+     "titre": "MACHINE A LAVER 7KG 1200 TOURS SILVER WMTA 7122 S NA WHIRPOOL",
+     "categorie": "Électroménager",
+     "prix_promo": 3099,
+     "prix_normal": 3899,
+     "remise": 20.5,
+     "economie": 800,
+     "issue": "nouveau"
+    },
+    {
+     "source": "biougnach",
+     "titre": "CONGELATEUR CANDY COFFRE STATIQUE SILVER 200L",
+     "categorie": "Électroménager",
+     "prix_promo": 2699,
+     "prix_normal": 3499,
+     "remise": 22.9,
+     "economie": 800,
+     "issue": "epuise"
+    }
+   ]
+  },
+  "b": {
+   "totaux": {
+    "promo": 2445,
+    "retenus": 863,
+    "ajouts": 290,
+    "ajoutsHT": 33,
+    "ajoutsEM": 137,
+    "ajoutsAlim": 0,
+    "ajoutsAutres": 120,
+    "ajoutsBase": 4,
+    "ajoutsRejetes": 56,
+    "ajoutsEntrants": 230,
+    "medianeEconomie": 570.5,
+    "reportesPlafond": 0,
+    "runsNecessaires": 1,
+    "projete7j": 1364,
+    "projete7jPublicationInchangee": 1364,
+    "partSous10DH": 0,
+    "partPrixBarreSuspect": 0,
+    "ajoutsRejetesParMotif": {
+     "memoire_curation": 2,
+     "epuise": 54
+    }
+   },
+   "criteres": {
+    "capacite": {
+     "obtenu": 1364,
+     "ok": false
+    },
+    "prixBarre": {
+     "obtenu": 0,
+     "ok": true
+    },
+    "sous10DH": {
+     "obtenu": 0,
+     "ok": true
+    }
+   },
+   "viable": false,
+   "parSource": {
+    "bringo-casablanca": {
+     "promo": 718,
+     "retenus": 338,
+     "ajouts": 27,
+     "ajoutsBase": 3,
+     "ajoutsRejetes": 2,
+     "ajoutsEntrants": 22,
+     "ajoutsHT": 0,
+     "ajoutsEM": 20,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 7,
+     "medianeEconomie": 300
+    },
+    "inwi": {
+     "promo": 5,
+     "retenus": 3,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "universparadiscount": {
+     "promo": 80,
+     "retenus": 75,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "ab-maroc": {
+     "promo": 544,
+     "retenus": 141,
+     "ajouts": 101,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 18,
+     "ajoutsEntrants": 82,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 101,
+     "medianeEconomie": 400
+    },
+    "carrefour": {
+     "promo": 43,
+     "retenus": 17,
+     "ajouts": 1,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 1,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 1,
+     "medianeEconomie": 700
+    },
+    "kiabi": {
+     "promo": 40,
+     "retenus": 16,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "aswakassalam": {
+     "promo": 420,
+     "retenus": 117,
+     "ajouts": 48,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 48,
+     "ajoutsHT": 10,
+     "ajoutsEM": 27,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 11,
+     "medianeEconomie": 800
+    },
+    "biougnach": {
+     "promo": 595,
+     "retenus": 156,
+     "ajouts": 113,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 36,
+     "ajoutsEntrants": 77,
+     "ajoutsHT": 23,
+     "ajoutsEM": 90,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": 800
+    }
+   },
+   "entrantsParEnseigne": {
+    "carrefour": {
+     "entrants": 23,
+     "publiablesActuel": 23,
+     "runs": 1
+    },
+    "ab-maroc": {
+     "entrants": 82,
+     "publiablesActuel": 82,
+     "runs": 1
+    },
+    "aswakassalam": {
+     "entrants": 48,
+     "publiablesActuel": 48,
+     "runs": 1
+    },
+    "biougnach": {
+     "entrants": 77,
+     "publiablesActuel": 77,
+     "runs": 1
+    }
+   },
+   "exemples": [
+    {
+     "source": "biougnach",
+     "titre": "BARBECUE JATA PLANCHA 2500 W",
+     "categorie": "Électroménager",
+     "prix_promo": 599,
+     "prix_normal": 799,
+     "remise": 25,
+     "economie": 200,
+     "issue": "nouveau"
+    },
+    {
+     "source": "bringo-casablanca",
+     "titre": "Set Mixeur Inox Jata 1000W",
+     "categorie": "Électroménager",
+     "prix_promo": 499,
+     "prix_normal": 699,
+     "remise": 28.6,
+     "economie": 200,
+     "issue": "reactivable"
+    },
+    {
+     "source": "biougnach",
+     "titre": "Lave-vaisselle Haier , 16 couverts, 3 Pannier, INVERTER 10 progrms",
+     "categorie": "Électroménager",
+     "prix_promo": 7299,
+     "prix_normal": 9899,
+     "remise": 26.3,
+     "economie": 2600,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "LASER LIGNE GLL 3X – BOSCH MAROC 0601063CJ0",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 1179,
+     "prix_normal": 1542,
+     "remise": 23.5,
+     "economie": 363,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Cric bouteille hydraulic 30T - Total Outillage THT109302",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 1300,
+     "prix_normal": 1700,
+     "remise": 23.5,
+     "economie": 400,
+     "issue": "nouveau"
+    },
+    {
+     "source": "aswakassalam",
+     "titre": "MATELAS TONUS 100% MOUSSE 160*200CM DOLIDOL",
+     "categorie": "Maison",
+     "prix_promo": 2279.9,
+     "prix_normal": 3129.9,
+     "remise": 27.2,
+     "economie": 850,
+     "issue": "nouveau"
+    },
+    {
+     "source": "carrefour",
+     "titre": "Lave vaisselle ZEND1300XA Silver",
+     "categorie": "Maison",
+     "prix_promo": 1899,
+     "prix_normal": 2599,
+     "remise": 26.9,
+     "economie": 700,
+     "issue": "nouveau"
+    },
+    {
+     "source": "biougnach",
+     "titre": "VENTILATEUR SUR PIED TURBO ESSENTIAL 3 VITESSES NOIR VU3110F3 ROWENTA",
+     "categorie": "Électroménager",
+     "prix_promo": 579,
+     "prix_normal": 799,
+     "remise": 27.5,
+     "economie": 220,
+     "issue": "epuise"
+    }
+   ]
+  },
+  "c": {
+   "totaux": {
+    "promo": 2445,
+    "retenus": 1807,
+    "ajouts": 1370,
+    "ajoutsHT": 124,
+    "ajoutsEM": 505,
+    "ajoutsAlim": 96,
+    "ajoutsAutres": 645,
+    "ajoutsBase": 8,
+    "ajoutsRejetes": 192,
+    "ajoutsEntrants": 1170,
+    "medianeEconomie": 139,
+    "reportesPlafond": 749,
+    "runsNecessaires": 4,
+    "projete7j": 2304,
+    "projete7jPublicationInchangee": 1671,
+    "partSous10DH": 11.24087591240876,
+    "partPrixBarreSuspect": 0,
+    "ajoutsRejetesParMotif": {
+     "memoire_curation": 12,
+     "epuise": 180
+    }
+   },
+   "criteres": {
+    "capacite": {
+     "obtenu": 2304,
+     "ok": false
+    },
+    "prixBarre": {
+     "obtenu": 0,
+     "ok": true
+    },
+    "sous10DH": {
+     "obtenu": 11.24087591240876,
+     "ok": true
+    }
+   },
+   "viable": false,
+   "parSource": {
+    "bringo-casablanca": {
+     "promo": 718,
+     "retenus": 615,
+     "ajouts": 314,
+     "ajoutsBase": 5,
+     "ajoutsRejetes": 12,
+     "ajoutsEntrants": 297,
+     "ajoutsHT": 2,
+     "ajoutsEM": 87,
+     "ajoutsAlim": 37,
+     "ajoutsAutres": 188,
+     "medianeEconomie": 20
+    },
+    "inwi": {
+     "promo": 5,
+     "retenus": 5,
+     "ajouts": 2,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 1,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 2,
+     "medianeEconomie": 56
+    },
+    "universparadiscount": {
+     "promo": 80,
+     "retenus": 79,
+     "ajouts": 4,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 4,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 4,
+     "medianeEconomie": 31.875
+    },
+    "ab-maroc": {
+     "promo": 544,
+     "retenus": 405,
+     "ajouts": 389,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 42,
+     "ajoutsEntrants": 346,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 389,
+     "medianeEconomie": 160
+    },
+    "carrefour": {
+     "promo": 43,
+     "retenus": 37,
+     "ajouts": 21,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 21,
+     "ajoutsHT": 1,
+     "ajoutsEM": 1,
+     "ajoutsAlim": 17,
+     "ajoutsAutres": 2,
+     "medianeEconomie": 6
+    },
+    "kiabi": {
+     "promo": 40,
+     "retenus": 32,
+     "ajouts": 16,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 16,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 16,
+     "medianeEconomie": 27.5
+    },
+    "aswakassalam": {
+     "promo": 420,
+     "retenus": 330,
+     "ajouts": 261,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 260,
+     "ajoutsHT": 27,
+     "ajoutsEM": 148,
+     "ajoutsAlim": 42,
+     "ajoutsAutres": 44,
+     "medianeEconomie": 100
+    },
+    "biougnach": {
+     "promo": 595,
+     "retenus": 304,
+     "ajouts": 363,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 138,
+     "ajoutsEntrants": 225,
+     "ajoutsHT": 94,
+     "ajoutsEM": 269,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": 709
+    }
+   },
+   "entrantsParEnseigne": {
+    "carrefour": {
+     "entrants": 318,
+     "publiablesActuel": 153,
+     "runs": 4
+    },
+    "inwi": {
+     "entrants": 1,
+     "publiablesActuel": 1,
+     "runs": 1
+    },
+    "universparadiscount": {
+     "entrants": 4,
+     "publiablesActuel": 3,
+     "runs": 1
+    },
+    "ab-maroc": {
+     "entrants": 346,
+     "publiablesActuel": 175,
+     "runs": 4
+    },
+    "kiabi": {
+     "entrants": 16,
+     "publiablesActuel": 4,
+     "runs": 1
+    },
+    "aswakassalam": {
+     "entrants": 260,
+     "publiablesActuel": 108,
+     "runs": 3
+    },
+    "biougnach": {
+     "entrants": 225,
+     "publiablesActuel": 93,
+     "runs": 3
+    }
+   },
+   "exemples": [
+    {
+     "source": "aswakassalam",
+     "titre": "IMPRIMANTE WIFI DESKJET 2710 HP",
+     "categorie": "High-Tech",
+     "prix_promo": 449,
+     "prix_normal": 499,
+     "remise": 10,
+     "economie": 50,
+     "issue": "nouveau"
+    },
+    {
+     "source": "bringo-casablanca",
+     "titre": "Grill à Panini Blanc Jata 700W",
+     "categorie": "Électroménager",
+     "prix_promo": 179,
+     "prix_normal": 249,
+     "remise": 28.1,
+     "economie": 70,
+     "issue": "reactivable"
+    },
+    {
+     "source": "aswakassalam",
+     "titre": "FER A REPASSER 2600W OPTIMA PRO CERAMIQUE PV2114 SOLAC",
+     "categorie": "Électroménager",
+     "prix_promo": 349,
+     "prix_normal": 399,
+     "remise": 12.5,
+     "economie": 50,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Pack Poste 160A et Meuleuse 950W -  TOTAL MAROC",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 1290,
+     "prix_normal": 1700,
+     "remise": 24.1,
+     "economie": 410,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Pistolet à peinture 400cc – 1.5mm/180-250mm - Total Outillage TAT10402",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 190,
+     "prix_normal": 250,
+     "remise": 24,
+     "economie": 60,
+     "issue": "epuise"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Scie à chaîne 1480W - EC003 MAKUTE MAROC",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 950,
+     "prix_normal": 1100,
+     "remise": 13.6,
+     "economie": 150,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Nettoyeur haute pression 2000W - hpw505 Makute maroc",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 1800,
+     "prix_normal": 2160,
+     "remise": 16.7,
+     "economie": 360,
+     "issue": "nouveau"
+    },
+    {
+     "source": "aswakassalam",
+     "titre": "SMART TV LED 4K UHD 50 POUCES TWS-50-WO-01 KROHLER",
+     "categorie": "High-Tech",
+     "prix_promo": 3499,
+     "prix_normal": 4199,
+     "remise": 16.7,
+     "economie": 700,
+     "issue": "nouveau"
+    }
+   ]
+  },
+  "d": {
+   "totaux": {
+    "promo": 2445,
+    "retenus": 1264,
+    "ajouts": 804,
+    "ajoutsHT": 112,
+    "ajoutsEM": 376,
+    "ajoutsAlim": 4,
+    "ajoutsAutres": 312,
+    "ajoutsBase": 8,
+    "ajoutsRejetes": 169,
+    "ajoutsEntrants": 627,
+    "medianeEconomie": 400,
+    "reportesPlafond": 251,
+    "runsNecessaires": 3,
+    "projete7j": 1761,
+    "projete7jPublicationInchangee": 1527,
+    "partSous10DH": 0,
+    "partPrixBarreSuspect": 0,
+    "ajoutsRejetesParMotif": {
+     "memoire_curation": 5,
+     "epuise": 164
+    }
+   },
+   "criteres": {
+    "capacite": {
+     "obtenu": 1761,
+     "ok": false
+    },
+    "prixBarre": {
+     "obtenu": 0,
+     "ok": true
+    },
+    "sous10DH": {
+     "obtenu": 0,
+     "ok": true
+    }
+   },
+   "viable": false,
+   "parSource": {
+    "bringo-casablanca": {
+     "promo": 718,
+     "retenus": 385,
+     "ajouts": 77,
+     "ajoutsBase": 5,
+     "ajoutsRejetes": 5,
+     "ajoutsEntrants": 67,
+     "ajoutsHT": 0,
+     "ajoutsEM": 55,
+     "ajoutsAlim": 1,
+     "ajoutsAutres": 21,
+     "medianeEconomie": 200
+    },
+    "inwi": {
+     "promo": 5,
+     "retenus": 5,
+     "ajouts": 2,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 1,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 2,
+     "medianeEconomie": 56
+    },
+    "universparadiscount": {
+     "promo": 80,
+     "retenus": 77,
+     "ajouts": 2,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 2,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 2,
+     "medianeEconomie": 38.974999999999994
+    },
+    "ab-maroc": {
+     "promo": 544,
+     "retenus": 280,
+     "ajouts": 260,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 38,
+     "ajoutsEntrants": 221,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 260,
+     "medianeEconomie": 257.5
+    },
+    "carrefour": {
+     "promo": 43,
+     "retenus": 20,
+     "ajouts": 4,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 4,
+     "ajoutsHT": 0,
+     "ajoutsEM": 1,
+     "ajoutsAlim": 2,
+     "ajoutsAutres": 1,
+     "medianeEconomie": 375
+    },
+    "kiabi": {
+     "promo": 40,
+     "retenus": 18,
+     "ajouts": 2,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 2,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 2,
+     "medianeEconomie": 60
+    },
+    "aswakassalam": {
+     "promo": 420,
+     "retenus": 213,
+     "ajouts": 144,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 143,
+     "ajoutsHT": 19,
+     "ajoutsEM": 100,
+     "ajoutsAlim": 1,
+     "ajoutsAutres": 24,
+     "medianeEconomie": 400
+    },
+    "biougnach": {
+     "promo": 595,
+     "retenus": 266,
+     "ajouts": 313,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 126,
+     "ajoutsEntrants": 187,
+     "ajoutsHT": 93,
+     "ajoutsEM": 220,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": 850
+    }
+   },
+   "entrantsParEnseigne": {
+    "carrefour": {
+     "entrants": 71,
+     "publiablesActuel": 59,
+     "runs": 1
+    },
+    "inwi": {
+     "entrants": 1,
+     "publiablesActuel": 1,
+     "runs": 1
+    },
+    "universparadiscount": {
+     "entrants": 2,
+     "publiablesActuel": 2,
+     "runs": 1
+    },
+    "ab-maroc": {
+     "entrants": 221,
+     "publiablesActuel": 150,
+     "runs": 3
+    },
+    "kiabi": {
+     "entrants": 2,
+     "publiablesActuel": 2,
+     "runs": 1
+    },
+    "aswakassalam": {
+     "entrants": 143,
+     "publiablesActuel": 86,
+     "runs": 2
+    },
+    "biougnach": {
+     "entrants": 187,
+     "publiablesActuel": 93,
+     "runs": 2
+    }
+   },
+   "exemples": [
+    {
+     "source": "biougnach",
+     "titre": "CLIMATISEUR THOMSON 18000BTU INVERTER",
+     "categorie": "Électroménager",
+     "prix_promo": 5499,
+     "prix_normal": 6999,
+     "remise": 21.4,
+     "economie": 1500,
+     "issue": "nouveau"
+    },
+    {
+     "source": "bringo-casablanca",
+     "titre": "Grill à Panini Blanc Jata 700W",
+     "categorie": "Électroménager",
+     "prix_promo": 179,
+     "prix_normal": 249,
+     "remise": 28.1,
+     "economie": 70,
+     "issue": "reactivable"
+    },
+    {
+     "source": "biougnach",
+     "titre": "MINI FOUR ELEC OPTIMO 19L 1380W NOIR OX444810 MOULINEX",
+     "categorie": "Électroménager",
+     "prix_promo": 999,
+     "prix_normal": 1299,
+     "remise": 23.1,
+     "economie": 300,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Truelle à essence - Total Outillage TP9361-2",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 11500,
+     "prix_normal": 14400,
+     "remise": 20.1,
+     "economie": 2900,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "ASPIRATEUR EAU ET POUSSIERE SOUFFLEUR  CV20S 20L 1200W - 93550004 COMET MAROC",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 999,
+     "prix_normal": 1249.2,
+     "remise": 20,
+     "economie": 250.2,
+     "issue": "epuise"
+    },
+    {
+     "source": "aswakassalam",
+     "titre": "BARBECUE PLANCHA EN GRANITE GR558 JATA",
+     "categorie": "Électroménager",
+     "prix_promo": 599,
+     "prix_normal": 799,
+     "remise": 25,
+     "economie": 200,
+     "issue": "nouveau"
+    },
+    {
+     "source": "aswakassalam",
+     "titre": "FRITEUSE SANS HUILE AIR FRY 1000W AF-A1-2000 AZATECH",
+     "categorie": "Électroménager",
+     "prix_promo": 999,
+     "prix_normal": 1399,
+     "remise": 28.6,
+     "economie": 400,
+     "issue": "nouveau"
+    },
+    {
+     "source": "biougnach",
+     "titre": "PLAQUE DE CUISSON THOMSON GAZ 5 FEUX INOX 70CM",
+     "categorie": "Électroménager",
+     "prix_promo": 1999,
+     "prix_normal": 2699,
+     "remise": 25.9,
+     "economie": 700,
+     "issue": "nouveau"
+    }
+   ]
+  },
+  "e": {
+   "totaux": {
+    "promo": 2445,
+    "retenus": 1193,
+    "ajouts": 974,
+    "ajoutsHT": 116,
+    "ajoutsEM": 481,
+    "ajoutsAlim": 1,
+    "ajoutsAutres": 376,
+    "ajoutsBase": 8,
+    "ajoutsRejetes": 179,
+    "ajoutsEntrants": 787,
+    "medianeEconomie": 300,
+    "reportesPlafond": 388,
+    "runsNecessaires": 3,
+    "projete7j": 1921,
+    "projete7jPublicationInchangee": 1498,
+    "partSous10DH": 0,
+    "partPrixBarreSuspect": 0,
+    "ajoutsRejetesParMotif": {
+     "memoire_curation": 10,
+     "epuise": 169
+    }
+   },
+   "criteres": {
+    "capacite": {
+     "obtenu": 1921,
+     "ok": false
+    },
+    "prixBarre": {
+     "obtenu": 0,
+     "ok": true
+    },
+    "sous10DH": {
+     "obtenu": 0,
+     "ok": true
+    }
+   },
+   "viable": false,
+   "parSource": {
+    "bringo-casablanca": {
+     "promo": 718,
+     "retenus": 224,
+     "ajouts": 110,
+     "ajoutsBase": 5,
+     "ajoutsRejetes": 10,
+     "ajoutsEntrants": 95,
+     "ajoutsHT": 0,
+     "ajoutsEM": 81,
+     "ajoutsAlim": 1,
+     "ajoutsAutres": 28,
+     "medianeEconomie": 100
+    },
+    "inwi": {
+     "promo": 5,
+     "retenus": 5,
+     "ajouts": 2,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 1,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 2,
+     "medianeEconomie": 56
+    },
+    "universparadiscount": {
+     "promo": 80,
+     "retenus": 56,
+     "ajouts": 0,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 0,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": null
+    },
+    "ab-maroc": {
+     "promo": 544,
+     "retenus": 336,
+     "ajouts": 320,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 34,
+     "ajoutsEntrants": 285,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 320,
+     "medianeEconomie": 206.5
+    },
+    "carrefour": {
+     "promo": 43,
+     "retenus": 11,
+     "ajouts": 2,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 2,
+     "ajoutsHT": 0,
+     "ajoutsEM": 1,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 1,
+     "medianeEconomie": 799.5
+    },
+    "kiabi": {
+     "promo": 40,
+     "retenus": 12,
+     "ajouts": 1,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 1,
+     "ajoutsHT": 0,
+     "ajoutsEM": 0,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 1,
+     "medianeEconomie": 85
+    },
+    "aswakassalam": {
+     "promo": 420,
+     "retenus": 252,
+     "ajouts": 186,
+     "ajoutsBase": 1,
+     "ajoutsRejetes": 0,
+     "ajoutsEntrants": 185,
+     "ajoutsHT": 22,
+     "ajoutsEM": 140,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 24,
+     "medianeEconomie": 200
+    },
+    "biougnach": {
+     "promo": 595,
+     "retenus": 297,
+     "ajouts": 353,
+     "ajoutsBase": 0,
+     "ajoutsRejetes": 135,
+     "ajoutsEntrants": 218,
+     "ajoutsHT": 94,
+     "ajoutsEM": 259,
+     "ajoutsAlim": 0,
+     "ajoutsAutres": 0,
+     "medianeEconomie": 791
+    }
+   },
+   "entrantsParEnseigne": {
+    "carrefour": {
+     "entrants": 97,
+     "publiablesActuel": 48,
+     "runs": 1
+    },
+    "inwi": {
+     "entrants": 1,
+     "publiablesActuel": 1,
+     "runs": 1
+    },
+    "ab-maroc": {
+     "entrants": 285,
+     "publiablesActuel": 138,
+     "runs": 3
+    },
+    "kiabi": {
+     "entrants": 1,
+     "publiablesActuel": 1,
+     "runs": 1
+    },
+    "aswakassalam": {
+     "entrants": 185,
+     "publiablesActuel": 84,
+     "runs": 2
+    },
+    "biougnach": {
+     "entrants": 218,
+     "publiablesActuel": 92,
+     "runs": 3
+    }
+   },
+   "exemples": [
+    {
+     "source": "biougnach",
+     "titre": "TV SAMSUNG QLED UHD SMART 100\"",
+     "categorie": "High-Tech",
+     "prix_promo": 27999,
+     "prix_normal": 35999,
+     "remise": 22.2,
+     "economie": 8000,
+     "issue": "nouveau"
+    },
+    {
+     "source": "bringo-casablanca",
+     "titre": "Friteuse Air Fryer Dual Easy Fry Tefal 11L",
+     "categorie": "Électroménager",
+     "prix_promo": 2399,
+     "prix_normal": 3299,
+     "remise": 27.3,
+     "economie": 900,
+     "issue": "active"
+    },
+    {
+     "source": "biougnach",
+     "titre": "FRITEUSE AIR FRY TOWER 11LT TAURUS",
+     "categorie": "Électroménager",
+     "prix_promo": 1899,
+     "prix_normal": 2499,
+     "remise": 24,
+     "economie": 600,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Visseuse 3.6 Watts En Lithuim + 8 Embouts Black Decker - 861692 INGCO MAROC",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 289,
+     "prix_normal": 359,
+     "remise": 19.5,
+     "economie": 70,
+     "issue": "epuise"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Pistolet à clous pneumatique -  MAKUTE MAROC",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 420,
+     "prix_normal": 520,
+     "remise": 19.2,
+     "economie": 100,
+     "issue": "nouveau"
+    },
+    {
+     "source": "aswakassalam",
+     "titre": "SMART TV 43 POUCES FULL HD TKS 43 KROHLER",
+     "categorie": "High-Tech",
+     "prix_promo": 2299,
+     "prix_normal": 3090,
+     "remise": 25.6,
+     "economie": 791,
+     "issue": "nouveau"
+    },
+    {
+     "source": "ab-maroc",
+     "titre": "Tondeuse essence 3.5Kw 510 mm - Total Outillage TGT196201",
+     "categorie": "Bricolage & Jardin",
+     "prix_promo": 4500,
+     "prix_normal": 5000,
+     "remise": 10,
+     "economie": 500,
+     "issue": "nouveau"
+    },
+    {
+     "source": "biougnach",
+     "titre": "MACHINE A LAVER CANDY FRONTAL SILVER 8 KG 1000 TRS",
+     "categorie": "Électroménager",
+     "prix_promo": 2899,
+     "prix_normal": 3999,
+     "remise": 27.5,
+     "economie": 1100,
+     "issue": "epuise"
+    }
+   ]
+  }
+ }
+}
