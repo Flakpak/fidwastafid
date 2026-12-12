@@ -10,6 +10,36 @@ en a appris. Une leçon gravée ici a vocation à être citée depuis le code ou
 
 ---
 
+## 2026-12-12 — Run du 12/12 arrêté après Bringo : certificat expiré chez l'enseigne
+
+**Symptôme.** Run 48934438817 (pg_cron, 05:07 UTC) en échec à l'étape « Scraping Bringo » ; les sept
+autres sources (inwi, universparadiscount, kiabi, carrefour, ab-maroc, aswakassalam, biougnach) n'ont
+pas tourné. Message Discord incomplet (« 1 robots.txt injoignable »), contrôle de 06:00 muet.
+
+**Diagnostic (DIAG-RUN-1).** Le certificat de www.bringo.ma (CN web-ma-live.bringo.ro, GTS WR3) a
+expiré le 11/12/2026 à 08:03 GMT : `CERT_HAS_EXPIRED`, vérifié depuis le poste de Kamel et dans le log
+du runner. Cause chez l'enseigne ; le client du robot (fetch natif de Node 22, magasin par défaut) n'a
+pas changé. robots.txt injoignable = rien d'autorisé : 60 pages refusées, 0 deal. Bringo étant sur la
+chaîne principale sans `continue-on-error`, son échec a sauté toutes les étapes suivantes.
+Aggravants : (1) le contrôle de 06:00 se contentait d'une ligne quelconque dans pipeline_runs, et
+l'échec de Bringo avait été enregistré sous « bringo » au lieu de « bringo-casablanca » ; (2) le job
+alerte-sources avait été sauté (la condition implicite success() porte sur toute la chaîne des jobs
+ancêtres : `pipeline` en échec la faisait échouer) — l'alerte Decathlon n'est pas partie.
+Même jour, autre fait : le 11/12 Biougnach a reçu un HTTP 500 sur le sous-rayon 74 (chez l'enseigne),
+d'où `interrompu = vrai`, run « ok ».
+
+**Correctif (lot CONF-1, 50ᵉ amendement).** Sources isolées (continue-on-error) et étapes aval sous
+`!cancelled()` ; domaine abandonné dès que robots.txt est injoignable (une tentative, refus compté une
+fois) ; message Discord unique de fin de run (complet / partiel / échoué) ; contrôle de 06:00 par source
+(migration 0050) ; alerte-sources avec `always()` explicite.
+
+**Correspondance des noms de source.** « bringo » (run 48934438817, 1 ligne) = « bringo-casablanca ».
+La ligne historique est renommée par la migration 0050 ; le code normalise l'ancien nom
+(`ALIAS_SOURCES`, apps/pipeline/_lib/pipelineRuns.mjs). Aucune ligne perdue.
+
+**Leçon.** Un contrôle de présence global (« une ligne existe ») ne prouve rien par source ; une source
+ne doit jamais pouvoir en faire échouer une autre ; le silence d'une alerte doit être testé.
+
 ## 2026-12-07 — Sauvegardes de la base publiées en clair dans un dépôt public
 
 **Symptôme.** Le dépôt est public : tout compte GitHub connecté peut télécharger les artefacts

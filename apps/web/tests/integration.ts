@@ -4142,7 +4142,7 @@ async function main() {
       // tâches fws-* de la base de test (jamais exécutées, donc absentes).
       const { rows: attendu } = await client.query<{ ecarts: number; envois: number }>(
         `select cardinality(e) as ecarts, cardinality(http_prive.message_controle(e, public.jour_maroc())) as envois
-           from (select http_prive.ecarts_du_jour() || http_prive.ecarts_taches(now(), 'fws-%') as e) x`
+           from (select http_prive.ecarts_du_jour() || http_prive.ecarts_sources() || http_prive.ecarts_taches(now(), 'fws-%') as e) x`
       );
       const envoi = await leve("select public.verifier_declenchements()");
       check("message groupé : moins d'envois que d'écarts", attendu[0]!.ecarts >= 3 && attendu[0]!.envois < attendu[0]!.ecarts);
@@ -4197,6 +4197,37 @@ async function main() {
       // Écarts de déclenchement seuls : depuis la migration 0049, verifier_declenchements compte
       // aussi les tâches fws-* de la base de test, jamais exécutées (surveillance-db.test.mjs).
       check("un 204 dans la journée suffit → 0 écart de déclenchement", (await ecarts()).length === 0);
+
+      // Migration 0050 (CONF-1, 50ᵉ amendement) : contrôle par source. Seule « kiabi » a une ligne du jour.
+      const ecartsSources = async () =>
+        (await client.query<{ m: string[] }>("select http_prive.ecarts_sources() as m")).rows[0]!.m;
+      const attendues = (await client.query<{ s: string[] }>("select http_prive.sources_attendues() as s")).rows[0]!.s;
+      check("8 sources attendues, bringo-casablanca en tête", attendues.length === 8 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
+      const manquantes = await ecartsSources();
+      check("une seule source avec ligne du jour → 7 écarts", manquantes.length === 7 && !manquantes.some((m) => m.includes("source kiabi ")));
+      check(
+        "écart par source : message exact sans run connu",
+        manquantes[0] === `⚠️ fidwastafid — source bringo-casablanca : aucune ligne pipeline_runs depuis 05:07 UTC (${jour}) ; aucun run connu`
+      );
+      await client.query(
+        "insert into public.pipeline_runs (source, run_id, cause, extraits, retenus, inseres, doublons, cree_le) values ('inwi', 2, 'injoignable', 0, 0, 0, 0, (public.jour_maroc() + time '05:10') at time zone 'UTC' - interval '1 day')"
+      );
+      const avecCause = (await ecartsSources()).find((m) => m.includes("source inwi "));
+      check(
+        "écart par source : dernier run connu (date et cause) cité",
+        avecCause?.includes("dernier run connu le ") === true && avecCause.includes("cause « injoignable »")
+      );
+      await client.query(
+        `insert into public.pipeline_runs (source, run_id, cause, extraits, retenus, inseres, doublons, cree_le)
+         select s, 3, 'ok', 1, 1, 1, 0, (public.jour_maroc() + time '05:10') at time zone 'UTC'
+           from unnest(http_prive.sources_attendues()) s where s <> 'kiabi'`
+      );
+      check("toutes les sources attendues ont une ligne du jour → 0 écart", (await ecartsSources()).length === 0);
+      await client.query("delete from public.pipeline_runs where run_id in (2, 3)");
+      check(
+        "verifier_declenchements compte les écarts de sources (7 de plus que sans contrôle par source)",
+        (await client.query<{ n: number }>("select cardinality(http_prive.ecarts_du_jour() || http_prive.ecarts_sources()) - cardinality(http_prive.ecarts_du_jour()) as n")).rows[0]!.n === 7
+      );
       await client.query("update public.declenchements set demande_le = demande_le - interval '1 day'");
       check("204 de la veille → écart", (await ecarts()).length === 2);
 

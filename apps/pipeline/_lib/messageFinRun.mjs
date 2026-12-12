@@ -1,0 +1,213 @@
+// ============================================================
+// FIDWASTAFID — Message Discord unique de fin de run (lot CONF-1, 50ᵉ amendement)
+//
+// Un seul message par run, toujours envoyé : « run complet / partiel / échoué »,
+// une ligne par source attendue, domaines injoignables et URL refusées en
+// nombres exacts, sources sans insertion, étapes aval en échec, lien du run.
+// Coupure propre sous la limite de Discord (« … et N autres »).
+//
+// Fonctions pures : les entrées (lignes pipeline_runs du run, incidents du
+// robot, résumé du run, résultats des étapes) sont lues par signaler-fin-run.mjs.
+// ============================================================
+
+export const LIMITE_DISCORD = 2000;
+
+/** Étapes du workflow de chaque source attendue : [scraping, insertion] (ids du job `pipeline`). */
+export const ETAPES_SOURCES = {
+  "bringo-casablanca": ["scraping", "insertion"],
+  inwi: ["scraping_inwi", "insertion_inwi"],
+  universparadiscount: ["scraping_upd", "insertion_upd"],
+  kiabi: ["scraping_kiabi", "insertion_kiabi"],
+  carrefour: ["scraping_carrefour", "insertion_carrefour"],
+  "ab-maroc": ["scraping_abmaroc", "insertion_abmaroc"],
+  aswakassalam: ["scraping_aswak", "insertion_aswak"],
+  biougnach: ["scraping_biougnach", "insertion_biougnach"],
+};
+
+/** Étapes aval : exécutées quel que soit le résultat des sources (50ᵉ amendement). */
+export const ETAPES_AVAL = {
+  publication: "publication automatique",
+  expiration_auto_draft: "expiration des auto_draft",
+  revalidation: "revalidation Next.js",
+  disparus: "expiration des deals disparus",
+};
+
+/** Fragment de nom d'hôte propre à chaque source, pour rattacher un refus à sa source. */
+export const HOTES_SOURCES = {
+  "bringo-casablanca": "bringo.ma",
+  inwi: "inwi.ma",
+  universparadiscount: "universparadiscount.ma",
+  kiabi: "kiabi.ma",
+  carrefour: "carrefour.ma",
+  "ab-maroc": "ab-maroc.com",
+  aswakassalam: "aswakassalam.com",
+  biougnach: "biougnach.ma",
+};
+
+const LIBELLES_CAUSE = {
+  ok: "ok",
+  deja_en_base: "déjà en base",
+  rien_retenu: "rien retenu",
+  injoignable: "injoignable",
+};
+
+/** Liste de SOURCES_ATTENDUES (séparée par virgules et espaces). */
+export function lireSourcesAttendues(texte) {
+  return String(texte ?? "")
+    .split(/[\s,]+/)
+    .filter(Boolean);
+}
+
+const hoteDe = (texte) => {
+  const m = String(texte).match(/https?:\/\/([^/\s)]+)/);
+  return m ? m[1].toLowerCase() : null;
+};
+
+/**
+ * Domaines et URL des incidents du robot, en nombres exacts.
+ * Un domaine à robots.txt injoignable compte une fois (l'incident « injoignable » est écrit au
+ * téléchargement ; le même domaine vu par plusieurs processus n'est pas recompté).
+ */
+export function analyserIncidents(incidents = []) {
+  const domaines = new Map(); // hôte → cause
+  const refus = [];
+  let suspendus = 0;
+  let nonSignes = 0;
+  for (const i of incidents) {
+    if (i.type === "injoignable") {
+      const hote = hoteDe(i.detail) ?? i.detail;
+      const cause = (String(i.detail).match(/\(([^)]*)\)\s*$/) ?? [])[1] ?? "cause inconnue";
+      if (!domaines.has(hote)) domaines.set(hote, cause);
+    } else if (i.type === "refus") {
+      refus.push(i.detail);
+    } else if (i.type === "blocage") {
+      suspendus++;
+    } else if (i.type === "signature") {
+      nonSignes++;
+    }
+  }
+  const urlsRefusees = [...new Set(refus)];
+  return { domaines, urlsRefusees, suspendus, nonSignes };
+}
+
+/**
+ * Résultat de chaque source attendue.
+ * @param {{ attendues: string[], lignes: Array<{ source: string, cause: string, extraits?: number, retenus?: number, inseres?: number, interrompu?: boolean | null }>,
+ *   etapes?: Record<string, { outcome?: string }>, incidents?: ReturnType<typeof analyserIncidents> }} entree
+ * @returns {Array<{ source: string, statut: "ok" | "degrade" | "echec", cause: string | null, inseres: number, refus: number, detail: string }>}
+ */
+export function evaluerSources({ attendues, lignes, etapes = {}, incidents = analyserIncidents([]) }) {
+  return attendues.map((source) => {
+    // Plusieurs lignes pour une source (étape rejouée) : la dernière du run.
+    const ligne = [...lignes].reverse().find((l) => l.source === source);
+    const fragment = HOTES_SOURCES[source];
+    const refus = fragment ? incidents.urlsRefusees.filter((u) => (hoteDe(u) ?? "").endsWith(fragment)).length : 0;
+    const hote = fragment ? [...incidents.domaines.keys()].find((h) => h.endsWith(fragment)) : undefined;
+    const causeDomaine = hote ? `robots.txt de ${hote} : ${incidents.domaines.get(hote)}` : null;
+
+    if (!ligne) {
+      const [scraping, insertion] = ETAPES_SOURCES[source] ?? [];
+      const sortie = (id) => etapes[id]?.outcome;
+      const etape =
+        sortie(insertion) === "failure"
+          ? "étape d'insertion en échec"
+          : sortie(scraping) === "failure"
+            ? "étape de collecte en échec"
+            : sortie(scraping) === "skipped"
+              ? "étape de collecte non exécutée"
+              : "aucune ligne pipeline_runs";
+      return { source, statut: "echec", cause: null, inseres: 0, refus, detail: [etape, causeDomaine].filter(Boolean).join(" — ") };
+    }
+    const cause = ligne.cause;
+    const inseres = ligne.inseres ?? 0;
+    if (cause === "injoignable") {
+      return { source, statut: "echec", cause, inseres, refus, detail: ["injoignable", causeDomaine].filter(Boolean).join(" — ") };
+    }
+    if (ligne.interrompu === true) {
+      return { source, statut: "degrade", cause, inseres, refus, detail: `${LIBELLES_CAUSE[cause] ?? cause}, parcours interrompu` };
+    }
+    return { source, statut: "ok", cause, inseres, refus, detail: LIBELLES_CAUSE[cause] ?? cause };
+  });
+}
+
+/** « complet » : tout est passé ; « échoué » : aucune source n'a collecté ; « partiel » : le reste. */
+export function statutRun(sources, etapesAvalEnEchec = []) {
+  const reussies = sources.filter((s) => s.statut !== "echec").length;
+  if (sources.length === 0 || reussies === 0) return "échoué";
+  if (sources.every((s) => s.statut === "ok") && etapesAvalEnEchec.length === 0) return "complet";
+  return "partiel";
+}
+
+/** Étapes aval dont le résultat n'est ni « success » ni « skipped » par choix : libellés des échecs. */
+export function etapesAvalEnEchec(etapes = {}) {
+  return Object.entries(ETAPES_AVAL)
+    .filter(([id]) => ["failure", "cancelled"].includes(etapes[id]?.outcome))
+    .map(([, libelle]) => libelle);
+}
+
+const ENTETES = {
+  complet: "✅ fidwastafid — run COMPLET",
+  partiel: "⚠️ fidwastafid — run PARTIEL",
+  échoué: "❌ fidwastafid — run ÉCHOUÉ",
+};
+
+/**
+ * Message unique de fin de run, ≤ 2 000 caractères.
+ * Priorité de conservation : en-tête, lien, bilan chiffré, sources en échec, étapes aval, puis le
+ * reste ; ce qui ne tient pas est remplacé par « … et N autres ».
+ */
+export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], resume = [], limite = LIMITE_DISCORD }) {
+  const statut = statutRun(sources, aval);
+  const collectees = sources.filter((s) => s.statut !== "echec").length;
+  const inseresTotal = sources.reduce((n, s) => n + s.inseres, 0);
+  const sansInsertion = sources.filter((s) => s.inseres === 0).map((s) => s.source);
+
+  const entete = `${ENTETES[statut]}${jour ? ` du ${jour}` : ""} : ${collectees}/${sources.length} sources collectées, ${inseresTotal} deal(s) inséré(s)`;
+  const tous = [...incidents.domaines].map(([hote, cause]) => `${hote} (${cause})`);
+  const domaines = tous.length > 5 ? [...tous.slice(0, 5), `… et ${tous.length - 5} autres`] : tous;
+  const bilan = [
+    `Domaines injoignables : ${incidents.domaines.size}${domaines.length ? ` — ${domaines.join(", ")}` : ""}`,
+    `URL refusées par robots.txt : ${incidents.urlsRefusees.length} · domaines suspendus : ${incidents.suspendus}` +
+      (incidents.nonSignes ? ` · requêtes NON signées (Web Bot Auth) : ${incidents.nonSignes} incident(s)` : ""),
+  ];
+  const lignesSources = (statuts) =>
+    sources
+      .filter((s) => statuts.includes(s.statut))
+      .map((s) => {
+        const marque = s.statut === "echec" ? "ÉCHEC" : s.statut === "degrade" ? "dégradée" : "ok";
+        const refus = s.refus ? `, ${s.refus} URL refusée(s)` : "";
+        return `• ${s.source} : ${marque} — ${s.detail}, ${s.inseres} inséré(s)${refus}`;
+      });
+
+  // Blocs dans l'ordre de priorité, chacun coupé ligne par ligne si nécessaire.
+  const fixes = [entete, run, ...bilan].filter(Boolean);
+  const blocs = [
+    { titre: null, lignes: aval.length ? [`Étapes aval en échec : ${aval.join(", ")}`] : [] },
+    { titre: "Sources en échec ou dégradées :", lignes: lignesSources(["echec", "degrade"]) },
+    { titre: "Sans insertion :", lignes: sansInsertion.length ? [sansInsertion.join(", ")] : [] },
+    { titre: "Sources ok :", lignes: lignesSources(["ok"]) },
+    { titre: "Résumé du run :", lignes: resume },
+  ].filter((b) => b.lignes.length > 0);
+
+  const sortie = [...fixes];
+  let longueur = sortie.join("\n").length;
+  let omises = 0;
+  const RESERVE = "… et 99 autres".length + 1;
+  for (const bloc of blocs) {
+    const lignes = bloc.titre ? [bloc.titre, ...bloc.lignes.map((l) => l)] : bloc.lignes;
+    for (const [i, ligne] of lignes.entries()) {
+      const court = ligne.length > 300 ? `${ligne.slice(0, 297)}…` : ligne;
+      if (longueur + 1 + court.length + RESERVE <= limite) {
+        sortie.push(court);
+        longueur += 1 + court.length;
+      } else if (!(bloc.titre && i === 0)) {
+        omises++;
+      } else {
+        omises += lignes.length - 1; // titre non gardé : ses lignes non plus
+        break;
+      }
+    }
+  }
+  if (omises > 0) sortie.push(`… et ${omises} autres`);
+  return sortie.join("\n").slice(0, limite);
+}

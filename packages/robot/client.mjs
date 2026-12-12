@@ -9,8 +9,10 @@
 // TOUTE requête vers une enseigne ou son CDN passe par `requeter` : robots.txt
 // vérifié avant chaque requête, redirections comprises, et User-Agent déclaré.
 // Une URL refusée lève RefusRobots, comptée et signalée sur Discord en fin de
-// run (signaler-robots.mjs). Aucun contournement : ni autre User-Agent, ni
-// nouvel essai.
+// run (signaler-fin-run.mjs). Aucun contournement : ni autre User-Agent, ni
+// nouvel essai. robots.txt injoignable (TLS, DNS, délai, 5xx) : le domaine est
+// abandonné pour le reste du run (50ᵉ amendement) — RefusRobots.abandon vaut vrai,
+// l'incident « injoignable » est compté une seule fois, aucun refus par URL.
 //
 // Signature Web Bot Auth (lot BOT-1, quarante-cinquième amendement) : chaque
 // envoi, robots.txt et sauts de redirection compris, est signé
@@ -40,12 +42,17 @@ const MAX_REDIRECTIONS = 10;
 /** Réponses 401/403 consécutives d'un domaine : il bloque le robot, il est suspendu. */
 export const MAX_BLOCAGES = 3;
 
+/** Début de la raison d'un refus dû à un robots.txt injoignable : le domaine est abandonné pour le run. */
+export const RAISON_ABANDON = "robots.txt injoignable";
+
 export class RefusRobots extends Error {
   constructor(url, raison) {
     super(`requête refusée (${raison}) : ${url}`);
     this.name = "RefusRobots";
     this.raison = raison;
     this.url = url;
+    /** Vrai : robots.txt du domaine est injoignable, le domaine est abandonné pour le run (50ᵉ amendement). */
+    this.abandon = raison.startsWith(RAISON_ABANDON);
   }
 }
 
@@ -206,7 +213,7 @@ export function creerClient({
     if (!/^https?:$/.test(protocol)) return "protocole";
     if ((blocages.get(origine) ?? 0) >= MAX_BLOCAGES) return "domaine suspendu : il bloque le robot";
     const regles = await lire(origine);
-    if (regles.injoignable) return `robots.txt injoignable : ${regles.injoignable}`;
+    if (regles.injoignable) return `${RAISON_ABANDON} : ${regles.injoignable}`;
     return robotsParser(`${origine}/robots.txt`, regles.contenu).isAllowed(url, USER_AGENT) ? null : "interdit par robots.txt";
   }
 
@@ -219,8 +226,12 @@ export function creerClient({
     const { res, url: finale } = await suivre(String(url), envoyer, { ...options, headers }, async (u) => {
       const raison = await refus(u);
       if (!raison) return;
-      signaler({ type: "refus", detail: `${u} (${raison})` });
-      throw new RefusRobots(u, raison);
+      const erreur = new RefusRobots(u, raison);
+      // 50ᵉ amendement : robots.txt injoignable = domaine abandonné pour le run. Une seule
+      // tentative (le résultat est en cache), aucune autre requête, et le domaine est compté
+      // une fois (incident « injoignable », signalé au téléchargement), pas une fois par URL.
+      if (!erreur.abandon) signaler({ type: "refus", detail: `${u} (${raison})` });
+      throw erreur;
     });
     const origine = new URL(finale).origin;
     if (res.status === 401 || res.status === 403) {
