@@ -1,0 +1,23 @@
+{
+  "prior": {},
+  "tls": ["gemo.ma","www.gemo.ma","courir.ma","intersport.ma","gosport.ma","istikbal.ma","cosmoselectro.ma","www.cosmoselectro.ma","electrobousfiha.com","www.electrobousfiha.com","defacto.ma","www.defacto.ma","mobilia.ma","lematelas.com","avon.co.ma","celio-maroc.com","besport.ma","istikbal.co.ma","app.myway-morocco.com","www.zara.com","www.bershka.com","www.pullandbear.com","www.massimodutti.com","www.stradivarius.com","www.oysho.com"],
+  "fetch": [
+    {"url":"https://mobilia.ma/"},
+    {"url":"https://lematelas.com/"},
+    {"url":"https://www.avon.co.ma/avon-ma/fr/"},
+    {"url":"https://celio-maroc.com/"},
+    {"url":"https://www.besport.ma/"},
+    {"url":"https://istikbal.co.ma/"},
+    {"url":"https://www.defacto.com/fr-ma"},
+    {"url":"https://defacto.ma/"},
+    {"url":"https://app.myway-morocco.com/"},
+    {"url":"https://electrobousfiha.com/"},
+    {"url":"https://cosmoselectro.ma/"},
+    {"url":"https://www.zara.com/ma/fr/"},
+    {"url":"https://www.bershka.com/ma/fr/"},
+    {"url":"https://www.pullandbear.com/ma/fr/"},
+    {"url":"https://www.massimodutti.com/ma/fr/"},
+    {"url":"https://www.stradivarius.com/ma/fr/"},
+    {"url":"https://www.oysho.com/ma/fr/"}
+  ]
+}

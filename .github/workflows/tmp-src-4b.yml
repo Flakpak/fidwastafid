@@ -1,0 +1,46 @@
+# TEMPORAIRE (SRC-4b) : retiré avant la fusion. Lecture seule, client signé du robot.
+name: tmp-src-4b
+on:
+  workflow_dispatch:
+  push:
+    branches: [docs/audit-src-4b]
+    paths: [".github/workflows/tmp-src-4b.yml", "scripts/audit/tmp-src-4b-plan.json", "scripts/audit/src-4b.mjs"]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-src-4b
+  cancel-in-progress: false
+env:
+  WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Diagnostic TLS depuis le runner (lecture seule, vérification active)
+        env:
+          SORTIE: ${{ runner.temp }}/src4b
+        run: |
+          mkdir -p "$SORTIE/tls"
+          for h in $(node -e 'console.log((JSON.parse(require("fs").readFileSync("scripts/audit/tmp-src-4b-plan.json","utf8")).tls??[]).join(" "))'); do
+            timeout 25 openssl s_client -connect "$h:443" -servername "$h" -verify_hostname "$h" -showcerts </dev/null > "$SORTIE/tls/$h.txt" 2>&1 || true
+            sleep 2
+          done
+      - name: Récupération
+        env:
+          SORTIE: ${{ runner.temp }}/src4b
+        run: node scripts/audit/src-4b.mjs
+      - name: Résultats
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tmp-src-4b
+          path: ${{ runner.temp }}/src4b
+          retention-days: 14
