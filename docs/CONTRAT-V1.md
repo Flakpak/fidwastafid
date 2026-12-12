@@ -716,6 +716,14 @@ dans la Search Console ; l'historique du prix est une information que l'enseigne
 
 48ᵉ amendement — Historique du prix. La fiche deal affiche l'encadré « Historique du prix » sous le prix lorsque le produit compte au moins 3 relevés sur au moins 14 jours de suivi : prix le plus bas relevé et sa date, date de début du suivi, et badge « prix le plus bas » si le prix actuel est le plus bas depuis au moins 30 jours. Aucun chiffre n'est extrapolé ; sans historique suffisant, l'encadré n'est pas affiché.
 
+**Amendement du 12/12/2026 — isolement des sources et contrôle par source (cinquantième amendement
+conscient de la liste fermée ; le numéro 49 est réservé à l'hébergement VPS, lot SOCLE-1).** Fait
+générateur : run du 12/12/2026 (certificat de www.bringo.ma expiré chez l'enseigne ; Bringo, sur la
+chaîne principale, a fait sauter les sept autres sources ; le contrôle de 06:00 était satisfait par une
+seule ligne). Lot CONF-1.
+
+50ᵉ amendement — Isolement des sources. Chaque source de collecte s'exécute de façon isolée : l'échec d'une source, quelle qu'en soit la cause, n'empêche jamais les autres sources ni les étapes de publication, de revalidation et d'expiration de s'exécuter. Un domaine dont le robots.txt est injoignable est abandonné pour le run dès ce constat, sans autre requête. Tout échec est signalé. Chaque matin, le contrôle vérifie, source par source, que chaque source attendue a produit son run du jour, et signale toute absence.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
