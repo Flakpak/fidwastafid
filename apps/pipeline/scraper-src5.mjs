@@ -1,0 +1,240 @@
+// ============================================================
+// FIDWASTAFID — Collecteur des dix sources SRC-5 (CONTRAT-V1 §3, 52ᵉ amendement)
+// Usage :
+//   node scraper-src5.mjs <source>        (source : clé de _lib/sourcesSrc5.mjs)
+//   node scraper-src5.mjs <source> --simulation   (aucune écriture d'archive : résumé seul)
+//
+// Une seule commande pour les dix sources : le collecteur est choisi par la méthode de la source
+// (Shopify /products.json, WooCommerce Store API, PrestaShop, Yves Rocher). Toute requête passe par le
+// client signé du robot (robots.txt lu avant tout, User-Agent déclaré, intervalle = max(1 s, Crawl-delay)).
+//
+// Budget de temps : 15 minutes par source. Épuisé, le collecteur s'arrête et garde ce qu'il a lu ; la
+// trace porte `partielCrawlDelay` (pipeline_runs.cause = « partiel_crawl_delay », ni échec ni alerte).
+// Le délai n'est jamais réduit. Page 1 en échec (robots.txt injoignable, 403, défi, réseau) : sortie en
+// erreur, la source est suspendue pour le run et l'alerte part (étape du workflow). Jamais de contournement.
+//
+// Sortie : extractions/AAAA-MM-JJ_HH-mm_<source>.json (+ .trace.json), format commun consommé par insert-deals.mjs.
+// SEUIL-1, prix barré gonflé, alcool et porc, épuisé, plafond de 100 et déduplication : insert-deals.mjs.
+// ============================================================
+
+import { mkdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
+import { requeter, delais, creerBudgetTemps } from "./robots.mjs";
+import { SOURCES_SRC5 } from "./_lib/sourcesSrc5.mjs";
+import { evaluerRemise } from "./remise.mjs";
+import { termeExclu } from "@fidwastafid/schemas";
+import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher } from "./_lib/collecteSrc5.mjs";
+
+export const MAX_PAGES = { shopify: 20, woo: 30, prestashop: 40, yvesrocher: 4 };
+const LIMITE_SHOPIFY = 250;
+const PAR_PAGE_WOO = 100;
+
+async function obtenir(url, accept) {
+  const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`HTTP ${res.status} sur ${url}`);
+  }
+  return res;
+}
+
+/**
+ * Parcourt la source. `lire(url)` rend le corps de l'URL (texte). Retourne tout ce que lit le collecteur ;
+ * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
+ */
+export async function collecter(source, cfg, { lire, budget, journaliser = console.log }) {
+  const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false };
+  const max = MAX_PAGES[cfg.methode];
+  /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
+  const epuise = () => {
+    if (etat.requetes > 0 && budget.epuise()) {
+      etat.partiel = true;
+      return true;
+    }
+    return false;
+  };
+  const ajouter = ({ deals, rejets, releves }, lus) => {
+    etat.deals.push(...deals);
+    etat.releves.push(...releves);
+    etat.rejets += rejets.length;
+    etat.lus += lus;
+  };
+  const appel = async (url, accept) => {
+    etat.requetes++;
+    try {
+      return await lire(url, accept);
+    } catch (err) {
+      if (etat.requetes === 1) throw err; // page 1 : source inexploitable
+      journaliser(`   ::warning::page en échec (${err.message}) — arrêt de la pagination.`);
+      etat.interrompu = true;
+      return null;
+    }
+  };
+
+  if (cfg.methode === "shopify") {
+    for (let page = 1; page <= max; page++) {
+      if (epuise()) break;
+      const url = `https://${cfg.domaine}/products.json?limit=${LIMITE_SHOPIFY}&page=${page}`;
+      journaliser(`📄 Page ${page} : ${url}`);
+      const corps = await appel(url, "application/json");
+      if (corps === null) break;
+      const payload = JSON.parse(corps);
+      const n = payload?.products?.length ?? 0;
+      if (n === 0) {
+        etat.finCatalogue = true;
+        journaliser("   (page vide — fin du catalogue)");
+        break;
+      }
+      ajouter(parseShopify(payload, source, cfg), n);
+      if (page === max) etat.plafond = true;
+    }
+  } else if (cfg.methode === "woo") {
+    let totalPages = 1;
+    for (let page = 1; page <= max; page++) {
+      if (epuise()) break;
+      const url = `https://${cfg.domaine}/wp-json/wc/store/v1/products?on_sale=true&per_page=${PAR_PAGE_WOO}&page=${page}`;
+      journaliser(`📄 Page ${page} : ${url}`);
+      const res = await appel(url, "application/json");
+      if (res === null) break;
+      const produits = JSON.parse(res.corps);
+      totalPages = Number(res.totalPages) || 1;
+      ajouter(parseWoo(produits, source, cfg), produits.length);
+      if (page >= totalPages) {
+        etat.finCatalogue = true;
+        break;
+      }
+      if (page === max) etat.plafond = true;
+    }
+  } else {
+    // PrestaShop ou Yves Rocher : une ou plusieurs pages d'entrée, suite par `rel=next` (PrestaShop).
+    const vus = new Set();
+    for (const entree of cfg.entrees) {
+      let url = entree;
+      let pages = 0;
+      while (url && pages < max && !vus.has(url)) {
+        if (epuise()) break;
+        vus.add(url);
+        pages++;
+        journaliser(`📄 Page : ${url}`);
+        const html = await appel(url, "text/html,application/xhtml+xml");
+        if (html === null) break;
+        const lu = cfg.methode === "yvesrocher" ? parseYvesRocher(html, source, cfg, url) : parsePrestashop(html, source, cfg, url);
+        ajouter(lu, lu.lus);
+        url = lu.suivante && new URL(lu.suivante).hostname === new URL(entree).hostname ? lu.suivante : null;
+        if (!url) etat.finCatalogue = true;
+        else if (pages === max) etat.plafond = true;
+      }
+      if (etat.partiel || etat.interrompu) break;
+    }
+  }
+  return etat;
+}
+
+/** Lecteur réseau : texte du corps ; Woo : { corps, totalPages }. */
+function lecteurReseau(cfg) {
+  return async (url, accept) => {
+    const res = await obtenir(url, accept);
+    const corps = await res.text();
+    return cfg.methode === "woo" ? { corps, totalPages: res.headers.get("x-wp-totalpages") } : corps;
+  };
+}
+
+/**
+ * Résumé d'une simulation (aucune écriture : ni archive, ni base) : ce que l'insertion ferait des deals lus,
+ * hors contrôle du prix barré gonflé (il lit la base). Mêmes règles que insert-deals.mjs : exclusion alcool et
+ * porc, épuisé, règle de remise unique (SEUIL-1), plafond de 100 par enseigne et par run.
+ */
+export function resumeSimulation(source, deals, etat, crawlDelayS, debut) {
+  const rejets = {};
+  const noter = (m) => (rejets[m] = (rejets[m] ?? 0) + 1);
+  let retenus = 0;
+  const categories = {};
+  for (const d of deals) {
+    categories[d.categorie] = (categories[d.categorie] ?? 0) + 1;
+    if (termeExclu(d.titre, d.rayon, d.categorie)) noter("contenu_exclu");
+    else if (d.disponible === false) noter("epuise");
+    else {
+      const r = evaluerRemise(d.prix_promo, d.prix_normal, d.categorie);
+      if (r.retenu) retenus++;
+      else noter(r.motif);
+    }
+  }
+  return {
+    source,
+    crawlDelayS,
+    requetes: etat.requetes,
+    lus: etat.lus,
+    extraits: deals.length,
+    retenusAvantPlafond: retenus,
+    retenusApresPlafond: Math.min(retenus, 100),
+    rejets,
+    autre: categories.Autre ?? 0,
+    partAutre: deals.length ? Math.round(((categories.Autre ?? 0) / deals.length) * 1000) / 10 : 0,
+    categories,
+    partielCrawlDelay: etat.partiel,
+    interrompu: etat.interrompu,
+    secondes: Math.round((Date.now() - debut) / 1000),
+  };
+}
+
+async function main() {
+  const [source, ...options] = process.argv.slice(2);
+  const cfg = SOURCES_SRC5[source];
+  if (!cfg) {
+    console.error(`❌ Source inconnue « ${source} ». Sources : ${Object.keys(SOURCES_SRC5).join(", ")}`);
+    process.exit(1);
+  }
+  const simulation = options.includes("--simulation");
+  const debut = Date.now();
+  const budget = creerBudgetTemps();
+  const lire = lecteurReseau(cfg);
+  let etat;
+  try {
+    etat = await collecter(source, cfg, { lire, budget });
+  } catch (err) {
+    console.error(`❌ ${source} : ${err.message}`);
+    process.exit(1);
+  }
+  const d = delais()[cfg.domaine.toLowerCase()] ?? Object.values(delais())[0] ?? null;
+  const crawlDelayS = d?.crawlDelayS ?? null;
+  console.log(
+    `⏱️ Crawl-delay ${source} : ${crawlDelayS === null ? "non déclaré" : `${crawlDelayS} s`}, intervalle appliqué ${(d?.intervalleMs ?? 1000) / 1000} s, ` +
+      `${etat.requetes} requête(s) de collecte en ${Math.round((Date.now() - debut) / 1000)} s${etat.partiel ? " — PARTIEL (budget de 15 minutes épuisé)" : ""}`
+  );
+
+  const now = new Date().toISOString();
+  const deals = etat.deals.map((x) => ({
+    ...x,
+    enseigne: source,
+    ville: "National",
+    statut: "auto_draft",
+    source_type: `scraper_${source.replace(/-/g, "_")}`,
+    extrait_le: now,
+  }));
+  const trace = {
+    lus: etat.lus,
+    // Une lecture arrêtée par le budget compte comme plafond : aucune expiration « par absence » sur une lecture partielle.
+    plafondAtteint: etat.plafond || etat.partiel,
+    interrompu: etat.interrompu,
+    enseigne: source,
+    releves: etat.releves,
+    partielCrawlDelay: etat.partiel,
+    crawlDelayS,
+  };
+  console.log(`\n✅ ${deals.length} deal(s) ${cfg.nom} retenu(s) sur ${etat.lus} produit(s) lu(s) | ${etat.rejets} écarté(s)`);
+  if (simulation) {
+    console.log(`RESUME_SIMULATION=${JSON.stringify(resumeSimulation(source, deals, etat, crawlDelayS, debut))}`);
+    return;
+  }
+  mkdirSync("extractions", { recursive: true });
+  const horodatage = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
+  const fichierSortie = `extractions/${horodatage}_${source}.json`;
+  ecrireArchiveEtTrace(fichierSortie, deals, trace);
+  console.log(`→ Archive : ${fichierSortie}`);
+  console.log(`→ Prochaine étape : node insert-deals.mjs ${fichierSortie}`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}

@@ -1,0 +1,169 @@
+{
+ "products": [
+  {
+   "id": 15610067779805,
+   "title": "Salon d'angle 310 x 200 cm",
+   "handle": "salon-dangle-310-x-200-cm",
+   "body_html": "",
+   "published_at": "2026-12-09T19:05:33+00:00",
+   "created_at": "2026-12-09T19:04:43+00:00",
+   "updated_at": "2026-12-12T08:50:08+00:00",
+   "vendor": "Mobilia Home",
+   "product_type": "",
+   "tags": [],
+   "variants": [
+    {
+     "id": 68967454867677,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "8990.00",
+     "grams": 0,
+     "compare_at_price": "15990.00",
+     "position": 1,
+     "product_id": 15610067779805,
+     "created_at": "2026-12-09T19:04:44+00:00",
+     "updated_at": "2026-12-12T08:50:08+00:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 50091823661277,
+     "created_at": "2026-12-09T19:04:52+00:00",
+     "position": 1,
+     "updated_at": "2026-12-09T19:04:53+00:00",
+     "product_id": 15610067779805,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0665/2569/2125/files/1000323185.jpg?v=1796843093",
+     "width": 1092,
+     "height": 1440
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15540478443741,
+   "title": "Fauteuil 1 place",
+   "handle": "fauteuil-1-place-3",
+   "body_html": "",
+   "published_at": "2026-11-26T13:09:44+00:00",
+   "created_at": "2026-11-26T13:08:54+00:00",
+   "updated_at": "2026-12-12T08:50:08+00:00",
+   "vendor": "Mobilia Home",
+   "product_type": "",
+   "tags": [],
+   "variants": [
+    {
+     "id": 68716934791389,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "2990.00",
+     "grams": 0,
+     "compare_at_price": "3990.00",
+     "position": 1,
+     "product_id": 15540478443741,
+     "created_at": "2026-11-26T13:08:55+00:00",
+     "updated_at": "2026-12-12T08:50:08+00:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 49743430516957,
+     "created_at": "2026-11-26T13:09:05+00:00",
+     "position": 1,
+     "updated_at": "2026-11-26T13:09:06+00:00",
+     "product_id": 15540478443741,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0665/2569/2125/files/1000317212.jpg?v=1795698546",
+     "width": 1080,
+     "height": 1350
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15582198923485,
+   "title": "Table basse",
+   "handle": "table-basse-11",
+   "body_html": "",
+   "published_at": "2026-12-04T13:33:05+00:00",
+   "created_at": "2026-12-04T13:32:30+00:00",
+   "updated_at": "2026-12-12T08:50:08+00:00",
+   "vendor": "Mobilia Home",
+   "product_type": "",
+   "tags": [],
+   "variants": [
+    {
+     "id": 68862234099933,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "4590.00",
+     "grams": 0,
+     "compare_at_price": "4990.00",
+     "position": 1,
+     "product_id": 15582198923485,
+     "created_at": "2026-12-04T13:32:31+00:00",
+     "updated_at": "2026-12-12T08:50:08+00:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 49951835422941,
+     "created_at": "2026-12-04T13:32:39+00:00",
+     "position": 1,
+     "updated_at": "2026-12-04T13:32:40+00:00",
+     "product_id": 15582198923485,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0665/2569/2125/files/1000321932.jpg?v=1796391160",
+     "width": 1122,
+     "height": 1402
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -22,6 +22,16 @@ export const ETAPES_SOURCES = {
   "ab-maroc": ["scraping_abmaroc", "insertion_abmaroc"],
   aswakassalam: ["scraping_aswak", "insertion_aswak"],
   biougnach: ["scraping_biougnach", "insertion_biougnach"],
+  guzelhome: ["scraping_guzelhome", "insertion_guzelhome"],
+  monjouet: ["scraping_monjouet", "insertion_monjouet"],
+  vincicosmetique: ["scraping_vincicosmetique", "insertion_vincicosmetique"],
+  mobilia: ["scraping_mobilia", "insertion_mobilia"],
+  "ambiance-design": ["scraping_ambiance_design", "insertion_ambiance_design"],
+  lematelas: ["scraping_lematelas", "insertion_lematelas"],
+  diamantine: ["scraping_diamantine", "insertion_diamantine"],
+  "yves-rocher": ["scraping_yves_rocher", "insertion_yves_rocher"],
+  excellence: ["scraping_excellence", "insertion_excellence"],
+  electrobousfiha: ["scraping_electrobousfiha", "insertion_electrobousfiha"],
 };
 
 /** Étapes aval : exécutées quel que soit le résultat des sources (50ᵉ amendement). */
@@ -42,6 +52,16 @@ export const HOTES_SOURCES = {
   "ab-maroc": "ab-maroc.com",
   aswakassalam: "aswakassalam.com",
   biougnach: "biougnach.ma",
+  guzelhome: "guzelhome.ma",
+  monjouet: "monjouet.ma",
+  vincicosmetique: "vincicosmetique.ma",
+  mobilia: "mobilia.ma",
+  "ambiance-design": "ambiance-design.ma",
+  lematelas: "lematelas.com",
+  diamantine: "diamantine.com",
+  "yves-rocher": "yves-rocher.ma",
+  excellence: "excellence.ma",
+  electrobousfiha: "electrobousfiha.com",
 };
 
 const LIBELLES_CAUSE = {

@@ -168,3 +168,62 @@ export function lireBiougnach(texteApi) {
 export function memePrix(prix, prixFiche) {
   return Math.abs(prix - prixFiche) <= prixFiche * 0.01 + 1e-9;
 }
+
+// ---------- Sources du lot SRC-5 (52ᵉ amendement) ----------
+
+/**
+ * Shopify générique : `/products/<handle>.js` (prix en centimes, `available`). La variante qui compte
+ * est la variante disponible au prix de la fiche (`prixFiche`), sinon la moins chère des disponibles.
+ * `barre` : son compare_at_price s'il dépasse son prix, sinon null.
+ */
+export function lireShopifyJs(texteApi, prixFiche) {
+  const p = json(texteApi);
+  if (!p || !Array.isArray(p.variants) || p.variants.length === 0) return null;
+  const dispo = p.variants.filter((v) => v?.available === true && nombre(v.price) !== null);
+  if (dispo.length === 0) return { disponible: false, prix: nombre(p.price) === null ? null : nombre(p.price) / 100, barre: undefined };
+  const memeFiche = typeof prixFiche === "number" ? dispo.find((v) => memePrix(v.price / 100, prixFiche)) : null;
+  const v = memeFiche ?? dispo.reduce((a, b) => (a.price <= b.price ? a : b));
+  const prix = v.price / 100;
+  const compare = nombre(v.compare_at_price);
+  return { disponible: true, prix, barre: compare !== null && compare / 100 > prix ? compare / 100 : null };
+}
+
+/** Prix « 1 316,00 MAD » ou attribut `content` → nombre, ou null. */
+const prixTexte = (t) => {
+  let s = String(t ?? "").replace(/[^\d,.]/g, "");
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  return nombre(s);
+};
+
+/**
+ * PrestaShop (Diamantine, Excellence, Electro Bousfiha) : bloc `.js-product-prices` de la fiche. Une page
+ * sans ce bloc n'est pas une fiche produit (Diamantine répond 200 sur une fiche inexistante : le contenu
+ * décide, pas le statut HTTP) : offre `null`, illisible. Le prix courant vient de l'attribut `content`.
+ */
+export function lirePrestashop(html) {
+  const $ = cheerio.load(html);
+  const bloc = $(".js-product-prices").first();
+  if (bloc.length === 0) return null;
+  const courant = bloc.find(".current-price-value").first();
+  const prix = nombre(courant.attr("content")) ?? prixTexte(courant.text());
+  if (prix === null) return null;
+  const barre = prixTexte(bloc.find(".regular-price").first().text());
+  const stock = ($("#product-availability").text() || "").toLowerCase();
+  const rupture = /rupture|épuis|indisponible|out of stock/.test(stock) || bloc.find(".product-unavailable").length > 0;
+  return { disponible: !rupture, prix, barre: barre !== null && barre > prix ? barre : null };
+}
+
+/** La fiche existe-t-elle ? PrestaShop : le bloc prix de la fiche est présent (marqueur de contenu, pas de statut). */
+export const ficheProduitPrestashop = (html) => /class="[^"]*js-product-prices/.test(html);
+
+/** Yves Rocher : microdonnées Offer de la fiche (prix, disponibilité), prix barré de la page si présent. */
+export function lireYvesRocher(html) {
+  const $ = cheerio.load(html);
+  const offre = $("[itemprop=offers]").first();
+  if (offre.length === 0) return null;
+  const prix = nombre(offre.find("[itemprop=price]").first().text().replace(",", ".").trim());
+  if (prix === null) return null;
+  const dispo = offre.find("link[itemprop=availability]").attr("href") ?? "";
+  const barre = prixTexte(offre.find("del").first().text());
+  return { disponible: /InStock/.test(dispo), prix, barre: barre !== null && barre > prix ? barre : null };
+}

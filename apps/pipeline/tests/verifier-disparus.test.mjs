@@ -41,6 +41,17 @@ const URLS = {
   aswakassalam: "https://aswakassalam.com/produit/fer-taurus/",
   universparadiscount: "https://universparadiscount.ma/coffrets/30298-elseve-routine.html",
   biougnach: "https://www.biougnach.ma/shop/product/OThVVDkwMDA2TEE%253D",
+  // Lot SRC-5 (52ᵉ amendement)
+  guzelhome: "https://guzelhome.ma/products/canape-d-angle-leonardo",
+  monjouet: "https://monjouet.ma/products/mini-camion-de-chantier",
+  vincicosmetique: "https://vincicosmetique.ma/products/mask-garlic-oignon-ail-500ml",
+  mobilia: "https://mobilia.ma/products/salon-en-u-200-x-400-x-250-cm",
+  "ambiance-design": "https://ambiance-design.ma/salon-dangle-velora/",
+  lematelas: "https://lematelas.com/produit/matelas/matelas-merinos-alphonse/",
+  diamantine: "https://diamantine.com/fr/gandoura/869-12349-djellaba-maroc-gandoura-sultana-22-classic-uni.html",
+  "yves-rocher": "https://www.yves-rocher.ma/eco_recharge_bain_douche_noix_de_coco",
+  excellence: "https://excellence.ma/maroquinerie/4346-6082-bandouliere-excellence-cuir-veritable-italie-bleu.html",
+  electrobousfiha: "https://electrobousfiha.com/friteuse-airfryer-/9250-air-fry-taurus-digital-65l-nova-6.html",
 };
 const c = (reponse, { source = "kiabi", url = URLS[source] } = {}) =>
   classerLien({ source, url, reponse: { urlFinale: url, ...reponse } });
@@ -148,6 +159,16 @@ const CATEGORIES = {
   aswakassalam: "https://aswakassalam.com/categorie-produit/maison/",
   universparadiscount: "https://universparadiscount.ma/910-coffrets",
   biougnach: "https://www.biougnach.ma/shop/category/MjE%253D",
+  guzelhome: "https://guzelhome.ma/collections/promo",
+  monjouet: "https://monjouet.ma/collections/crazy-deals",
+  vincicosmetique: "https://vincicosmetique.ma/collections/all",
+  mobilia: "https://mobilia.ma/collections/soldes",
+  "ambiance-design": "https://ambiance-design.ma/categorie-produit/salons/",
+  lematelas: "https://lematelas.com/categorie/matelas/",
+  diamantine: "https://diamantine.com/fr/gandoura",
+  "yves-rocher": "https://www.yves-rocher.ma/c/corps-et-douche",
+  excellence: "https://excellence.ma/promotions",
+  electrobousfiha: "https://electrobousfiha.com/promotions",
 };
 const AUTRES = {
   "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/autre/99",
@@ -157,6 +178,16 @@ const AUTRES = {
   aswakassalam: "https://aswakassalam.com/produit/autre/",
   universparadiscount: "https://universparadiscount.ma/coffrets/1-autre.html",
   biougnach: "https://www.biougnach.ma/shop/product/RlJMMzM3NEI%253D",
+  guzelhome: "https://guzelhome.ma/products/autre",
+  monjouet: "https://monjouet.ma/products/autre",
+  vincicosmetique: "https://vincicosmetique.ma/products/autre",
+  mobilia: "https://mobilia.ma/products/autre",
+  "ambiance-design": "https://ambiance-design.ma/autre/",
+  lematelas: "https://lematelas.com/produit/matelas/autre/",
+  diamantine: "https://diamantine.com/fr/gandoura/870-1-autre.html",
+  "yves-rocher": "https://www.yves-rocher.ma/autre_produit",
+  excellence: "https://excellence.ma/maroquinerie/4347-1-autre.html",
+  electrobousfiha: "https://electrobousfiha.com/friteuse-airfryer-/9251-autre.html",
 };
 for (const source of Object.keys(REGLES)) {
   const accueil = new URL("/", URLS[source]).toString();

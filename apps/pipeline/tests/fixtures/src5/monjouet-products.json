@@ -1,0 +1,199 @@
+{
+ "products": [
+  {
+   "id": 15584461455595,
+   "title": "Mini camion de chantier",
+   "handle": "mini-camion-de-chantier",
+   "body_html": "",
+   "published_at": "2026-12-10T16:43:49+00:00",
+   "created_at": "2026-12-03T08:01:55+00:00",
+   "updated_at": "2026-12-12T08:50:07+00:00",
+   "vendor": "Monjouet.ma",
+   "product_type": "",
+   "tags": [
+    "3 - 5 ans",
+    "Camions - voitures - trains avions et bateaux",
+    "Jeux et Jouets",
+    "Jouets 3-4 ans",
+    "Jouets Garçons",
+    "Véhicules - Circuits et Jeux de Construction"
+   ],
+   "variants": [
+    {
+     "id": 69004257329387,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "AJ-2021-07A+",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "45.00",
+     "grams": 0,
+     "compare_at_price": "79.00",
+     "position": 1,
+     "product_id": 15584461455595,
+     "created_at": "2026-12-03T08:01:55+00:00",
+     "updated_at": "2026-12-12T08:50:07+00:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 54853947621611,
+     "created_at": "2026-12-10T09:21:27+00:00",
+     "position": 1,
+     "updated_at": "2026-12-10T09:21:28+00:00",
+     "product_id": 15584461455595,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0614/2011/0059/files/Mini-camion-de-chantier.jpg?v=1796894488",
+     "width": 600,
+     "height": 600
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9831054704875,
+   "title": "Mybebe - Moto à batterie Vespa 12V",
+   "handle": "mybebe-moto-a-batterie-vespa-12v",
+   "body_html": "",
+   "published_at": "2026-11-19T13:12:32+00:00",
+   "created_at": "2026-07-22T13:37:03+01:00",
+   "updated_at": "2026-12-12T08:50:07+00:00",
+   "vendor": "Monjouet.ma",
+   "product_type": "",
+   "tags": [
+    "3 - 5 ans",
+    "5 - 7 ans",
+    "Jouets 3-4 ans",
+    "Jouets 5-7 ans",
+    "Jouets Filles",
+    "Jouets Garçons",
+    "Jouets Mixtes",
+    "Plein Air",
+    "Voitures - Motos à batteries",
+    "Véhicules Plein Air"
+   ],
+   "variants": [
+    {
+     "id": 49091944055019,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "ZL-XW02",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "990.00",
+     "grams": 0,
+     "compare_at_price": "1249.00",
+     "position": 1,
+     "product_id": 9831054704875,
+     "created_at": "2026-07-22T13:37:03+01:00",
+     "updated_at": "2026-12-12T08:50:07+00:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 51152757588203,
+     "created_at": "2026-07-23T14:36:12+01:00",
+     "position": 1,
+     "updated_at": "2026-07-23T14:36:13+01:00",
+     "product_id": 9831054704875,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0614/2011/0059/files/Mybebe---Moto-a-batterie-Vespa-12V3.jpg?v=1784813773",
+     "width": 600,
+     "height": 600
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15580015198443,
+   "title": "Jeu d'échecs 3 en 1",
+   "handle": "jeu-dechecs-3-en-1",
+   "body_html": "",
+   "published_at": "2026-12-10T17:29:17+00:00",
+   "created_at": "2026-12-02T12:11:32+00:00",
+   "updated_at": "2026-12-12T08:50:07+00:00",
+   "vendor": "Monjouet.ma",
+   "product_type": "",
+   "tags": [
+    "3 - 5 ans",
+    "5 - 7 ans",
+    "Jeux de société",
+    "Jeux et Jouets",
+    "Jouets 12 ans et +",
+    "Jouets 3-4 ans",
+    "Jouets 5-7 ans",
+    "Jouets 8-12 ans",
+    "Jouets Filles",
+    "Jouets Garçons",
+    "Jouets Mixtes"
+   ],
+   "variants": [
+    {
+     "id": 68989606920427,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "U-JF378-142",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "95.00",
+     "grams": 0,
+     "compare_at_price": "129.00",
+     "position": 1,
+     "product_id": 15580015198443,
+     "created_at": "2026-12-02T12:11:33+00:00",
+     "updated_at": "2026-12-12T08:50:07+00:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 54757996724459,
+     "created_at": "2026-12-08T13:59:29+00:00",
+     "position": 1,
+     "updated_at": "2026-12-08T13:59:30+00:00",
+     "product_id": 15580015198443,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0614/2011/0059/files/Jeu-d_echecs-3-en-1--1.jpg?v=1796738370",
+     "width": 600,
+     "height": 600
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  }
+ ]
+}
