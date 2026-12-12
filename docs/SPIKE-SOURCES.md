@@ -1055,3 +1055,35 @@ en revue.**
   malgré la même catégorie cible (Bricolage & Jardin) — deux DOM entièrement différents, deux
   adaptateurs distincts nécessaires. Seule l'architecture générique (fetch/retry/normalisation prix)
   reste commune, comme pour tous les adaptateurs de ce spike.
+
+---
+
+## 13 — SRC-4 : 49 enseignes non identifiées classées A, B ou C (12/12/2026)
+
+Détail complet, une ligne par enseigne, dans `docs/audits/SRC-4.md` (lecture seule, 189 requêtes par le
+client signé du robot, robots.txt avant tout, 8 requêtes au plus par site).
+
+| Classe | Nombre | Enseignes |
+|---|---|---|
+| A (site exploitable) | 7 | Güzelhome, Mon Jouet, Ambiance Design, Vinci Cosmétique, Diamantine, Excellence Maroc (faible), Yves Rocher (faible) |
+| B (catalogues PDF de l'enseigne) | 3 | Brico-Déco, Oriflame (catalogue numérique), Orange Maroc (catalogue tarifaire 2023, faible) |
+| C (contact, blocage ou rien d'exploitable) | 39 | dont 12 blocages et 18 sans site joignable ou confirmé |
+
+Mises à jour des verdicts de ce document :
+
+- **marwa.com** : l'ancien verdict ROUGE (gouvernance : `Disallow: ClaudeBot`) est **réévalué**. Pour
+  FidwastafidBot et `*`, robots.txt n'interdit plus le site (`Allow: /`, interdits techniques seulement ;
+  ClaudeBot reste nommé). Mais l'accueil répond **403 avec défi Cloudflare** : blocage technique, non
+  contourné. Verdict : C.
+- **bricoma.ma** : volume réévalué, **0 prix barré lu** sur 170 produits d'accueil et 177 produits d'une
+  page de liste ; GraphQL et recherche avancée interdits par robots.txt. L'ORANGE de juillet est
+  confirmé : C.
+- **mrbricolage.ma** : `robots.txt` renvoie **403** au robot (en juillet : 403 sur le client Node) : C.
+- **jumia.ma** : accueil **403, défi Cloudflare**, comme dans SRC-HT-0 : C.
+- **ultrapc.ma** : `robots.txt` **403** le 12/12 depuis le runner, alors que SRC-HT-0 l'avait lu le
+  03/12 : blocage variable, à revérifier depuis un runner avant toute mise en service.
+- **orange.ma** : un seul PDF, un catalogue tarifaire daté de mai/juin 2023 ; aucune promotion lisible.
+
+Méthodes recommandées pour les A : Shopify `/products.json` (Güzelhome, Mon Jouet, Vinci Cosmétique),
+WooCommerce Store API `on_sale=true` (Ambiance Design), HTML des listes PrestaShop (Diamantine, Excellence
+Maroc, Yves Rocher). Aucun scraper n'est créé par ce lot.
