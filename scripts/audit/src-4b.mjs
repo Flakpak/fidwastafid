@@ -45,7 +45,10 @@ async function site(origine, items) {
   writeFileSync(join(SORTIE, "corps", fichRobots), r.contenu ?? `INJOIGNABLE ${r.injoignable}`);
   bilan.push({ url: `${origine}/robots.txt`, statut: r.contenu !== undefined ? 200 : r.injoignable, fichier: fichRobots });
   if (r.contenu === undefined) return;
+  // Crawl-delay déclaré dans robots.txt (groupe * ou FidwastafidBot) : respecté s'il dépasse 2 s.
+  const cd = Math.max(0, ...[...r.contenu.matchAll(/crawl-delay\s*:\s*(\d+(?:\.\d+)?)/gi)].map((m) => Number(m[1])));
   for (const it of items) {
+    if (cd > 2) await new Promise((ok) => setTimeout(ok, (cd - 2) * 1000));
     try {
       const res = await client.requeter(it.url, { method: "GET", headers: { Accept: it.accept ?? "text/html,application/xhtml+xml,*/*;q=0.8" }, signal: AbortSignal.timeout(30_000) });
       const entetes = {}; res.headers.forEach((v, k) => (entetes[k] = v));
