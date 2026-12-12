@@ -724,6 +724,12 @@ seule ligne). Lot CONF-1.
 
 50ᵉ amendement — Isolement des sources. Chaque source de collecte s'exécute de façon isolée : l'échec d'une source, quelle qu'en soit la cause, n'empêche jamais les autres sources ni les étapes de publication, de revalidation et d'expiration de s'exécuter. Un domaine dont le robots.txt est injoignable est abandonné pour le run dès ce constat, sans autre requête. Tout échec est signalé. Chaque matin, le contrôle vérifie, source par source, que chaque source attendue a produit son run du jour, et signale toute absence.
 
+**Amendement du 12/12/2026 — sources retirées : contrôle quotidien, alerte au retour seulement
+(cinquante et unième amendement conscient de la liste fermée).** Fait générateur : lot CONF-1b
+(l'alerte de série de Decathlon, source retirée, aurait été émise chaque jour). Précise le cinquantième.
+
+51ᵉ amendement — Sources retirées. Une source retirée du run quotidien ne déclenche plus d'alerte de série. Elle est contrôlée chaque jour par deux requêtes au plus, par le client signé du robot : robots.txt, puis une seule page de référence si robots.txt l'autorise, rien d'autre. Elle est « accessible » si robots.txt est lisible, la page autorisée et la réponse 200 avec au moins un produit reconnu par le scraper existant. Le dernier état et sa date de changement sont mémorisés par source. Un seul message est envoyé, au passage d'« inaccessible » à « accessible » (source retirée de nouveau accessible, à réexaminer) ; aucun tant que l'état ne change pas ; le passage inverse met l'état à jour sans message. Le contrôle ne réactive jamais une source : c'est une décision de Kamel. Il remplace le réexamen hebdomadaire.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

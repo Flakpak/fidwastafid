@@ -13,7 +13,9 @@ import { creerClient } from "@fidwastafid/robot";
 
 export { USER_AGENT, DELAI_ROBOTS_MS, DELAI_MIN_PAR_HOTE_MS, MAX_BLOCAGES, RefusRobots, creerClient } from "@fidwastafid/robot";
 
-const client = creerClient({ dossier: process.env.RUNNER_TEMP || null, cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY ?? "" });
+// ROBOTS_DOSSIER : dossier propre à une étape dont les incidents ne doivent pas figurer dans le message
+// de fin de run (contrôle quotidien des sources retirées, 51ᵉ amendement).
+const client = creerClient({ dossier: process.env.ROBOTS_DOSSIER || process.env.RUNNER_TEMP || null, cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY ?? "" });
 export const autorise = client.autorise;
 export const requeter = client.requeter;
 export const entetes = client.entetes;

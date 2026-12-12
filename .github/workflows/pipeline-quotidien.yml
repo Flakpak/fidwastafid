@@ -741,6 +741,19 @@ jobs:
             echo "::warning::biougnach — tout ce qui a été retenu était déjà en base sur ce run : $resume"
           fi
 
+      # Sources retirées (lot CONF-1b, 51ᵉ amendement) : contrôle quotidien, deux requêtes au plus
+      # par source (robots.txt, puis une page de référence), via le client signé. Alerte Discord
+      # uniquement au passage d'« inaccessible » à « accessible ». Isolé comme les sources actives :
+      # son échec n'affecte rien d'autre. ROBOTS_DOSSIER : ses incidents robots (domaines retirés
+      # injoignables chaque jour) restent hors du message de fin de run.
+      - name: Contrôle des sources retirées
+        id: sources_retirees
+        continue-on-error: true
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          ROBOTS_DOSSIER: ${{ runner.temp }}/sources-retirees
+        run: pnpm --filter pipeline run controler-sources-retirees
+
       # Lot SEO-2g (vingt-quatrième amendement) : après TOUTES les insertions,
       # donc avec un vu_le à jour. Interrupteur : variable de dépôt
       # AUTO_PUBLICATION (toute valeur autre que « on » : aucune écriture).

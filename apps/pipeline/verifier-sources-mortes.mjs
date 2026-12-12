@@ -45,6 +45,7 @@
 
 import pg from "pg";
 import { horsDoublons, RUNS_DOUBLONS, serieActuelle } from "./_lib/seriesSources.mjs";
+import { estRetiree, sourcesASurveiller } from "./_lib/sourcesRetirees.mjs";
 
 const SEUILS = {
   injoignable: 2,
@@ -67,7 +68,11 @@ try {
   await client.connect();
 
   const { rows: sourcesRows } = await client.query("select distinct source from pipeline_runs order by source");
-  const sources = sourcesRows.map((r) => r.source);
+  // Sources retirées (51ᵉ amendement) : aucune alerte de série. Elles sont contrôlées chaque jour par
+  // controler-sources-retirees.mjs, qui n'alerte qu'à leur retour. Liste unique : _lib/sourcesRetirees.mjs.
+  const toutes = sourcesRows.map((r) => r.source);
+  const sources = sourcesASurveiller(toutes);
+  for (const s of toutes.filter(estRetiree)) console.log(`  retirée - ${s} : ignorée (contrôle quotidien des sources retirées).`);
 
   if (sources.length === 0) {
     console.log("Aucune source dans pipeline_runs pour l'instant — rien à vérifier.");

@@ -32,6 +32,8 @@ try {
   notes.push(`⚠️ résultats des étapes illisibles : ${err.message}`);
 }
 
+if (etapes.sources_retirees?.outcome === "failure") notes.push("⚠️ contrôle quotidien des sources retirées en échec (voir le journal du run)");
+
 let lignes = [];
 if (!DATABASE_URL || !RUN_ID) {
   notes.push("⚠️ pipeline_runs non lu : DATABASE_URL ou RUN_ID absent.");
