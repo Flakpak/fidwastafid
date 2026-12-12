@@ -59,6 +59,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 47 | 07/12/2026 | Sauvegarde externe et surveillance des tâches | Exploitation | en vigueur (PR #286, fusionnée le 08/12/2026, migration 0049) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 48 | 07/12/2026 | Historique du prix sur la fiche deal | Site | en vigueur (PR #287, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 50 | 12/12/2026 | Isolement des sources et contrôle par source (le 49 est réservé à l'hébergement VPS, SOCLE-1) | Collecte | en vigueur (PR #293, fusionnée le 12/12/2026, migration 0050) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 51 | 12/12/2026 | Sources retirées : contrôle quotidien, alerte au retour seulement | Collecte | en attente (PR CONF-1b) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 
