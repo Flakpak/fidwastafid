@@ -8,8 +8,8 @@ arrêt d'un site au premier 401/403/429. Le workflow temporaire (`tmp-src-4b.yml
 supprimé dans la même PR. Aucun proxy, aucun changement de User-Agent, aucune vérification TLS désactivée.
 
 **61 requêtes journalisées**, 9 au plus par site (limite : 40). Un passage a été annulé en cours de route
-pour corriger le respect du `Crawl-delay` ; ses requêtes (au plus 17, aucune vers un site de plus de 2
-requêtes cumulées hors passages 2 et 3) n'ont pas été journalisées et ne sont pas comptées ci-dessus.
+pour corriger le respect du `Crawl-delay` ; ses requêtes (au plus 17, en plus des 61) n'ont pas été
+journalisées. Le plafond de 40 par site reste respecté dans tous les cas.
 
 Règle appliquée : A = site de l'enseigne exploitable ; B = catalogues PDF publiés par l'enseigne ;
 C = contact ou blocage. Le faible nombre de promotions n'écarte jamais une enseigne (SEUIL-1 filtre deal
