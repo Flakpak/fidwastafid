@@ -1,36 +1,30 @@
 {
  "prior": {
-  "mobilia.ma": 2,
-  "lematelas.com": 2,
-  "avon.co.ma": 2,
+  "mobilia.ma": 5,
+  "lematelas.com": 6,
+  "avon.co.ma": 5,
   "celio-maroc.com": 2,
-  "besport.ma": 2,
-  "istikbal.co.ma": 2,
-  "myway-morocco.com": 2,
-  "electrobousfiha.com": 2
+  "besport.ma": 5,
+  "istikbal.co.ma": 4,
+  "myway-morocco.com": 5,
+  "electrobousfiha.com": 5
  },
  "tls": [],
  "fetch": [
   {
-   "url": "https://mobilia.ma/products.json?limit=250",
-   "accept": "application/json"
+   "url": "https://mobilia.ma/products/lit-capitonne-sommier-140-x-200-cm"
   },
   {
-   "url": "https://mobilia.ma/collections/soldes"
+   "url": "https://lematelas.com/categorie/matelas/"
   },
   {
-   "url": "https://lematelas.com/wp-json/wc/store/v1/products?on_sale=true&per_page=100",
-   "accept": "application/json"
+   "url": "https://lematelas.com/produit/matelas/matelas-merinos-alphonse/"
   },
   {
-   "url": "https://lematelas.com/offres-du-moment/"
+   "url": "https://app.myway-morocco.com/product/%d8%a7%d9%89-%d9%84%d8%a7%d9%8a%d9%86%d8%b1-%d8%a8%d9%8a%d8%b1%d9%84%d9%89-%d8%ac%d8%af%d9%8a%d8%af-2/"
   },
   {
-   "url": "https://lematelas.com/mentions-legales/"
-  },
-  {
-   "url": "https://istikbal.co.ma/wp-json/wc/store/v1/products?on_sale=true&per_page=100",
-   "accept": "application/json"
+   "url": "https://electrobousfiha.com/friteuse-airfryer-/7138-air-fryer-schneider-dual-4l4l-noir.html"
   },
   {
    "url": "https://istikbal.co.ma/promotions/"
@@ -42,29 +36,7 @@
    "url": "https://istikbal.co.ma/notre-histoire/"
   },
   {
-   "url": "https://www.besport.ma/catalogue/"
-  },
-  {
-   "url": "https://www.besport.ma/a-propos/"
-  },
-  {
-   "url": "https://app.myway-morocco.com/wp-json/wc/store/v1/products?on_sale=true&per_page=100",
-   "accept": "application/json"
-  },
-  {
-   "url": "https://app.myway-morocco.com/product-category/promotion/"
-  },
-  {
-   "url": "https://electrobousfiha.com/promotions"
-  },
-  {
-   "url": "https://electrobousfiha.com/content/2-mentions-legales"
-  },
-  {
-   "url": "https://www.avon.co.ma/avon-ma/fr/Catalogue-Avon.html"
-  },
-  {
-   "url": "https://www.avon.co.ma/avon-ma/fr/e-brochure.html"
+   "url": "https://istikbal.co.ma/boutique/?filter_brand=synergy-ultra"
   }
  ]
 }
