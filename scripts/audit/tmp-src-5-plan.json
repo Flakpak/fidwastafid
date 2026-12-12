@@ -1,0 +1,53 @@
+{
+ "prior": {},
+ "tls": [],
+ "robots": [
+  "https://kiabi.ma",
+  "https://inwi.ma",
+  "https://universparadiscount.ma",
+  
+  "https://backend.carrefour.ma",
+  "https://ab-maroc.com",
+  "https://aswakassalam.com",
+  "https://www.biougnach.ma",
+  "https://www.bringo.ma"
+ ],
+ "fetch": [
+  {
+   "url": "https://guzelhome.ma/products.json?limit=250&page=1",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://monjouet.ma/products.json?limit=250&page=1",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://vincicosmetique.ma/products.json?limit=250&page=1",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://mobilia.ma/products.json?limit=250&page=1",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://ambiance-design.ma/wp-json/wc/store/v1/products?on_sale=true&per_page=100&page=1",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://lematelas.com/wp-json/wc/store/v1/products?on_sale=true&per_page=100&page=1",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://diamantine.com/"
+  },
+  {
+   "url": "https://yves-rocher.ma/promotion_gd"
+  },
+  {
+   "url": "https://excellence.ma/promotions"
+  },
+  {
+   "url": "https://electrobousfiha.com/promotions"
+  }
+ ]
+}
