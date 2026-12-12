@@ -58,6 +58,14 @@ export const IDENTIFIANTS_PAR_SOURCE = {
   aswakassalam: ["sku", "marque"],
   carrefour: ["sku", "ean", "marque"],
   biougnach: ["sku", "marque"],
+  // Lot SRC-5 : Shopify (EAN, SKU, marque), WooCommerce (SKU, marque), Yves Rocher (SKU) ; PrestaShop : aucun sur les cartes.
+  guzelhome: ["ean", "sku", "marque"],
+  monjouet: ["ean", "sku", "marque"],
+  vincicosmetique: ["ean", "sku", "marque"],
+  mobilia: ["ean", "sku", "marque"],
+  "ambiance-design": ["sku", "marque"],
+  lematelas: ["sku", "marque"],
+  "yves-rocher": ["sku"],
 };
 
 /** EAN-8, UPC-A (12) ou EAN-13 à somme de contrôle juste, sinon null. */

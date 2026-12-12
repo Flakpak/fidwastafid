@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { creerClient } from "@fidwastafid/robot";
 
-export { USER_AGENT, DELAI_ROBOTS_MS, DELAI_MIN_PAR_HOTE_MS, MAX_BLOCAGES, RefusRobots, creerClient } from "@fidwastafid/robot";
+export { USER_AGENT, DELAI_ROBOTS_MS, DELAI_MIN_PAR_HOTE_MS, MAX_BLOCAGES, RefusRobots, creerClient, analyserCrawlDelay, creerBudgetTemps, BUDGET_SOURCE_MS } from "@fidwastafid/robot";
 
 // ROBOTS_DOSSIER : dossier propre à une étape dont les incidents ne doivent pas figurer dans le message
 // de fin de run (contrôle quotidien des sources retirées, 51ᵉ amendement).
@@ -19,6 +19,8 @@ const client = creerClient({ dossier: process.env.ROBOTS_DOSSIER || process.env.
 export const autorise = client.autorise;
 export const requeter = client.requeter;
 export const entetes = client.entetes;
+/** Crawl-delay déclaré et intervalle appliqué par hôte (journal du run, 52ᵉ amendement). */
+export const delais = client.delais;
 
 /** Incidents de tous les processus du run. */
 export function lireIncidents(dossier) {

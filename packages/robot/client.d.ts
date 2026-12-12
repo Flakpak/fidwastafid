@@ -5,6 +5,11 @@ export const DELAI_ROBOTS_MS: number;
 export const DELAI_MIN_PAR_HOTE_MS: number;
 export const MAX_BLOCAGES: number;
 export const RAISON_ABANDON: string;
+export const JETON_ROBOT: string;
+export const BUDGET_SOURCE_MS: number;
+/** Crawl-delay (s) du groupe qui s'applique au robot, ou null (absent, invalide, négatif, nul). */
+export function analyserCrawlDelay(contenu: string): number | null;
+export function creerBudgetTemps(options?: { budgetMs?: number; maintenant?: () => number }): { epuise: () => boolean; ecoule: () => number; budgetMs: number };
 
 export class RefusRobots extends Error {
   constructor(url: string, raison: string);
@@ -39,6 +44,8 @@ export type Client = {
   requeter: (url: string, options?: RequestInit) => Promise<Response>;
   entetes: (url: string, initiaux?: Record<string, string>) => Promise<Record<string, string>>;
   regles: (origine: string) => Promise<{ contenu: string } | { injoignable: string }>;
+  /** Crawl-delay déclaré (s) et intervalle appliqué (ms) par hôte, pour les hôtes dont robots.txt a été lu. */
+  delais: () => Record<string, { crawlDelayS: number | null; intervalleMs: number }>;
   incidents: Incident[];
   signe: () => boolean;
 };
