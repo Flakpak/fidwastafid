@@ -1,53 +1,76 @@
 {
  "prior": {},
  "tls": [],
- "robots": [
-  "https://kiabi.ma",
-  "https://inwi.ma",
-  "https://universparadiscount.ma",
-  
-  "https://backend.carrefour.ma",
-  "https://ab-maroc.com",
-  "https://aswakassalam.com",
-  "https://www.biougnach.ma",
-  "https://www.bringo.ma"
- ],
+ "robots": [],
  "fetch": [
   {
-   "url": "https://guzelhome.ma/products.json?limit=250&page=1",
-   "accept": "application/json"
+   "url": "https://guzelhome.ma/products/canape-d-angle-leonardo"
   },
   {
-   "url": "https://monjouet.ma/products.json?limit=250&page=1",
-   "accept": "application/json"
+   "url": "https://guzelhome.ma/products/zz-fidwastafid-inexistant-404"
   },
   {
-   "url": "https://vincicosmetique.ma/products.json?limit=250&page=1",
-   "accept": "application/json"
+   "url": "https://monjouet.ma/products/mini-camion-de-chantier"
   },
   {
-   "url": "https://mobilia.ma/products.json?limit=250&page=1",
-   "accept": "application/json"
+   "url": "https://monjouet.ma/products/zz-fidwastafid-inexistant-404"
   },
   {
-   "url": "https://ambiance-design.ma/wp-json/wc/store/v1/products?on_sale=true&per_page=100&page=1",
-   "accept": "application/json"
+   "url": "https://vincicosmetique.ma/products/mask-garlic-oignon-ail-500ml"
   },
   {
-   "url": "https://lematelas.com/wp-json/wc/store/v1/products?on_sale=true&per_page=100&page=1",
-   "accept": "application/json"
+   "url": "https://vincicosmetique.ma/products/zz-fidwastafid-inexistant-404"
   },
   {
-   "url": "https://diamantine.com/"
+   "url": "https://mobilia.ma/products/salon-en-u-200-x-400-x-250-cm"
   },
   {
-   "url": "https://yves-rocher.ma/promotion_gd"
+   "url": "https://mobilia.ma/products/zz-fidwastafid-inexistant-404"
   },
   {
-   "url": "https://excellence.ma/promotions"
+   "url": "https://ambiance-design.ma/salon-dangle-alpharetta-2/"
   },
   {
-   "url": "https://electrobousfiha.com/promotions"
+   "url": "https://ambiance-design.ma/zz-fidwastafid-inexistant-404/"
+  },
+  {
+   "url": "https://lematelas.com/produit/matelas/matelas-gomarco-adaptsac/"
+  },
+  {
+   "url": "https://lematelas.com/produit/zz-fidwastafid-inexistant-404/"
+  },
+  {
+   "url": "https://diamantine.com/fr/gandoura/869-12349-djellaba-maroc-gandoura-sultana-22-classic-uni.html"
+  },
+  {
+   "url": "https://diamantine.com/fr/gandoura/1090-14364-djellaba-maroc-gandoura-karima-24-classic-imprime.html"
+  },
+  {
+   "url": "https://diamantine.com/fr/zz-fidwastafid-inexistant-404.html"
+  },
+  {
+   "url": "https://excellence.ma/maroquinerie/4346-6082-bandouliere-excellence-cuir-veritable-italie-bleu.html"
+  },
+  {
+   "url": "https://excellence.ma/maroquinerie/4372-6116-bandouliere-excellence-cuir-veritable-italie-bleu.html"
+  },
+  {
+   "url": "https://excellence.ma/zz-fidwastafid-inexistant-404.html"
+  },
+  {
+   "url": "https://electrobousfiha.com/friteuse-airfryer-/9250-air-fry-taurus-digital-65l-nova-6.html"
+  },
+  {
+   "url": "https://electrobousfiha.com/friteuse-airfryer-/7958-air-fry-taurus-max-fry-55l.html"
+  },
+  {
+   "url": "https://electrobousfiha.com/zz-fidwastafid-inexistant-404.html"
+  },
+  {
+   "url": "https://www.yves-rocher.ma/eco_recharge_bain_douche_noix_de_coco"
+  },
+  {
+   "url": "https://www.yves-rocher.ma/zz_fidwastafid_inexistant_404"
   }
  ]
 }

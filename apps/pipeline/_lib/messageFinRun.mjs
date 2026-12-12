@@ -49,6 +49,7 @@ const LIBELLES_CAUSE = {
   deja_en_base: "déjà en base",
   rien_retenu: "rien retenu",
   injoignable: "injoignable",
+  partiel_crawl_delay: "partiel (Crawl-delay)",
 };
 
 /** Liste de SOURCES_ATTENDUES (séparée par virgules et espaces). */

@@ -42,6 +42,58 @@ const MAX_REDIRECTIONS = 10;
 /** Réponses 401/403 consécutives d'un domaine : il bloque le robot, il est suspendu. */
 export const MAX_BLOCAGES = 3;
 
+/** Jeton de produit du robot, tel qu'un groupe User-agent de robots.txt le nomme. */
+export const JETON_ROBOT = "fidwastafidbot";
+/** Budget de temps d'une source (52ᵉ amendement) : au-delà, le collecteur garde ce qu'il a lu. */
+export const BUDGET_SOURCE_MS = 15 * 60 * 1000;
+
+/**
+ * Crawl-delay (en secondes) du groupe de robots.txt qui s'applique au robot : le groupe nommant
+ * FidwastafidBot s'il existe (il s'applique seul), sinon le groupe *. Décimales acceptées. Absent,
+ * invalide (non numérique, infini), négatif ou nul : null, la cadence par défaut s'applique.
+ * Fonction pure : aucun réseau.
+ */
+export function analyserCrawlDelay(contenu) {
+  const groupes = []; // { agents: [], delai: nombre | null (première directive valide) }
+  let courant = null;
+  let enTete = false; // vrai tant que les lignes lues sont des User-agent consécutifs
+  for (const brute of String(contenu ?? "").split(/\r?\n/)) {
+    const ligne = brute.replace(/#.*$/, "").trim();
+    const m = /^([A-Za-z-]+)\s*:\s*(.*)$/.exec(ligne);
+    if (!m) continue;
+    const cle = m[1].toLowerCase();
+    const valeur = m[2].trim();
+    if (cle === "user-agent") {
+      if (!enTete || !courant) {
+        courant = { agents: [], delai: null };
+        groupes.push(courant);
+      }
+      courant.agents.push(valeur.toLowerCase().split("/")[0].trim());
+      enTete = true;
+      continue;
+    }
+    enTete = false;
+    if (cle === "crawl-delay" && courant && courant.delai === null && /^\d+(\.\d+)?$/.test(valeur)) {
+      courant.delai = Number(valeur);
+    }
+  }
+  const du = (nom) => groupes.filter((g) => g.agents.includes(nom));
+  const nomme = du(JETON_ROBOT);
+  const retenus = nomme.length > 0 ? nomme : du("*");
+  const d = retenus.map((g) => g.delai).find((v) => v !== null && v !== undefined);
+  return d !== undefined && Number.isFinite(d) && d > 0 ? d : null;
+}
+
+/**
+ * Budget de temps d'une source. `epuise()` devient vrai une fois `budgetMs` écoulé depuis la
+ * création : le collecteur s'arrête alors et garde ce qu'il a lu (statut « partiel_crawl_delay »).
+ * Le délai entre requêtes n'est jamais réduit pour tenir le budget.
+ */
+export function creerBudgetTemps({ budgetMs = BUDGET_SOURCE_MS, maintenant = () => Date.now() } = {}) {
+  const debut = maintenant();
+  return { epuise: () => maintenant() - debut >= budgetMs, ecoule: () => maintenant() - debut, budgetMs };
+}
+
 /** Début de la raison d'un refus dû à un robots.txt injoignable : le domaine est abandonné pour le run. */
 export const RAISON_ABANDON = "robots.txt injoignable";
 
@@ -146,14 +198,29 @@ export function creerClient({
   // Délai minimal par hôte (45ᵉ amendement) : chaque envoi réserve son créneau
   // au moment de l'appel, même en parallèle ; les délais plus longs des sources
   // (THROTTLE_MS des extracteurs) s'ajoutent en amont et restent inchangés.
-  const prochains = new Map();
-  /** Attend le créneau de `url` sur son hôte : jamais deux envois à moins de `delaiMinMs` sur un même hôte. */
+  // 52ᵉ amendement : intervalle d'un hôte = max(delaiMinMs, Crawl-delay déclaré). Le créneau
+  // de chaque envoi est mémorisé (`dernierCreneau`) : l'intervalle appris après la lecture de
+  // robots.txt s'applique dès l'envoi suivant, y compris celui qui suit robots.txt lui-même.
+  const dernierCreneau = new Map();
+  const intervalles = new Map(); // hôte → { declare (s) | null, ms }
+  const intervalle = (hote) => intervalles.get(hote)?.ms ?? delaiMinMs;
+  /** Attend le créneau de `url` sur son hôte : jamais deux envois à moins de l'intervalle de l'hôte. */
   const patienter = async (url) => {
     const hote = new URL(url).host.toLowerCase();
-    const t = Math.max(horloge.maintenant(), prochains.get(hote) ?? 0);
-    prochains.set(hote, t + delaiMinMs);
+    const precedent = dernierCreneau.get(hote);
+    const t = Math.max(horloge.maintenant(), precedent === undefined ? -Infinity : precedent + intervalle(hote));
+    dernierCreneau.set(hote, t);
     const attente = t - horloge.maintenant();
     if (attente > 0) await horloge.dormir(attente);
+  };
+  /** Applique (et journalise une fois) le Crawl-delay lu dans robots.txt pour `origine`. */
+  const appliquerCrawlDelay = (origine, contenu) => {
+    const hote = new URL(origine).host.toLowerCase();
+    if (intervalles.has(hote) || contenu === undefined) return;
+    const declare = analyserCrawlDelay(contenu);
+    const ms = Math.max(delaiMinMs, declare === null ? 0 : declare * 1000);
+    intervalles.set(hote, { declare, ms });
+    console.log(`ℹ️ robots — Crawl-delay ${hote} : ${declare === null ? "non déclaré" : `${declare} s`}, intervalle appliqué ${ms / 1000} s`);
   };
   /** Envoi unique : tout passe ici, robots.txt et redirections compris. Signé après l'attente. */
   const envoyer = async (url, options = {}) => {
@@ -213,6 +280,7 @@ export function creerClient({
     if (!/^https?:$/.test(protocol)) return "protocole";
     if ((blocages.get(origine) ?? 0) >= MAX_BLOCAGES) return "domaine suspendu : il bloque le robot";
     const regles = await lire(origine);
+    appliquerCrawlDelay(origine, regles.contenu);
     if (regles.injoignable) return `${RAISON_ABANDON} : ${regles.injoignable}`;
     return robotsParser(`${origine}/robots.txt`, regles.contenu).isAllowed(url, USER_AGENT) ? null : "interdit par robots.txt";
   }
@@ -245,7 +313,14 @@ export function creerClient({
   }
 
   /** Règles robots.txt d'une origine, lues par le client lui-même : { contenu } ou { injoignable }. */
-  const regles = (origine) => lire(new URL(origine).origin);
+  const regles = async (origine) => {
+    const o = new URL(origine).origin;
+    const r = await lire(o);
+    appliquerCrawlDelay(o, r.contenu);
+    return r;
+  };
+  /** Crawl-delay déclaré et intervalle appliqué par hôte (journal du run, simulations). */
+  const delais = () => Object.fromEntries([...intervalles].map(([h, v]) => [h, { crawlDelayS: v.declare, intervalleMs: v.ms }]));
 
-  return { autorise, requeter, entetes, regles, incidents, signe: () => signataire !== null && !echecSignature };
+  return { autorise, requeter, entetes, regles, delais, incidents, signe: () => signataire !== null && !echecSignature };
 }
