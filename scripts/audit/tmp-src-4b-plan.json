@@ -1,23 +1,70 @@
 {
-  "prior": {},
-  "tls": ["gemo.ma","www.gemo.ma","courir.ma","intersport.ma","gosport.ma","istikbal.ma","cosmoselectro.ma","www.cosmoselectro.ma","electrobousfiha.com","www.electrobousfiha.com","defacto.ma","www.defacto.ma","mobilia.ma","lematelas.com","avon.co.ma","celio-maroc.com","besport.ma","istikbal.co.ma","app.myway-morocco.com","www.zara.com","www.bershka.com","www.pullandbear.com","www.massimodutti.com","www.stradivarius.com","www.oysho.com"],
-  "fetch": [
-    {"url":"https://mobilia.ma/"},
-    {"url":"https://lematelas.com/"},
-    {"url":"https://www.avon.co.ma/avon-ma/fr/"},
-    {"url":"https://celio-maroc.com/"},
-    {"url":"https://www.besport.ma/"},
-    {"url":"https://istikbal.co.ma/"},
-    {"url":"https://www.defacto.com/fr-ma"},
-    {"url":"https://defacto.ma/"},
-    {"url":"https://app.myway-morocco.com/"},
-    {"url":"https://electrobousfiha.com/"},
-    {"url":"https://cosmoselectro.ma/"},
-    {"url":"https://www.zara.com/ma/fr/"},
-    {"url":"https://www.bershka.com/ma/fr/"},
-    {"url":"https://www.pullandbear.com/ma/fr/"},
-    {"url":"https://www.massimodutti.com/ma/fr/"},
-    {"url":"https://www.stradivarius.com/ma/fr/"},
-    {"url":"https://www.oysho.com/ma/fr/"}
-  ]
+ "prior": {
+  "mobilia.ma": 2,
+  "lematelas.com": 2,
+  "avon.co.ma": 2,
+  "celio-maroc.com": 2,
+  "besport.ma": 2,
+  "istikbal.co.ma": 2,
+  "myway-morocco.com": 2,
+  "electrobousfiha.com": 2
+ },
+ "tls": [],
+ "fetch": [
+  {
+   "url": "https://mobilia.ma/products.json?limit=250",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://mobilia.ma/collections/soldes"
+  },
+  {
+   "url": "https://lematelas.com/wp-json/wc/store/v1/products?on_sale=true&per_page=100",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://lematelas.com/offres-du-moment/"
+  },
+  {
+   "url": "https://lematelas.com/mentions-legales/"
+  },
+  {
+   "url": "https://istikbal.co.ma/wp-json/wc/store/v1/products?on_sale=true&per_page=100",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://istikbal.co.ma/promotions/"
+  },
+  {
+   "url": "https://istikbal.co.ma/nos-catalogues/"
+  },
+  {
+   "url": "https://istikbal.co.ma/notre-histoire/"
+  },
+  {
+   "url": "https://www.besport.ma/catalogue/"
+  },
+  {
+   "url": "https://www.besport.ma/a-propos/"
+  },
+  {
+   "url": "https://app.myway-morocco.com/wp-json/wc/store/v1/products?on_sale=true&per_page=100",
+   "accept": "application/json"
+  },
+  {
+   "url": "https://app.myway-morocco.com/product-category/promotion/"
+  },
+  {
+   "url": "https://electrobousfiha.com/promotions"
+  },
+  {
+   "url": "https://electrobousfiha.com/content/2-mentions-legales"
+  },
+  {
+   "url": "https://www.avon.co.ma/avon-ma/fr/Catalogue-Avon.html"
+  },
+  {
+   "url": "https://www.avon.co.ma/avon-ma/fr/e-brochure.html"
+  }
+ ]
 }
