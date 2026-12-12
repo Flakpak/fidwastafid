@@ -4,11 +4,14 @@ export const USER_AGENT: "FidwastafidBot/1.0 (+https://fidwastafid.com/robot)";
 export const DELAI_ROBOTS_MS: number;
 export const DELAI_MIN_PAR_HOTE_MS: number;
 export const MAX_BLOCAGES: number;
+export const RAISON_ABANDON: string;
 
 export class RefusRobots extends Error {
   constructor(url: string, raison: string);
   raison: string;
   url: string;
+  /** robots.txt du domaine injoignable : domaine abandonné pour le run. */
+  abandon: boolean;
 }
 
 export type Envoyer = (url: string, init: RequestInit) => Promise<Response>;

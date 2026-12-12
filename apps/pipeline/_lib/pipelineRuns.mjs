@@ -23,6 +23,18 @@ export function sourceDepuisFichier(fichier) {
   return segments[segments.length - 1];
 }
 
+/**
+ * Correspondance des anciens noms de source (50ᵉ amendement, lot CONF-1). Le 12/12/2026,
+ * l'échec de Bringo a été enregistré sous « bringo » au lieu de « bringo-casablanca » (nom lu
+ * dans l'archive par insert-deals) : sa série d'échecs et le contrôle de 06:00 ne le voyaient pas.
+ * Nom canonique unique : « bringo-casablanca ». L'unique ligne historique « bringo » (run
+ * 48934438817) est renommée par la migration 0050 : aucune ligne perdue.
+ */
+export const ALIAS_SOURCES = { bringo: "bringo-casablanca" };
+
+/** Nom canonique d'une source (les noms déjà canoniques sont rendus tels quels). */
+export const sourceCanonique = (source) => ALIAS_SOURCES[source] ?? source;
+
 /** Classification en une cause actionnable — voir migration 0020 pour le
  *  détail de chaque valeur. */
 export function classifierCause({ retenus, inseres }) {
@@ -65,6 +77,6 @@ export async function enregistrerRun(
     `insert into pipeline_runs
        (source, run_id, cause, extraits, retenus, inseres, doublons, elements_lus, plafond_atteint, interrompu, vus)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [source, runId, cause, extraits, retenus, inseres, doublons, elementsLus, plafondAtteint, interrompu, vus]
+    [sourceCanonique(source), runId, cause, extraits, retenus, inseres, doublons, elementsLus, plafondAtteint, interrompu, vus]
   );
 }

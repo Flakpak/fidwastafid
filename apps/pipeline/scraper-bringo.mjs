@@ -145,6 +145,11 @@ export async function parcourir(urls, { lirePage = fetchPage, pause = (ms) => ne
     } catch (err) {
       console.error(`❌ ${err.message}`);
       bilan.interrompu = true;
+      // Domaine abandonné (robots.txt injoignable, 50ᵉ amendement) : aucune autre page, aucune attente.
+      if (err.abandon) {
+        console.error("⛔ domaine abandonné pour ce run : parcours arrêté.");
+        break;
+      }
     }
   }
   return bilan;
@@ -176,6 +181,12 @@ async function main() {
   const secondes = Math.round((Date.now() - debut) / 1000);
   console.log(`⏱ Parcours : ${secondes} s`);
   if (secondes * 1000 > DUREE_MAX_MS) console.log(`::warning::Parcours Bringo : ${secondes} s, au-delà de 5 min.`);
+  // Rien lu et parcours interrompu : panne, pas un état de marché. Aucune archive : le workflow
+  // enregistre l'échec « injoignable » (série à seuil 2).
+  if (interrompu && lus === 0) {
+    console.error("❌ Parcours interrompu sans aucune page lue : aucune archive produite.");
+    process.exit(1);
+  }
   const remises = tous.filter(estRemise);
   const retenus = GARDER_TOUT ? tous : remises;
 

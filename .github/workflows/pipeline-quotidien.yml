@@ -36,16 +36,15 @@
 # restent dans le dépôt, exécutables à la main, simplement plus appelés
 # automatiquement.
 #
-# Pas de continue-on-error sur la chaîne PRINCIPALE (expiration -> Bringo ->
-# insertion -> revalidation) : un échec y fait échouer le job franchement —
-# GitHub notifie par email, suffisant à cette échelle (pas d'astreinte).
-# EXCEPTION documentée (lots inwi + universparadiscount + decathlon,
-# 23/07/2026) : les étapes de ces sources SECONDAIRES portent
-# continue-on-error — leur échec ne doit jamais faire échouer le travail
-# Bringo déjà accompli, ni les unes des autres, ni bloquer la revalidation.
-# Contrepartie assumée : un échec d'une source secondaire ne déclenche PAS
-# d'email (job vert) — il se signale par une annotation ::warning:: sur la
-# page du run.
+# ISOLEMENT DES SOURCES (lot CONF-1, 12/12/2026, cinquantième amendement) : TOUTES les
+# sources, Bringo compris, portent continue-on-error sur leur étape de scraping et
+# d'insertion. L'échec d'une source, quelle qu'en soit la cause, n'empêche ni les autres
+# sources ni les étapes aval (publication, expirations, revalidation, message de fin de
+# run), qui tournent toutes sous `if: !cancelled()`. Cause du changement : le 12/12/2026
+# le certificat de www.bringo.ma était expiré ; Bringo, sur la chaîne principale, a fait
+# sauter les sept autres sources. Un échec de source ne fait donc plus échouer le job : il
+# est signalé par le message Discord unique de fin de run (« complet / partiel / échoué »),
+# par les annotations de la page du run et par les alertes de série (verification-sources).
 #
 # SUPERVISION (lot du 12/08/2026, migration 0020, table pipeline_runs) — le
 # contrôle ci-dessus ne teste qu'un FICHIER produit par le scraper, jamais
@@ -237,6 +236,7 @@ jobs:
 
       - name: Scraping Bringo (Casablanca)
         id: scraping
+        continue-on-error: true
         run: |
           set -o pipefail
           liste=bringo-rayons.txt
@@ -249,7 +249,7 @@ jobs:
           fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
           if [ -z "$fichier_relatif" ]; then
             echo "::error::scraper-bringo n'a annoncé aucun fichier d'archive (ligne \"→ Archive : ...\" absente des logs) — run marqué en échec."
-            pnpm --filter pipeline run enregistrer-echec-scraping bringo injoignable || true
+            pnpm --filter pipeline run enregistrer-echec-scraping bringo-casablanca injoignable || true
             exit 1
           fi
 
@@ -261,14 +261,14 @@ jobs:
           # plutôt que de la traiter comme un run propre.
           if [ "$code" -ne 0 ]; then
             echo "::error::scraper-bringo a annoncé un fichier d'archive MAIS le processus s'est terminé en erreur (code $code) — archive ignorée par précaution, run marqué en échec."
-            pnpm --filter pipeline run enregistrer-echec-scraping bringo injoignable || true
+            pnpm --filter pipeline run enregistrer-echec-scraping bringo-casablanca injoignable || true
             exit 1
           fi
 
           fichier="apps/pipeline/$fichier_relatif"
           if [ ! -f "$fichier" ]; then
             echo "::error::Fichier annoncé par scraper-bringo introuvable sur disque : $fichier"
-            pnpm --filter pipeline run enregistrer-echec-scraping bringo injoignable || true
+            pnpm --filter pipeline run enregistrer-echec-scraping bringo-casablanca injoignable || true
             exit 1
           fi
 
@@ -276,7 +276,7 @@ jobs:
           echo "Deals extraits : $nb_deals"
           if [ "$nb_deals" -eq 0 ]; then
             echo "::error::0 deal extrait par scraper-bringo — run marqué en échec (rien à insérer)."
-            pnpm --filter pipeline run enregistrer-echec-scraping bringo rien_retenu || true
+            pnpm --filter pipeline run enregistrer-echec-scraping bringo-casablanca rien_retenu || true
             exit 1
           fi
 
@@ -287,6 +287,9 @@ jobs:
       # reflète la cause réelle — jamais un succès muet qui masquerait
       # "rien retenu" ou "tout déjà en base" derrière une étape verte.
       - name: Insertion en base (validation zod partagée)
+        id: insertion
+        if: steps.scraping.outcome == 'success'
+        continue-on-error: true
         env:
           FICHIER_EXTRACTION: ${{ steps.scraping.outputs.fichier }}
         run: |
@@ -349,6 +352,7 @@ jobs:
           echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
 
       - name: Insertion inwi en base (validation zod partagée)
+        id: insertion_inwi
         if: steps.scraping_inwi.outcome == 'success'
         continue-on-error: true
         env:
@@ -412,6 +416,7 @@ jobs:
           echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
 
       - name: Insertion universparadiscount en base (validation zod partagée)
+        id: insertion_upd
         if: steps.scraping_upd.outcome == 'success'
         continue-on-error: true
         env:
@@ -474,6 +479,7 @@ jobs:
           echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
 
       - name: Insertion kiabi en base (validation zod partagée)
+        id: insertion_kiabi
         if: steps.scraping_kiabi.outcome == 'success'
         continue-on-error: true
         env:
@@ -535,6 +541,7 @@ jobs:
           echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
 
       - name: Insertion carrefour.ma en base (validation zod partagée)
+        id: insertion_carrefour
         if: steps.scraping_carrefour.outcome == 'success'
         continue-on-error: true
         env:
@@ -600,6 +607,7 @@ jobs:
           echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
 
       - name: Insertion ab-maroc.com en base (validation zod partagée)
+        id: insertion_abmaroc
         if: steps.scraping_abmaroc.outcome == 'success'
         continue-on-error: true
         env:
@@ -660,6 +668,7 @@ jobs:
           echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
 
       - name: Insertion aswakassalam.com en base (validation zod partagée)
+        id: insertion_aswak
         if: steps.scraping_aswak.outcome == 'success'
         continue-on-error: true
         env:
@@ -716,6 +725,7 @@ jobs:
           echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
 
       - name: Insertion biougnach.ma en base (validation zod partagée)
+        id: insertion_biougnach
         if: steps.scraping_biougnach.outcome == 'success'
         continue-on-error: true
         env:
@@ -736,6 +746,8 @@ jobs:
       # AUTO_PUBLICATION (toute valeur autre que « on » : aucune écriture).
       # Un échec fait échouer le job.
       - name: Publication automatique des deals scrapés
+        id: publication
+        if: ${{ !cancelled() }}
         env:
           AUTO_PUBLICATION: ${{ vars.AUTO_PUBLICATION }}
         run: pnpm --filter pipeline run publier-auto
@@ -743,9 +755,13 @@ jobs:
       # Déplacée ici par le lot SEO-2g (elle ouvrait le run) : un brouillon
       # éligible doit être publié avant d'être expiré.
       - name: Expiration des deals auto_draft (> 14 jours)
+        id: expiration_auto_draft
+        if: ${{ !cancelled() }}
         run: pnpm --filter pipeline run expirer-auto-draft
 
       - name: Revalidation Next.js (feed, enseignes, sitemap)
+        id: revalidation
+        if: ${{ !cancelled() }}
         run: |
           curl -sf -X POST "https://fidwastafid.com/api/revalidate" \
             -H "x-revalidate-token: ${{ secrets.REVALIDATE_TOKEN }}"
@@ -754,32 +770,32 @@ jobs:
       # donc avec un vu_le à jour. Après la revalidation : un échec ici fait
       # échouer le job sans en priver le site.
       - name: Expiration des deals disparus chez l'enseigne
+        id: disparus
+        if: ${{ !cancelled() }}
         env:
           DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         run: pnpm --filter pipeline run verifier-disparus
-
-      # Requêtes refusées par robots.txt, robots.txt injoignables, domaines
-      # suspendus, sur tout le job (lot SRC-1). Muette s'il n'y en a pas.
-      - name: Alerte — conformité de la collecte
-        if: always()
-        env:
-          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: pnpm --filter pipeline run signaler-robots
 
       # Lot CLS-1 : le dimanche, origines absentes de la table de correspondance.
       - name: Résumé des « Autre » (dimanche)
         if: always()
         run: pnpm --filter pipeline run resumer-autre
 
-      # Plafonds atteints, disjoncteur, vérifications reportées (lot SRC-2).
-      # Muet s'il n'y a rien à signaler.
-      - name: Résumé Discord du run
-        if: always()
+      # Message Discord UNIQUE de fin de run (lot CONF-1, 50ᵉ amendement) : statut
+      # « complet / partiel / échoué », une ligne par source attendue, domaines
+      # injoignables et URL refusées (nombres exacts), sources sans insertion,
+      # étapes aval en échec, plafonds et vérifications reportées. Toujours
+      # envoyé : le silence ne prouve plus rien. Remplace les anciennes étapes
+      # « conformité de la collecte » et « résumé du run ».
+      - name: Message Discord de fin de run
+        id: fin_run
+        if: ${{ !cancelled() }}
         env:
           DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: pnpm --filter pipeline run signaler-run
+          RUN_ID: ${{ github.run_id }}
+          STEPS_JSON: ${{ toJSON(steps) }}
+        run: pnpm --filter pipeline run signaler-fin-run
 
       # Préserve l'acquis d'archivage (dossiers horodatés) sans rien stocker
       # dans le repo — artefact du run, pas un commit. `if: always()` :
@@ -817,11 +833,11 @@ jobs:
             | Run | ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} |
             | Déclencheur | `${{ github.event_name }}` |
 
-            La chaîne principale (expiration → Bringo → insertion → revalidation) est
-            sans `continue-on-error` : l'échec vient de l'une de ces étapes. Les sources
-            secondaires (inwi, universparadiscount, kiabi, carrefour, ab-maroc,
-            aswakassalam) ne peuvent pas faire échouer le run — leurs incidents se
-            lisent en annotations `::warning::`.
+            Depuis le 50ᵉ amendement, les sources (Bringo compris) sont isolées par
+            `continue-on-error` : leurs échecs ne font plus échouer le job, ils se lisent dans
+            le message Discord de fin de run et les annotations. Un échec ici vient donc
+            d'une étape commune (expiration initiale, publication, expirations, revalidation,
+            message de fin de run) ou de l'installation.
 
             Cause déjà rencontrée : le secret `SUPABASE_DB_URL` périmé après une rotation
             du mot de passe de la base (il alimente **aussi** ce workflow, pas seulement le
@@ -944,7 +960,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: verification-sources
-    if: needs.verification-sources.outputs.alertes != '[]'
+    # 50ᵉ amendement : sans status-check explicite, GitHub ajoute success() sur TOUTE la
+    # chaîne des jobs ancêtres — un échec de `pipeline` faisait sauter ce job (12/12/2026,
+    # alerte Decathlon non émise). Seul le résultat de verification-sources compte.
+    if: ${{ always() && needs.verification-sources.result == 'success' && needs.verification-sources.outputs.alertes != '[]' && needs.verification-sources.outputs.alertes != '' }}
     permissions:
       contents: read
       issues: write
