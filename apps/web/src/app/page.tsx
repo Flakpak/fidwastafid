@@ -1,3 +1,4 @@
+import { JsonLd } from "../components/JsonLd.js";
 import type { Metadata } from "next";
 import { SiteHeader } from "../components/SiteHeader.js";
 import { SiteFooter } from "../components/SiteFooter.js";
@@ -44,6 +45,16 @@ const WEBSITE_JSON_LD = JSON.stringify({
   name: "Fidwastafid",
   url: "https://fidwastafid.com/",
 });
+
+/** Données structurées Organization (lot SEO-8) : contenu fixe, aucune description. */
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Fidwastafid",
+  url: "https://fidwastafid.com",
+  logo: "https://fidwastafid.com/brand/mark.svg",
+  sameAs: ["https://whatsapp.com/channel/0029VbEYKXcHrDZfGcCNI12L"],
+};
 
 type PageParams = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -118,6 +129,7 @@ export default async function Home({ searchParams }: PageParams) {
           (Feed.tsx) — l'en-tête défile normalement, ce qui rend sa hauteur au
           contenu pendant la navigation. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: WEBSITE_JSON_LD }} />
+      <JsonLd donnees={ORGANIZATION_JSON_LD} />
       <SiteHeader collant={false} jour={jour} />
       {message && (
         <div className="mx-auto mt-4 max-w-2xl px-4">

@@ -1,3 +1,4 @@
+import { OG_IMAGES_DEFAUT } from "../../lib/ogDefaut.js";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "../../components/SiteHeader.js";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   title: "Confidentialité",
   description: DESCRIPTION,
   alternates: { canonical: "/confidentialite" },
-  openGraph: { title: "Confidentialité — Fidwastafid", description: DESCRIPTION, url: "/confidentialite" },
+  openGraph: { title: "Confidentialité — Fidwastafid", description: DESCRIPTION, url: "/confidentialite", images: OG_IMAGES_DEFAUT },
 };
 
 function Section({ titre, children }: { titre: string; children: React.ReactNode }) {

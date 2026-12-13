@@ -1,3 +1,4 @@
+import { OG_IMAGES_DEFAUT } from "../../lib/ogDefaut.js";
 import type { Metadata } from "next";
 import { SiteHeader } from "../../components/SiteHeader.js";
 import { SiteFooter } from "../../components/SiteFooter.js";
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
   title: "Contact",
   description: DESCRIPTION,
   alternates: { canonical: "/contact" },
-  openGraph: { title: "Contact — Fidwastafid", description: DESCRIPTION, url: "/contact" },
+  openGraph: { title: "Contact — Fidwastafid", description: DESCRIPTION, url: "/contact", images: OG_IMAGES_DEFAUT },
 };
 
 /**
