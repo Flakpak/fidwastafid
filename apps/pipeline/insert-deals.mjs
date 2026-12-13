@@ -577,7 +577,7 @@ try {
   }
   noterResume({ [`ecartes-${source}`]: ligneResumeEcartes(source, ecartesNouveaux) });
 
-  const cause = classifierCause({ retenus, inseres: inseres + reactives + reportes });
+  const cause = classifierCause({ retenus, inseres: inseres + reactives + reportes, partielCrawlDelay: trace.partielCrawlDelay });
   await enregistrerRun(client, {
     source,
     cause,
@@ -593,7 +593,7 @@ try {
   console.log(`👁️  Passage : ${relevesEnCours.length} relevé(s), ${idsVus.length} deal(s) revu(s) (vu_le mis à jour).`);
   // Ligne structurée, capturée par le workflow après cette étape — pour que
   // l'annotation du run reflète la CAUSE réelle plutôt qu'un succès muet.
-  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, ruptureInsertion: rupturesInsertion, prixBarreGonfle: prixBarreGonfles, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees, imagesRattrapees: rattrapees, imagesPetites: images.petites, imagesRefus: images.refus, imagesEchecs: images.echecs })}`);
+  console.log(`RESUME_JSON=${JSON.stringify({ source, cause, crawlDelayS: trace.crawlDelayS, extraits, retenus, inseres, doublons, reportesPlafond, reportesDisjoncteur, autre: inseresAutre.length, ignoresDateFinPassee: ignoresDateFin, exclusContenu: exclusion.nombre, ruptureInsertion: rupturesInsertion, prixBarreGonfle: prixBarreGonfles, bloquesRejetAdmin: rejetesMemoire, rejetsDoublon, reactives, misAJour: reconciliation.misAJour, expiresPrix: reconciliation.expires, expirationsBloquees: reconciliation.expirationsBloquees, imagesRattrapees: rattrapees, imagesPetites: images.petites, imagesRefus: images.refus, imagesEchecs: images.echecs })}`);
   if (remisesNonMesurables > 0) {
     console.log(
       `📉 ${remisesNonMesurables} deal(s) insérable(s) sans remise mesurable (prix barré absent) — ` +

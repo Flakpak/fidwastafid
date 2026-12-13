@@ -32,7 +32,7 @@ check("bestmark et decathlon", NOMS_SOURCES_RETIREES.join() === "bestmark,decath
 check("chaque source retirée a son lecteur de produits", NOMS_SOURCES_RETIREES.every((n) => typeof RECONNAISSANCE[n] === "function") && Object.keys(RECONNAISSANCE).length === NOMS_SOURCES_RETIREES.length);
 {
   const attendues = (WORKFLOW.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1] ?? "").split(/[\s,]+/).filter(Boolean);
-  check("aucune source à la fois retirée et attendue (SOURCES_ATTENDUES)", attendues.length === 8 && !attendues.some(estRetiree));
+  check("aucune source à la fois retirée et attendue (SOURCES_ATTENDUES)", attendues.length === 18 && !attendues.some(estRetiree));
 }
 check("requête Bestmark = celle du scraper, pour un seul produit", REQUETE_BESTMARK === requetePage(1).query.replace("pageSize: 100", "pageSize: 1"));
 check("chaque contrôle : une URL https, domaine déclaré", SOURCES_RETIREES.every((d) => d.url.startsWith("https://") && new URL(d.url).hostname.endsWith(d.domaine)));

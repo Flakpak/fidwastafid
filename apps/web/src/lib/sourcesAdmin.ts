@@ -31,6 +31,17 @@ export const SOURCES_ADMIN: SourceAdmin[] = [
   { slug: "bestmark", domaine: "bestmark.ma", label: "Bestmark" },
   { slug: "decathlon", domaine: "decathlon.ma", label: "Decathlon" },
   { slug: "universparadiscount", domaine: "universparadiscount.ma", label: "Univers Paradiscount" },
+  // Lot SRC-5 (52ᵉ amendement)
+  { slug: "guzelhome", domaine: "guzelhome.ma", label: "Güzelhome" },
+  { slug: "monjouet", domaine: "monjouet.ma", label: "Monjouet.ma" },
+  { slug: "vincicosmetique", domaine: "vincicosmetique.ma", label: "Vinci cosmétique" },
+  { slug: "mobilia", domaine: "mobilia.ma", label: "Mobilia Home" },
+  { slug: "ambiance-design", domaine: "ambiance-design.ma", label: "Ambiance Design" },
+  { slug: "lematelas", domaine: "lematelas.com", label: "Lematelas.com" },
+  { slug: "diamantine", domaine: "diamantine.com", label: "Diamantine Maroc" },
+  { slug: "yves-rocher", domaine: "yves-rocher.ma", label: "Yves Rocher" },
+  { slug: "excellence", domaine: "excellence.ma", label: "Excellence" },
+  { slug: "electrobousfiha", domaine: "electrobousfiha.com", label: "Electrobousfiha" },
 ];
 
 /**

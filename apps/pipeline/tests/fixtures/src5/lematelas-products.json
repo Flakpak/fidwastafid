@@ -1,0 +1,2273 @@
+[
+ {
+  "id": 463560,
+  "name": "MATELAS GOMARCO ADAPTSAC",
+  "slug": "matelas-gomarco-adaptsac",
+  "parent": 0,
+  "type": "variable",
+  "variation": "",
+  "permalink": "https://lematelas.com/produit/matelas/matelas-gomarco-adaptsac/",
+  "sku": "",
+  "short_description": "",
+  "description": "",
+  "on_sale": true,
+  "prices": {
+   "price": "10075",
+   "regular_price": "15500",
+   "sale_price": "10075",
+   "price_range": {
+    "min_amount": "10075",
+    "max_amount": "13000"
+   },
+   "currency_code": "MAD",
+   "currency_symbol": "Dh",
+   "currency_minor_unit": 0,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "",
+   "currency_suffix": "Dh"
+  },
+  "price_html": "À partir de <span class=\"woocommerce-Price-amount amount\">10.075<span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">Dh</span></span>",
+  "average_rating": "0",
+  "review_count": 0,
+  "images": [
+   {
+    "id": 463566,
+    "src": "https://i0.wp.com/lematelas.com/wp-content/uploads/2026/09/Capture-decran-2026-09-30-114055.png?fit=1009%2C646&quality=80&ssl=1",
+    "thumbnail": "https://i0.wp.com/lematelas.com/wp-content/uploads/2026/09/Capture-decran-2026-09-30-114055.png?resize=300%2C300&quality=80&ssl=1",
+    "srcset": "https://i0.wp.com/lematelas.com/wp-content/uploads/2026/09/Capture-decran-2026-09-30-114055.png?w=1009&quality=80&ssl=1 1009w, https://i0.wp.com/lematelas.com/wp-content/uploads/2026/09/Capture-decran-2026-09-30-114055.png?resize=800%2C512&quality=80&ssl=1 800w",
+    "sizes": "(max-width: 1009px) 100vw, 1009px",
+    "thumbnail_srcset": "https://i0.wp.com/lematelas.com/wp-content/uploads/2026/09/Capture-decran-2026-09-30-114055.png?resize=300%2C300&quality=80&ssl=1 300w, https://i0.wp.com/lematelas.com/wp-content/uploads/2026/09/Capture-decran-2026-09-30-114055.png?zoom=2&resize=300%2C300&quality=80&ssl=1 600w, https://i0.wp.com/lematelas.com/wp-content/uploads/2026/09/Capture-decran-2026-09-30-114055.png?zoom=3&resize=300%2C300&quality=80&ssl=1 900w",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "Capture d’écran 2026-09-30 114055",
+    "alt": ""
+   }
+  ],
+  "categories": [
+   {
+    "id": 895,
+    "name": "Matelas",
+    "slug": "matelas",
+    "link": "https://lematelas.com/categorie/matelas/"
+   }
+  ],
+  "tags": [],
+  "brands": [
+   {
+    "id": 543416271,
+    "name": "GOMARCO",
+    "slug": "gomarco",
+    "link": "https://lematelas.com/marque/gomarco/"
+   }
+  ],
+  "attributes": [
+   {
+    "id": 8,
+    "name": "Dimensions",
+    "taxonomy": "pa_dimension",
+    "has_variations": true,
+    "terms": [
+     {
+      "id": 577,
+      "name": "Double 140x190 cm",
+      "slug": "double140x190cm"
+     },
+     {
+      "id": 615,
+      "name": "King 180x200 cm",
+      "slug": "king180x200cm"
+     },
+     {
+      "id": 579,
+      "name": "King XL 200x200 cm",
+      "slug": "kingxl200x200cm"
+     },
+     {
+      "id": 578,
+      "name": "Queen 160x200 cm",
+      "slug": "queen160x200cm"
+     }
+    ]
+   },
+   {
+    "id": 10,
+    "name": "Accueil",
+    "taxonomy": "pa_accueil",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 633,
+      "name": "Enveloppant",
+      "slug": "enveloppant"
+     }
+    ]
+   },
+   {
+    "id": 42,
+    "name": "Caractéristiques spécifiques",
+    "taxonomy": "pa_caracteristiques-specifiques",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 867,
+      "name": "Rafraichissant",
+      "slug": "rafraichissant"
+     }
+    ]
+   },
+   {
+    "id": 93,
+    "name": "besoin",
+    "taxonomy": "pa_besoin",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 1204,
+      "name": "HOTEL ET PALACE",
+      "slug": "hotel-et-palace"
+     }
+    ]
+   },
+   {
+    "id": 34,
+    "name": "Confort",
+    "taxonomy": "pa_confort",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 837,
+      "name": "Moelleux",
+      "slug": "moelleux"
+     }
+    ]
+   },
+   {
+    "id": 14,
+    "name": "Garantie",
+    "taxonomy": "pa_garantie",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 667,
+      "name": "5 ans",
+      "slug": "5ans"
+     }
+    ]
+   },
+   {
+    "id": 11,
+    "name": "Epaisseur du matelas",
+    "taxonomy": "pa_epaisseur-du-matelas",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 647,
+      "name": "32 cm",
+      "slug": "32cm"
+     }
+    ]
+   },
+   {
+    "id": 0,
+    "name": "Technologie",
+    "taxonomy": null,
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 0,
+      "name": "Mousse Nucol® et des ressorts ensachés",
+      "slug": "Mousse Nucol® et des ressorts ensachés"
+     }
+    ]
+   }
+  ],
+  "variations": [
+   {
+    "id": 463562,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "queen160x200cm"
+     }
+    ]
+   },
+   {
+    "id": 463563,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "king180x200cm"
+     }
+    ]
+   },
+   {
+    "id": 463564,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "kingxl200x200cm"
+     }
+    ]
+   }
+  ],
+  "grouped_products": [],
+  "has_options": true,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Choix des options",
+   "description": "Sélectionner les options pour &ldquo;MATELAS GOMARCO ADAPTSAC&rdquo;",
+   "url": "https://lematelas.com/produit/matelas/matelas-gomarco-adaptsac/",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 9999,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {},
+  "_links": {
+   "self": [
+    {
+     "href": "https://lematelas.com/wp-json/wc/store/v1/products/463560",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://lematelas.com/wp-json/wc/store/v1/products"
+    }
+   ],
+   "upsells": [
+    {
+     "embeddable": true,
+     "href": "https://lematelas.com/wp-json/wc/store/v1/products?include=12105,462123,463801,11782,12729,11646"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://lematelas.com/wp-json/wc/store/v1/products?related=463560&per_page=10"
+    }
+   ]
+  }
+ },
+ {
+  "id": 12531,
+  "name": "TETE DE LIT ATELIER TAPISSIER CHIC",
+  "slug": "tete-de-lit-chic",
+  "parent": 0,
+  "type": "variable",
+  "variation": "",
+  "permalink": "https://lematelas.com/produit/sommiers-tetes-de-lit/tetes-de-lit/tete-de-lit-chic/",
+  "sku": "Tête de lit CHIC",
+  "short_description": "",
+  "description": "",
+  "on_sale": false,
+  "prices": {
+   "price": "1500",
+   "regular_price": "1500",
+   "sale_price": "1500",
+   "price_range": {
+    "min_amount": "1500",
+    "max_amount": "3350"
+   },
+   "currency_code": "MAD",
+   "currency_symbol": "Dh",
+   "currency_minor_unit": 0,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "",
+   "currency_suffix": "Dh"
+  },
+  "price_html": "À partir de <span class=\"woocommerce-Price-amount amount\">1.500<span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">Dh</span></span>",
+  "average_rating": "0",
+  "review_count": 0,
+  "images": [
+   {
+    "id": 37904,
+    "src": "https://i0.wp.com/lematelas.com/wp-content/uploads/2024/05/1.png?fit=600%2C400&quality=80&ssl=1",
+    "thumbnail": "https://i0.wp.com/lematelas.com/wp-content/uploads/2024/05/1.png?resize=300%2C300&quality=80&ssl=1",
+    "srcset": "https://i0.wp.com/lematelas.com/wp-content/uploads/2024/05/1.png?w=600&quality=80&ssl=1 600w, https://i0.wp.com/lematelas.com/wp-content/uploads/2024/05/1.png?resize=510%2C340&quality=80&ssl=1 510w, https://i0.wp.com/lematelas.com/wp-content/uploads/2024/05/1.png?resize=300%2C200&quality=80&ssl=1 300w",
+    "sizes": "(max-width: 600px) 100vw, 600px",
+    "thumbnail_srcset": "https://i0.wp.com/lematelas.com/wp-content/uploads/2024/05/1.png?resize=300%2C300&quality=80&ssl=1 300w, https://i0.wp.com/lematelas.com/wp-content/uploads/2024/05/1.png?resize=150%2C150&quality=80&ssl=1 150w, https://i0.wp.com/lematelas.com/wp-content/uploads/2024/05/1.png?zoom=2&resize=300%2C300&quality=80&ssl=1 600w",
+    "thumbnail_sizes": "(max-width: 300px) 100vw, 300px",
+    "name": "",
+    "alt": "TETE DE LIT ATELIER TAPISSIER CHIC"
+   }
+  ],
+  "categories": [
+   {
+    "id": 933,
+    "name": "Têtes de lit",
+    "slug": "tetes-de-lit",
+    "link": "https://lematelas.com/categorie/sommiers-tetes-de-lit/tetes-de-lit/"
+   }
+  ],
+  "tags": [
+   {
+    "id": 990,
+    "name": "Tête de lit CHIC",
+    "slug": "tete-de-lit-chic",
+    "link": "https://lematelas.com/produit/tete-de-lit-chic/"
+   }
+  ],
+  "brands": [
+   {
+    "id": 1025,
+    "name": "ATELIER TAPISSIER",
+    "slug": "atelier-tapissier",
+    "link": "https://lematelas.com/marque/atelier-tapissier/"
+   }
+  ],
+  "attributes": [
+   {
+    "id": 0,
+    "name": "Revêtement",
+    "taxonomy": null,
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 0,
+      "name": "Tissu toile ou velours anti taches",
+      "slug": "Tissu toile ou velours anti taches"
+     }
+    ]
+   },
+   {
+    "id": 89,
+    "name": "Dimension Tête de lit",
+    "taxonomy": "pa_dimension-tete-de-lit",
+    "has_variations": true,
+    "terms": [
+     {
+      "id": 879,
+      "name": "140x120",
+      "slug": "140x120"
+     },
+     {
+      "id": 875,
+      "name": "160x120",
+      "slug": "160x120"
+     },
+     {
+      "id": 876,
+      "name": "180x120",
+      "slug": "180x120"
+     },
+     {
+      "id": 877,
+      "name": "200x120",
+      "slug": "200x120"
+     },
+     {
+      "id": 878,
+      "name": "90x120",
+      "slug": "90x120"
+     }
+    ]
+   },
+   {
+    "id": 90,
+    "name": "Couleur",
+    "taxonomy": "pa_sommiers_colors",
+    "has_variations": true,
+    "terms": [
+     {
+      "id": 543416240,
+      "name": "T1",
+      "slug": "t1"
+     },
+     {
+      "id": 543416236,
+      "name": "T10",
+      "slug": "t10"
+     },
+     {
+      "id": 543416235,
+      "name": "T11",
+      "slug": "t11"
+     },
+     {
+      "id": 880,
+      "name": "T12",
+      "slug": "t12"
+     },
+     {
+      "id": 543416234,
+      "name": "T14",
+      "slug": "t14"
+     },
+     {
+      "id": 882,
+      "name": "T15",
+      "slug": "t15"
+     },
+     {
+      "id": 543416233,
+      "name": "T16",
+      "slug": "t16"
+     },
+     {
+      "id": 883,
+      "name": "T18",
+      "slug": "t18"
+     },
+     {
+      "id": 543416232,
+      "name": "T19",
+      "slug": "t19"
+     },
+     {
+      "id": 543416231,
+      "name": "T21",
+      "slug": "t21"
+     },
+     {
+      "id": 543416230,
+      "name": "T23",
+      "slug": "t23"
+     },
+     {
+      "id": 887,
+      "name": "T3",
+      "slug": "t3"
+     },
+     {
+      "id": 889,
+      "name": "T5",
+      "slug": "t5"
+     },
+     {
+      "id": 543416238,
+      "name": "T8",
+      "slug": "t8"
+     },
+     {
+      "id": 543416237,
+      "name": "T9",
+      "slug": "t9"
+     },
+     {
+      "id": 543416229,
+      "name": "V1",
+      "slug": "v1"
+     },
+     {
+      "id": 543416225,
+      "name": "V16",
+      "slug": "v16"
+     },
+     {
+      "id": 884,
+      "name": "V2",
+      "slug": "v2"
+     },
+     {
+      "id": 886,
+      "name": "V20",
+      "slug": "v20"
+     },
+     {
+      "id": 888,
+      "name": "V22",
+      "slug": "v22"
+     },
+     {
+      "id": 890,
+      "name": "V23",
+      "slug": "v23"
+     },
+     {
+      "id": 881,
+      "name": "V25",
+      "slug": "v25"
+     },
+     {
+      "id": 885,
+      "name": "V5",
+      "slug": "v5"
+     },
+     {
+      "id": 543416228,
+      "name": "V6",
+      "slug": "v6"
+     },
+     {
+      "id": 543416227,
+      "name": "V8",
+      "slug": "v8"
+     },
+     {
+      "id": 543416226,
+      "name": "V9",
+      "slug": "v9"
+     }
+    ]
+   }
+  ],
+  "variations": [
+   {
+    "id": 461433,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t1"
+     }
+    ]
+   },
+   {
+    "id": 461483,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t19"
+     }
+    ]
+   },
+   {
+    "id": 461434,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t10"
+     }
+    ]
+   },
+   {
+    "id": 461484,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t21"
+     }
+    ]
+   },
+   {
+    "id": 461435,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t11"
+     }
+    ]
+   },
+   {
+    "id": 461438,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t19"
+     }
+    ]
+   },
+   {
+    "id": 461485,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t23"
+     }
+    ]
+   },
+   {
+    "id": 461436,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t14"
+     }
+    ]
+   },
+   {
+    "id": 461439,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t21"
+     }
+    ]
+   },
+   {
+    "id": 461440,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t23"
+     }
+    ]
+   },
+   {
+    "id": 461486,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t8"
+     }
+    ]
+   },
+   {
+    "id": 461437,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t16"
+     }
+    ]
+   },
+   {
+    "id": 461441,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t8"
+     }
+    ]
+   },
+   {
+    "id": 461442,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t9"
+     }
+    ]
+   },
+   {
+    "id": 461487,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t9"
+     }
+    ]
+   },
+   {
+    "id": 461443,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v1"
+     }
+    ]
+   },
+   {
+    "id": 461488,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v1"
+     }
+    ]
+   },
+   {
+    "id": 461444,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v16"
+     }
+    ]
+   },
+   {
+    "id": 461489,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v16"
+     }
+    ]
+   },
+   {
+    "id": 461445,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v6"
+     }
+    ]
+   },
+   {
+    "id": 461453,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t19"
+     }
+    ]
+   },
+   {
+    "id": 461490,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v6"
+     }
+    ]
+   },
+   {
+    "id": 461446,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v8"
+     }
+    ]
+   },
+   {
+    "id": 461454,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t21"
+     }
+    ]
+   },
+   {
+    "id": 461455,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t23"
+     }
+    ]
+   },
+   {
+    "id": 461491,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v8"
+     }
+    ]
+   },
+   {
+    "id": 461447,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v9"
+     }
+    ]
+   },
+   {
+    "id": 461456,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t8"
+     }
+    ]
+   },
+   {
+    "id": 461457,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t9"
+     }
+    ]
+   },
+   {
+    "id": 461492,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v9"
+     }
+    ]
+   },
+   {
+    "id": 461448,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t1"
+     }
+    ]
+   },
+   {
+    "id": 461458,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v1"
+     }
+    ]
+   },
+   {
+    "id": 461459,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v16"
+     }
+    ]
+   },
+   {
+    "id": 461493,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t1"
+     }
+    ]
+   },
+   {
+    "id": 461449,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t10"
+     }
+    ]
+   },
+   {
+    "id": 461460,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v6"
+     }
+    ]
+   },
+   {
+    "id": 461468,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t19"
+     }
+    ]
+   },
+   {
+    "id": 461461,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v8"
+     }
+    ]
+   },
+   {
+    "id": 461469,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t21"
+     }
+    ]
+   },
+   {
+    "id": 461470,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t23"
+     }
+    ]
+   },
+   {
+    "id": 461494,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t10"
+     }
+    ]
+   },
+   {
+    "id": 461450,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t11"
+     }
+    ]
+   },
+   {
+    "id": 461471,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t8"
+     }
+    ]
+   },
+   {
+    "id": 461462,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v9"
+     }
+    ]
+   },
+   {
+    "id": 461472,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t9"
+     }
+    ]
+   },
+   {
+    "id": 461463,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t1"
+     }
+    ]
+   },
+   {
+    "id": 461473,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v1"
+     }
+    ]
+   },
+   {
+    "id": 461474,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v16"
+     }
+    ]
+   },
+   {
+    "id": 461495,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t11"
+     }
+    ]
+   },
+   {
+    "id": 461451,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t14"
+     }
+    ]
+   },
+   {
+    "id": 461475,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v6"
+     }
+    ]
+   },
+   {
+    "id": 461464,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t10"
+     }
+    ]
+   },
+   {
+    "id": 461476,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v8"
+     }
+    ]
+   },
+   {
+    "id": 461465,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t11"
+     }
+    ]
+   },
+   {
+    "id": 461477,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v9"
+     }
+    ]
+   },
+   {
+    "id": 461478,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t1"
+     }
+    ]
+   },
+   {
+    "id": 461496,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t14"
+     }
+    ]
+   },
+   {
+    "id": 461452,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t16"
+     }
+    ]
+   },
+   {
+    "id": 461479,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t10"
+     }
+    ]
+   },
+   {
+    "id": 461466,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t14"
+     }
+    ]
+   },
+   {
+    "id": 461480,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t11"
+     }
+    ]
+   },
+   {
+    "id": 461467,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t16"
+     }
+    ]
+   },
+   {
+    "id": 461481,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t14"
+     }
+    ]
+   },
+   {
+    "id": 461482,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t16"
+     }
+    ]
+   },
+   {
+    "id": 461497,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t16"
+     }
+    ]
+   },
+   {
+    "id": 461498,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t19"
+     }
+    ]
+   },
+   {
+    "id": 461499,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t21"
+     }
+    ]
+   },
+   {
+    "id": 461500,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t23"
+     }
+    ]
+   },
+   {
+    "id": 461501,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t8"
+     }
+    ]
+   },
+   {
+    "id": 461502,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t9"
+     }
+    ]
+   },
+   {
+    "id": 461503,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v1"
+     }
+    ]
+   },
+   {
+    "id": 461504,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v16"
+     }
+    ]
+   },
+   {
+    "id": 461505,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v6"
+     }
+    ]
+   },
+   {
+    "id": 461506,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v8"
+     }
+    ]
+   },
+   {
+    "id": 461507,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v9"
+     }
+    ]
+   },
+   {
+    "id": 12532,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t3"
+     }
+    ]
+   },
+   {
+    "id": 12533,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t5"
+     }
+    ]
+   },
+   {
+    "id": 12534,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t12"
+     }
+    ]
+   },
+   {
+    "id": 12535,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t15"
+     }
+    ]
+   },
+   {
+    "id": 12536,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t18"
+     }
+    ]
+   },
+   {
+    "id": 12537,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v2"
+     }
+    ]
+   },
+   {
+    "id": 12538,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v5"
+     }
+    ]
+   },
+   {
+    "id": 12539,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v20"
+     }
+    ]
+   },
+   {
+    "id": 12540,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v22"
+     }
+    ]
+   },
+   {
+    "id": 12541,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v23"
+     }
+    ]
+   },
+   {
+    "id": 12542,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "90x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v25"
+     }
+    ]
+   },
+   {
+    "id": 12543,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t3"
+     }
+    ]
+   },
+   {
+    "id": 12544,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t5"
+     }
+    ]
+   },
+   {
+    "id": 12545,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t12"
+     }
+    ]
+   },
+   {
+    "id": 12546,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t15"
+     }
+    ]
+   },
+   {
+    "id": 12547,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t18"
+     }
+    ]
+   },
+   {
+    "id": 12548,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v2"
+     }
+    ]
+   },
+   {
+    "id": 12549,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v5"
+     }
+    ]
+   },
+   {
+    "id": 12550,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v20"
+     }
+    ]
+   },
+   {
+    "id": 12551,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v22"
+     }
+    ]
+   },
+   {
+    "id": 12552,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v23"
+     }
+    ]
+   },
+   {
+    "id": 12553,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "140x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v25"
+     }
+    ]
+   },
+   {
+    "id": 12554,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t3"
+     }
+    ]
+   },
+   {
+    "id": 12555,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t5"
+     }
+    ]
+   },
+   {
+    "id": 12556,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t12"
+     }
+    ]
+   },
+   {
+    "id": 12557,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t15"
+     }
+    ]
+   },
+   {
+    "id": 12558,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t18"
+     }
+    ]
+   },
+   {
+    "id": 12559,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v2"
+     }
+    ]
+   },
+   {
+    "id": 12560,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v5"
+     }
+    ]
+   },
+   {
+    "id": 12561,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v20"
+     }
+    ]
+   },
+   {
+    "id": 12562,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v22"
+     }
+    ]
+   },
+   {
+    "id": 12563,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v23"
+     }
+    ]
+   },
+   {
+    "id": 12564,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "160x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v25"
+     }
+    ]
+   },
+   {
+    "id": 12565,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t3"
+     }
+    ]
+   },
+   {
+    "id": 12566,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t5"
+     }
+    ]
+   },
+   {
+    "id": 12567,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t12"
+     }
+    ]
+   },
+   {
+    "id": 12568,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t15"
+     }
+    ]
+   },
+   {
+    "id": 12569,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t18"
+     }
+    ]
+   },
+   {
+    "id": 12570,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v2"
+     }
+    ]
+   },
+   {
+    "id": 12571,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v5"
+     }
+    ]
+   },
+   {
+    "id": 12572,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v20"
+     }
+    ]
+   },
+   {
+    "id": 12573,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v22"
+     }
+    ]
+   },
+   {
+    "id": 12574,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v23"
+     }
+    ]
+   },
+   {
+    "id": 12575,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "180x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v25"
+     }
+    ]
+   },
+   {
+    "id": 12576,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t3"
+     }
+    ]
+   },
+   {
+    "id": 12577,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t5"
+     }
+    ]
+   },
+   {
+    "id": 12578,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t12"
+     }
+    ]
+   },
+   {
+    "id": 12579,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t15"
+     }
+    ]
+   },
+   {
+    "id": 12580,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "t18"
+     }
+    ]
+   },
+   {
+    "id": 12581,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v2"
+     }
+    ]
+   },
+   {
+    "id": 12582,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v5"
+     }
+    ]
+   },
+   {
+    "id": 12583,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v20"
+     }
+    ]
+   },
+   {
+    "id": 12584,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v22"
+     }
+    ]
+   },
+   {
+    "id": 12585,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v23"
+     }
+    ]
+   },
+   {
+    "id": 12586,
+    "attributes": [
+     {
+      "name": "Dimension Tête de lit",
+      "value": "200x120"
+     },
+     {
+      "name": "Couleur",
+      "value": "v25"
+     }
+    ]
+   }
+  ],
+  "grouped_products": [],
+  "has_options": true,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Choix des options",
+   "description": "Sélectionner les options pour &ldquo;TETE DE LIT ATELIER TAPISSIER CHIC&rdquo;",
+   "url": "https://lematelas.com/produit/sommiers-tetes-de-lit/tetes-de-lit/tete-de-lit-chic/",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 9999,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {},
+  "_links": {
+   "self": [
+    {
+     "href": "https://lematelas.com/wp-json/wc/store/v1/products/12531",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://lematelas.com/wp-json/wc/store/v1/products"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://lematelas.com/wp-json/wc/store/v1/products?related=12531&per_page=10"
+    }
+   ]
+  }
+ }
+]

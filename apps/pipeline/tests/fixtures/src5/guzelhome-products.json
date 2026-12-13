@@ -1,0 +1,188 @@
+{
+ "products": [
+  {
+   "id": 15809139671366,
+   "title": "Canapé d’angle LEONARDO",
+   "handle": "canape-d-angle-leonardo",
+   "body_html": "",
+   "published_at": "2026-10-27T22:18:17Z",
+   "created_at": "2026-10-27T22:01:49Z",
+   "updated_at": "2026-12-12T08:50:07Z",
+   "vendor": "GÜZELHOME",
+   "product_type": "",
+   "tags": [
+    "canapé",
+    "canapé d'angle",
+    "NEW23",
+    "NEW25"
+   ],
+   "variants": [
+    {
+     "id": 57723012481350,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "7950.00",
+     "grams": 0,
+     "compare_at_price": "13000.00",
+     "position": 1,
+     "product_id": 15809139671366,
+     "created_at": "2026-10-27T22:01:49Z",
+     "updated_at": "2026-12-12T08:50:07Z"
+    }
+   ],
+   "images": [
+    {
+     "id": 90033445765446,
+     "created_at": "2026-10-27T22:16:48Z",
+     "position": 1,
+     "updated_at": "2026-10-27T22:17:38Z",
+     "product_id": 15809139671366,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0050/5767/5313/files/Canape_d_angle_bleu_marine_maroc.webp?v=1793139458",
+     "width": 1416,
+     "height": 1111
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15773467967814,
+   "title": "Tapis KACH",
+   "handle": "tapis-tima-copie",
+   "body_html": "",
+   "published_at": "2026-10-11T20:20:48Z",
+   "created_at": "2026-10-11T20:19:11Z",
+   "updated_at": "2026-12-12T08:50:07Z",
+   "vendor": "GÜZELHOME",
+   "product_type": "Tapis",
+   "tags": [
+    "anti-dérapant",
+    "BF",
+    "décoration",
+    "imperméable",
+    "tapis",
+    "tapis 160x230",
+    "tapis moderne",
+    "tapis salon"
+   ],
+   "variants": [
+    {
+     "id": 57576576581958,
+     "title": "160X230",
+     "option1": "160X230",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "599.00",
+     "grams": 0,
+     "compare_at_price": "900.00",
+     "position": 1,
+     "product_id": 15773467967814,
+     "created_at": "2026-10-11T20:19:11Z",
+     "updated_at": "2026-12-12T08:50:07Z"
+    }
+   ],
+   "images": [
+    {
+     "id": 89595013366086,
+     "created_at": "2026-10-11T20:19:42Z",
+     "position": 1,
+     "updated_at": "2026-10-11T20:19:45Z",
+     "product_id": 15773467967814,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0050/5767/5313/files/webp_49.webp?v=1791749985",
+     "width": 1416,
+     "height": 1111
+    }
+   ],
+   "options": [
+    {
+     "name": "Mesures",
+     "position": 1,
+     "values": [
+      "160X230"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15761680269638,
+   "title": "Canapé d’angle AYAM",
+   "handle": "canape-d-angle-ayam",
+   "body_html": "",
+   "published_at": "2026-10-04T17:03:06Z",
+   "created_at": "2026-10-04T16:55:40Z",
+   "updated_at": "2026-12-12T08:50:07Z",
+   "vendor": "GÜZELHOME",
+   "product_type": "",
+   "tags": [
+    "canapé",
+    "canapé d'angle",
+    "NEW23",
+    "NEW25"
+   ],
+   "variants": [
+    {
+     "id": 57520139927878,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "11950.00",
+     "grams": 0,
+     "compare_at_price": "13000.00",
+     "position": 1,
+     "product_id": 15761680269638,
+     "created_at": "2026-10-04T16:55:40Z",
+     "updated_at": "2026-12-12T08:50:07Z"
+    }
+   ],
+   "images": [
+    {
+     "id": 89403136868678,
+     "created_at": "2026-10-04T17:00:13Z",
+     "position": 1,
+     "updated_at": "2026-10-04T17:00:15Z",
+     "product_id": 15761680269638,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0050/5767/5313/files/modeledesaloncasablanca.webp?v=1791133215",
+     "width": 1538,
+     "height": 1206
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ]
+  }
+ ]
+}

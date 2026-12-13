@@ -36,8 +36,11 @@ export function cheminTrace(fichierArchive) {
 export function ecrireArchiveEtTrace(fichierArchive, deals, trace) {
   validerTrace(trace);
   const { lus, plafondAtteint, interrompu, enseigne, releves } = trace;
+  // 52ᵉ amendement : lecture partielle faute de temps (budget de 15 minutes sous Crawl-delay), et Crawl-delay appliqué.
+  const partielCrawlDelay = trace.partielCrawlDelay === true;
+  const crawlDelayS = trace.crawlDelayS ?? null;
   writeFileSync(fichierArchive, JSON.stringify(deals, null, 2), "utf8");
-  writeFileSync(cheminTrace(fichierArchive), JSON.stringify({ lus, plafondAtteint, interrompu, enseigne, releves }), "utf8");
+  writeFileSync(cheminTrace(fichierArchive), JSON.stringify({ lus, plafondAtteint, interrompu, enseigne, releves, partielCrawlDelay, crawlDelayS }), "utf8");
   console.log(
     `→ Trace : ${lus} élément(s) lu(s) | plafond atteint : ${plafondAtteint ? "oui" : "non"} | interrompu : ${interrompu ? "oui" : "non"}`
   );
@@ -48,6 +51,8 @@ function validerTrace(t) {
   if (typeof t.plafondAtteint !== "boolean") throw new Error(`trace invalide : plafondAtteint=${t.plafondAtteint}`);
   if (typeof t.interrompu !== "boolean") throw new Error(`trace invalide : interrompu=${t.interrompu}`);
   if (typeof t.enseigne !== "string" || !t.enseigne) throw new Error(`trace invalide : enseigne=${t.enseigne}`);
+  if (t.partielCrawlDelay !== undefined && typeof t.partielCrawlDelay !== "boolean") throw new Error(`trace invalide : partielCrawlDelay=${t.partielCrawlDelay}`);
+  if (t.crawlDelayS !== undefined && t.crawlDelayS !== null && !Number.isFinite(t.crawlDelayS)) throw new Error(`trace invalide : crawlDelayS=${t.crawlDelayS}`);
   if (!Array.isArray(t.releves)) throw new Error("trace invalide : releves absent");
   for (const r of t.releves) {
     if (typeof r?.titre !== "string" || !Number.isFinite(r?.prix)) {
@@ -67,5 +72,13 @@ export function lireTrace(fichierArchive) {
   }
   const t = JSON.parse(brut);
   validerTrace(t);
-  return { lus: t.lus, plafondAtteint: t.plafondAtteint, interrompu: t.interrompu, enseigne: t.enseigne, releves: t.releves };
+  return {
+    lus: t.lus,
+    plafondAtteint: t.plafondAtteint,
+    interrompu: t.interrompu,
+    enseigne: t.enseigne,
+    releves: t.releves,
+    partielCrawlDelay: t.partielCrawlDelay === true,
+    crawlDelayS: t.crawlDelayS ?? null,
+  };
 }

@@ -37,8 +37,10 @@ export const sourceCanonique = (source) => ALIAS_SOURCES[source] ?? source;
 
 /** Classification en une cause actionnable — voir migration 0020 pour le
  *  détail de chaque valeur. */
-export function classifierCause({ retenus, inseres }) {
+export function classifierCause({ retenus, inseres, partielCrawlDelay = false }) {
   if (retenus === 0) return "rien_retenu";
+  // 52ᵉ amendement : lecture arrêtée par le budget de temps sous Crawl-delay. Ni échec ni alerte d'erreur.
+  if (partielCrawlDelay) return "partiel_crawl_delay";
   if (inseres === 0) return "deja_en_base";
   return "ok";
 }

@@ -117,7 +117,7 @@ check(
 // ------------------------------------------------------------------
 console.log("message Discord de fin de run");
 const ATTENDUES = lireSourcesAttendues(WORKFLOW.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1]);
-check("SOURCES_ATTENDUES lue dans le workflow : 8 sources", ATTENDUES.length === 8 && ATTENDUES[0] === "bringo-casablanca");
+check("SOURCES_ATTENDUES lue dans le workflow : 18 sources (8 historiques + 10 SRC-5)", ATTENDUES.length === 18 && ATTENDUES[0] === "bringo-casablanca");
 const ligne = (source, cause = "ok", extra = {}) => ({ source, cause, extraits: 10, retenus: 5, inseres: cause === "ok" ? 3 : 0, doublons: 0, interrompu: false, ...extra });
 const incidentsVides = analyserIncidents([]);
 const RUN = "https://github.com/exemple/depot/actions/runs/1";
@@ -126,7 +126,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
   const lignes = ATTENDUES.map((s) => ligne(s));
   const sources = evaluerSources({ attendues: ATTENDUES, lignes, incidents: incidentsVides });
   const m = messageFinRun({ jour: "13/12/2026", run: RUN, sources, incidents: incidentsVides });
-  check("complet : statut et bilan", statutRun(sources) === "complet" && m.startsWith("✅ fidwastafid — run COMPLET du 13/12/2026 : 8/8 sources collectées, 24 deal(s) inséré(s)"));
+  check("complet : statut et bilan", statutRun(sources) === "complet" && m.startsWith("✅ fidwastafid — run COMPLET du 13/12/2026 : 18/18 sources collectées, 54 deal(s) inséré(s)"));
   check("complet : lien du run, compteurs à zéro", m.includes(RUN) && m.includes("Domaines injoignables : 0") && m.includes("URL refusées par robots.txt : 0 · domaines suspendus : 0"));
 }
 {
@@ -138,7 +138,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
   const lignes = ATTENDUES.map((s) => (s === "bringo-casablanca" ? ligne(s, "injoignable") : s === "inwi" ? ligne(s, "deja_en_base") : ligne(s)));
   const sources = evaluerSources({ attendues: ATTENDUES, lignes, incidents });
   const m = messageFinRun({ jour: "13/12/2026", run: RUN, sources, incidents });
-  check("partiel : Bringo en échec, 7/8 collectées", statutRun(sources) === "partiel" && m.startsWith("⚠️ fidwastafid — run PARTIEL du 13/12/2026 : 7/8 sources collectées"));
+  check("partiel : Bringo en échec, 17/18 collectées", statutRun(sources) === "partiel" && m.startsWith("⚠️ fidwastafid — run PARTIEL du 13/12/2026 : 17/18 sources collectées"));
   check("partiel : Bringo ÉCHEC avec la cause du certificat", m.includes("• bringo-casablanca : ÉCHEC — injoignable — robots.txt de www.bringo.ma : CERT_HAS_EXPIRED"));
   check("partiel : domaine injoignable compté une fois (nombre exact)", m.includes("Domaines injoignables : 1 — www.bringo.ma (CERT_HAS_EXPIRED)"));
   check("partiel : sources sans insertion listées", m.includes("Sans insertion :\nbringo-casablanca, inwi"));
@@ -213,7 +213,7 @@ const etapes = [];
 }
 const parId = (id) => etapes.find((e) => e.id === id);
 const principales = Object.entries(ETAPES_SOURCES);
-check("les 8 sources attendues ont leurs étapes dans le workflow", principales.length === 8 && principales.every(([, ids]) => ids.every((id) => parId(id))));
+check("les 18 sources attendues ont leurs étapes dans le workflow", principales.length === 18 && principales.every(([, ids]) => ids.every((id) => parId(id))));
 check("ETAPES_SOURCES couvre exactement SOURCES_ATTENDUES", principales.map(([s]) => s).sort().join() === [...ATTENDUES].sort().join());
 for (const [source, [scraping, insertion]] of principales) {
   check(`${source} : scraping et insertion en continue-on-error`, parId(scraping)?.continuer === true && parId(insertion)?.continuer === true);
@@ -297,13 +297,14 @@ console.log("alertes de série — alerte-sources ne dépend plus du succès de 
 console.log("contrôle de 06:00 — liste SQL identique à SOURCES_ATTENDUES");
 {
   const dir = join(RACINE, "packages", "db", "migrations");
-  const sql = readdirSync(dir)
+  const migrations = readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))
     .sort()
     .map((f) => readFileSync(join(dir, f), "utf8"))
-    .filter((t) => t.includes("function http_prive.sources_attendues()"))
-    .at(-1);
-  const liste = [...(sql?.match(/select array\[([^\]]*)\]/)?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    .filter((t) => t.includes("function http_prive.sources_attendues()"));
+  // La liste vient de la dernière migration qui la définit (0052 : lot SRC-5) ; le reste de la logique, de 0050.
+  const sql = migrations.find((t) => t.includes("function http_prive.ecarts_sources")) ?? migrations[0];
+  const liste = [...(migrations.at(-1)?.match(/select array\[([^\]]*)\]/)?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1]);
   check("migration : sources_attendues() = SOURCES_ATTENDUES du workflow (même ordre)", liste.join() === ATTENDUES.join());
   check("migration : ecarts_sources et verifier_declenchements présents", Boolean(sql?.includes("function http_prive.ecarts_sources") && sql.includes("http_prive.ecarts_sources() ||")));
   check("migration : ligne historique « bringo » renommée", Boolean(sql?.includes("set source = 'bringo-casablanca' where source = 'bringo'")));

@@ -23,11 +23,16 @@ import {
   lireCarrefour,
   lireKiabi,
   lireUniversPara,
+  lireShopifyJs,
+  lirePrestashop,
+  lireYvesRocher,
+  ficheProduitPrestashop,
   lireWoo,
   memePrix,
   SOURCES_SANS_EXTRACTION,
 } from "./lecteursProduit.mjs";
 import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
+import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
 
 export const JOURS_CANDIDAT = 3;
 export const JOURS_SANS_EXTRACTION = 7;
@@ -135,6 +140,56 @@ export const REGLES = {
   },
 };
 
+/**
+ * Règles des dix sources SRC-5 (52ᵉ amendement), construites depuis le registre.
+ *  - Shopify : /products/<handle> ; l'API .js donne la variante disponible au prix de la fiche.
+ *  - WooCommerce : Store API ?slug= (comme ab-maroc et aswakassalam). Une page absente répond 404 (mesuré).
+ *  - PrestaShop : /<categorie>/<id>-<slug>.html. Diamantine répond 200 sur une fiche inexistante (mesuré le
+ *    12/12/2026) : la page sans bloc prix de fiche (`pageSansProduit`) vaut « disparu », sur son contenu
+ *    et non sur son statut HTTP. Les deux autres répondent 404 ; la règle de contenu leur est aussi appliquée.
+ *  - Yves Rocher : /<slug> (une catégorie est /c/<…>) ; fiche inexistante en 404 (mesuré).
+ */
+/** Lematelas : /produit/<categorie>/<slug>/ ; Ambiance Design : /<slug>/ (une seule section). Le slug est le dernier segment. */
+const identifiantWoo = (source) => (url) => {
+  const s = segments(url);
+  if (source === "lematelas") return s[0] === "produit" && s.length >= 2 ? s.at(-1) : null;
+  return s.length === 1 ? s[0] : null;
+};
+const idPrestashop = (url) => /^(\d+)-.*\.html$/.exec(segments(url).at(-1) ?? "")?.[1] ?? null;
+for (const [source, cfg] of Object.entries(SOURCES_SRC5)) {
+  if (cfg.methode === "shopify") {
+    REGLES[source] = {
+      hote: cfg.domaine,
+      identifiant: apres("products"),
+      api: (url) => `https://${cfg.domaine}/products/${encodeURIComponent(apres("products")(url))}.js`,
+      lire: ({ api, deal }) => lireShopifyJs(api, deal.prix),
+    };
+  } else if (cfg.methode === "woo") {
+    REGLES[source] = {
+      hote: cfg.domaine,
+      identifiant: identifiantWoo(source),
+      api: (url) => `https://${cfg.domaine}/wp-json/wc/store/v1/products?slug=${encodeURIComponent(identifiantWoo(source)(url) ?? "")}`,
+      lire: ({ api, html }) => lireWoo(api, html),
+    };
+  } else if (cfg.methode === "prestashop") {
+    REGLES[source] = {
+      hote: cfg.domaine,
+      identifiant: idPrestashop,
+      lire: ({ html }) => lirePrestashop(html),
+      pageSansProduit: (html) => !ficheProduitPrestashop(html),
+    };
+  } else {
+    REGLES[source] = {
+      hote: cfg.domaine.replace(/^www\./, ""),
+      identifiant: (url) => {
+        const s = segments(url);
+        return s.length === 1 && s[0] !== "c" ? s[0] : null;
+      },
+      lire: ({ html }) => lireYvesRocher(html),
+    };
+  }
+}
+
 const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
 
 /**
@@ -216,6 +271,8 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
     decision: plafonner(decision, deal.age),
   });
   if (lien !== "page") return rendre(lien);
+  // Page 200 sans produit (fiche inexistante servie en 200) : disparu, d'après le contenu et non le statut HTTP.
+  if (regle.pageSansProduit?.(reponse.texte ?? "")) return rendre("disparu_enseigne", null, "page 200 sans fiche produit");
   if (sansExtraction.has(deal.source)) {
     return rendre(deal.age > JOURS_SANS_EXTRACTION ? "non_revu_7j" : "conserve");
   }

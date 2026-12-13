@@ -34,6 +34,17 @@ export const SOURCES_CRON = [
   "ab-maroc",
   "aswakassalam",
   "biougnach",
+  // Lot SRC-5 (52ᵉ amendement)
+  "guzelhome",
+  "monjouet",
+  "vincicosmetique",
+  "mobilia",
+  "ambiance-design",
+  "lematelas",
+  "diamantine",
+  "yves-rocher",
+  "excellence",
+  "electrobousfiha",
 ];
 
 const HOTE = `lower(substring(d.lien from '^https?://([^/]+)'))`;
