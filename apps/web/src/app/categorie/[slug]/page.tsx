@@ -1,3 +1,4 @@
+import { OG_IMAGES_DEFAUT } from "../../../lib/ogDefaut.js";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "../../../components/SiteHeader.js";
@@ -56,7 +57,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
     // Sans paramètre, quels que soient tri, ville ou recherche dans l'URL.
     alternates: { canonical },
     ...robotsCategorie(nombre),
-    openGraph: { title, description, url: canonical, type: "website" },
+    openGraph: { title, description, url: canonical, type: "website", images: OG_IMAGES_DEFAUT },
   };
 }
 

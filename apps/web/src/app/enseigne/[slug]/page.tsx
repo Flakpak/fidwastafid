@@ -1,3 +1,4 @@
+import { OG_IMAGES_DEFAUT } from "../../../lib/ogDefaut.js";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { Deal, Enseigne } from "@fidwastafid/schemas";
@@ -9,7 +10,8 @@ import { DealCard } from "../../../components/DealCard.js";
 import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import { compterEnseignes } from "../../api/v1/_lib/hubs.js";
-import { robotsEnseigne } from "../../../lib/hubs.js";
+import { breadcrumbJsonLd, robotsEnseigne } from "../../../lib/hubs.js";
+import { JsonLd } from "../../../components/JsonLd.js";
 import { avecSuffixe } from "../../../lib/titre.js";
 import { DUREE_FICHE, NonMisEnCache, TAGS, enCache } from "../../../lib/cacheDonnees.js";
 
@@ -72,7 +74,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
     description,
     alternates: { canonical },
     ...robotsEnseigne(nombre),
-    openGraph: { title: titre, description, url: canonical, type: "website" },
+    openGraph: { title: titre, description, url: canonical, type: "website", images: OG_IMAGES_DEFAUT },
   };
 }
 
@@ -94,6 +96,7 @@ export default async function EnseignePage({ params }: PageParams) {
 
   return (
     <div className="min-h-screen bg-surface-base text-ink">
+      <JsonLd donnees={breadcrumbJsonLd([{ nom: "Accueil", chemin: "/" }, { nom: `Promos ${enseigne.nom}` }])} />
       <SiteHeader />
 
       <main className="max-w-2xl mx-auto p-4 flex flex-col gap-3">

@@ -1,3 +1,4 @@
+import { OG_IMAGES_DEFAUT } from "../../lib/ogDefaut.js";
 import type { Metadata } from "next";
 import { FilAriane } from "../../components/FilAriane.js";
 import { ListeCalendrier } from "../../components/ListeCalendrier.js";
@@ -33,7 +34,7 @@ export async function generateMetadata({ searchParams }: PageParams): Promise<Me
     title: { absolute: title },
     description: DESCRIPTION_CALENDRIER,
     alternates: { canonical: CHEMIN_CALENDRIER },
-    openGraph: { title, description: DESCRIPTION_CALENDRIER, url: CHEMIN_CALENDRIER, type: "website" },
+    openGraph: { title, description: DESCRIPTION_CALENDRIER, url: CHEMIN_CALENDRIER, type: "website", images: OG_IMAGES_DEFAUT },
   };
 }
 

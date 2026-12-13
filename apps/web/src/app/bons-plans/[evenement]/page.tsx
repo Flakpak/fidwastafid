@@ -1,3 +1,4 @@
+import { OG_IMAGES_DEFAUT } from "../../../lib/ogDefaut.js";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageEvenement } from "../../../components/evenement/PageEvenement.js";
@@ -60,7 +61,7 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
     description,
     alternates: { canonical },
     ...(indexable ? {} : { robots: { index: false, follow: true } }),
-    openGraph: { title, description, url: canonical, type: "website" },
+    openGraph: { title, description, url: canonical, type: "website", images: OG_IMAGES_DEFAUT },
   };
 }
 

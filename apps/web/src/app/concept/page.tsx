@@ -1,3 +1,4 @@
+import { OG_IMAGES_DEFAUT } from "../../lib/ogDefaut.js";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "../../components/SiteHeader.js";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   title: "Le concept",
   description: DESCRIPTION,
   alternates: { canonical: "/concept" },
-  openGraph: { title: "Le concept Fidwastafid", description: DESCRIPTION, url: "/concept" },
+  openGraph: { title: "Le concept Fidwastafid", description: DESCRIPTION, url: "/concept", images: OG_IMAGES_DEFAUT },
 };
 
 /**
@@ -206,9 +207,9 @@ export default async function ConceptPage() {
       <main className="max-w-3xl mx-auto px-6 py-10 md:py-14">
         {/* Hero — clair (charte Tadelakt : aucun encart coloré). */}
         <div className="relative overflow-hidden bg-surface border border-border rounded-2xl px-9 py-10 text-center mb-12">
-          <p dir="rtl" className="font-arabic text-accent text-4xl md:text-5xl leading-tight mb-2">
+          <h1 dir="rtl" className="font-arabic text-accent text-4xl md:text-5xl leading-tight mb-2 font-normal">
             فيدوستافيد
-          </p>
+          </h1>
           <p className="text-sm text-ink-muted font-semibold mb-1.5">Fidwastafid — بون بلان ديالك، فيدة للجماعة</p>
           <p dir="rtl" className="font-arabic text-ink-subtle text-lg">
             شارك لهميزات ديالك و خلي غيرك يستافيد
