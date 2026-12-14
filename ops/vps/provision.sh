@@ -237,8 +237,18 @@ socle_arborescence() {
   fi
 }
 
+# unités « user@UID » d'un compte supprimé (utilisateur initial) : état en échec sans objet
+nettoyer_unites_orphelines() {
+  local unite uid
+  for unite in $(systemctl --failed --no-legend --plain | awk '{print $1}' | grep -E '^user(-runtime-dir)?@[0-9]+\.service$' || true); do
+    uid="${unite#*@}"; uid="${uid%.service}"
+    if ! getent passwd "$uid" >/dev/null; then systemctl reset-failed "$unite"; fi
+  done
+}
+
 # --- 10. Supervision ---------------------------------------------------------------
 socle_supervision() {
+  nettoyer_unites_orphelines
   journal "supervision : santé 15 min, dérive hebdomadaire, plages Cloudflare hebdomadaires"
   for u in fws-sante fws-derive fws-cloudflare; do
     installer 0644 "systemd/$u.service" "/etc/systemd/system/$u.service"
@@ -292,6 +302,7 @@ retirer_utilisateur_initial() {
   if id "$initial" >/dev/null 2>&1; then
     userdel -r "$initial" || true
   fi
+  nettoyer_unites_orphelines
   rm -f "/etc/sudoers.d/90-cloud-init-users" "/etc/sudoers.d/$initial"
   install -d -m 0755 /etc/cloud/cloud.cfg.d
   # cloud-init ne doit pas recréer l'utilisateur ni réécrire les clés
