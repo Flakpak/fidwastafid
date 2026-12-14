@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# fws-verifier — produit les preuves du serveur (lancé par kamel via sudo).
+# Délègue à la copie figée de verifier.sh dans /opt/fidwastafid/ops.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+script=/opt/fidwastafid/ops/vps/verifier.sh
+[ -x "$script" ] || { echo "verifier.sh absent : appliquer d'abord un commit avec fws-appliquer" >&2; exit 1; }
+exec "$script" "$@"

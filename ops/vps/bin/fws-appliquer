@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# fws-appliquer — seul point d'entrée privilégié de l'administration (lancé par kamel via sudo).
+#   fws-appliquer <commit>                  applique ops/ au commit donné (doit être sur main) puis lance provision.sh
+#   fws-appliquer --secret <nom>            installe le secret lu sur l'entrée standard (root 0600) sans l'afficher
+#                                           ni le journaliser (valeur jamais en argument)
+set -euo pipefail
+DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
+DEPOT=/var/lib/fidwastafid/depot.git
+DEST=/opt/fidwastafid
+SECRETS=/etc/fidwastafid/secrets
+umask 022
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C.UTF-8
+
+utilisateur="${SUDO_USER:-root}"
+journal() { logger -t fws-appliquer -- "($utilisateur) $*"; echo "$*"; }
+
+if [ "${1:-}" = "--secret" ]; then
+  nom="${2:-}"
+  AUTORISES=/opt/fidwastafid/ops/vps/etc/secrets-autorises
+  case "$nom" in */*|*..*|"") echo "nom de secret refusé" >&2; exit 2 ;; esac
+  [[ "$nom" =~ ^[a-z0-9][a-z0-9_-]{1,40}$ ]] || { echo "nom de secret invalide" >&2; exit 2; }
+  grep -vE "^[[:space:]]*(#|$)" "$AUTORISES" | grep -qxF -- "$nom" || { echo "secret hors de la liste fermée du dépôt" >&2; exit 2; }
+  install -d -m 0700 -o root -g root "$SECRETS"
+  # fichier temporaire créé en 0600 dans le même dossier, puis renommage
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  trap 'rm -f "$tmp"' EXIT
+  chmod 0600 "$tmp"
+  valeur="$(head -c 4096; printf x)"
+  valeur="${valeur%x}"
+  # retire les retours à la ligne finaux (CR et LF)
+  while [[ "$valeur" == *$'\n' || "$valeur" == *$'\r' ]]; do valeur="${valeur%?}"; done
+  [ -n "$valeur" ] || { echo "aucune valeur reçue" >&2; exit 2; }
+  printf '%s' "$valeur" > "$tmp"
+  unset valeur
+  chown root:root "$tmp"
+  mv -f "$tmp" "$SECRETS/$nom"
+  trap - EXIT
+  journal "secret $nom installé (valeur non journalisée)"
+  exit 0
+fi
+
+commit="${1:-}"
+[[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "usage : fws-appliquer <commit sur main> | --secret <nom>" >&2; exit 2; }
+[ "$(id -u)" -eq 0 ] || { echo "à lancer par sudo" >&2; exit 2; }
+
+install -d -m 0755 "$DEST" /var/lib/fidwastafid
+[ -d "$DEPOT" ] || git init --bare -q "$DEPOT"
+git -C "$DEPOT" fetch --quiet --prune --no-tags "$DEPOT_URL" '+refs/heads/main:refs/remotes/origin/main'
+reference="${commit}^{commit}"
+complet="$(git -C "$DEPOT" rev-parse --verify --quiet "$reference")" || { echo "commit introuvable sur main : $commit" >&2; exit 1; }
+git -C "$DEPOT" merge-base --is-ancestor "$complet" refs/remotes/origin/main || { echo "le commit $complet n'est pas sur main : refusé" >&2; exit 1; }
+
+nouveau="$(mktemp -d "$DEST/.ops-nouveau.XXXXXX")"
+trap 'rm -rf "$nouveau"' EXIT
+git -C "$DEPOT" archive "$complet" ops | tar -x -C "$nouveau"
+[ -x "$nouveau/ops/vps/provision.sh" ] || { echo "ops/vps/provision.sh absent du commit" >&2; exit 1; }
+echo "$complet" > "$nouveau/ops/COMMIT"
+chown -R root:root "$nouveau"
+chmod -R go-w "$nouveau"
+rm -rf "$DEST/ops.precedent"
+[ -d "$DEST/ops" ] && mv "$DEST/ops" "$DEST/ops.precedent"
+mv "$nouveau/ops" "$DEST/ops"
+rmdir "$nouveau"
+trap - EXIT
+journal "ops appliqué au commit $complet"
+exec "$DEST/ops/vps/provision.sh"

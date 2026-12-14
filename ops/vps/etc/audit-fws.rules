@@ -1,0 +1,22 @@
+## Règles auditd du serveur Fidwastafid (SOCLE-1)
+-D
+-b 8192
+-f 1
+# sudo
+-w /usr/bin/sudo -p x -k fws_sudo
+-w /etc/sudoers -p wa -k fws_sudoers
+-w /etc/sudoers.d/ -p wa -k fws_sudoers
+# configuration et secrets du projet
+-w /etc/fidwastafid/ -p wa -k fws_config
+# SSH
+-w /etc/ssh/ -p wa -k fws_ssh
+# Docker
+-w /run/docker.sock -p rwxa -k fws_docker
+-w /etc/docker/ -p wa -k fws_docker
+-w /usr/bin/docker -p x -k fws_docker
+# comptes
+-w /etc/passwd -p wa -k fws_comptes
+-w /etc/shadow -p wa -k fws_comptes
+-w /etc/group -p wa -k fws_comptes
+# commandes exécutées en root par un compte humain
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=-1 -k fws_root

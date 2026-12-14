@@ -1,0 +1,7 @@
+# /etc/sudoers.d/fws-kamel — modèle sudo restreint (SOCLE-1).
+# kamel n'a aucun autre droit : toute action privilégiée passe par fws-appliquer.
+Defaults:kamel !requiretty
+Defaults:kamel use_pty
+Defaults:kamel log_year
+Cmnd_Alias FWS_COMMANDES = /usr/local/sbin/fws-appliquer, /usr/local/sbin/fws-verifier
+kamel ALL=(root) NOPASSWD: FWS_COMMANDES

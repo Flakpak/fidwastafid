@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# fws-cloudflare-maj — met à jour les plages Cloudflare de la table inet fws, sans coupure.
+# La liste précédente est conservée et une alerte Discord part en cas d'échec.
+set -uo pipefail
+ETC=/etc/fidwastafid
+SORTIE="$ETC/cloudflare-sets.nft"
+VERSION="$ETC/cloudflare-version"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+echec() {
+  echo "fws-cloudflare-maj : $*" >&2
+  /usr/local/sbin/fws-alerte "❌ Plages Cloudflare non mises à jour ($*). La liste précédente est conservée." || true
+  exit 1
+}
+
+for v in 4 6; do
+  curl -fsS --max-time 30 --retry 2 "https://www.cloudflare.com/ips-v$v" -o "$tmp/v$v.txt" || echec "téléchargement ips-v$v"
+  [ -s "$tmp/v$v.txt" ] || echec "liste ips-v$v vide"
+done
+re4='^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'
+re6='^[0-9a-fA-F:]+/[0-9]{1,3}$'
+grep -Eqv "$re4" "$tmp/v4.txt" && echec "ips-v4 : ligne inattendue"
+grep -Eqv "$re6" "$tmp/v6.txt" && echec "ips-v6 : ligne inattendue"
+n4="$(wc -l < "$tmp/v4.txt")"; n6="$(wc -l < "$tmp/v6.txt")"
+[ "$n4" -ge 5 ] && [ "$n6" -ge 3 ] || echec "listes trop courtes (v4=$n4, v6=$n6)"
+
+{
+  echo "# Plages Cloudflare — généré par fws-cloudflare-maj le $(date -Is)"
+  echo "flush set inet fws cf4"
+  echo "add element inet fws cf4 { $(paste -sd, "$tmp/v4.txt") }"
+  echo "flush set inet fws cf6"
+  echo "add element inet fws cf6 { $(paste -sd, "$tmp/v6.txt") }"
+} > "$tmp/sets.nft"
+
+# application atomique (une seule transaction) ; si la table n'est pas chargée, seul le fichier est mis à jour
+if nft list table inet fws >/dev/null 2>&1; then
+  nft -c -f "$tmp/sets.nft" || echec "règles refusées par nftables (contrôle)"
+  nft -f "$tmp/sets.nft" || echec "règles refusées par nftables"
+fi
+install -m 0644 -o root -g root "$tmp/sets.nft" "$SORTIE"
+{
+  echo "date=$(date -Is)"
+  echo "ipv4=$n4"
+  echo "ipv6=$n6"
+  echo "sha256=$(cat "$tmp/v4.txt" "$tmp/v6.txt" | sha256sum | cut -d' ' -f1)"
+} > "$VERSION"
+echo "plages Cloudflare mises à jour : $n4 IPv4, $n6 IPv6"

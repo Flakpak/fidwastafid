@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# fws-derive — dérive hebdomadaire : compare l'état du serveur à une référence et envoie un résumé Discord.
+# Usage : fws-derive              résumé hebdomadaire (Discord)
+#         fws-derive --reference  enregistre l'état actuel comme référence
+#         fws-derive --etat       affiche l'état (sans comparaison ni envoi)
+set -uo pipefail
+ETAT=/var/lib/fidwastafid
+REF="$ETAT/derive-reference.txt"
+
+instantane() {
+  echo "## ports en écoute"
+  ss -tulnH | awk '{print $1, $5}' | sort -u
+  echo "## comptes (shell ou uid >= 1000)"
+  awk -F: '($3 >= 1000 && $1 != "nobody") || $7 ~ /(bash|sh|zsh)$/ {print $1, $3, $7}' /etc/passwd | sort
+  echo "## comptes verrouillés"
+  passwd -S root kamel 2>/dev/null | awk '{print $1, $2}'
+  echo "## clés SSH autorisées"
+  for h in /root /home/*; do
+    [ -s "$h/.ssh/authorized_keys" ] && ssh-keygen -lf "$h/.ssh/authorized_keys" 2>/dev/null | awk -v h="$h" '{print h, $2}'
+  done
+  echo "## sudoers"
+  cat /etc/sudoers /etc/sudoers.d/* 2>/dev/null | grep -Ev '^\s*(#|$)' | sha256sum | cut -d' ' -f1
+  echo "## sshd (valeurs actives)"
+  sshd -T 2>/dev/null | grep -E '^(allowusers|permitrootlogin|passwordauthentication|maxauthtries|listenaddress|authenticationmethods) ' | sort
+  echo "## nftables fws (hors plages)"
+  nft list table inet fws 2>/dev/null | grep -Ev 'elements|^\s+[0-9a-f:.]+/[0-9]+' | sha256sum | cut -d' ' -f1
+  echo "## Docker publié"
+  docker ps --format '{{.Names}} {{.Ports}}' 2>/dev/null | grep -- '->' || true
+  echo "## paquets à mettre à jour (sécurité)"
+  apt-get -s upgrade 2>/dev/null | grep -c '^Inst .*[Ss]ecurity' || true
+}
+
+if [ "${1:-}" = "--etat" ]; then instantane; exit 0; fi
+if [ "${1:-}" = "--reference" ]; then
+  instantane > "$REF"; chmod 0600 "$REF"; echo "référence enregistrée"; exit 0
+fi
+
+actuel="$(mktemp)"; trap 'rm -f "$actuel"' EXIT
+instantane > "$actuel"
+if [ -s "$REF" ]; then
+  ecart="$(diff "$REF" "$actuel" | grep '^[<>]' | head -n 20)"
+else
+  ecart="(aucune référence enregistrée)"
+fi
+version="absente"
+[ -s /etc/fidwastafid/cloudflare-version ] && version="$(grep '^date=' /etc/fidwastafid/cloudflare-version | cut -d= -f2)"
+
+lynis audit system --quick --no-colors --quiet >/dev/null 2>&1 || true
+indice="$(grep -m1 '^hardening_index=' /var/log/lynis-report.dat 2>/dev/null | cut -d= -f2)"
+secu="$(apt-get -s upgrade 2>/dev/null | grep -c '^Inst .*[Ss]ecurity' || true)"
+reboot="non"; [ -f /var/run/reboot-required ] && reboot="oui"
+
+msg="📋 Dérive hebdomadaire — plages Cloudflare : ${version} ; Lynis : ${indice:-?} ; mises à jour de sécurité en attente : ${secu} ; redémarrage en attente : ${reboot}."
+if [ -n "$ecart" ]; then
+  msg="${msg}"$'\n'"⚠️ Écarts à la référence :"$'\n'"${ecart}"
+else
+  msg="${msg}"$'\n'"✅ Aucun écart (ports, comptes, clés SSH, sudoers, sshd, pare-feu, Docker)."
+fi
+echo "$msg"
+/usr/local/sbin/fws-alerte "$msg" || { echo "fws-derive : envoi Discord en échec" >&2; exit 1; }
