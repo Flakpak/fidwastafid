@@ -78,6 +78,6 @@ jobs:
         run: |
           set -euo pipefail
           for f in ops/vps/systemd/*; do grep -q '^\[' "$f"; done
-          if grep -rEn 'AGE-SECRET-KEY|discord(app)?\.com/api/webhooks/[0-9]|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY' ops/; then echo "secret détecté"; exit 1; fi
+          if grep -rEn 'AGE-SECRET-KEY-1[A-Z0-9]{20,}|discord(app)?\.com/api/webhooks/[0-9]|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY' ops/; then echo "secret détecté"; exit 1; fi
           # aucune adresse IPv4 publique figée dans ops/ (hors plages Cloudflare de test et réseaux privés)
           if grep -rEn '\b57\.131\.' ops/; then echo "adresse du serveur dans ops/"; exit 1; fi
