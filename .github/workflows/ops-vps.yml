@@ -53,7 +53,7 @@ jobs:
           nft list table inet fws
       - name: Pas de « flush ruleset » dans les règles
         run: |
-          if grep -rn 'flush ruleset' ops/ --include='*.conf' --include='*.sh' --include='*.service' | grep -v '^\S*:[0-9]*:\s*#'; then exit 1; fi
+          if grep -rnE '^\s*flush ruleset|nft +[^#\"]*flush ruleset' ops/ --include='*.conf' --include='*.sh' --include='*.service' --include='fws-*'; then echo "flush ruleset interdit"; exit 1; fi
       - name: sudoers (visudo -c)
         run: |
           set -euo pipefail
