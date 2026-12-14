@@ -7,7 +7,7 @@ Provisionnement idempotent du serveur Debian 13 (OVH VPS-2). Aucun secret dans c
 | `provision.sh` | installe et règle le serveur, par fonctions (`socle_*`) ; `--fonction <nom>`, `--retirer-initial` |
 | `verifier.sh` | preuves (`PREUVE|nom|OK/KO|détail`) ; `--sondes-demarrer` / `--sondes-arreter` pour le scan externe |
 | `bin/fws-appliquer` | seul point d'entrée privilégié : `fws-appliquer <commit de main>` ou `--secret <nom>` (valeur sur l'entrée standard) |
-| `bin/fws-verifier` | lance `verifier.sh` figé dans `/opt/fidwastafid/ops` |
+| `bin/fws-verifier` | lance `verifier.sh` figé dans `/opt/fidwastafid/ops` (options : `--lynis`, `--derive`, `--derive-reference`, `--sante-test`, `--sondes-demarrer`, `--sondes-arreter`) |
 | `bin/fws-sante`, `fws-derive`, `fws-cloudflare-maj`, `fws-alerte` | supervision (minuteries systemd), mise à jour des plages Cloudflare, message Discord |
 | `etc/` | configuration : nftables (table `inet fws`), sudoers, sshd, Docker, journald, auditd, sysctl |
 | `systemd/` | unités et minuteries |

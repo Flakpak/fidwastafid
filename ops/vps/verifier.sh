@@ -4,6 +4,9 @@
 #         verifier.sh --sondes-demarrer     démarre les sondes pour le scan externe (443 d'essai, conteneur de test publié)
 #         verifier.sh --sondes-arreter      arrête les sondes
 #         verifier.sh --lynis               indice Lynis seulement
+#         verifier.sh --derive-reference    enregistre l'état actuel comme référence de dérive
+#         verifier.sh --derive              lance le résumé de dérive (Discord)
+#         verifier.sh --sante-test          envoie le message de test « santé » (Discord)
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 ECHECS=0
@@ -143,6 +146,9 @@ case "${1:-}" in
   --sondes-demarrer) sondes_demarrer; exit $? ;;
   --sondes-arreter) sondes_arreter; exit $? ;;
   --lynis) verifier_lynis; exit "$ECHECS" ;;
+  --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
+  --derive) exec /usr/local/sbin/fws-derive ;;
+  --sante-test) exec /usr/local/sbin/fws-sante --test ;;
 esac
 verifier_acces
 verifier_sudo
