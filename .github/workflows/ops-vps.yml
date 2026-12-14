@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fonctions appelées et définies nulle part (ops/vps)
+        run: bash ops/vps/ci/fonctions-definies.sh
       - name: shellcheck sur ops/
         run: |
           set -euo pipefail

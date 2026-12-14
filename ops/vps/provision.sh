@@ -30,7 +30,7 @@ socle_paquets() {
   apt-get -y -q -o Dpkg::Options::=--force-confold dist-upgrade
   apt_installer nftables unattended-upgrades needrestart apt-listchanges auditd audispd-plugins \
     chrony curl git age lynis debsecan jq ssh-audit ca-certificates gnupg sudo \
-    acct sysstat
+    acct sysstat libpam-tmpdir debsums apt-show-versions fail2ban libpam-passwdqc rkhunter
 }
 
 socle_fuseau() {
@@ -249,6 +249,15 @@ socle_supervision() {
 }
 
 # --- Réglages système (Lynis) ---------------------------------------------------------
+# fixe une clé de /etc/login.defs (la remplace ou l'ajoute)
+definir_login_defs() {
+  if grep -qE "^#?[[:space:]]*$1[[:space:]]" /etc/login.defs; then
+    sed -i -E "s|^#?[[:space:]]*$1[[:space:]].*|$1 $2|" /etc/login.defs
+  else
+    printf '%s %s\n' "$1" "$2" >> /etc/login.defs
+  fi
+}
+
 socle_durcissement() {
   journal "durcissement système (sysctl, bannières, umask, modules)"
   installer 0644 etc/sysctl-fws.conf /etc/sysctl.d/90-fws.conf
@@ -256,10 +265,14 @@ socle_durcissement() {
   installer 0644 etc/modprobe-fws.conf /etc/modprobe.d/fws-durcissement.conf
   installer 0644 etc/issue-fws /etc/issue
   installer 0644 etc/issue-fws /etc/issue.net
-  if ! grep -q '^UMASK[[:space:]]*027' /etc/login.defs; then
-    sed -i 's/^UMASK.*/UMASK\t\t027/' /etc/login.defs
-  fi
-  sed -i 's/^PASS_MAX_DAYS.*/PASS_MAX_DAYS\t365/;s/^PASS_MIN_DAYS.*/PASS_MIN_DAYS\t1/' /etc/login.defs
+  definir_login_defs UMASK 027
+  definir_login_defs PASS_MAX_DAYS 365
+  definir_login_defs PASS_MIN_DAYS 1
+  definir_login_defs SHA_CRYPT_MIN_ROUNDS 100000
+  definir_login_defs SHA_CRYPT_MAX_ROUNDS 100000
+  installer 0644 etc/fail2ban-fws.conf /etc/fail2ban/jail.d/fws.conf
+  systemctl enable --now fail2ban >/dev/null 2>&1 || true
+  sed -i "s/^ENABLED=.*/ENABLED=\"true\"/" /etc/default/sysstat 2>/dev/null || true
   systemctl enable --now sysstat >/dev/null 2>&1 || true
   systemctl enable --now acct >/dev/null 2>&1 || true
 }

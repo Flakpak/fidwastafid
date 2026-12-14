@@ -17,13 +17,23 @@ journal() { logger -t fws-appliquer -- "($utilisateur) $*"; echo "$*"; }
 
 if [ "${1:-}" = "--secret" ]; then
   nom="${2:-}"
+  AUTORISES=/opt/fidwastafid/ops/vps/etc/secrets-autorises
+  case "$nom" in */*|*..*|"") echo "nom de secret refusé" >&2; exit 2 ;; esac
   [[ "$nom" =~ ^[a-z0-9][a-z0-9_-]{1,40}$ ]] || { echo "nom de secret invalide" >&2; exit 2; }
+  grep -vE "^[[:space:]]*(#|$)" "$AUTORISES" | grep -qxF -- "$nom" || { echo "secret hors de la liste fermée du dépôt" >&2; exit 2; }
   install -d -m 0700 -o root -g root "$SECRETS"
-  tmp="$(mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  # fichier temporaire créé en 0600 dans le même dossier, puis renommage
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
   trap 'rm -f "$tmp"' EXIT
   chmod 0600 "$tmp"
-  head -c 4096 > "$tmp"
-  [ -s "$tmp" ] || { echo "aucune valeur reçue" >&2; exit 2; }
+  valeur="$(head -c 4096; printf x)"
+  valeur="${valeur%x}"
+  # retire les retours à la ligne finaux (CR et LF)
+  while [[ "$valeur" == *$'\n' || "$valeur" == *$'\r' ]]; do valeur="${valeur%?}"; done
+  [ -n "$valeur" ] || { echo "aucune valeur reçue" >&2; exit 2; }
+  printf '%s' "$valeur" > "$tmp"
+  unset valeur
+  chown root:root "$tmp"
   mv -f "$tmp" "$SECRETS/$nom"
   trap - EXIT
   journal "secret $nom installé (valeur non journalisée)"
@@ -37,7 +47,8 @@ commit="${1:-}"
 install -d -m 0755 "$DEST" /var/lib/fidwastafid
 [ -d "$DEPOT" ] || git init --bare -q "$DEPOT"
 git -C "$DEPOT" fetch --quiet --prune --no-tags "$DEPOT_URL" '+refs/heads/main:refs/remotes/origin/main'
-complet="$(git -C "$DEPOT" rev-parse --verify --quiet "${commit}^{commit}")" || { echo "commit introuvable sur main : $commit" >&2; exit 1; }
+reference="${commit}^{commit}"
+complet="$(git -C "$DEPOT" rev-parse --verify --quiet "$reference")" || { echo "commit introuvable sur main : $commit" >&2; exit 1; }
 git -C "$DEPOT" merge-base --is-ancestor "$complet" refs/remotes/origin/main || { echo "le commit $complet n'est pas sur main : refusé" >&2; exit 1; }
 
 nouveau="$(mktemp -d "$DEST/.ops-nouveau.XXXXXX")"
