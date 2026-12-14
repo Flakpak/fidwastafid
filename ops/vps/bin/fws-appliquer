@@ -54,6 +54,7 @@ git -C "$DEPOT" merge-base --is-ancestor "$complet" refs/remotes/origin/main || 
 nouveau="$(mktemp -d "$DEST/.ops-nouveau.XXXXXX")"
 trap 'rm -rf "$nouveau"' EXIT
 git -C "$DEPOT" archive "$complet" ops | tar -x -C "$nouveau"
+chmod +x "$nouveau/ops/vps/provision.sh" "$nouveau/ops/vps/verifier.sh" "$nouveau"/ops/vps/bin/*
 [ -x "$nouveau/ops/vps/provision.sh" ] || { echo "ops/vps/provision.sh absent du commit" >&2; exit 1; }
 echo "$complet" > "$nouveau/ops/COMMIT"
 chown -R root:root "$nouveau"
