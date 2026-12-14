@@ -1,0 +1,30 @@
+# ops-scan-externe.yml — scan externe du serveur depuis un runner GitHub (preuve SOCLE-1).
+# L'adresse du serveur vient du secret FWS_CIBLE (gh secret set) : elle n'est ni écrite ni affichée.
+# Le rapport ne donne que « ouvert » ou « fermé ».
+name: ops-scan-externe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sondes TCP depuis Internet
+        env:
+          FWS_CIBLE: ${{ secrets.FWS_CIBLE }}
+        run: |
+          set +x
+          [ -n "$FWS_CIBLE" ] || { echo "secret FWS_CIBLE absent"; exit 1; }
+          echo "::add-mask::$FWS_CIBLE"
+          sonde() { # nom port
+            if timeout 6 bash -c "exec 3<>/dev/tcp/${FWS_CIBLE}/$2" 2>/dev/null; then echo "SCAN|$1|port $2|ouvert"; else echo "SCAN|$1|port $2|fermé"; fi
+          }
+          sonde ssh 22
+          sonde https_hors_cloudflare 443
+          sonde conteneur_de_test_publie 18080
+          sonde http 80
+          sonde tailscale_ssh_alt 2222

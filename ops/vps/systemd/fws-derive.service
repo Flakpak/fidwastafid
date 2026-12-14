@@ -1,0 +1,15 @@
+[Unit]
+Description=Dérive hebdomadaire (ports, comptes, sudo, pare-feu, Lynis)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fws-derive
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes

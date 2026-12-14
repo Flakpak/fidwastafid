@@ -1,0 +1,10 @@
+[Unit]
+Description=Dérive hebdomadaire du serveur
+
+[Timer]
+OnCalendar=Mon 07:10 Europe/Paris
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,81 @@
+# ops-vps.yml — contrôles de ops/ (SOCLE-1) : shellcheck, nftables, sudoers, sshd, démon Docker.
+# Aucun secret, aucune adresse du serveur.
+name: ops-vps
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['ops/**', '.github/workflows/ops-vps.yml']
+  push:
+    branches: [main]
+    paths: ['ops/**', '.github/workflows/ops-vps.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck sur ops/
+        run: |
+          set -euo pipefail
+          fichiers=$(find ops -type f \( -name '*.sh' -o -path '*/bin/*' \) | sort)
+          echo "$fichiers"
+          # shellcheck disable=SC2086
+          shellcheck -x -S style $fichiers
+
+  configuration-debian-13:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      options: --cap-add=NET_ADMIN
+    steps:
+      - name: Paquets
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends nftables sudo openssh-server jq git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Syntaxe nftables (table fws)
+        run: |
+          set -euo pipefail
+          mkdir -p /etc/fidwastafid
+          printf '# test\n' > /etc/fidwastafid/cloudflare-sets.nft
+          nft -c -f ops/vps/etc/nftables-fws.conf
+          # avec des plages réalistes (même transaction que fws-cloudflare-maj)
+          printf 'flush set inet fws cf4\nadd element inet fws cf4 { 173.245.48.0/20, 103.21.244.0/22 }\nflush set inet fws cf6\nadd element inet fws cf6 { 2400:cb00::/32, 2606:4700::/32 }\n' > /tmp/sets.nft
+          nft -f ops/vps/etc/nftables-fws.conf
+          nft -c -f /tmp/sets.nft
+          nft -f /tmp/sets.nft
+          nft list table inet fws
+      - name: Pas de « flush ruleset » dans les règles
+        run: |
+          if grep -rn 'flush ruleset' ops/ --include='*.conf' --include='*.sh' --include='*.service' | grep -v '^\S*:[0-9]*:\s*#'; then exit 1; fi
+      - name: sudoers (visudo -c)
+        run: |
+          set -euo pipefail
+          visudo -cf ops/vps/etc/sudoers-fws-kamel
+          # kamel ne reçoit que fws-appliquer et fws-verifier
+          test "$(grep -c '^kamel ' ops/vps/etc/sudoers-fws-kamel)" -eq 1
+          grep -q 'FWS_COMMANDES = /usr/local/sbin/fws-appliquer, /usr/local/sbin/fws-verifier$' ops/vps/etc/sudoers-fws-kamel
+      - name: sshd (sshd -t avec la configuration du dépôt)
+        run: |
+          set -euo pipefail
+          ssh-keygen -A
+          useradd -m kamel
+          mkdir -p /run/sshd /etc/ssh/sshd_config.d
+          { cat ops/vps/etc/sshd-fws.conf; echo 'ListenAddress 127.0.0.1'; } > /etc/ssh/sshd_config.d/10-fws.conf
+          touch /etc/issue.net
+          sshd -t
+          sshd -T | grep -E '^(allowusers kamel|permitrootlogin no|passwordauthentication no|maxauthtries 3)$'
+      - name: Démon Docker (JSON)
+        run: |
+          jq -e '."live-restore" == true and ."no-new-privileges" == true and ."userland-proxy" == false and ."log-opts"."max-size" == "10m" and ."log-opts"."max-file" == "3"' ops/vps/etc/docker-daemon.json
+      - name: Unités systemd et fichiers sans secret
+        run: |
+          set -euo pipefail
+          for f in ops/vps/systemd/*; do grep -q '^\[' "$f"; done
+          if grep -rEn 'AGE-SECRET-KEY|discord(app)?\.com/api/webhooks/[0-9]|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY' ops/; then echo "secret détecté"; exit 1; fi
+          # aucune adresse IPv4 publique figée dans ops/ (hors plages Cloudflare de test et réseaux privés)
+          if grep -rEn '\b57\.131\.' ops/; then echo "adresse du serveur dans ops/"; exit 1; fi

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# fws-sante — contrôle de santé toutes les 15 minutes ; Discord seulement en cas d'anomalie.
+# Usage : fws-sante [--test]   (--test envoie un message « santé » même sans anomalie)
+set -uo pipefail
+anomalies=()
+
+# disque > 80 %
+for point in / /srv; do
+  mountpoint -q "$point" 2>/dev/null || [ "$point" = "/" ] || continue
+  usage="$(df --output=pcent "$point" | tail -n1 | tr -dc '0-9')"
+  [ "${usage:-0}" -gt 80 ] && anomalies+=("disque $point à ${usage} %")
+done
+# mémoire disponible < 10 %
+total="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
+dispo="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
+if [ "$((dispo * 100 / total))" -lt 10 ]; then
+  anomalies+=("mémoire disponible à $((dispo * 100 / total)) %")
+fi
+# redémarrage en attente depuis plus de 36 h (le redémarrage automatique passe à 03:30)
+if [ -f /var/run/reboot-required ]; then
+  age=$(( $(date +%s) - $(stat -c %Y /var/run/reboot-required) ))
+  [ "$age" -gt 129600 ] && anomalies+=("redémarrage en attente depuis plus de 36 h")
+fi
+# unités en échec
+echecs="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
+[ -n "${echecs// /}" ] && anomalies+=("unités en échec : ${echecs}")
+# pare-feu et Tailscale
+nft list table inet fws >/dev/null 2>&1 || anomalies+=("table nftables inet fws absente")
+if ! [ "$(tailscale status --json 2>/dev/null | jq -r '.BackendState // empty')" = "Running" ]; then
+  anomalies+=("Tailscale non connecté")
+else
+  exp="$(tailscale status --json 2>/dev/null | jq -r '.Self.KeyExpiry // empty')"
+  if [ -n "$exp" ]; then
+    reste=$(( ( $(date -d "$exp" +%s) - $(date +%s) ) / 86400 ))
+    [ "$reste" -lt 30 ] && anomalies+=("clé Tailscale du serveur : expiration dans ${reste} jours")
+  fi
+fi
+for s in ssh auditd chrony docker; do
+  systemctl is-active --quiet "$s" || anomalies+=("service $s inactif")
+done
+
+if [ "${#anomalies[@]}" -gt 0 ]; then
+  msg="⚠️ Santé : $(printf '%s ; ' "${anomalies[@]}")"
+  echo "$msg"
+  /usr/local/sbin/fws-alerte "$msg" || { echo "fws-sante : alerte non envoyée" >&2; exit 1; }
+  exit 0
+fi
+echo "santé : OK"
+if [ "${1:-}" = "--test" ]; then
+  /usr/local/sbin/fws-alerte "✅ Test santé : tout est normal (disque, mémoire, unités, pare-feu, Tailscale)." || exit 1
+fi
+exit 0

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# fws-alerte — envoie un message sur Discord (webhook « infra »).
+# Usage : fws-alerte "message"  |  commande | fws-alerte
+# Le webhook est lu dans /etc/fidwastafid/secrets/discord-infra (root 0600) ;
+# il n'est jamais affiché, ni passé en argument de commande, ni écrit dans un journal.
+set -euo pipefail
+SECRET=/etc/fidwastafid/secrets/discord-infra
+if [ "$#" -gt 0 ]; then message="$*"; else message="$(cat)"; fi
+[ -r "$SECRET" ] || { echo "fws-alerte : secret discord-infra absent" >&2; exit 2; }
+hote="$(hostname -s)"
+message="[${hote}] ${message}"
+message="${message:0:1900}"
+# échappement JSON minimal
+message="${message//\\/\\\\}"
+message="${message//\"/\\\"}"
+message="${message//$'\r'/}"
+message="${message//$'\n'/\\n}"
+message="${message//$'\t'/ }"
+url="$(tr -d '\r\n' < "$SECRET")"
+case "$url" in
+  https://discord.com/api/webhooks/*|https://discordapp.com/api/webhooks/*) ;;
+  *) echo "fws-alerte : le secret n'a pas la forme d'un webhook Discord" >&2; exit 2 ;;
+esac
+code="$(printf 'url = "%s"\n' "$url" | curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -K - \
+  -H 'Content-Type: application/json' --data "{\"content\":\"${message}\",\"allowed_mentions\":{\"parse\":[]}}")" || {
+  echo "fws-alerte : envoi en échec" >&2; exit 1; }
+case "$code" in
+  2??) exit 0 ;;
+  *) echo "fws-alerte : Discord a répondu HTTP $code" >&2; exit 1 ;;
+esac

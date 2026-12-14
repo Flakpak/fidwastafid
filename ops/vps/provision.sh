@@ -1,0 +1,316 @@
+#!/usr/bin/env bash
+# provision.sh — socle du serveur Fidwastafid (Debian 13). Idempotent, sans secret.
+#
+# Lancé en root :
+#   - par fws-appliquer (commit de main copié dans /opt/fidwastafid/ops) ;
+#   - au premier passage, par l'utilisateur initial OVH (sudo sans mot de passe).
+# Options :
+#   --fonction <nom>     n'exécute qu'une fonction (ex. : socle_pare_feu)
+#   --retirer-initial    supprime l'utilisateur initial OVH (étape 11, après contrôle)
+set -euo pipefail
+
+OPS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ETC=/etc/fidwastafid
+ETAT=/var/lib/fidwastafid
+KAMEL_UTILISATEUR=kamel
+
+journal() { printf '[%s] %s\n' "$(date -Is)" "$*"; logger -t fws-provision -- "$*" || true; }
+echec() { journal "ECHEC : $*"; exit 1; }
+# installe un fichier du dépôt : installer <mode> <source relative à ops/vps> <destination>
+installer() { install -m "$1" -o root -g root "$OPS/$2" "$3"; }
+apt_installer() { DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"; }
+
+[ "$(id -u)" -eq 0 ] || echec "à lancer en root"
+
+# --- 1. Paquets -------------------------------------------------------------
+socle_paquets() {
+  journal "paquets : mise à jour et installation minimale"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -q
+  apt-get -y -q -o Dpkg::Options::=--force-confold dist-upgrade
+  apt_installer nftables unattended-upgrades needrestart apt-listchanges auditd audispd-plugins \
+    chrony curl git age lynis debsecan jq ssh-audit ca-certificates gnupg sudo \
+    acct sysstat
+}
+
+socle_fuseau() {
+  journal "fuseau Europe/Paris (redémarrage automatique à 03:30 heure de Paris)"
+  timedatectl set-timezone Europe/Paris
+  systemctl enable --now chrony
+}
+
+# --- 2. Comptes, sudo, root --------------------------------------------------
+socle_comptes() {
+  journal "compte ${KAMEL_UTILISATEUR} sans mot de passe, clé SSH déclarée"
+  if ! id "$KAMEL_UTILISATEUR" >/dev/null 2>&1; then
+    adduser --disabled-password --gecos "" "$KAMEL_UTILISATEUR"
+  fi
+  passwd -l "$KAMEL_UTILISATEUR" >/dev/null
+  # kamel n'appartient à aucun groupe d'administration (ni sudo, ni docker)
+  for g in sudo docker adm wheel; do
+    if getent group "$g" >/dev/null && id -nG "$KAMEL_UTILISATEUR" | tr ' ' '\n' | grep -qx "$g"; then
+      gpasswd -d "$KAMEL_UTILISATEUR" "$g"
+    fi
+  done
+  install -d -m 700 -o "$KAMEL_UTILISATEUR" -g "$KAMEL_UTILISATEUR" "/home/$KAMEL_UTILISATEUR/.ssh"
+  install -m 600 -o "$KAMEL_UTILISATEUR" -g "$KAMEL_UTILISATEUR" \
+    "$OPS/etc/authorized_keys.kamel" "/home/$KAMEL_UTILISATEUR/.ssh/authorized_keys"
+  journal "root verrouillé"
+  passwd -l root >/dev/null
+}
+
+socle_sudoers() {
+  journal "sudoers : kamel limité à fws-appliquer et fws-verifier"
+  local tmp
+  tmp="$(mktemp)"
+  install -m 0440 -o root -g root "$OPS/etc/sudoers-fws-kamel" "$tmp"
+  visudo -cf "$tmp" >/dev/null || { rm -f "$tmp"; echec "sudoers invalide"; }
+  install -m 0440 -o root -g root "$tmp" /etc/sudoers.d/fws-kamel
+  rm -f "$tmp"
+  visudo -c >/dev/null || echec "sudoers global invalide"
+}
+
+socle_scripts() {
+  journal "scripts d'administration (root 0755)"
+  install -d -m 0755 -o root -g root /opt/fidwastafid "$ETAT" /usr/local/sbin
+  chmod 0750 "$ETAT"
+  installer 0755 bin/fws-appliquer /usr/local/sbin/fws-appliquer
+  installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
+  for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj; do
+    installer 0755 "bin/$f" "/usr/local/sbin/$f"
+  done
+}
+
+# --- 3. Tailscale ------------------------------------------------------------
+tailscale_connecte() {
+  command -v tailscale >/dev/null 2>&1 && \
+    [ "$(tailscale status --json 2>/dev/null | jq -r '.BackendState // empty')" = "Running" ]
+}
+
+socle_tailscale() {
+  journal "Tailscale : dépôt officiel"
+  install -d -m 0755 /usr/share/keyrings
+  if [ ! -s /usr/share/keyrings/tailscale-archive-keyring.gpg ]; then
+    curl -fsSL --max-time 60 https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg \
+      -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+  fi
+  cat > /etc/apt/sources.list.d/tailscale.list <<'EOF'
+deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main
+EOF
+  apt-get update -q
+  apt_installer tailscale
+  systemctl enable --now tailscaled
+  if tailscale_connecte; then
+    journal "Tailscale déjà connecté"
+    return 0
+  fi
+  journal "Tailscale : autorisation requise (lien dans ${ETAT}/tailscale-up.log)"
+  : > "$ETAT/tailscale-up.log"
+  timeout 1500 tailscale up --hostname=fws-app --ssh=false --accept-dns=false --accept-routes=false \
+    >> "$ETAT/tailscale-up.log" 2>&1 || echec "tailscale up (autorisation non donnée dans les 25 minutes)"
+  tailscale_connecte || echec "Tailscale non connecté"
+}
+
+# --- 4. SSH (appliqué en dernier) --------------------------------------------
+socle_ssh() {
+  tailscale_connecte || echec "Tailscale non connecté : sshd n'est pas modifié"
+  local ip4 ip6
+  ip4="$(tailscale ip -4 | head -n1)"
+  ip6="$(tailscale ip -6 | head -n1 || true)"
+  [ -n "$ip4" ] || echec "adresse Tailscale IPv4 introuvable"
+  journal "SSH : AllowUsers kamel, clé seulement, écoute sur l'adresse Tailscale"
+  install -m 0644 -o root -g root "$OPS/etc/sysctl-fws.conf" /etc/sysctl.d/90-fws.conf
+  sysctl --system >/dev/null
+  install -d -m 0755 /etc/systemd/system/ssh.service.d
+  install -m 0644 -o root -g root "$OPS/systemd/ssh.service.d-fws.conf" /etc/systemd/system/ssh.service.d/fws.conf
+  {
+    cat "$OPS/etc/sshd-fws.conf"
+    echo "ListenAddress $ip4"
+    [ -z "$ip6" ] || echo "ListenAddress $ip6"
+  } > /etc/ssh/sshd_config.d/10-fws.conf
+  chmod 0644 /etc/ssh/sshd_config.d/10-fws.conf
+  # le port public est retiré : seule l'adresse Tailscale est écoutée
+  rm -f /etc/ssh/sshd_config.d/50-cloud-init.conf
+  # clés d'hôte : ed25519 seulement
+  rm -f /etc/ssh/ssh_host_rsa_key /etc/ssh/ssh_host_rsa_key.pub /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_ecdsa_key.pub
+  if [ ! -s /etc/ssh/ssh_host_ed25519_key ]; then ssh-keygen -q -t ed25519 -N "" -f /etc/ssh/ssh_host_ed25519_key; fi
+  sshd -t || echec "configuration sshd invalide : rien n'est redémarré"
+  if systemctl is-enabled ssh.socket >/dev/null 2>&1 || systemctl is-active ssh.socket >/dev/null 2>&1; then
+    systemctl disable --now ssh.socket
+  fi
+  systemctl daemon-reload
+  systemctl enable ssh.service
+  systemctl restart ssh.service
+  sleep 2
+  ss -tlnH 'sport = :22' | grep -q "$ip4" || echec "sshd n'écoute pas sur $ip4"
+}
+
+# --- 5. Pare-feu nftables ----------------------------------------------------
+socle_pare_feu() {
+  tailscale_connecte || echec "Tailscale non connecté : pare-feu non appliqué (le port 22 serait fermé)"
+  journal "pare-feu : table inet fws (jamais de flush ruleset)"
+  install -d -m 0755 -o root -g root "$ETC"
+  # le service nftables d'origine commence par « flush ruleset » : il effacerait les règles de Docker
+  systemctl disable --now nftables.service >/dev/null 2>&1 || true
+  printf '# Géré par fidwastafid (ops/vps) : ne pas utiliser nftables.service (flush ruleset).\n# Les règles du serveur sont dans /etc/fidwastafid/nftables-fws.conf (unité fws-nftables).\n' > /etc/nftables.conf
+  installer 0644 etc/nftables-fws.conf "$ETC/nftables-fws.conf"
+  installer 0644 systemd/fws-nftables.service /etc/systemd/system/fws-nftables.service
+  if [ ! -s "$ETC/cloudflare-sets.nft" ]; then
+    printf '# plages Cloudflare : fichier vide jusqu au premier téléchargement réussi\n' > "$ETC/cloudflare-sets.nft"
+  fi
+  systemctl daemon-reload
+  nft -c -f "$ETC/nftables-fws.conf" || echec "règles nftables invalides"
+  systemctl enable fws-nftables.service
+  systemctl restart fws-nftables.service
+  # plages Cloudflare : téléchargement immédiat ; l'échec alerte mais ne bloque pas le socle
+  /usr/local/sbin/fws-cloudflare-maj || journal "plages Cloudflare : mise à jour en échec (443 reste fermé)"
+}
+
+# --- 6. Correctifs automatiques ----------------------------------------------
+socle_correctifs() {
+  journal "correctifs : unattended-upgrades, needrestart, redémarrage 03:30"
+  installer 0644 etc/apt-20auto-upgrades /etc/apt/apt.conf.d/20auto-upgrades
+  installer 0644 etc/apt-52fws-unattended /etc/apt/apt.conf.d/52fws-unattended
+  install -d -m 0755 /etc/needrestart/conf.d
+  installer 0644 etc/needrestart-fws.conf /etc/needrestart/conf.d/90-fws.conf
+  systemctl enable --now unattended-upgrades
+  systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
+}
+
+# --- 7. Journaux et audit ------------------------------------------------------
+socle_journaux_audit() {
+  journal "journald persistant (1 Go), auditd"
+  install -d -m 2755 -o root -g systemd-journal /var/log/journal
+  install -d -m 0755 /etc/systemd/journald.conf.d
+  installer 0644 etc/journald-fws.conf /etc/systemd/journald.conf.d/fws.conf
+  systemctl restart systemd-journald
+  journalctl --flush || true
+  install -d -m 0750 /etc/audit/rules.d
+  installer 0640 etc/audit-fws.rules /etc/audit/rules.d/fws.rules
+  # la règle -e 2 (verrouillage) n'est pas utilisée : modifiable sans redémarrage
+  augenrules --load >/dev/null || true
+  systemctl enable --now auditd
+}
+
+# --- 8. Docker -----------------------------------------------------------------
+socle_docker() {
+  journal "Docker Engine (dépôt officiel), démon durci"
+  install -d -m 0755 /etc/apt/keyrings
+  if [ ! -s /etc/apt/keyrings/docker.asc ]; then
+    curl -fsSL --max-time 60 https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+  fi
+  local empreinte
+  empreinte="$(gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc | awk -F: '/^fpr:/ {print $10; exit}')"
+  [ "$empreinte" = "9DC858229FC7DD38854AE2D88D81803C0EBFCD88" ] || echec "empreinte de la clé Docker inattendue : $empreinte"
+  chmod 0644 /etc/apt/keyrings/docker.asc
+  cat > /etc/apt/sources.list.d/docker.list <<'EOF'
+deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable
+EOF
+  install -d -m 0755 /etc/docker
+  installer 0644 etc/docker-daemon.json /etc/docker/daemon.json
+  apt-get update -q
+  apt_installer docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  systemctl enable docker
+  # démon.json modifié : live-restore se recharge sans coupure
+  if systemctl is-active docker >/dev/null 2>&1; then
+    systemctl reload docker || systemctl restart docker
+  else
+    systemctl start docker
+  fi
+}
+
+# --- 9. Arborescence --------------------------------------------------------------
+socle_arborescence() {
+  journal "arborescence /etc/fidwastafid, /srv/fidwastafid"
+  install -d -m 0755 -o root -g root "$ETC" /opt/fidwastafid
+  install -d -m 0700 -o root -g root "$ETC/secrets"
+  for d in postgres wal images cache sauvegardes; do
+    install -d -m 0750 -o root -g root "/srv/fidwastafid/$d"
+  done
+  install -d -m 0750 -o root -g root /srv/fidwastafid-recette
+  install -d -m 0750 -o root -g root "$ETAT"
+  if [ -s "$ETC/sauvegardes-age.pub" ]; then
+    grep -q '^age1' "$ETC/sauvegardes-age.pub" || echec "sauvegardes-age.pub n'est pas une clé publique age"
+    grep -q 'AGE-SECRET-KEY' "$ETC/sauvegardes-age.pub" && echec "clé privée age détectée sur le serveur"
+  else
+    journal "AVERTISSEMENT : $ETC/sauvegardes-age.pub absent (à transmettre depuis le poste)"
+  fi
+}
+
+# --- 10. Supervision ---------------------------------------------------------------
+socle_supervision() {
+  journal "supervision : santé 15 min, dérive hebdomadaire, plages Cloudflare hebdomadaires"
+  for u in fws-sante fws-derive fws-cloudflare; do
+    installer 0644 "systemd/$u.service" "/etc/systemd/system/$u.service"
+    installer 0644 "systemd/$u.timer" "/etc/systemd/system/$u.timer"
+  done
+  systemctl daemon-reload
+  systemctl enable --now fws-sante.timer fws-derive.timer fws-cloudflare.timer
+}
+
+# --- Réglages système (Lynis) ---------------------------------------------------------
+socle_durcissement() {
+  journal "durcissement système (sysctl, bannières, umask, modules)"
+  installer 0644 etc/sysctl-fws.conf /etc/sysctl.d/90-fws.conf
+  sysctl --system >/dev/null
+  installer 0644 etc/modprobe-fws.conf /etc/modprobe.d/fws-durcissement.conf
+  installer 0644 etc/issue-fws /etc/issue
+  installer 0644 etc/issue-fws /etc/issue.net
+  if ! grep -q '^UMASK[[:space:]]*027' /etc/login.defs; then
+    sed -i 's/^UMASK.*/UMASK\t\t027/' /etc/login.defs
+  fi
+  sed -i 's/^PASS_MAX_DAYS.*/PASS_MAX_DAYS\t365/;s/^PASS_MIN_DAYS.*/PASS_MIN_DAYS\t1/' /etc/login.defs
+  systemctl enable --now sysstat >/dev/null 2>&1 || true
+  systemctl enable --now acct >/dev/null 2>&1 || true
+}
+
+# --- 11. Fermeture : utilisateur initial OVH ------------------------------------------
+retirer_utilisateur_initial() {
+  local initial="${FWS_UTILISATEUR_INITIAL:-debian}"
+  id "$KAMEL_UTILISATEUR" >/dev/null 2>&1 || echec "kamel absent : l'utilisateur initial est conservé"
+  [ -s "/home/$KAMEL_UTILISATEUR/.ssh/authorized_keys" ] || echec "clé de kamel absente : l'utilisateur initial est conservé"
+  journal "retrait de l'utilisateur initial $initial"
+  rm -f /etc/ssh/sshd_config.d/90-initial.conf
+  systemctl reload ssh.service
+  pkill -KILL -u "$initial" 2>/dev/null || true
+  if id "$initial" >/dev/null 2>&1; then
+    userdel -r "$initial" || true
+  fi
+  rm -f "/etc/sudoers.d/90-cloud-init-users" "/etc/sudoers.d/$initial"
+  install -d -m 0755 /etc/cloud/cloud.cfg.d
+  # cloud-init ne doit pas recréer l'utilisateur ni réécrire les clés
+  printf 'users: []\nssh_pwauth: false\n' > /etc/cloud/cloud.cfg.d/99-fws.cfg
+  visudo -c >/dev/null || echec "sudoers invalide après retrait"
+  journal "utilisateur initial retiré"
+}
+
+# --- Orchestration -----------------------------------------------------------------------
+tout() {
+  socle_paquets
+  socle_fuseau
+  socle_comptes
+  socle_sudoers
+  socle_scripts
+  socle_tailscale
+  socle_journaux_audit
+  socle_docker
+  socle_arborescence
+  socle_correctifs
+  socle_durcissement
+  socle_supervision
+  socle_pare_feu
+  socle_ssh        # en dernier : l'accès par Tailscale doit être vérifié avant de fermer la session courante
+  journal "provisionnement terminé"
+}
+
+case "${1:-}" in
+  "") tout ;;
+  --fonction)
+    fonction="${2:-}"
+    case "$fonction" in
+      socle_*) "$fonction" ;;
+      *) echec "fonction inconnue : $fonction" ;;
+    esac ;;
+  --retirer-initial) retirer_utilisateur_initial ;;
+  *) echec "option inconnue : $1" ;;
+esac
