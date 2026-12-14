@@ -231,7 +231,7 @@ socle_arborescence() {
   install -d -m 0750 -o root -g root "$ETAT"
   if [ -s "$ETC/sauvegardes-age.pub" ]; then
     grep -q '^age1' "$ETC/sauvegardes-age.pub" || echec "sauvegardes-age.pub n'est pas une clé publique age"
-    grep -q 'AGE-SECRET-KEY' "$ETC/sauvegardes-age.pub" && echec "clé privée age détectée sur le serveur"
+    if grep -q 'AGE-SECRET-KEY' "$ETC/sauvegardes-age.pub"; then echec "clé privée age détectée sur le serveur"; fi
   else
     journal "AVERTISSEMENT : $ETC/sauvegardes-age.pub absent (à transmettre depuis le poste)"
   fi
