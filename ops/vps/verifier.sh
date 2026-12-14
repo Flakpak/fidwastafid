@@ -4,7 +4,7 @@
 #         verifier.sh --sondes-demarrer     démarre les sondes pour le scan externe (443 d'essai, conteneur de test publié)
 #         verifier.sh --sondes-arreter      arrête les sondes
 #         verifier.sh --lynis               indice Lynis seulement
-set -uo pipefail
+set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 ECHECS=0
 preuve() { # nom statut détail

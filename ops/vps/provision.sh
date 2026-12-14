@@ -270,11 +270,14 @@ socle_durcissement() {
   definir_login_defs PASS_MIN_DAYS 1
   definir_login_defs SHA_CRYPT_MIN_ROUNDS 100000
   definir_login_defs SHA_CRYPT_MAX_ROUNDS 100000
+  [ -f /etc/fail2ban/jail.local ] || cp /etc/fail2ban/jail.conf /etc/fail2ban/jail.local
   installer 0644 etc/fail2ban-fws.conf /etc/fail2ban/jail.d/fws.conf
   systemctl enable --now fail2ban >/dev/null 2>&1 || true
   sed -i "s/^ENABLED=.*/ENABLED=\"true\"/" /etc/default/sysstat 2>/dev/null || true
   systemctl enable --now sysstat >/dev/null 2>&1 || true
   systemctl enable --now acct >/dev/null 2>&1 || true
+  # paquets supprimés dont la configuration reste
+  dpkg -l | awk '/^rc/ {print $2}' | xargs -r dpkg --purge
 }
 
 # --- 11. Fermeture : utilisateur initial OVH ------------------------------------------

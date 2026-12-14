@@ -49,3 +49,6 @@ tr
 unattended-upgrade
 userdel
 visudo
+cp
+dpkg
+xargs
