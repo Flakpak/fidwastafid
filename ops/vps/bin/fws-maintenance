@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# fws-maintenance — mode maintenance du site (lancé par kamel via sudo).
+#   fws-maintenance on|off|etat
+# « on » : le site public répond 503 (Retry-After 600, corps vide) ; l'administration (Tailscale 8443) reste servie.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DOSSIER=/etc/fidwastafid/maintenance
+TEMOIN="$DOSSIER/actif"
+utilisateur="${SUDO_USER:-root}"
+case "${1:-}" in
+  "on")
+    install -d -m 0755 -o root -g root "$DOSSIER"
+    : > "$TEMOIN"; chmod 0644 "$TEMOIN"
+    logger -t fws-maintenance -- "($utilisateur) maintenance activée"
+    echo "maintenance : ACTIVE (le site public répond 503)" ;;
+  "off")
+    rm -f "$TEMOIN"
+    logger -t fws-maintenance -- "($utilisateur) maintenance désactivée"
+    echo "maintenance : désactivée" ;;
+  "etat")
+    if [ -e "$TEMOIN" ]; then echo "maintenance : ACTIVE"; else echo "maintenance : désactivée"; fi ;;
+  *) echo "usage : fws-maintenance on|off|etat" >&2; exit 2 ;;
+esac

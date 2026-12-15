@@ -1,0 +1,61 @@
+# Caddy du serveur (SITE-1) — installé dans /etc/fidwastafid/Caddyfile par provision.sh
+# (@@TAILSCALE_IP@@ remplacé par l'adresse Tailscale du serveur).
+#
+# 443 : fidwastafid.com et www, certificat d'origine Cloudflare, client_auth OBLIGATOIRE
+#       (Authenticated Origin Pulls) : sans certificat client Cloudflare, la négociation TLS échoue.
+# 8443 : administration, sur l'adresse Tailscale seulement.
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+(proxy_web) {
+	reverse_proxy 127.0.0.1:3000 {
+		# Cloudflare ajoute son propre X-Forwarded-For (le client peut en fournir un) :
+		# l'IP fiable est CF-Connecting-IP, posée par Cloudflare seul (AOP l'impose).
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+	}
+}
+
+fidwastafid.com, www.fidwastafid.com {
+	tls /certs/origine.pem /certs/origine.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /certs/cloudflare-aop-ca.pem
+		}
+	}
+
+	# Mode maintenance : fws-maintenance on|off (fichier témoin dans /etc/fidwastafid/maintenance)
+	@maintenance file {
+		root /maint
+		try_files actif
+	}
+	handle @maintenance {
+		header Retry-After 600
+		header Cache-Control "no-store"
+		respond 503
+	}
+
+	# L'administration n'est jamais servie sur 443
+	@admin path /admin /admin/* /api/v1/admin /api/v1/admin/*
+	handle @admin {
+		respond 404
+	}
+
+	handle {
+		import proxy_web
+	}
+}
+
+https://@@TAILSCALE_IP@@:8443 {
+	bind @@TAILSCALE_IP@@
+	tls internal
+	handle {
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+}

@@ -15,3 +15,4 @@ Provisionnement idempotent du serveur Debian 13 (OVH VPS-2). Aucun secret dans c
 Règles : jamais de `flush ruleset` ; port 22 uniquement sur `tailscale0` ; 443 uniquement depuis les plages Cloudflare ;
 `kamel` n'a sudo que pour `fws-appliquer` et `fws-verifier`. La CI (`ops-vps.yml`) lance shellcheck, `nft -c`, `visudo -c`, `sshd -t`.
 Détails d'exploitation : DEX (hors dépôt).
+# SITE-1 (15/12/2026) : voir aussi etc/compose-fws.yml, etc/Caddyfile-fws, bin/fws-deployer, bin/fws-maintenance — le fonctionnement est décrit au DAT §12 et au DEX §9-§11 (hors dépôt).

@@ -27,6 +27,18 @@ jobs:
           echo "$fichiers"
           # shellcheck disable=SC2086
           shellcheck -x -S warning $fichiers
+      - name: Caddyfile (adaptation) et Compose de production
+        run: |
+          set -euo pipefail
+          sed 's/@@TAILSCALE_IP@@/100.64.0.1/g' ops/vps/etc/Caddyfile-fws > /tmp/Caddyfile
+          docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2.10-alpine caddy adapt --config /etc/caddy/Caddyfile >/dev/null
+          # le 443 exige un certificat client (Authenticated Origin Pulls) et /admin y est refusé
+          grep -q 'mode require_and_verify' ops/vps/etc/Caddyfile-fws
+          grep -q 'path /admin /admin/\* /api/v1/admin /api/v1/admin/\*' ops/vps/etc/Caddyfile-fws
+          # le conteneur web : lecture seule, capacités retirées, port sur 127.0.0.1 seulement
+          grep -q 'read_only: true' ops/vps/etc/compose-fws.yml
+          grep -q '127.0.0.1:3000:3000' ops/vps/etc/compose-fws.yml
+          ! grep -E '^\s*- "?[0-9]+:[0-9]+' ops/vps/etc/compose-fws.yml
 
   configuration-debian-13:
     runs-on: ubuntu-latest
@@ -58,9 +70,9 @@ jobs:
         run: |
           set -euo pipefail
           visudo -cf ops/vps/etc/sudoers-fws-kamel
-          # kamel ne reçoit que fws-appliquer et fws-verifier
+          # kamel ne reçoit que fws-appliquer, fws-verifier et fws-maintenance
           test "$(grep -c '^kamel ' ops/vps/etc/sudoers-fws-kamel)" -eq 1
-          grep -q 'FWS_COMMANDES = /usr/local/sbin/fws-appliquer, /usr/local/sbin/fws-verifier$' ops/vps/etc/sudoers-fws-kamel
+          grep -q 'FWS_COMMANDES = /usr/local/sbin/fws-appliquer, /usr/local/sbin/fws-verifier, /usr/local/sbin/fws-maintenance$' ops/vps/etc/sudoers-fws-kamel
       - name: sshd (sshd -t avec la configuration du dépôt)
         run: |
           set -euo pipefail

@@ -7,6 +7,7 @@
 #         verifier.sh --derive-reference    enregistre l'état actuel comme référence de dérive
 #         verifier.sh --derive              lance le résumé de dérive (Discord)
 #         verifier.sh --sante-test          envoie le message de test « santé » (Discord)
+#         verifier.sh --site                preuves du site seulement
 #         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -117,8 +118,8 @@ verifier_docker() {
   [ "$(jq -r '.["log-opts"]["max-size"] + "x" + .["log-opts"]["max-file"]' <<<"$cfg")" = "10mx3" ] && preuve docker_journaux_plafonnes OK "json-file 10m x 3" || preuve docker_journaux_plafonnes KO ""
   [ "$(jq -r '.["no-new-privileges"]' <<<"$cfg")" = "true" ] && [ "$(jq -r '.["userland-proxy"]' <<<"$cfg")" = "false" ] && preuve docker_no_new_privileges_sans_proxy OK "no-new-privileges, userland-proxy désactivé" || preuve docker_no_new_privileges_sans_proxy KO ""
   docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q 'no-new-privileges' && preuve docker_option_active OK "option active dans le démon" || preuve docker_option_active KO ""
-  local publies; publies="$(docker ps --format '{{.Names}} {{.Ports}}' | grep -v '^fws-sonde' | grep -c -- '->' || true)"
-  [ "$publies" -eq 0 ] && preuve docker_aucun_port_publie OK "aucun conteneur applicatif publiant un port" || preuve docker_aucun_port_publie KO "$publies conteneur(s) publient un port"
+  local publies; publies="$(docker ps --format '{{.Names}} {{.Ports}}' | grep -v '^fws-sonde' | grep -v '^fws-web-1 127\.0\.0\.1:3000->3000/tcp$' | grep -c -- '->' || true)"
+  [ "$publies" -eq 0 ] && preuve docker_aucun_port_publie OK "aucun conteneur publiant un port (hors web, sur 127.0.0.1)" || preuve docker_aucun_port_publie KO "$publies conteneur(s) publient un port"
 }
 
 verifier_systeme() {
@@ -132,6 +133,39 @@ verifier_systeme() {
   [ "$(sysctl -n net.ipv4.ip_nonlocal_bind)" = 1 ] && [ "$(sysctl -n net.ipv6.ip_nonlocal_bind)" = 1 ] && preuve sysctl_nonlocal_bind OK "ip_nonlocal_bind v4 et v6" || preuve sysctl_nonlocal_bind KO ""
   grep -q 'tailscaled.service' /etc/systemd/system/ssh.service.d/fws.conf && ! systemctl is-active --quiet ssh.socket && preuve ssh_service_apres_tailscale OK "ssh.service après tailscaled, ssh.socket inactif" || preuve ssh_service_apres_tailscale KO ""
   grep -q '^UMASK[[:space:]]*027' /etc/login.defs && preuve umask_027 OK "UMASK 027" || preuve umask_027 KO ""
+}
+
+verifier_site() {
+  local s=/etc/fidwastafid/secrets web=fws-web-1 caddy=fws-caddy-1 ip4
+  ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
+  [ "$(cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "v3.1.6" ] && preuve site_cosign OK "cosign v3.1.6" || preuve site_cosign KO ""
+  [ "$(stat -c '%a %U' "$s/app-env" 2>/dev/null)" = "600 root" ] && preuve site_app_env_0600 OK "app-env root 0600" || preuve site_app_env_0600 KO ""
+  if grep -q '^VERCEL' "$s/app-env" 2>/dev/null; then preuve site_app_env_sans_vercel KO "variable VERCEL_* présente"; else preuve site_app_env_sans_vercel OK "aucune variable VERCEL_*"; fi
+  grep -q '^APP_ENV=production$' "$s/app-env" 2>/dev/null && preuve site_app_env_production OK "APP_ENV=production" || preuve site_app_env_production KO ""
+  local web_etat; web_etat="$(docker inspect -f '{{.State.Running}}|{{.Config.User}}|{{.HostConfig.ReadonlyRootfs}}|{{.HostConfig.CapDrop}}|{{.HostConfig.SecurityOpt}}|{{.HostConfig.Memory}}' "$web" 2>/dev/null)"
+  if grep -Eq "^true[|]nextjs[|]true[|].*ALL.*[|].*no-new-privileges.*[|][1-9][0-9]*$" <<<"$web_etat"; then preuve site_web_durci OK "non root (nextjs), système de fichiers en lecture seule, capacités retirées, no-new-privileges, mémoire plafonnée"
+  else preuve site_web_durci KO "$web_etat"; fi
+  curl -fsS --max-time 5 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true and .base == "ok"' >/dev/null 2>&1 && preuve site_web_sante OK "/api/sante : ok, base joignable" || preuve site_web_sante KO ""
+  local ecoute3000; ecoute3000="$(ss -tlnH 'sport = :3000' | awk '{print $4}' | sort -u)"
+  [ "$ecoute3000" = "127.0.0.1:3000" ] && preuve site_web_port_local OK "port 3000 sur 127.0.0.1 seulement" || preuve site_web_port_local KO "écoutes : $ecoute3000"
+  [ "$(docker inspect -f '{{.State.Running}}' "$caddy" 2>/dev/null)" = "true" ] && ss -tlnH 'sport = :443' | grep -q . && preuve site_caddy_443 OK "Caddy en service, 443 en écoute" || preuve site_caddy_443 KO ""
+  # sans certificat client Cloudflare, la négociation TLS (ou la première requête) est refusée : aucune réponse HTTP
+  local corps
+  corps="$(curl -sk --max-time 8 --resolve fidwastafid.com:443:127.0.0.1 https://fidwastafid.com/ 2>&1; echo "rc=$?")"
+  if grep -qE 'rc=(35|56|52)$' <<<"$corps" && ! grep -qi '<html' <<<"$corps"; then preuve site_443_sans_certificat_client_refuse OK "443 sans certificat client Cloudflare : refusé ($(grep -o 'rc=[0-9]*' <<<"$corps"))"
+  else preuve site_443_sans_certificat_client_refuse KO "$(tail -c 80 <<<"$corps")"; fi
+  local code_admin; code_admin="$(curl -sk --max-time 8 -o /dev/null -w '%{http_code}' "https://$ip4:8443/admin" 2>/dev/null)"
+  case "$code_admin" in 2??|3??|401|403) preuve site_admin_tailscale_8443 OK "https://adresse-tailscale:8443/admin répond $code_admin" ;; *) preuve site_admin_tailscale_8443 KO "code $code_admin" ;; esac
+  [ ! -e /etc/fidwastafid/maintenance/actif ] && preuve site_maintenance_inactive OK "mode maintenance désactivé" || preuve site_maintenance_inactive KO "maintenance ACTIVE"
+  systemctl is-enabled --quiet fws-deployer.timer && systemctl is-active --quiet fws-deployer.timer && preuve site_deployer_timer OK "déploiement toutes les 2 minutes" || preuve site_deployer_timer KO ""
+  local image; image="$(grep -m1 '^WEB_IMAGE=' /var/lib/fidwastafid/image.env 2>/dev/null | cut -d= -f2-)"
+  if [ -n "$image" ] && cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/web-image\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image" >/dev/null 2>&1; then preuve site_image_signee OK "cosign verify : image en service signée par le workflow de main"; else preuve site_image_signee KO "image non vérifiable"; fi
+  local fin; fin="$(openssl x509 -in "$s/origine-cert" -noout -enddate 2>/dev/null | cut -d= -f2)"
+  if [ -n "$fin" ] && [ "$(date -d "$fin" +%s)" -gt $(( $(date +%s) + 30*86400 )) ] && openssl x509 -in "$s/origine-cert" -noout -ext subjectAltName 2>/dev/null | grep -q 'fidwastafid.com'; then preuve site_certificat_origine OK "certificat d'origine pour fidwastafid.com, fin $fin"; else preuve site_certificat_origine KO ""; fi
+  local u
+  for u in fws-sante fws-derive fws-cloudflare fws-deployer; do
+    if [ "$(systemctl show -p ProtectSystem --value "$u.service")" = "strict" ] && [ "$(systemctl show -p NoNewPrivileges --value "$u.service")" = "yes" ] && [ "$(systemctl show -p ProtectHome --value "$u.service")" != "no" ]; then preuve "site_unite_durcie_$u" OK "ProtectSystem=strict, NoNewPrivileges, ProtectHome"; else preuve "site_unite_durcie_$u" KO ""; fi
+  done
 }
 
 verifier_lynis() {
@@ -149,7 +183,7 @@ base_test() {
   [ -r "$f" ] || { preuve base_connexion KO "app-env absent"; return; }
   url="$(grep -m1 "^DATABASE_URL=" "$f" | cut -d= -f2-)"
   [ -n "$url" ] || { preuve base_connexion KO "DATABASE_URL absente de app-env"; return; }
-  sortie="$(DATABASE_URL="$url" docker run --rm -e DATABASE_URL --pull missing postgres:17-alpine sh -c 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select 1"' 2>&1)" && \
+  sortie="$(DATABASE_URL="$url" docker run --quiet --rm -e DATABASE_URL --pull missing postgres:17-alpine sh -c 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select 1"' 2>&1)" && \
     [ "$sortie" = "1" ] && preuve base_connexion OK "SELECT 1 réussi (port $(sed -E 's#.*:([0-9]+)/[^/]*$#\1#' <<<"$url"))" \
     || preuve base_connexion KO "$(head -n1 <<<"$sortie" | sed -E 's/"[^"]*"/"…"/g; s/[A-Za-z0-9._-]+\.supabase\.[a-z]+/…/g' | cut -c1-120)"
 }
@@ -160,6 +194,7 @@ case "${1:-}" in
   --lynis) verifier_lynis; exit "$ECHECS" ;;
   --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
   --derive) exec /usr/local/sbin/fws-derive ;;
+  --site) verifier_site; exit "$ECHECS" ;;
   --sante-test) exec /usr/local/sbin/fws-sante --test ;;
   --base-test) base_test; exit "$ECHECS" ;;
 esac
@@ -169,6 +204,7 @@ verifier_pare_feu
 verifier_correctifs_journaux
 verifier_docker
 verifier_systeme
+verifier_site
 verifier_lynis
 echo "BILAN|échecs=$ECHECS"
 [ "$ECHECS" -eq 0 ]

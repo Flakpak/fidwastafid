@@ -5,6 +5,10 @@
 # il n'est jamais affiché, ni passé en argument de commande, ni écrit dans un journal.
 set -euo pipefail
 SECRET=/etc/fidwastafid/secrets/discord-infra
+# sous une unité systemd durcie, le secret arrive par LoadCredential
+if [ -n "${CREDENTIALS_DIRECTORY:-}" ] && [ -r "$CREDENTIALS_DIRECTORY/discord-infra" ]; then
+  SECRET="$CREDENTIALS_DIRECTORY/discord-infra"
+fi
 if [ "$#" -gt 0 ]; then message="$*"; else message="$(cat)"; fi
 [ -r "$SECRET" ] || { echo "fws-alerte : secret discord-infra absent" >&2; exit 2; }
 hote="$(hostname -s)"

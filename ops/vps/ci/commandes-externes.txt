@@ -52,3 +52,11 @@ visudo
 cp
 dpkg
 xargs
+cosign
+flock
+jq
+mktemp
+tailscale
+wc
+tail
+openssl
