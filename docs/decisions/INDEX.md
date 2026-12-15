@@ -62,7 +62,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 50 | 12/12/2026 | Isolement des sources et contrôle par source | Collecte | en vigueur (PR #293, fusionnée le 12/12/2026, migration 0050) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 51 | 12/12/2026 | Sources retirées : contrôle quotidien, alerte au retour seulement | Collecte | en vigueur (PR #295, fusionnée le 12/12/2026, migration 0051) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 52 | 12/12/2026 | Crawl-delay et dix sources SRC-5 | Collecte | en vigueur (PR #299, migration 0052) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 53 | 15/12/2026 | Mesure d'audience et consentement retirés | Site | en vigueur (lot SITE-1b) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 53 | 15/12/2026 | Mesure d'audience et consentement retirés | Site | en attente (texte non validé par Kamel ; réécriture prévue au lot MESURE-1) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 
