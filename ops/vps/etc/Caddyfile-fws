@@ -31,13 +31,13 @@
 }
 
 # www redirige vers le domaine nu (comme sur Vercel : 308)
-www.# SITE-1 : test-site1 = nom de test temporaire (enregistrement DNS Cloudflare proxifié, supprimé après la bascule)
-fidwastafid.com, test-site1.fidwastafid.com {
+www.fidwastafid.com {
 	import tls_origine
 	redir https://fidwastafid.com{uri} 308
 }
 
-fidwastafid.com {
+# SITE-1 : test-site1 = nom de test temporaire (enregistrement DNS Cloudflare proxifié, supprimé après la bascule)
+fidwastafid.com, test-site1.fidwastafid.com {
 	import tls_origine
 
 	# Mode maintenance : fws-maintenance on|off (fichier témoin dans /etc/fidwastafid/maintenance)
