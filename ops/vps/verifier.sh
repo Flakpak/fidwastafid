@@ -207,6 +207,11 @@ logs_site() {
 }
 
 case "${1:-}" in
+  --reseau-site)
+    echo "== plages Cloudflare chargées : v4=$(nft list set inet fws cf4 | grep -o '/[0-9]*' | wc -l) v6=$(nft list set inet fws cf6 | grep -o '/[0-9]*' | wc -l)"
+    echo "== connexions sur 443"; ss -tn 'sport = :443' | head -8
+    echo "== Caddy (lignes avec erreur ou TLS)"; docker logs --tail 300 fws-caddy-1 2>&1 | grep -iE '"level":"(error|warn)"|handshake|client' | grep -v maxprocs | tail -15 | cut -c1-300
+    exit 0 ;;
   --logs-site) logs_site; echo "== fws-deployer (journal)"; journalctl -u fws-deployer.service -t fws-deployer --no-pager -n 15 -o cat 2>&1 | cut -c1-220; exit 0 ;;
   --deployer) shift; /usr/bin/systemd-run --quiet --wait --pipe -E HOME=/var/lib/fidwastafid/deployer-home -E DOCKER_CONFIG=/var/lib/fidwastafid/deployer-home/.docker /usr/local/sbin/fws-deployer "$@" 2>&1 | cut -c1-220; exit "${PIPESTATUS[0]}" ;;
   --sondes-demarrer) sondes_demarrer; exit $? ;;
