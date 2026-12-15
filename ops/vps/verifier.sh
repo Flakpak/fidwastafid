@@ -208,7 +208,7 @@ logs_site() {
 
 case "${1:-}" in
   --logs-site) logs_site; echo "== fws-deployer (journal)"; journalctl -u fws-deployer.service -t fws-deployer --no-pager -n 15 -o cat 2>&1 | cut -c1-220; exit 0 ;;
-  --deployer) shift; /usr/bin/systemd-run --quiet --wait --pipe -p HOME=/var/lib/fidwastafid/deployer-home -p DOCKER_CONFIG=/var/lib/fidwastafid/deployer-home/.docker /usr/local/sbin/fws-deployer "$@" 2>&1 | cut -c1-220; exit "${PIPESTATUS[0]}" ;;
+  --deployer) shift; /usr/bin/systemd-run --quiet --wait --pipe -E HOME=/var/lib/fidwastafid/deployer-home -E DOCKER_CONFIG=/var/lib/fidwastafid/deployer-home/.docker /usr/local/sbin/fws-deployer "$@" 2>&1 | cut -c1-220; exit "${PIPESTATUS[0]}" ;;
   --sondes-demarrer) sondes_demarrer; exit $? ;;
   --sondes-arreter) sondes_arreter; exit $? ;;
   --lynis) verifier_lynis; exit "$ECHECS" ;;
