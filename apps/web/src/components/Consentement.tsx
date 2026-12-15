@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Analytics, type BeforeSendEvent } from "@vercel/analytics/next";
 import { Button } from "./Button.js";
 import {
   EVENEMENT_OUVRIR_CONSENTEMENT,
@@ -10,7 +9,6 @@ import {
   ecrireConsentement,
   lireConsentement,
   lireConsentementBrut,
-  mesureAutorisee,
 } from "../lib/consentement.js";
 
 /**
@@ -21,9 +19,9 @@ import {
  * connaît pas, et ses boutons n'avaient plus d'effet (défaut constaté le
  * 01/12/2026).
  *
- * `<Analytics />` n'est monté que sur acceptation, et `beforeSend` relit le
- * choix à chaque envoi : le script, une fois chargé, resterait actif après un
- * refus ultérieur.
+ * SITE-1 (15/12/2026) : Vercel Analytics est retiré (le site quitte Vercel) ; aucune mesure
+ * d'audience n'est montée. Le bandeau n'est plus monté par `layout.tsx` (élément masqué,
+ * aucun texte modifié) ; le composant et son test restent pour une mesure future.
  *
  * Script (même origine, cf. `/confidentialite` pour le détail technique) et
  * endpoint de collecte — déjà couverts par le CSP existant
@@ -35,7 +33,6 @@ import {
  * qu'on lit en une seconde.
  */
 const choixInconnu = (): string | null | undefined => undefined;
-const filtrerEnvoi = (envoi: BeforeSendEvent) => (mesureAutorisee() ? envoi : null);
 
 export function Consentement() {
   const brut = useSyncExternalStore(abonnerConsentement, lireConsentementBrut, choixInconnu);
@@ -56,7 +53,6 @@ export function Consentement() {
 
   return (
     <>
-      {consentement?.finalites.mesureAudience && <Analytics beforeSend={filtrerEnvoi} />}
       {ouvert && (
         <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center p-4">
           <div

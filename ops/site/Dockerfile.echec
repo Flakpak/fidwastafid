@@ -1,0 +1,7 @@
+# Image VOLONTAIREMENT défaillante (SITE-1) : sert uniquement à démontrer le retour
+# automatique du déploiement. Elle démarre mais ne répond jamais sur /api/sante.
+# Publiée seulement par déclenchement manuel du workflow « Image web » (tag test-echec).
+FROM alpine:3.22
+RUN adduser -D -u 1001 nextjs
+USER nextjs
+CMD ["sleep", "3600"]

@@ -1,4 +1,3 @@
-import { mock } from "node:test";
 import { JSDOM } from "jsdom";
 
 /**
@@ -20,19 +19,6 @@ globalThis.Event = window.Event as unknown as typeof globalThis.Event;
   disconnect() {}
 };
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-type Envoi = { type: "pageview"; url: string };
-const mesure: { filtre: (e: Envoi) => Envoi | null } = { filtre: (e) => e };
-let montages = 0;
-mock.module("@vercel/analytics/next", {
-  namedExports: {
-    Analytics: ({ beforeSend }: { beforeSend: (e: Envoi) => Envoi | null }) => {
-      mesure.filtre = beforeSend;
-      montages++;
-      return null;
-    },
-  },
-});
 
 const { act, createElement } = await import("react");
 const { renderToString } = await import("react-dom/server");
@@ -84,7 +70,6 @@ const cliquer = (texte: string) =>
     b.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
   });
 const gerer = () => act(async () => void window.dispatchEvent(new window.Event(EVENEMENT_OUVRIR_CONSENTEMENT)));
-const ENVOI: Envoi = { type: "pageview", url: "https://fidwastafid.com/" };
 
 console.log("\nBandeau cookies — refus");
 check("serveur : aucun bandeau dans le HTML", !htmlServeur().includes("dialog"));
@@ -94,7 +79,6 @@ check("« Refuser » ferme le bandeau", !bandeau());
 check("refus enregistré", lireConsentement()?.finalites.mesureAudience === false);
 const erreurs = await charger();
 check("refus puis rechargement : bandeau absent, hydratation propre", !bandeau() && erreurs.length === 0);
-check("refus : mesure jamais montée", montages === 0);
 await charger();
 check("deuxième rechargement : toujours absent", !bandeau());
 
@@ -105,21 +89,19 @@ await cliquer("Refuser");
 check("« Refuser » ferme encore le bandeau", !bandeau());
 await gerer();
 await cliquer("Accepter");
-check("acceptation : bandeau fermé, mesure montée", !bandeau() && montages > 0);
-check("acceptation : envoi permis", mesure.filtre(ENVOI) === ENVOI);
+check("acceptation : bandeau fermé", !bandeau());
 await charger();
 check("acceptation puis rechargement : bandeau absent, choix conservé", !bandeau() && lireConsentement()?.finalites.mesureAudience === true);
 await gerer();
 await cliquer("Refuser");
-check("acceptation puis refus : script déjà chargé, plus aucun envoi", mesure.filtre(ENVOI) === null);
-const avant = montages;
+check("acceptation puis refus : mesure non autorisée", lireConsentement()?.finalites.mesureAudience === false);
 await charger();
-check("puis rechargement : bandeau absent, mesure non montée", !bandeau() && montages === avant);
+check("puis rechargement : bandeau absent, mesure non montée", !bandeau());
 
 console.log("\nBandeau cookies — cas limites");
 window.localStorage.setItem("fid_consentement", JSON.stringify({ version: 1, finalites: { mesureAudience: true } }));
 await charger();
-check("version périmée : choix redemandé, aucune mesure", bandeau() && montages === avant);
+check("version périmée : choix redemandé, aucune mesure", bandeau());
 const poser = window.Storage.prototype.setItem;
 window.localStorage.clear();
 window.Storage.prototype.setItem = () => {
@@ -127,7 +109,7 @@ window.Storage.prototype.setItem = () => {
 };
 await charger();
 await cliquer("Refuser");
-check("stockage indisponible : « Refuser » ferme quand même", !bandeau() && montages === avant);
+check("stockage indisponible : « Refuser » ferme quand même", !bandeau());
 window.Storage.prototype.setItem = poser;
 
 etat.demonter();
