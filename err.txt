@@ -1,0 +1,1 @@
+{"level":"warn","ts":1797327585.6005933,"logger":"caddyfile","msg":"Unnecessary header_up X-Forwarded-For: the reverse proxy's default behavior is to pass headers to the upstream"}

@@ -20,13 +20,23 @@
 	}
 }
 
-fidwastafid.com, www.fidwastafid.com {
+(tls_origine) {
 	tls /certs/origine.pem /certs/origine.key {
 		client_auth {
 			mode require_and_verify
 			trust_pool file /certs/cloudflare-aop-ca.pem
 		}
 	}
+}
+
+# www redirige vers le domaine nu (comme sur Vercel : 308)
+www.fidwastafid.com {
+	import tls_origine
+	redir https://fidwastafid.com{uri} 308
+}
+
+fidwastafid.com {
+	import tls_origine
 
 	# Mode maintenance : fws-maintenance on|off (fichier témoin dans /etc/fidwastafid/maintenance)
 	@maintenance file {
