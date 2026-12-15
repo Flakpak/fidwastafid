@@ -28,7 +28,10 @@ if [ "${1:-}" = "--secret" ]; then
   chmod 0600 "$tmp"
   valeur="$(head -c 4096; printf x)"
   valeur="${valeur%x}"
-  # retire les retours à la ligne finaux (CR et LF)
+  # retire l'éventuel BOM UTF-8 de tête (ajouté par PowerShell) et convertit CRLF en LF
+  valeur="${valeur#$'\357\273\277'}"
+  valeur="${valeur//$'\r'/}"
+  # retire les retours à la ligne finaux
   while [[ "$valeur" == *$'\n' || "$valeur" == *$'\r' ]]; do valeur="${valeur%?}"; done
   [ -n "$valeur" ] || { echo "aucune valeur reçue" >&2; exit 2; }
   printf '%s' "$valeur" > "$tmp"
