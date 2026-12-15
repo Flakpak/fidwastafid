@@ -30,7 +30,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @fidwastafid/web build
 
 # ---- runner : image finale minimale, non-root ----
-FROM base AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ARG APP_VERSION=dev
 ARG APP_COMMIT=inconnu
@@ -39,7 +39,9 @@ ENV NODE_ENV=production \
     APP_VERSION=$APP_VERSION \
     APP_COMMIT=$APP_COMMIT \
     NEXT_TELEMETRY_DISABLED=1
-RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
+# npm, npx et corepack ne servent pas à l'exécution : retirés (surface d'attaque, alertes Trivy sur leurs dépendances)
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn* \
+ && addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
 COPY --from=builder /app/apps/web/.next/standalone ./
 COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
