@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "(?<hote>.*\\.vercel\\.app)" }],
+      "destination": "https://fidwastafid.com/:path*",
+      "statusCode": 308
+    }
+  ]
+}
