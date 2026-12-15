@@ -72,7 +72,7 @@ if [ "${1:-}" = "--variable" ]; then
   journal "variable $nom écrite dans app-env (valeur non journalisée)"
   docker compose -f /etc/fidwastafid/compose.yml --env-file /var/lib/fidwastafid/image.env up -d --force-recreate web >/dev/null 2>&1 \
     || { echo "recréation du conteneur web en échec" >&2; exit 1; }
-  for _ in $(seq 1 30); do
+  for _ in {1..30}; do
     if curl -fsS --max-time 5 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then
       journal "conteneur web recréé, /api/sante conforme"; exit 0
     fi
