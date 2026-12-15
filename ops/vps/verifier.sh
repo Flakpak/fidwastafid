@@ -190,7 +190,15 @@ base_test() {
 }
 
 logs_site() {
-  local c
+  local c f
+  echo "== fichiers de secrets du site (taille, lignes BEGIN/END, retours chariot ; contenu non affiché)"
+  for f in origine-cert origine-cle app-env; do
+    printf '%s : %s octets, BEGIN=%s END=%s CR=%s inode=%s\n' "$f" "$(stat -c %s "/etc/fidwastafid/secrets/$f")" \
+      "$(grep -c 'BEGIN' "/etc/fidwastafid/secrets/$f")" "$(grep -c 'END' "/etc/fidwastafid/secrets/$f")" \
+      "$(tr -cd '\r' < "/etc/fidwastafid/secrets/$f" | wc -c)" "$(stat -c %i "/etc/fidwastafid/secrets/$f")"
+  done
+  head -n1 /etc/fidwastafid/secrets/origine-cert | cut -c1-40
+  head -n1 /etc/fidwastafid/secrets/origine-cle | cut -c1-40
   for c in fws-web-1 fws-caddy-1; do
     echo "== $c ($(docker inspect -f '{{.State.Status}} redémarrages={{.RestartCount}}' "$c" 2>&1))"
     docker logs --tail 25 "$c" 2>&1 | cut -c1-220
