@@ -45,9 +45,11 @@ graphql() { # corps JSON -> sortie JSON
 }
 
 if [ -z "$ACCOUNT_TAG" ]; then
+  detail=""
   rep="$(graphql "$(<"$ETC_OPS/audience-compte.json")")" || echec "API GraphQL injoignable"
   n="$(jq -r '.data.viewer.accounts | length' <<<"$rep" 2>/dev/null)" || n=""
-  [ "$n" = "1" ] || echec "identifiant de compte introuvable ou ambigu (${n:-réponse invalide}) : renseigner ACCOUNT_TAG"
+  detail="$(jq -r '[.errors[]?.message] | .[0] // empty' <<<"$rep" 2>/dev/null | cut -c1-160)"
+  [ "$n" = "1" ] || echec "identifiant de compte introuvable ou ambigu (comptes : ${n:-réponse invalide} ; ${detail:-aucune erreur renvoyée}) : renseigner ACCOUNT_TAG dans audience.conf"
   ACCOUNT_TAG="$(jq -r '.data.viewer.accounts[0].accountTag' <<<"$rep")"
 fi
 
