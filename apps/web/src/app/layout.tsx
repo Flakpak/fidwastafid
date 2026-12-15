@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Scheherazade_New } from "next/font/google";
 import "./globals.css";
 import { SITE_URL } from "../lib/siteUrl.js";
-import { Consentement } from "../components/Consentement.js";
 
 const scheherazade = Scheherazade_New({
   subsets: ["arabic"],
@@ -35,8 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" className={scheherazade.variable}>
       <body>
         {children}
-        {/* Analytics ne se monte que sur consentement — voir Consentement.tsx. */}
-        <Consentement />
+        {/* SITE-1 : Vercel Analytics retiré, bandeau masqué (non monté) — voir Consentement.tsx. */}
       </body>
     </html>
   );

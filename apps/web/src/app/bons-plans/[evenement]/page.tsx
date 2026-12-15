@@ -98,7 +98,7 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           note={edition ? noteEdition(edition, deals.length) : null}
           deals={deals}
           filtreBrut={brut.filtre}
-          dateTest={lireDateTest(brut.date_test, process.env.VERCEL_ENV)}
+          dateTest={lireDateTest(brut.date_test, process.env.APP_ENV)}
           mesVotes={mesVotes}
           connecte={Boolean(utilisateurCourant)}
           vide="Aucune promotion à afficher pour l'instant."

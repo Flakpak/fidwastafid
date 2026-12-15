@@ -42,7 +42,7 @@ export const aujourdhuiMaroc = cache(async (): Promise<string> => {
 export async function jourDeLaPage(
   brut: Record<string, string | string[] | undefined>
 ): Promise<{ jour: string; maintenant: number }> {
-  const test = lireDateTest(brut.date_test, process.env.VERCEL_ENV);
+  const test = lireDateTest(brut.date_test, process.env.APP_ENV);
   if (test) return { jour: test, maintenant: maintenantDuJour(test) };
   return { jour: await aujourdhuiMaroc(), maintenant: Date.now() };
 }

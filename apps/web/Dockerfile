@@ -1,8 +1,9 @@
 # Build depuis la racine du repo (contexte pnpm workspace) :
 #   docker build -f apps/web/Dockerfile -t fidwastafid-web .
-# docker-compose.yml (racine) le fait déjà.
+# docker-compose.yml (racine) le fait déjà. SITE-1 : image de production du serveur
+# (Node LTS, utilisateur non root, aucun secret : seules les NEXT_PUBLIC_* sont fixées à la construction).
 
-FROM node:22-alpine AS base
+FROM node:24-alpine AS base
 RUN corepack enable
 
 # ---- deps : installe tout le workspace (le lockfile couvre tous les packages) ----
@@ -25,17 +26,26 @@ ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ARG NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @fidwastafid/web build
 
 # ---- runner : image finale minimale, non-root ----
 FROM base AS runner
 WORKDIR /app
-ENV NODE_ENV=production
+ARG APP_VERSION=dev
+ARG APP_COMMIT=inconnu
+ENV NODE_ENV=production \
+    APP_ENV=production \
+    APP_VERSION=$APP_VERSION \
+    APP_COMMIT=$APP_COMMIT \
+    NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
 COPY --from=builder /app/apps/web/.next/standalone ./
 COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /app/apps/web/public ./apps/web/public
+# cache de données Next (volume du serveur) : propriété de l'utilisateur non root
+RUN mkdir -p /app/apps/web/.next/cache && chown -R nextjs:nodejs /app/apps/web/.next/cache
 
 USER nextjs
 EXPOSE 3000
