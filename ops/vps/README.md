@@ -19,4 +19,4 @@ Détails d'exploitation : DEX (hors dépôt).
 
 # REC-1 (15/12/2026) : recette sur le serveur — pile Compose séparée `fws-recette` (`etc/compose-recette.yml`), servie sur l'adresse Tailscale, port 8444 (`etc/Caddyfile-fws`, `etc/nftables-fws.conf`).
 # Commandes (sudo, par `fws-appliquer`) : `--recette-charger` (copie anonymisée de la production), `--recette-deployer <branche>` (image signée de la branche), `--recette-arreter`.
-# Scripts : `bin/fws-recette-charger`, `bin/fws-recette-deployer`, `bin/fws-recette-arreter`, `bin/fws-recette-commun` ; SQL : `etc/recette-*.sql`. Preuves : `fws-verifier --recette`. Le fonctionnement est décrit au DAT §13 et au DEX §12 (hors dépôt).
+# Scripts : `bin/fws-recette-charger`, `bin/fws-recette-deployer`, `bin/fws-recette-arreter`, `bin/fws-recette-commun` ; SQL : `etc/recette-*.sql`. Preuves : `fws-verifier --recette`. Le fonctionnement est décrit au DAT §12.10 et au DEX §11.11 (hors dépôt).
