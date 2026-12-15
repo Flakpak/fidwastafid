@@ -56,6 +56,9 @@ fi
 corps_requete() { # jour suivant (AAAA-MM-JJ) : corps JSON de la requête GraphQL
   jq -nc --arg q "$REQUETE" --arg acc "$ACCOUNT_TAG" --arg site "$SITE_TAG" --arg d0 "$1T00:00:00Z" --arg d1 "$2T00:00:00Z" -f "$ETC_OPS/audience-corps.jq"
 }
+sites_corps() { # jour suivant (AAAA-MM-JJ) : corps JSON de la requête de diagnostic
+  jq -nc --arg q "$(<"$ETC_OPS/audience-sites.graphql")" --arg acc "$ACCOUNT_TAG" --arg d0 "$1T00:00:00Z" --arg d1 "$2T00:00:00Z" -f "$ETC_OPS/audience-sites.jq"
+}
 jour_suivant() { date -u -d "$1 + 1 day" +%F; }
 REQUETE="$(<"$ETC_OPS/audience.graphql")"
 
@@ -75,6 +78,17 @@ ecrire_jour() { # AAAA-MM-JJ
   resume="$(jq -r '[.visites, .pages_vues] | @tsv' "$DEST/$jour.json")"
   echo "fws-audience : $jour écrit (visites et pages vues : $resume)"
 }
+
+if [ "${1:-}" = "--sites" ]; then
+  # diagnostic : sites vus par l'API pour une journée, sans filtre de site (identifiants publics, aucun visiteur)
+  [[ "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "usage : fws-audience --sites AAAA-MM-JJ" >&2; exit 2; }
+  corps="$(sites_corps "$2" "$(jour_suivant "$2")")"
+  rep="$(graphql "$corps")" || echec "API GraphQL injoignable"
+  jq -r '.errors // [] | .[]?.message' <<<"$rep"
+  jq -r '.data.viewer.accounts[0].sites[]? | "site \(.dimensions.siteTag) : \(.count) pages vues, \(.sum.visits) visites"' <<<"$rep"
+  echo "site configuré : $SITE_TAG"
+  exit 0
+fi
 
 if [ "${1:-}" = "--jour" ]; then
   [[ "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "usage : fws-audience [--jour AAAA-MM-JJ]" >&2; exit 2; }
