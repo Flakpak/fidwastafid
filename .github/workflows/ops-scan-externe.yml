@@ -26,5 +26,6 @@ jobs:
           sonde ssh 22
           sonde https_hors_cloudflare 443
           sonde conteneur_de_test_publie 18080
+          sonde recette 8444
           sonde http 80
           sonde tailscale_ssh_alt 2222

@@ -32,7 +32,7 @@ jobs:
       - name: Caddyfile (adaptation) et Compose de production
         run: |
           set -euo pipefail
-          sed 's/@@TAILSCALE_IP@@/100.64.0.1/g' ops/vps/etc/Caddyfile-fws > /tmp/Caddyfile
+          sed -e 's/@@TAILSCALE_IP@@/100.64.0.1/g' -e 's/@@TAILSCALE_DNS@@/fws-app.exemple.ts.net/g' ops/vps/etc/Caddyfile-fws > /tmp/Caddyfile
           docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2.10-alpine caddy adapt --config /etc/caddy/Caddyfile >/dev/null
           # le 443 exige un certificat client (Authenticated Origin Pulls) et /admin y est refusé
           grep -q 'mode require_and_verify' ops/vps/etc/Caddyfile-fws
@@ -41,6 +41,17 @@ jobs:
           grep -q 'read_only: true' ops/vps/etc/compose-fws.yml
           grep -q '127.0.0.1:3000:3000' ops/vps/etc/compose-fws.yml
           ! grep -E '^\s*- "?[0-9]+:[0-9]+' ops/vps/etc/compose-fws.yml
+          # recette (REC-1) : Compose valide, aucun port publié, réseau data interne, ressources plafonnées
+          sudo mkdir -p /etc/fidwastafid/secrets && sudo touch /etc/fidwastafid/secrets/recette-env /etc/fidwastafid/secrets/recette-pg-postgres
+          PG_IMAGE=x WEB_IMAGE=y docker compose -f ops/vps/etc/compose-recette.yml config -q
+          ! grep -E '^\s*ports:' ops/vps/etc/compose-recette.yml
+          grep -q 'internal: true' ops/vps/etc/compose-recette.yml
+          test "$(grep -c 'mem_limit' ops/vps/etc/compose-recette.yml)" -eq 2
+          test "$(grep -c 'cpus:' ops/vps/etc/compose-recette.yml)" -eq 2
+          # la recette n'est servie que sur l'adresse Tailscale (8444), jamais sur 443
+          grep -q 'bind @@TAILSCALE_IP@@' ops/vps/etc/Caddyfile-fws
+          grep -q 'iifname "tailscale0" tcp dport { 22, 8443, 8444 } accept' ops/vps/etc/nftables-fws.conf
+          test "$(grep -c '8444' ops/vps/etc/nftables-fws.conf)" -eq 2
 
   configuration-debian-13:
     runs-on: ubuntu-latest

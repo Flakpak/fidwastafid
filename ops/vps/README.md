@@ -16,3 +16,7 @@ Règles : jamais de `flush ruleset` ; port 22 uniquement sur `tailscale0` ; 443 
 `kamel` n'a sudo que pour `fws-appliquer` et `fws-verifier`. La CI (`ops-vps.yml`) lance shellcheck, `nft -c`, `visudo -c`, `sshd -t`.
 Détails d'exploitation : DEX (hors dépôt).
 # SITE-1 (15/12/2026) : voir aussi etc/compose-fws.yml, etc/Caddyfile-fws, bin/fws-deployer, bin/fws-maintenance — le fonctionnement est décrit au DAT §12 et au DEX §9-§11 (hors dépôt).
+
+# REC-1 (15/12/2026) : recette sur le serveur — pile Compose séparée `fws-recette` (`etc/compose-recette.yml`), servie sur l'adresse Tailscale, port 8444 (`etc/Caddyfile-fws`, `etc/nftables-fws.conf`).
+# Commandes (sudo, par `fws-appliquer`) : `--recette-charger` (copie anonymisée de la production), `--recette-deployer <branche>` (image signée de la branche), `--recette-arreter`.
+# Scripts : `bin/fws-recette-charger`, `bin/fws-recette-deployer`, `bin/fws-recette-arreter`, `bin/fws-recette-commun` ; SQL : `etc/recette-*.sql`. Preuves : `fws-verifier --recette`. Le fonctionnement est décrit au DAT §13 et au DEX §12 (hors dépôt).

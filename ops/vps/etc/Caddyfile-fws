@@ -4,6 +4,7 @@
 # 443 : fidwastafid.com et www, certificat d'origine Cloudflare, client_auth OBLIGATOIRE
 #       (Authenticated Origin Pulls) : sans certificat client Cloudflare, la négociation TLS échoue.
 # 8443 : administration, sur l'adresse Tailscale seulement.
+# 8444 : recette (REC-1), sur l'adresse Tailscale seulement, même certificat interne ; web de la pile fws-recette.
 {
 	admin off
 	auto_https disable_redirects
@@ -65,6 +66,17 @@ https://@@TAILSCALE_IP@@:8443 {
 	tls internal
 	handle {
 		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+}
+
+# Recette (REC-1) : web de la pile fws-recette (réseau Docker distinct, adresse fixe), jamais le web de production.
+https://@@TAILSCALE_IP@@:8444, https://@@TAILSCALE_DNS@@:8444 {
+	bind @@TAILSCALE_IP@@
+	tls internal
+	handle {
+		reverse_proxy 172.30.10.10:3000 {
 			header_up X-Forwarded-For {remote_host}
 		}
 	}

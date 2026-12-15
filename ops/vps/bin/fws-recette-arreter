@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# fws-recette-arreter — arrête la pile de recette sans effet sur la production (REC-1).
+#   fws-appliquer --recette-arreter          conteneurs arrêtés et supprimés ; les données restent sous /srv/fidwastafid-recette
+# Redémarrage : fws-appliquer --recette-charger (recharge) ou --recette-deployer <branche> (relance le web).
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-recette-commun
+[ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --recette-arreter)"
+verrouiller
+[ -s "$RECETTE_COMPOSE" ] || { echo "recette non installée"; exit 0; }
+dcr down --remove-orphans
+journal "recette arrêtée (production inchangée)"

@@ -1,0 +1,100 @@
+# Recette (REC-1) — installé dans /etc/fidwastafid/compose-recette.yml.
+# Projet Compose distinct de la production (fws-recette), réseaux distincts, aucun port publié.
+# Images : PG_IMAGE et WEB_IMAGE (par condensat) dans /var/lib/fidwastafid/recette-images.env.
+# Lancé par fws-recette-charger et fws-recette-deployer ; arrêtable sans effet sur la production.
+name: fws-recette
+
+networks:
+  # accès sortant (images publiques du stockage, e-mails de test refusés) : jamais joignable depuis Internet
+  app:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+  # base de données : réseau interne, sans accès à Internet
+  data:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.11.0/24
+
+secrets:
+  pg_super:
+    file: /etc/fidwastafid/secrets/recette-pg-postgres
+
+services:
+  postgres:
+    image: ${PG_IMAGE:?PG_IMAGE manquante}
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_cron
+      - -c
+      - cron.database_name=fidwastafid_recette
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=40
+      - -c
+      - log_connections=on
+      - -c
+      - log_min_duration_statement=1000
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_super
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+    secrets:
+      - pg_super
+    networks:
+      data:
+        ipv4_address: 172.30.11.10
+    volumes:
+      - /srv/fidwastafid-recette/postgres:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    shm_size: 128m
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -q"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/flakpak/fidwastafid-web:absente}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+    env_file:
+      - /etc/fidwastafid/secrets/recette-env
+    networks:
+      app:
+        ipv4_address: 172.30.10.10
+      data:
+        ipv4_address: 172.30.11.20
+    volumes:
+      - /srv/fidwastafid-recette/cache/web:/app/apps/web/.next/cache
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

@@ -1,0 +1,124 @@
+# Image web de recette (REC-1) : construction d'une branche du dépôt, analyse Trivy bloquante, publication sur
+# ghcr.io sous l'étiquette recette-<branche>-<commit court> et signature cosign sans clé (identité de CE workflow
+# sur la branche). Le serveur ne déploie sur la recette que ce qui porte cette signature (fws-recette-deployer).
+#
+# - push d'une branche DU DÉPÔT (jamais une pull_request, donc jamais une branche d'un fork) ;
+# - workflow_dispatch : à lancer sur la branche voulue (« Use workflow from »), main comprise.
+# Différences avec l'image de production (web-image.yml) : clés Turnstile de TEST officielles de Cloudflare
+# (toujours valides), URL du site = adresse de la recette, aucune balise de mesure d'audience.
+# Aucun secret n'entre dans l'image ; la production ne déploie jamais ces étiquettes (identité différente).
+
+name: Image web de recette
+
+on:
+  push:
+    branches: ["**", "!dependabot/**"]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/recette-image.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: recette-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/flakpak/fidwastafid-web
+  # Valeurs publiques : adresse de la recette (réseau privé Tailscale) et clé de site Turnstile de TEST de Cloudflare.
+  NEXT_PUBLIC_SITE_URL: https://fws-app.tail8dc3a2.ts.net:8444
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+
+jobs:
+  image:
+    if: ${{ github.repository == 'Flakpak/fidwastafid' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Étiquette de l'image
+        id: etiquette
+        env:
+          BRANCHE: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          assainie="$(printf '%s' "$BRANCHE" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-60)"
+          echo "valeur=recette-${assainie}-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Construire l'image web de recette (chargée localement pour l'analyse)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          load: true
+          push: false
+          tags: ${{ env.IMAGE }}:analyse-recette
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ env.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+            NEXT_PUBLIC_CF_ANALYTICS_TOKEN=
+            APP_VERSION=${{ github.sha }}
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=recette
+          cache-to: type=gha,mode=max,scope=recette
+
+      - name: Trivy — vulnérabilités CRITICAL/HIGH corrigeables (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:analyse-recette
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Trivy — secrets dans l'image (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:analyse-recette
+          scanners: secret
+          exit-code: "1"
+          format: table
+
+      - name: Connexion à ghcr.io
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier l'image de recette
+        id: publier
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.etiquette.outputs.valeur }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ env.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+            NEXT_PUBLIC_CF_ANALYTICS_TOKEN=
+            APP_VERSION=${{ github.sha }}
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=recette
+
+      - uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Signer l'image (cosign sans clé, identité de ce workflow)
+        env:
+          DIGEST: ${{ steps.publier.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [ -n "$DIGEST" ] || { echo "aucun digest à signer"; exit 1; }
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          echo "signé : ${IMAGE}@${DIGEST}"

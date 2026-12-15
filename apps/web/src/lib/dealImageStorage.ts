@@ -8,14 +8,21 @@
  *
  * Nouvelles clés Supabase (sb_secret_...) : header `apikey` uniquement,
  * jamais `Authorization: Bearer` (docs/MIGRATION-CLES-SUPABASE.md).
+ *
+ * Recette (REC-1) : sans clé, lecture seule par l'URL publique du stockage (aucune clé
+ * Supabase n'est jamais présente en recette) ; si l'URL publique n'existe pas, l'image est
+ * simplement absente (null), jamais une erreur. Aucun effet en production (clé présente).
  */
 export async function fetchDealImageBytes(imageKey: string): Promise<Buffer | null> {
   const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!secretKey) throw new Error("SUPABASE_SECRET_KEY manquant.");
+  if (!secretKey && process.env.APP_ENV !== "recette") throw new Error("SUPABASE_SECRET_KEY manquant.");
 
   try {
-    const url = `${process.env.SUPABASE_URL}/storage/v1/object/deals-images/${imageKey}`;
-    const response = await fetch(url, { headers: { apikey: secretKey } });
+    const base = process.env.SUPABASE_URL;
+    if (!base) return null;
+    const response = secretKey
+      ? await fetch(`${base}/storage/v1/object/deals-images/${imageKey}`, { headers: { apikey: secretKey } })
+      : await fetch(`${base}/storage/v1/object/public/deals-images/${imageKey}`);
     if (!response.ok) return null;
     return Buffer.from(await response.arrayBuffer());
   } catch {

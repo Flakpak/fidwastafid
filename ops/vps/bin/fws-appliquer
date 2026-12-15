@@ -5,6 +5,9 @@
 #                                           ni le journaliser (valeur jamais en argument)
 #   fws-appliquer --variable <NOM>          ajoute ou remplace UNE variable de app-env (liste fermée variables-autorisees,
 #                                           valeur lue sur l'entrée standard, validée), puis recrée le conteneur web
+#   fws-appliquer --recette-charger [--forcer]   (re)charge la recette depuis la production, anonymisée (REC-1)
+#   fws-appliquer --recette-deployer <branche>   déploie une branche sur la recette (image signée vérifiée)
+#   fws-appliquer --recette-arreter              arrête la recette (la production n'est pas touchée)
 set -euo pipefail
 DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
 DEPOT=/var/lib/fidwastafid/depot.git
@@ -81,8 +84,14 @@ if [ "${1:-}" = "--variable" ]; then
   echo "/api/sante ne répond pas après la recréation du conteneur" >&2; exit 1
 fi
 
+case "${1:-}" in
+  --recette-charger) shift; exec /usr/local/sbin/fws-recette-charger "$@" ;;
+  --recette-deployer) shift; exec /usr/local/sbin/fws-recette-deployer "$@" ;;
+  --recette-arreter) shift; exec /usr/local/sbin/fws-recette-arreter "$@" ;;
+esac
+
 commit="${1:-}"
-[[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "usage : fws-appliquer <commit sur main> | --secret <nom>" >&2; exit 2; }
+[[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "usage : fws-appliquer <commit sur main> | --secret <nom> | --variable <NOM> | --recette-charger | --recette-deployer <branche> | --recette-arreter" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || { echo "à lancer par sudo" >&2; exit 2; }
 
 install -d -m 0755 "$DEST" /var/lib/fidwastafid

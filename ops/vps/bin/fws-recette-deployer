@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# fws-recette-deployer — déploie une branche du dépôt sur la recette (REC-1). Root, appelée par fws-appliquer :
+#   fws-appliquer --recette-deployer <branche>        (« main » pour revenir à la version de main)
+# 1. lit le commit de tête de la branche (dépôt GitHub) ; 2. VÉRIFIE la signature de l'image
+#    recette-<branche>-<commit court> (identité = workflow recette-image.yml de ce dépôt, sur cette branche) ;
+# 3. tire l'image par condensat, la démarre sur la pile de recette ; 4. contrôle /api/sante de recette
+#    (le commit annoncé doit être celui de la branche) ; échec : retour à l'image précédente.
+# Aucun effet sur la production.
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-recette-commun
+[ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --recette-deployer <branche>)"
+DEPOT=/var/lib/fidwastafid/depot.git
+DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
+
+branche="${1:-}"
+[[ "$branche" =~ ^[A-Za-z0-9._/-]{1,100}$ ]] && [[ "$branche" != *..* ]] && [[ "$branche" != /* ]] || { echo "usage : fws-appliquer --recette-deployer <branche> (nom de branche invalide)" >&2; exit 2; }
+verrouiller
+[ -s "$RECETTE_COMPOSE" ] || echec "compose-recette.yml absent : lancer fws-appliquer <commit> d'abord"
+[ -s "$SECRETS/recette-env" ] || echec "recette non chargée : lancer d'abord fws-appliquer --recette-charger"
+
+[ -d "$DEPOT" ] || git init --bare -q "$DEPOT"
+git -C "$DEPOT" fetch --quiet --no-tags "$DEPOT_URL" "+refs/heads/$branche:refs/recette/$branche" || echec "branche introuvable sur le dépôt : $branche"
+reference="refs/recette/$branche^{commit}"
+commit="$(git -C "$DEPOT" rev-parse --verify --quiet "$reference")" || echec "tête de la branche introuvable"
+court="${commit:0:7}"
+assainie="$(printf '%s' "$branche" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-60)"
+etiquette="recette-$assainie-$court"
+identite="^https://github\\.com/Flakpak/fidwastafid/\\.github/workflows/recette-image\\.yml@refs/heads/${branche//./\\.}\$"
+
+journal "branche $branche : commit $court, étiquette $etiquette"
+condensat="$(signature_condensat "$IMAGE_WEB:$etiquette" "$identite")" \
+  || echec "signature NON vérifiée pour $IMAGE_WEB:$etiquette (image absente ou non signée par le workflow recette-image.yml de $branche) : rien n'est déployé"
+journal "signature vérifiée : $IMAGE_WEB@$condensat"
+docker pull -q "$IMAGE_WEB@$condensat" >/dev/null || echec "téléchargement de l'image en échec"
+
+precedente="$(images_lire WEB_IMAGE)"
+postgres_image_preparer
+images_definir WEB_IMAGE "$IMAGE_WEB@$condensat"
+dcr up -d --wait postgres >/dev/null || echec "la base de recette ne démarre pas"
+dcr up -d --no-deps --force-recreate web >/dev/null
+
+if attendre_sante_web 90; then
+  annonce="$(curl -fsS --max-time 5 "http://$WEB_RECETTE_IP:3000/api/sante" | jq -r '.commit // "?"')"
+  if [ "$annonce" = "$commit" ]; then
+    printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$branche" "$commit" > "$ETAT/recette-deploiement"
+    journal "recette déployée : $branche ($court), /api/sante au bon commit, signature vérifiée"
+    exit 0
+  fi
+  journal "/api/sante annonce le commit ${annonce:0:7}, attendu $court"
+else
+  journal "/api/sante ne répond pas après le démarrage"
+fi
+
+# échec : retour à l'image précédente
+if [ -n "$precedente" ]; then
+  images_definir WEB_IMAGE "$precedente"
+  dcr up -d --no-deps --force-recreate web >/dev/null || true
+  attendre_sante_web 60 && journal "retour à l'image précédente : santé conforme" || journal "image précédente aussi en échec de santé"
+fi
+exit 1
