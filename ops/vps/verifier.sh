@@ -7,6 +7,7 @@
 #         verifier.sh --derive-reference    enregistre l'état actuel comme référence de dérive
 #         verifier.sh --derive              lance le résumé de dérive (Discord)
 #         verifier.sh --sante-test          envoie le message de test « santé » (Discord)
+#         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 ECHECS=0
@@ -142,6 +143,17 @@ verifier_lynis() {
   grep '^warning\[\]' /var/log/lynis-report.dat | sed 's/^warning\[\]=//' | cut -c1-160
 }
 
+base_test() {
+  # SELECT 1 avec DATABASE_URL de app-env, depuis un conteneur postgres jetable. Aucune valeur affichée.
+  local f=/etc/fidwastafid/secrets/app-env url sortie
+  [ -r "$f" ] || { preuve base_connexion KO "app-env absent"; return; }
+  url="$(grep -m1 "^DATABASE_URL=" "$f" | cut -d= -f2-)"
+  [ -n "$url" ] || { preuve base_connexion KO "DATABASE_URL absente de app-env"; return; }
+  sortie="$(DATABASE_URL="$url" docker run --rm -e DATABASE_URL --pull missing postgres:17-alpine sh -c 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select 1"' 2>&1)" && \
+    [ "$sortie" = "1" ] && preuve base_connexion OK "SELECT 1 réussi (port $(sed -E 's#.*:([0-9]+)/[^/]*$#\1#' <<<"$url"))" \
+    || preuve base_connexion KO "$(head -n1 <<<"$sortie" | sed -E 's/"[^"]*"/"…"/g; s/[A-Za-z0-9._-]+\.supabase\.[a-z]+/…/g' | cut -c1-120)"
+}
+
 case "${1:-}" in
   --sondes-demarrer) sondes_demarrer; exit $? ;;
   --sondes-arreter) sondes_arreter; exit $? ;;
@@ -149,6 +161,7 @@ case "${1:-}" in
   --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
   --derive) exec /usr/local/sbin/fws-derive ;;
   --sante-test) exec /usr/local/sbin/fws-sante --test ;;
+  --base-test) base_test; exit "$ECHECS" ;;
 esac
 verifier_acces
 verifier_sudo
