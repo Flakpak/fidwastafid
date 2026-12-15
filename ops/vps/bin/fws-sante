@@ -35,6 +35,15 @@ else
     [ "$reste" -lt 30 ] && anomalies+=("clé Tailscale du serveur : expiration dans ${reste} jours")
   fi
 fi
+# site : seulement une fois le déploiement automatique activé
+if systemctl is-enabled --quiet fws-deployer.timer 2>/dev/null; then
+  curl -fsS --max-time 8 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1 || anomalies+=("site : /api/sante ne répond pas correctement")
+  [ "$(docker inspect -f '{{.State.Running}}' fws-caddy-1 2>/dev/null)" = "true" ] || anomalies+=("conteneur caddy arrêté")
+  if [ -s /etc/fidwastafid/secrets/origine-cert ]; then
+    fin="$(openssl x509 -in /etc/fidwastafid/secrets/origine-cert -noout -enddate | cut -d= -f2)"
+    [ "$(date -d "$fin" +%s)" -lt $(( $(date +%s) + 60*86400 )) ] && anomalies+=("certificat d'origine : expiration proche ($fin)")
+  fi
+fi
 for s in ssh auditd chrony docker; do
   systemctl is-active --quiet "$s" || anomalies+=("service $s inactif")
 done

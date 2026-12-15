@@ -26,6 +26,12 @@ instantane() {
   nft list table inet fws 2>/dev/null | grep -Ev 'elements|^\s+[0-9a-f:.]+/[0-9]+' | sha256sum | cut -d' ' -f1
   echo "## Docker publié"
   docker ps --format '{{.Names}} {{.Ports}}' 2>/dev/null | grep -- '->' || true
+  echo "## clé Tailscale du serveur"
+  tailscale status --json 2>/dev/null | jq -r 'if (.Self.KeyExpiry // null) == null then "expiration désactivée" else "expiration le " + .Self.KeyExpiry end'
+  echo "## conteneurs et images en service"
+  docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | sort
+  echo "## certificat d'origine"
+  openssl x509 -in /etc/fidwastafid/secrets/origine-cert -noout -fingerprint -sha256 -enddate 2>/dev/null || echo "absent"
   echo "## paquets à mettre à jour (sécurité)"
   apt-get -s upgrade 2>/dev/null | grep -c '^Inst .*[Ss]ecurity' || true
 }

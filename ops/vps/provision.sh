@@ -76,7 +76,7 @@ socle_scripts() {
   chmod 0750 "$ETAT"
   installer 0755 bin/fws-appliquer /usr/local/sbin/fws-appliquer
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
-  for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj; do
+  for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -311,6 +311,62 @@ retirer_utilisateur_initial() {
   journal "utilisateur initial retiré"
 }
 
+# --- 11. Site (SITE-1) : Compose de production, Caddy, déploiement signé ------------------------
+COSIGN_VERSION=v3.1.6
+COSIGN_SHA256=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+
+site_cosign() {
+  if [ "$(cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "$COSIGN_VERSION" ]; then return 0; fi
+  journal "cosign $COSIGN_VERSION (somme de contrôle figée dans le dépôt)"
+  local tmp; tmp="$(mktemp)"
+  curl -fsSL --max-time 120 "https://github.com/sigstore/cosign/releases/download/$COSIGN_VERSION/cosign-linux-amd64" -o "$tmp"
+  if [ "$(sha256sum "$tmp" | cut -d' ' -f1)" != "$COSIGN_SHA256" ]; then rm -f "$tmp"; echec "somme de contrôle de cosign inattendue"; fi
+  install -m 0755 -o root -g root "$tmp" /usr/local/bin/cosign
+  rm -f "$tmp"
+}
+
+site_fichiers() {
+  journal "site : Compose, Caddy, maintenance, cache, unités de déploiement"
+  install -d -m 0755 -o root -g root "$ETC/maintenance"
+  install -d -m 0750 -o root -g root "$ETAT/deployer-home" "$ETAT/deployer-home/.docker"
+  install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid/cache/web
+  installer 0644 etc/compose-fws.yml "$ETC/compose.yml"
+  installer 0644 etc/cloudflare-aop-ca.pem "$ETC/cloudflare-aop-ca.pem"
+  local ip4 tmp
+  ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
+  [ -n "$ip4" ] || echec "adresse Tailscale introuvable (Caddy écoute l'administration dessus)"
+  tmp="$(mktemp)"
+  sed "s/@@TAILSCALE_IP@@/$ip4/g" "$OPS/etc/Caddyfile-fws" > "$tmp"
+  install -m 0644 -o root -g root "$tmp" "$ETC/Caddyfile"
+  rm -f "$tmp"
+  installer 0644 systemd/fws-deployer.service /etc/systemd/system/fws-deployer.service
+  installer 0644 systemd/fws-deployer.timer /etc/systemd/system/fws-deployer.timer
+  systemctl daemon-reload
+}
+
+site_demarrer() {
+  if [ ! -s "$ETC/secrets/origine-cert" ] || [ ! -s "$ETC/secrets/origine-cle" ]; then
+    journal "AVERTISSEMENT : certificat d'origine absent, Caddy non démarré"
+    return 0
+  fi
+  chmod 0600 "$ETC/secrets/origine-cert" "$ETC/secrets/origine-cle"
+  docker compose -f "$ETC/compose.yml" up -d --no-deps caddy
+  docker compose -f "$ETC/compose.yml" exec -T caddy caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 || journal "AVERTISSEMENT : la configuration Caddy ne se valide pas"
+  # le fichier de configuration n'est lu qu'au démarrage
+  docker compose -f "$ETC/compose.yml" restart caddy
+  if [ -s "$ETC/secrets/app-env" ]; then
+    systemctl enable --now fws-deployer.timer
+  else
+    journal "AVERTISSEMENT : app-env absent, déploiement automatique non activé"
+  fi
+}
+
+site() {
+  site_cosign
+  site_fichiers
+  site_demarrer
+}
+
 # --- Orchestration -----------------------------------------------------------------------
 tout() {
   socle_paquets
@@ -326,6 +382,7 @@ tout() {
   socle_durcissement
   socle_supervision
   socle_pare_feu
+  site
   socle_ssh        # en dernier : l'accès par Tailscale doit être vérifié avant de fermer la session courante
   journal "provisionnement terminé"
 }
@@ -335,7 +392,7 @@ case "${1:-}" in
   --fonction)
     fonction="${2:-}"
     case "$fonction" in
-      socle_*) "$fonction" ;;
+      socle_*|site|site_*) "$fonction" ;;
       *) echec "fonction inconnue : $fonction" ;;
     esac ;;
   --retirer-initial) retirer_utilisateur_initial ;;

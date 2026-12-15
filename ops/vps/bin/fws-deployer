@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# fws-deployer — déploiement de l'image web (timer toutes les 2 minutes).
+#   1. résout l'étiquette (main) et VÉRIFIE la signature cosign : identité = workflow web-image.yml sur main ;
+#   2. si le digest est déjà en service (ou vient d'échouer), ne fait rien ;
+#   3. tire l'image PAR DIGEST, la démarre, contrôle /api/sante ;
+#   4. en cas d'échec : retour automatique à l'image précédente + alerte Discord.
+# Usage : fws-deployer                       déploiement normal (étiquette main)
+#         fws-deployer --etiquette <nom>     autre étiquette signée (démonstration du retour arrière : test-echec)
+set -uo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
+ETC=/etc/fidwastafid
+ETAT=/var/lib/fidwastafid
+IMAGE=ghcr.io/flakpak/fidwastafid-web
+IDENTITE='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/web-image\.yml@refs/heads/main$'
+EMETTEUR=https://token.actions.githubusercontent.com
+COMPOSE=("docker" "compose" "-f" "$ETC/compose.yml" "--env-file" "$ETAT/image.env")
+dc() { "${COMPOSE[@]}" "$@"; }
+COURANT="$ETAT/image.env"
+PRECEDENT="$ETAT/image-precedente.env"
+ECHEC="$ETAT/image-echec"
+SANTE=http://127.0.0.1:3000/api/sante
+etiquette=main
+[ "${1:-}" = "--etiquette" ] && { etiquette="${2:?étiquette manquante}"; }
+[[ "$etiquette" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "étiquette invalide" >&2; exit 2; }
+
+exec 9>/run/fws-deployer.lock
+flock -n 9 || { echo "déploiement déjà en cours"; exit 0; }
+
+alerte() { /usr/local/sbin/fws-alerte "$*" || true; }
+journal() { logger -t fws-deployer -- "$*"; echo "$*"; }
+
+attendre_sante() { # secondes
+  local fin=$((SECONDS + $1))
+  while [ "$SECONDS" -lt "$fin" ]; do
+    if curl -fsS --max-time 5 "$SANTE" 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then return 0; fi
+    sleep 3
+  done
+  return 1
+}
+
+# 1. signature
+sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE:$etiquette" 2>&1)" || {
+  journal "signature NON vérifiée pour $IMAGE:$etiquette : rien n'est déployé"
+  echo "$sortie" | tail -n 3 | cut -c1-200
+  exit 1
+}
+digest="$(jq -r '.[0].critical.image["docker-manifest-digest"] // empty' <<<"$sortie")"
+[[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { journal "digest introuvable dans la sortie cosign"; exit 1; }
+nouveau="$IMAGE@$digest"
+
+actuel="$(grep -m1 '^WEB_IMAGE=' "$COURANT" 2>/dev/null | cut -d= -f2-)"
+if [ "$actuel" = "$nouveau" ]; then
+  # déjà en service : on s'assure seulement que le conteneur tourne
+  dc up -d --no-recreate web >/dev/null 2>&1 || true
+  exit 0
+fi
+if [ -s "$ECHEC" ] && [ "$(cat "$ECHEC")" = "$digest" ]; then
+  exit 0   # ce digest a déjà échoué : alerte déjà envoyée, pas de nouvelle tentative tant qu'il ne change pas
+fi
+
+journal "déploiement de $nouveau"
+docker pull -q "$nouveau" >/dev/null || { journal "docker pull en échec pour $nouveau"; alerte "❌ Déploiement : téléchargement de l'image en échec (version précédente conservée)."; echo "$digest" > "$ECHEC"; exit 1; }
+
+[ -s "$COURANT" ] && cp -f "$COURANT" "$PRECEDENT"
+printf 'WEB_IMAGE=%s\n' "$nouveau" > "$COURANT.tmp" && mv -f "$COURANT.tmp" "$COURANT"
+dc up -d --no-deps web >/dev/null 2>&1
+
+if attendre_sante 90; then
+  commit="$(curl -fsS --max-time 5 "$SANTE" | jq -r '.commit // "?"' | cut -c1-12)"
+  rm -f "$ECHEC"
+  journal "déployé : $etiquette ($commit), santé OK"
+  alerte "✅ Site déployé : version ${commit} (signature vérifiée, santé OK)."
+  exit 0
+fi
+
+# échec : retour à l'image précédente
+journal "santé KO après démarrage de $nouveau : retour arrière"
+docker logs --tail 15 fws-web-1 2>&1 | logger -t fws-deployer || true
+echo "$digest" > "$ECHEC"
+if [ -s "$PRECEDENT" ]; then
+  cp -f "$PRECEDENT" "$COURANT"
+  dc up -d --no-deps --force-recreate web >/dev/null 2>&1
+  if attendre_sante 90; then
+    alerte "⚠️ Déploiement ÉCHOUÉ (santé KO) : retour automatique à l'image précédente, site en service."
+  else
+    alerte "🚨 Déploiement échoué ET image précédente en échec de santé : intervention nécessaire."
+  fi
+else
+  alerte "🚨 Premier déploiement échoué (aucune image précédente) : intervention nécessaire."
+fi
+exit 1

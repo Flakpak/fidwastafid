@@ -3,5 +3,5 @@
 Defaults:kamel !requiretty
 Defaults:kamel use_pty
 Defaults:kamel log_year
-Cmnd_Alias FWS_COMMANDES = /usr/local/sbin/fws-appliquer, /usr/local/sbin/fws-verifier
+Cmnd_Alias FWS_COMMANDES = /usr/local/sbin/fws-appliquer, /usr/local/sbin/fws-verifier, /usr/local/sbin/fws-maintenance
 kamel ALL=(root) NOPASSWD: FWS_COMMANDES

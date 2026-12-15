@@ -1,0 +1,52 @@
+# Production du site (SITE-1) — installé dans /etc/fidwastafid/compose.yml.
+# Lancé par provision.sh (caddy) et fws-deployer (web) ; image du web : WEB_IMAGE (image.env, par digest).
+name: fws
+services:
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/flakpak/fidwastafid-web:main}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    env_file:
+      - /etc/fidwastafid/secrets/app-env
+    # joignable depuis l'hôte seulement (Caddy en réseau hôte)
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - /srv/fidwastafid/cache/web:/app/apps/web/.next/cache
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /data
+      - /config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 256
+    volumes:
+      - /etc/fidwastafid/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /etc/fidwastafid/secrets/origine-cert:/certs/origine.pem:ro
+      - /etc/fidwastafid/secrets/origine-cle:/certs/origine.key:ro
+      - /etc/fidwastafid/cloudflare-aop-ca.pem:/certs/cloudflare-aop-ca.pem:ro
+      - /etc/fidwastafid/maintenance:/maint:ro
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
