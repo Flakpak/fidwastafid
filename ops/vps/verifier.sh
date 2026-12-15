@@ -7,6 +7,7 @@
 #         verifier.sh --derive-reference    enregistre l'état actuel comme référence de dérive
 #         verifier.sh --derive              lance le résumé de dérive (Discord)
 #         verifier.sh --sante-test          envoie le message de test « santé » (Discord)
+#         verifier.sh --deployer [--etiquette x]  lance un déploiement tout de suite et affiche son déroulement
 #         verifier.sh --logs-site           dernières lignes des journaux des conteneurs web et caddy
 #         verifier.sh --site                preuves du site seulement
 #         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
@@ -206,7 +207,8 @@ logs_site() {
 }
 
 case "${1:-}" in
-  --logs-site) logs_site; exit 0 ;;
+  --logs-site) logs_site; echo "== fws-deployer (journal)"; journalctl -u fws-deployer.service -t fws-deployer --no-pager -n 15 -o cat 2>&1 | cut -c1-220; exit 0 ;;
+  --deployer) shift; /usr/bin/systemd-run --quiet --wait --pipe -p HOME=/var/lib/fidwastafid/deployer-home -p DOCKER_CONFIG=/var/lib/fidwastafid/deployer-home/.docker /usr/local/sbin/fws-deployer "$@" 2>&1 | cut -c1-220; exit "${PIPESTATUS[0]}" ;;
   --sondes-demarrer) sondes_demarrer; exit $? ;;
   --sondes-arreter) sondes_arreter; exit $? ;;
   --lynis) verifier_lynis; exit "$ECHECS" ;;
