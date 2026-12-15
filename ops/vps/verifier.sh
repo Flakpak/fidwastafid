@@ -7,10 +7,11 @@
 #         verifier.sh --derive-reference    enregistre l'état actuel comme référence de dérive
 #         verifier.sh --derive              lance le résumé de dérive (Discord)
 #         verifier.sh --sante-test          envoie le message de test « santé » (Discord)
+#         verifier.sh --logs-site           dernières lignes des journaux des conteneurs web et caddy
 #         verifier.sh --site                preuves du site seulement
 #         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
-export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ECHECS=0
 preuve() { # nom statut détail
   printf 'PREUVE|%s|%s|%s\n' "$1" "$2" "${3:-}"
@@ -138,7 +139,7 @@ verifier_systeme() {
 verifier_site() {
   local s=/etc/fidwastafid/secrets web=fws-web-1 caddy=fws-caddy-1 ip4
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
-  [ "$(cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "v3.1.6" ] && preuve site_cosign OK "cosign v3.1.6" || preuve site_cosign KO ""
+  [ "$(/usr/local/bin/cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "v3.1.6" ] && preuve site_cosign OK "cosign v3.1.6" || preuve site_cosign KO ""
   [ "$(stat -c '%a %U' "$s/app-env" 2>/dev/null)" = "600 root" ] && preuve site_app_env_0600 OK "app-env root 0600" || preuve site_app_env_0600 KO ""
   if grep -q '^VERCEL' "$s/app-env" 2>/dev/null; then preuve site_app_env_sans_vercel KO "variable VERCEL_* présente"; else preuve site_app_env_sans_vercel OK "aucune variable VERCEL_*"; fi
   grep -q '^APP_ENV=production$' "$s/app-env" 2>/dev/null && preuve site_app_env_production OK "APP_ENV=production" || preuve site_app_env_production KO ""
@@ -188,7 +189,16 @@ base_test() {
     || preuve base_connexion KO "$(head -n1 <<<"$sortie" | sed -E 's/"[^"]*"/"…"/g; s/[A-Za-z0-9._-]+\.supabase\.[a-z]+/…/g' | cut -c1-120)"
 }
 
+logs_site() {
+  local c
+  for c in fws-web-1 fws-caddy-1; do
+    echo "== $c ($(docker inspect -f '{{.State.Status}} redémarrages={{.RestartCount}}' "$c" 2>&1))"
+    docker logs --tail 25 "$c" 2>&1 | cut -c1-220
+  done
+}
+
 case "${1:-}" in
+  --logs-site) logs_site; exit 0 ;;
   --sondes-demarrer) sondes_demarrer; exit $? ;;
   --sondes-arreter) sondes_arreter; exit $? ;;
   --lynis) verifier_lynis; exit "$ECHECS" ;;
