@@ -30,7 +30,8 @@ http.createServer((rq, rs) => { let b = ''; rq.on('data', d => b += d); rq.on('e
 }); }).listen(8799, '127.0.0.1');
 JS
 node "$T/api.mjs" & PID=$!
-sleep 1
+for _ in {1..50}; do curl -fsS -o /dev/null http://127.0.0.1:8799/ping && break; sleep 0.2; done
+curl -fsS -o /dev/null http://127.0.0.1:8799/ping || { echo "fausse API injoignable"; exit 1; }
 export FWS_AUDIENCE_API=http://127.0.0.1:8799/
 
 ok() { echo "  ok  - $1"; }
