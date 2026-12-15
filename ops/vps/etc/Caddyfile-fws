@@ -6,7 +6,6 @@
 # 8443 : administration, sur l'adresse Tailscale seulement.
 {
 	admin off
-	debug
 	auto_https disable_redirects
 	servers {
 		protocols h1 h2
@@ -36,8 +35,7 @@ www.fidwastafid.com {
 	redir https://fidwastafid.com{uri} 308
 }
 
-# SITE-1 : test-site1 = nom de test temporaire (enregistrement DNS Cloudflare proxifié, supprimé après la bascule)
-fidwastafid.com, test-site1.fidwastafid.com {
+fidwastafid.com {
 	import tls_origine
 
 	# Mode maintenance : fws-maintenance on|off (fichier témoin dans /etc/fidwastafid/maintenance)
