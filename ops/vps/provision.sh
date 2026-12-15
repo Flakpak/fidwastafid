@@ -316,7 +316,7 @@ COSIGN_VERSION=v3.1.6
 COSIGN_SHA256=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
 
 site_cosign() {
-  if [ "$(cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "$COSIGN_VERSION" ]; then return 0; fi
+  if [ "$(/usr/local/bin/cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "$COSIGN_VERSION" ]; then return 0; fi
   journal "cosign $COSIGN_VERSION (somme de contrôle figée dans le dépôt)"
   local tmp; tmp="$(mktemp)"
   curl -fsSL --max-time 120 "https://github.com/sigstore/cosign/releases/download/$COSIGN_VERSION/cosign-linux-amd64" -o "$tmp"
