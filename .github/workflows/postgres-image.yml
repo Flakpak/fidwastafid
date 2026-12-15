@@ -71,9 +71,8 @@ jobs:
           docker run -d --name pgessai -e POSTGRES_PASSWORD=essai-jetable "$IMAGE:analyse" >/dev/null
           for i in $(seq 1 30); do docker exec pgessai pg_isready -U postgres -q && break; sleep 2; done
           docker exec pgessai psql -U postgres -tAc "select current_setting('server_version_num')::int/10000" | grep -qx 17
-          docker exec pgessai psql -U postgres -c "create extension pg_cron" >/dev/null 2>&1 \
-            && { echo "pg_cron créée hors de cron.database_name : inattendu"; exit 1; } || true
-          docker exec pgessai psql -U postgres -tAc "select name from pg_available_extensions where name='pg_cron'" | grep -qx pg_cron
+          docker exec pgessai psql -U postgres -c "create extension pg_cron" >/dev/null
+          docker exec pgessai psql -U postgres -tAc "select extname from pg_extension where extname='pg_cron'" | grep -qx pg_cron
           docker exec pgessai psql -U postgres -tAc "show shared_preload_libraries" | grep -q pg_cron
           docker rm -f pgessai >/dev/null
 
