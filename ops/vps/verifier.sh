@@ -241,7 +241,7 @@ verifier_recette() {
   if jq -e '.ok == true and .base == "ok"' >/dev/null 2>&1 <<<"$corps"; then preuve recette_8444_sante OK "https://adresse-tailscale:8444/api/sante : ok, commit $(jq -r '.commit' <<<"$corps" | cut -c1-12)"; else preuve recette_8444_sante KO "pas de réponse conforme"; fi
   # base : rôles suffixés, seuls rôles hors suffixe = ceux exigés par les politiques RLS
   local hors; hors="$(requete 2>/dev/null <<'SQL'
-select string_agg(rolname, ',' order by rolname) from pg_roles where rolname !~ '_recette$' and rolname !~ '^pg_' and rolname not in ('postgres','anon','authenticated','service_role')
+select string_agg(rolname, ',' order by rolname) from pg_roles where rolname !~ '_recette$' and rolname !~ '^pg_' and rolname not in ('postgres','anon','authenticated','service_role','lecture_analytique')
 SQL
 )"
   [ -z "$hors" ] && [ "$(requete 2>/dev/null <<'SQL'
@@ -249,7 +249,7 @@ select count(*) from pg_roles where rolname like '%\_recette' and rolcanlogin
 SQL
 )" -ge 3 ] && preuve recette_roles_suffixes OK "rôles de connexion suffixés _recette ; anon, authenticated, service_role sans connexion" || preuve recette_roles_suffixes KO "rôles hors suffixe : $hors"
   [ "$(requete 2>/dev/null <<'SQL'
-select count(*) from pg_roles where rolname in ('anon','authenticated','service_role') and rolcanlogin
+select count(*) from pg_roles where rolname in ('anon','authenticated','service_role','lecture_analytique') and rolcanlogin
 SQL
 )" = "0" ] && preuve recette_roles_supabase_sans_connexion OK "aucune connexion possible avec anon, authenticated, service_role" || preuve recette_roles_supabase_sans_connexion KO ""
   # anonymisation

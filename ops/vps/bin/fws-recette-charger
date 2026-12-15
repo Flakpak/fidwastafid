@@ -97,6 +97,8 @@ journal "pg_restore terminé (code $code_restauration)"
 awk -f "$RECETTE_OPS/recette-classer-erreurs.awk" "$journal_restauration" | cut -c1-300 > "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv" || true
 chmod 0600 "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv"
 echo "ERREURS_RESTAURATION|total|$(wc -l < "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv")"
+# détail des erreurs (message seulement, tronqué) : entrée de la liste des écarts de portabilité
+cut -c1-230 "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv" | sed 's/Command was:.*//; s/^/ERREUR|/' | tr '\t' '|'
 cut -f1 "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv" | sort | uniq -c | awk '{c=$1; $1=""; sub(/^ /,""); printf "ERREURS_RESTAURATION|%s|%s\n", $0, c}'
 
 # --- 6. droits des rôles de la recette
@@ -130,7 +132,7 @@ while IFS=$'\t' read -r table prod; do
   echo "COMPTAGE|$table|production=$prod|recette=$rec|$statut"
 done < "$RECETTE_ETAT/comptages-prod.tsv"
 echo "COMPTAGE|écarts=$ecarts"
-echo "EMAILS|$(pgexec psql -X -At -F ' ' -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-controle-emails.sql" | tr '\n' ';')"
+echo "EMAILS|$(pgexec psql -X -q -At -F ' ' -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-controle-emails.sql" | tr '\n' ';')"
 echo "CRON|tâches actives=$(psqlsu -At -d fidwastafid_recette -c 'select count(*) from cron.job where active')"
 
 # --- 9. web de recette redémarré s'il est déployé
