@@ -14,13 +14,16 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin noinherit; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin noinherit; end if;
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin noinherit bypassrls; end if;
+  -- rôle de lecture du schéma analytique, référencé par ses politiques RLS
+  if not exists (select 1 from pg_roles where rolname = 'lecture_analytique') then create role lecture_analytique nologin noinherit; end if;
 end $$;
 
 -- schéma « extensions » comme chez Supabase : les fonctions du dump y référencent unaccent, pg_trgm, pgcrypto, uuid-ossp
 create schema if not exists extensions authorization fws_proprietaire_recette;
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists pg_trgm with schema extensions;
-create extension if not exists unaccent with schema extensions;
+-- comme en production : unaccent est installée dans le schéma public (analytique.sans_accents l'y référence)
+create extension if not exists unaccent with schema public;
 create extension if not exists "uuid-ossp" with schema extensions;
 grant usage on schema extensions to public;
 
