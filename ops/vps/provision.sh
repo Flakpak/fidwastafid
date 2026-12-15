@@ -76,7 +76,8 @@ socle_scripts() {
   chmod 0750 "$ETAT"
   installer 0755 bin/fws-appliquer /usr/local/sbin/fws-appliquer
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
-  for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience; do
+  for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
+    fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -339,11 +340,13 @@ site_fichiers() {
   install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid/cache/web
   installer 0644 etc/compose-fws.yml "$ETC/compose.yml"
   installer 0644 etc/cloudflare-aop-ca.pem "$ETC/cloudflare-aop-ca.pem"
-  local ip4 tmp
+  local ip4 dns tmp
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
   [ -n "$ip4" ] || echec "adresse Tailscale introuvable (Caddy écoute l'administration dessus)"
+  dns="$(tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty' | sed 's/\.$//')"
+  [ -n "$dns" ] || echec "nom Tailscale (MagicDNS) introuvable (Caddy sert la recette dessus)"
   tmp="$(mktemp)"
-  sed "s/@@TAILSCALE_IP@@/$ip4/g" "$OPS/etc/Caddyfile-fws" > "$tmp"
+  sed -e "s/@@TAILSCALE_IP@@/$ip4/g" -e "s/@@TAILSCALE_DNS@@/$dns/g" "$OPS/etc/Caddyfile-fws" > "$tmp"
   install -m 0644 -o root -g root "$tmp" "$ETC/Caddyfile"
   rm -f "$tmp"
   installer 0644 systemd/fws-deployer.service /etc/systemd/system/fws-deployer.service
@@ -374,6 +377,15 @@ site() {
   site_demarrer
 }
 
+# --- 12. Recette (REC-1) : pile séparée, jamais démarrée ici (fws-appliquer --recette-charger la crée) ----
+recette() {
+  journal "recette : dossiers, Compose, état"
+  install -d -m 0750 -o root -g root /srv/fidwastafid-recette /srv/fidwastafid-recette/postgres
+  install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid-recette/cache/web
+  install -d -m 0750 -o root -g root "$ETAT/recette"
+  installer 0644 etc/compose-recette.yml "$ETC/compose-recette.yml"
+}
+
 # --- Orchestration -----------------------------------------------------------------------
 tout() {
   socle_paquets
@@ -390,6 +402,7 @@ tout() {
   socle_supervision
   socle_pare_feu
   site
+  recette
   socle_ssh        # en dernier : l'accès par Tailscale doit être vérifié avant de fermer la session courante
   journal "provisionnement terminé"
 }
@@ -399,7 +412,7 @@ case "${1:-}" in
   --fonction)
     fonction="${2:-}"
     case "$fonction" in
-      socle_*|site|site_*) "$fonction" ;;
+      socle_*|site|site_*|recette|recette_*) "$fonction" ;;
       *) echec "fonction inconnue : $fonction" ;;
     esac ;;
   --retirer-initial) retirer_utilisateur_initial ;;

@@ -62,3 +62,10 @@ tail
 openssl
 systemd-run
 find
+base64
+uniq
+wc
+flock
+tail
+mktemp
+shred

@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# fws-recette-charger — (re)charge la recette depuis la production (REC-1). Root, appelée par fws-appliquer
+#   fws-appliquer --recette-charger [--forcer]
+# Ordre : image PostgreSQL signée → pile recette (base seule) → base recréée de zéro → préparation (rôles, schéma
+# auth minimal, extensions) → pg_dump de la production (lecture seule, schémas public et analytique, fichier en clair
+# seulement en mémoire) → restauration → droits → anonymisation → comptages → web de recette redémarré.
+# Relançable à volonté. Aucune écriture chez Supabase. Aucun secret affiché ni journalisé.
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-recette-commun
+[ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --recette-charger)"
+forcer=0; [ "${1:-}" = "--forcer" ] && forcer=1
+verrouiller
+
+# fenêtres à éviter pour l'export : pipeline (06:07, heure de Paris) et vagues (09:00, 13:00, 18:00, 22:00)
+fenetre_interdite() {
+  local m h d
+  m="$(TZ=Europe/Paris date +%H:%M | awk -F: '{print $1*60+$2}')"
+  for h in 367 540 780 1080 1320; do
+    d=$((m - h))
+    if [ "$d" -ge -10 ] && [ "$d" -le 20 ]; then return 0; fi
+  done
+  return 1
+}
+if fenetre_interdite && [ "$forcer" -ne 1 ]; then
+  echec "heure proche du pipeline (06:07) ou d'une vague (09:00, 13:00, 18:00, 22:00) : réessayer 20 minutes plus tard (--forcer pour passer outre)"
+fi
+
+install -d -m 0750 -o root -g root "$RECETTE_ETAT"
+horodatage="$(date -u +%Y%m%dT%H%M%SZ)"
+journal "chargement de la recette : début ($horodatage)"
+
+# --- 1. secrets de la recette (générés sur le serveur, root 0600, jamais affichés)
+for s in recette-pg-postgres recette-pg-web recette-pg-lecture recette-pg-migration recette-revalidate; do secret_creer "$s"; done
+supabase_url="$(grep -m1 '^SUPABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
+[ -n "$supabase_url" ] || echec "SUPABASE_URL absente de app-env (URL publique, nécessaire à la lecture des images)"
+url_prod="$(grep -m1 '^DATABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
+[ -n "$url_prod" ] || echec "DATABASE_URL absente de app-env"
+{
+  echo "APP_ENV=recette"
+  echo "DATABASE_URL=postgres://fws_web_recette:$(cat "$SECRETS/recette-pg-web")@postgres:5432/fidwastafid_recette"
+  echo "SUPABASE_URL=$supabase_url"
+  # clé secrète de test officielle de Cloudflare Turnstile (toujours valide) ; aucune autre clé en recette
+  echo "TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
+  echo "REVALIDATE_TOKEN=$(cat "$SECRETS/recette-revalidate")"
+} > "$SECRETS/recette-env.tmp"
+chmod 0600 "$SECRETS/recette-env.tmp"; chown root:root "$SECRETS/recette-env.tmp"; mv -f "$SECRETS/recette-env.tmp" "$SECRETS/recette-env"
+
+# --- 2. dossiers, image PostgreSQL signée, pile (base seule)
+install -d -m 0750 -o root -g root /srv/fidwastafid-recette /srv/fidwastafid-recette/postgres
+install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid-recette/cache/web
+[ -s "$RECETTE_COMPOSE" ] || echec "compose-recette.yml absent : lancer fws-appliquer <commit> d'abord"
+postgres_image_preparer
+dcr stop web >/dev/null 2>&1 || true
+dcr up -d --wait postgres >/dev/null || echec "la base de recette ne démarre pas"
+
+# --- 3. base recréée de zéro, préparée
+journal "base fidwastafid_recette recréée de zéro"
+psqlsu -d postgres -c "drop database if exists fidwastafid_recette with (force)"
+psqlsu -d postgres -c "create database fidwastafid_recette"
+psqlsu -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-preparer.sql"
+psqlsu -d postgres -c "alter database fidwastafid_recette owner to fws_proprietaire_recette"
+for r in web lecture migration; do
+  printf "alter role fws_%s_recette password '%s';\n" "$r" "$(cat "$SECRETS/recette-pg-$r")" | psqlsu -d postgres -f -
+done
+
+# --- 4. export depuis la production : mémoire seulement (tmpfs), supprimé à la fin
+tmp="$(mktemp -d /dev/shm/fws-recette.XXXXXX)"
+chmod 0700 "$tmp"; chown 999:999 "$tmp"
+nettoyer() { rm -rf "$tmp"; unset url_prod; }
+trap nettoyer EXIT
+conteneur_client() { # commande sh -c ... ; la chaîne de connexion passe par l'environnement, jamais en argument
+  DATABASE_URL="$url_prod" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges:true --memory 512m --cpus 1 --pids-limit 128 --user 999:999 \
+    -v "$tmp:/dump" -e DATABASE_URL --entrypoint sh "$(images_lire PG_IMAGE)" -c "$1"
+}
+journal "export de la production (pg_dump, schémas public et analytique, lecture seule)"
+conteneur_client 'exec pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -n analytique --lock-wait-timeout=60000 -f /dump/prod.dump' \
+  || echec "pg_dump de la production en échec (rien n'est restauré)"
+taille="$(stat -c %s "$tmp/prod.dump")"
+[ "$taille" -gt 100000 ] || echec "export anormalement petit ($taille octets)"
+journal "export terminé : $((taille / 1048576)) Mo (mémoire, supprimé à la fin)"
+conteneur_client 'set -e; echo "set default_transaction_read_only = on;" > /tmp/c.sql; cat >> /tmp/c.sql; psql "$DATABASE_URL" -X -q -At -F "$(printf "\t")" -f /tmp/c.sql > /dump/comptages-prod.tsv' \
+  < "$RECETTE_OPS/recette-comptages.sql" || echec "comptages de la production en échec"
+
+# --- 5. restauration (journal complet des erreurs, classé ensuite)
+journal "restauration dans fidwastafid_recette"
+journal_restauration="$RECETTE_ETAT/restauration-$horodatage.log"
+set +e
+pgexec pg_restore -U postgres -d fidwastafid_recette --no-owner --no-privileges --role=fws_proprietaire_recette < "$tmp/prod.dump" 2> "$journal_restauration"
+code_restauration=$?
+set -e
+chmod 0600 "$journal_restauration"
+journal "pg_restore terminé (code $code_restauration)"
+
+# classement des erreurs par catégorie : une ligne « catégorie<TAB>entrée de la table des matières<TAB>message »
+awk -f "$RECETTE_OPS/recette-classer-erreurs.awk" "$journal_restauration" | cut -c1-300 > "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv" || true
+chmod 0600 "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv"
+echo "ERREURS_RESTAURATION|total|$(wc -l < "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv")"
+cut -f1 "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv" | sort | uniq -c | awk '{c=$1; $1=""; sub(/^ /,""); printf "ERREURS_RESTAURATION|%s|%s\n", $0, c}'
+
+# --- 6. droits des rôles de la recette
+psqlsu -d fidwastafid_recette -f - <<'SQL'
+grant usage on schema public, analytique to fws_web_recette, fws_lecture_recette, fws_taches_recette;
+grant select, insert, update, delete on all tables in schema public to fws_web_recette;
+grant select on all tables in schema analytique to fws_web_recette;
+grant usage, select, update on all sequences in schema public to fws_web_recette;
+grant select on all tables in schema public to fws_lecture_recette;
+grant select on all tables in schema analytique to fws_lecture_recette;
+SQL
+
+# --- 7. anonymisation
+journal "anonymisation"
+psqlsu -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-anonymiser.sql"
+psqlsu -d fidwastafid_recette -c "analyze" >/dev/null
+
+# --- 8. comptages recette contre production et recherche d'e-mails réels
+pgexec psql -X -At -F "$(printf '\t')" -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-comptages.sql" > "$RECETTE_ETAT/comptages-recette.tsv"
+cp "$tmp/comptages-prod.tsv" "$RECETTE_ETAT/comptages-prod.tsv"
+chmod 0600 "$RECETTE_ETAT"/comptages-*.tsv
+vides=" public.admins public.journal_audit public.rate_limits public.declenchements "
+ecarts=0
+while IFS=$'\t' read -r table prod; do
+  rec="$(awk -F'\t' -v t="$table" '$1 == t {print $2}' "$RECETTE_ETAT/comptages-recette.tsv")"
+  rec="${rec:-absente}"
+  statut=OK
+  if [[ "$vides" == *" $table "* ]]; then
+    [ "$rec" = "0" ] && statut="VIDEE" || { statut="ECART"; ecarts=$((ecarts + 1)); }
+  elif [ "$rec" != "$prod" ]; then statut="ECART"; ecarts=$((ecarts + 1)); fi
+  echo "COMPTAGE|$table|production=$prod|recette=$rec|$statut"
+done < "$RECETTE_ETAT/comptages-prod.tsv"
+echo "COMPTAGE|écarts=$ecarts"
+echo "EMAILS|$(pgexec psql -X -At -F ' ' -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-controle-emails.sql" | tr '\n' ';')"
+echo "CRON|tâches actives=$(psqlsu -At -d fidwastafid_recette -c 'select count(*) from cron.job where active')"
+
+# --- 9. web de recette redémarré s'il est déployé
+web="$(images_lire WEB_IMAGE)"
+if [ -n "$web" ]; then
+  dcr up -d --force-recreate web >/dev/null
+  attendre_sante_web 90 && journal "web de recette : santé conforme" || echec "web de recette : /api/sante ne répond pas après le chargement"
+else
+  journal "aucune image web de recette déployée : fws-appliquer --recette-deployer <branche>"
+fi
+journal "chargement de la recette : terminé"

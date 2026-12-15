@@ -10,6 +10,8 @@
 #         verifier.sh --deployer [--etiquette x]  lance un déploiement tout de suite et affiche son déroulement
 #         verifier.sh --logs-site           dernières lignes des journaux des conteneurs web et caddy
 #         verifier.sh --site                preuves du site seulement
+#         verifier.sh --recette             preuves de la recette seulement (REC-1) + ressources (mémoire, CPU, disque)
+#         verifier.sh --recette-pages       compare les pages principales de la recette et de la production (codes et contenu)
 #         verifier.sh --audience            fichier d'audience de la veille et totaux des 7 derniers jours (agrégats)
 #         verifier.sh --audience-lancer     lance tout de suite la collecte quotidienne d'audience (unité fws-audience)
 #         verifier.sh --audience-jour AAAA-MM-JJ  (ré)écrit le fichier d'audience de cette journée (idempotent)
@@ -30,16 +32,20 @@ test_ok() { # nom détail commande...
 PORT_SONDE_CONTENEUR=18080
 
 sondes_demarrer() {
-  docker rm -f fws-sonde-publie fws-sonde-443 >/dev/null 2>&1 || true
+  docker rm -f fws-sonde-publie fws-sonde-443 fws-sonde-8444 >/dev/null 2>&1 || true
   docker run -d --rm --name fws-sonde-publie -p "${PORT_SONDE_CONTENEUR}:80" busybox httpd -f -p 80 >/dev/null
   # écoute d'essai sur 443 (sans quoi « fermé » prouverait seulement l'absence d'écoute)
   docker run -d --rm --name fws-sonde-443 --network host busybox httpd -f -p 443 >/dev/null
+  # écoute d'essai sur 8444 (recette) : sur l'adresse publique seulement, Caddy tient 8444 sur l'adresse Tailscale
+  local ippub; ippub="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}')"
+  [ -n "$ippub" ] && docker run -d --rm --name fws-sonde-8444 --network host busybox httpd -f -p "$ippub:8444" >/dev/null
   sleep 2
+  ss -tlnH 'sport = :8444' | grep -q "$ippub" && echo "sonde 8444 : en écoute sur l'adresse publique" || { echo "sonde 8444 : absente" >&2; exit 1; }
   ss -tlnH 'sport = :443' | grep -q . && echo "sonde 443 : en écoute" || { echo "sonde 443 : absente" >&2; exit 1; }
   ss -tlnH "sport = :${PORT_SONDE_CONTENEUR}" | grep -q . && echo "sonde conteneur : publiée sur ${PORT_SONDE_CONTENEUR}" || { echo "sonde conteneur absente" >&2; exit 1; }
 }
 sondes_arreter() {
-  docker rm -f fws-sonde-publie fws-sonde-443 >/dev/null 2>&1 || true
+  docker rm -f fws-sonde-publie fws-sonde-443 fws-sonde-8444 >/dev/null 2>&1 || true
   echo "sondes arrêtées"
   docker ps -a --format '{{.Names}}' | grep -c '^fws-sonde' || true
 }
@@ -191,6 +197,120 @@ verifier_site() {
   done
 }
 
+# --- Recette (REC-1) ------------------------------------------------------------------------------------
+# requête SQL lue sur l'entrée standard (document ici) : aucun guillemet à échapper
+requete() { local sql; sql="$(cat)"; psql_recette -c "$sql"; }
+psql_recette() { docker exec -i fws-recette-postgres-1 sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec psql -X -At -U postgres -d fidwastafid_recette "$@"' sh "$@"; }
+
+verifier_recette() {
+  local s=/etc/fidwastafid/secrets ip4 web=fws-recette-web-1 pg=fws-recette-postgres-1 ids
+  ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
+  if [ ! -s /etc/fidwastafid/compose-recette.yml ]; then preuve recette_installee KO "compose-recette.yml absent"; return; fi
+  [ "$(docker inspect -f '{{.State.Running}}' "$pg" 2>/dev/null)" = "true" ] && preuve recette_postgres_en_service OK "base de recette en service" || { preuve recette_postgres_en_service KO "base de recette arrêtée"; return; }
+  # projet et réseaux distincts de la production
+  if docker network inspect fws-recette_data fws-recette_app >/dev/null 2>&1 && [ "$(docker network inspect -f '{{.Internal}}' fws-recette_data 2>/dev/null)" = "true" ] \
+     && [ "$(docker network inspect -f '{{.Internal}}' fws-recette_app 2>/dev/null)" = "false" ] && ! docker inspect -f '{{json .NetworkSettings.Networks}}' fws-web-1 2>/dev/null | grep -q 'fws-recette'; then
+    preuve recette_reseaux_distincts OK "projet fws-recette, réseau data interne (sans Internet), aucun réseau commun avec la production"
+  else preuve recette_reseaux_distincts KO ""; fi
+  if docker inspect -f '{{json .NetworkSettings.Networks}}' "$pg" | jq -e 'keys == ["fws-recette_data"]' >/dev/null 2>&1; then preuve recette_postgres_reseau_data_seul OK "PostgreSQL de recette joignable depuis le seul réseau data"; else preuve recette_postgres_reseau_data_seul KO ""; fi
+  local publies; publies="$(docker ps --filter label=com.docker.compose.project=fws-recette --format '{{.Ports}}' | grep -c -- '->' || true)"
+  [ "$publies" -eq 0 ] && preuve recette_aucun_port_publie OK "aucun port publié par la recette" || preuve recette_aucun_port_publie KO "$publies conteneur(s) publient un port"
+  local c ok=1 detail=""
+  for c in "$pg" "$web"; do
+    [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = "true" ] || continue
+    local etat; etat="$(docker inspect -f '{{.HostConfig.Memory}}|{{.HostConfig.NanoCpus}}|{{.HostConfig.ReadonlyRootfs}}|{{.HostConfig.CapDrop}}|{{.HostConfig.SecurityOpt}}' "$c")"
+    if ! grep -Eq '^[1-9][0-9]*[|][1-9][0-9]*[|]true[|].*ALL.*[|].*no-new-privileges' <<<"$etat"; then ok=0; detail="$detail $c"; fi
+  done
+  [ "$ok" -eq 1 ] && preuve recette_conteneurs_plafonnes_durcis OK "mémoire et CPU plafonnés, système de fichiers en lecture seule, capacités retirées" || preuve recette_conteneurs_plafonnes_durcis KO "$detail"
+  local f modes=""
+  for f in recette-pg-postgres recette-pg-web recette-pg-lecture recette-pg-migration recette-env; do modes="$modes $(stat -c '%a:%U' "$s/$f" 2>/dev/null)"; done
+  [ "$(tr ' ' '\n' <<<"$modes" | grep -vc '^600:root$')" -eq 1 ] && preuve recette_secrets_0600 OK "secrets de recette root 0600 (valeurs non lues)" || preuve recette_secrets_0600 KO "$modes"
+  ids="$(grep -E '^(PG_IMAGE|WEB_IMAGE)=' /var/lib/fidwastafid/recette-images.env 2>/dev/null)"
+  local pgimg webimg
+  pgimg="$(sed -n 's/^PG_IMAGE=//p' <<<"$ids")"; webimg="$(sed -n 's/^WEB_IMAGE=//p' <<<"$ids")"
+  if [ -n "$pgimg" ] && cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/postgres-image\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$pgimg" >/dev/null 2>&1; then
+    preuve recette_image_postgres_signee OK "cosign verify : image PostgreSQL signée par le workflow postgres-image.yml de main"; else preuve recette_image_postgres_signee KO "image non vérifiable"; fi
+  if [ -n "$webimg" ] && cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/recette-image\.yml@refs/heads/.+$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$webimg" >/dev/null 2>&1; then
+    preuve recette_image_web_signee OK "cosign verify : image web de recette signée par le workflow recette-image.yml du dépôt"; else preuve recette_image_web_signee KO "image web de recette absente ou non vérifiable"; fi
+  # accès : 8444 sur tailscale0 seulement (pare-feu) et sur l'adresse Tailscale seulement (écoute)
+  local regles; regles="$(nft list chain inet fws input 2>/dev/null)"
+  if [ "$(grep -c '8444' <<<"$regles")" -eq 1 ] && grep '8444' <<<"$regles" | grep -q 'iifname "tailscale0"'; then preuve recette_8444_pare_feu_tailscale OK "8444 accepté sur tailscale0 uniquement"; else preuve recette_8444_pare_feu_tailscale KO ""; fi
+  local ecoutes; ecoutes="$(ss -tlnH 'sport = :8444' | awk '{print $4}' | sort -u | grep -v '^$' || true)"
+  [ "$ecoutes" = "$ip4:8444" ] && preuve recette_8444_ecoute_tailscale OK "8444 écoute sur l'adresse Tailscale seulement" || preuve recette_8444_ecoute_tailscale KO "écoutes : $ecoutes"
+  local corps; corps="$(curl -sk --max-time 10 "https://$ip4:8444/api/sante" 2>/dev/null)"
+  if jq -e '.ok == true and .base == "ok"' >/dev/null 2>&1 <<<"$corps"; then preuve recette_8444_sante OK "https://adresse-tailscale:8444/api/sante : ok, commit $(jq -r '.commit' <<<"$corps" | cut -c1-12)"; else preuve recette_8444_sante KO "pas de réponse conforme"; fi
+  # base : rôles suffixés, seuls rôles hors suffixe = ceux exigés par les politiques RLS
+  local hors; hors="$(requete 2>/dev/null <<'SQL'
+select string_agg(rolname, ',' order by rolname) from pg_roles where rolname !~ '_recette$' and rolname !~ '^pg_' and rolname not in ('postgres','anon','authenticated','service_role')
+SQL
+)"
+  [ -z "$hors" ] && [ "$(requete 2>/dev/null <<'SQL'
+select count(*) from pg_roles where rolname like '%\_recette' and rolcanlogin
+SQL
+)" -ge 3 ] && preuve recette_roles_suffixes OK "rôles de connexion suffixés _recette ; anon, authenticated, service_role sans connexion" || preuve recette_roles_suffixes KO "rôles hors suffixe : $hors"
+  [ "$(requete 2>/dev/null <<'SQL'
+select count(*) from pg_roles where rolname in ('anon','authenticated','service_role') and rolcanlogin
+SQL
+)" = "0" ] && preuve recette_roles_supabase_sans_connexion OK "aucune connexion possible avec anon, authenticated, service_role" || preuve recette_roles_supabase_sans_connexion KO ""
+  # anonymisation
+  local emails vides pseudos
+  emails="$(psql_recette -f - < /opt/fidwastafid/ops/vps/etc/recette-controle-emails.sql 2>/dev/null | awk -F'|' '$1 == "TOTAL" {print $2}')"
+  [ "$emails" = "0" ] && preuve recette_aucun_email_reel OK "adresses e-mail hors @recette.invalid : 0" || preuve recette_aucun_email_reel KO "adresses hors @recette.invalid : ${emails:-inconnu}"
+  vides="$(requete 2>/dev/null <<'SQL'
+select (select count(*) from public.admins) + (select count(*) from public.journal_audit) + (select count(*) from public.rate_limits) + (select count(*) from public.declenchements)
+SQL
+)"
+  [ "$vides" = "0" ] && preuve recette_tables_videes OK "admins, journal_audit, rate_limits, declenchements : 0 ligne" || preuve recette_tables_videes KO "lignes : ${vides:-inconnu}"
+  pseudos="$(requete 2>/dev/null <<'SQL'
+select count(*) from public.users where pseudo !~ '^membre-[0-9]+$'
+SQL
+)"
+  [ "$pseudos" = "0" ] && preuve recette_pseudos_anonymises OK "tous les pseudos sont de la forme membre-<n>" || preuve recette_pseudos_anonymises KO "pseudos non anonymisés : ${pseudos:-inconnu}"
+  [ "$(requete 2>/dev/null <<'SQL'
+select count(*) from cron.job where active
+SQL
+)" = "0" ] && preuve recette_cron_desactive OK "aucune tâche pg_cron active" || preuve recette_cron_desactive KO ""
+  # collecte, diffusions et envois désactivés : aucune clé d'envoi ni de Supabase dans l'environnement du web de recette
+  if ! grep -qE '^(DISCORD|TELEGRAM|RESEND|SUPABASE_(SECRET|PUBLISHABLE|ANON|SERVICE)|BRINGO|HEALTHCHECK)' "$s/recette-env" 2>/dev/null && grep -q '^TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA$' "$s/recette-env" 2>/dev/null; then
+    preuve recette_aucune_cle_externe OK "recette-env : aucune clé Supabase, Discord, Telegram ni Resend ; Turnstile de test de Cloudflare"
+  else preuve recette_aucune_cle_externe KO "recette-env contient une clé externe ou Turnstile n'est pas celui de test"; fi
+}
+
+ressources_recette() {
+  echo "RESSOURCES|mémoire|$(free -m | awk '/^Mem:/ {printf "utilisée=%s Mo disponible=%s Mo total=%s Mo", $3, $7, $2}')"
+  echo "RESSOURCES|disque|$(df -h / | awk 'NR == 2 {printf "utilisé=%s libre=%s total=%s (%s)", $3, $4, $2, $5}')"
+  echo "RESSOURCES|recette|$(du -sh /srv/fidwastafid-recette 2>/dev/null | cut -f1) sous /srv/fidwastafid-recette"
+  echo "RESSOURCES|charge|$(cut -d' ' -f1-3 /proc/loadavg) (4 CPU)"
+  docker stats --no-stream --format 'RESSOURCES|conteneur|{{.Name}}|CPU {{.CPUPerc}}|mémoire {{.MemUsage}}' 2>/dev/null
+}
+
+# compare la recette et la production : code HTTP et contenu principal de chaque page
+pages_recette() {
+  local ip4 prod=http://127.0.0.1:3000 rec fiche expiree p c1 c2 t1 t2
+  ip4="$(tailscale ip -4 2>/dev/null | head -n1)"; rec="https://$ip4:8444"
+  fiche="$(requete 2>/dev/null <<'SQL'
+select public_id from public.deals where statut = 'publie' order by id desc limit 1
+SQL
+)"
+  expiree="$(requete 2>/dev/null <<'SQL'
+select public_id from public.deals where statut = 'expire' order by id desc limit 1
+SQL
+)"
+  echo "PAGES|identifiants|fiche=${fiche:-?}|expirée=${expiree:-?}"
+  echo "PAGES|à fournir au contrôle : chemins listés par fws-verifier --recette-pages <chemin>..."
+  for p in "$@"; do
+    c1="$(curl -s -o /tmp/p1.$$ -w '%{http_code}' --max-time 20 -H 'Host: fidwastafid.com' "$prod$p")"
+    c2="$(curl -sk -o /tmp/p2.$$ -w '%{http_code}' --max-time 20 "$rec$p")"
+    # contenu principal : balise <main>, sinon corps entier, sans scripts, styles, nonces, identifiants de build ni attributs variables
+    t1="$(sed -e ':a;N;$!ba;s/\n/ /g' /tmp/p1.$$ | sed -E 's/<script[^>]*>.*<\/script>//g; s/<style[^>]*>.*<\/style>//g; s/ (nonce|data-precedence|href="\/_next[^"]*"|src="\/_next[^"]*")[^ >]*//g; s/<[^>]+>/ /g; s/[[:space:]]+/ /g' | cut -c1-200000)"
+    t2="$(sed -e ':a;N;$!ba;s/\n/ /g' /tmp/p2.$$ | sed -E 's/<script[^>]*>.*<\/script>//g; s/<style[^>]*>.*<\/style>//g; s/ (nonce|data-precedence|href="\/_next[^"]*"|src="\/_next[^"]*")[^ >]*//g; s/<[^>]+>/ /g; s/[[:space:]]+/ /g' | cut -c1-200000)"
+    if [ "$c1" = "$c2" ] && [ "$t1" = "$t2" ]; then echo "PAGES|$p|production=$c1|recette=$c2|IDENTIQUE|octets=$(wc -c < /tmp/p1.$$)"
+    elif [ "$c1" = "$c2" ]; then echo "PAGES|$p|production=$c1|recette=$c2|CONTENU DIFFERENT|texte production=${#t1} recette=${#t2}"
+    else echo "PAGES|$p|production=$c1|recette=$c2|CODE DIFFERENT"; fi
+  done
+  rm -f /tmp/p1.$$ /tmp/p2.$$
+}
+
 verifier_lynis() {
   lynis audit system --quick --no-colors --quiet >/dev/null 2>&1 || true
   local indice; indice="$(grep -m1 '^hardening_index=' /var/log/lynis-report.dat | cut -d= -f2)"
@@ -241,6 +361,8 @@ case "${1:-}" in
   --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
   --derive) exec /usr/local/sbin/fws-derive ;;
   --site) verifier_site; exit "$ECHECS" ;;
+  --recette) verifier_recette; ressources_recette; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
+  --recette-pages) shift; pages_recette "$@"; exit 0 ;;
   --audience-lancer) /usr/bin/systemctl start fws-audience.service; code=$?; /usr/bin/journalctl -u fws-audience.service --no-pager -n 12 -o cat 2>&1 | cut -c1-220; exit "$code" ;;
   --audience-jour) [[ "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "usage : --audience-jour AAAA-MM-JJ" >&2; exit 2; }; /usr/bin/systemd-run --quiet --collect --wait --pipe -p LoadCredential=cloudflare-analytics:/etc/fidwastafid/secrets/cloudflare-analytics -p LoadCredential=discord-infra:/etc/fidwastafid/secrets/discord-infra /usr/local/sbin/fws-audience --jour "$2" 2>&1 | cut -c1-220; exit "${PIPESTATUS[0]}" ;;
   --audience-sites) [[ "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "usage : --audience-sites AAAA-MM-JJ" >&2; exit 2; }; /usr/bin/systemd-run --quiet --collect --wait --pipe -p LoadCredential=cloudflare-analytics:/etc/fidwastafid/secrets/cloudflare-analytics -p LoadCredential=discord-infra:/etc/fidwastafid/secrets/discord-infra /usr/local/sbin/fws-audience --sites "$2" 2>&1 | cut -c1-220; exit "${PIPESTATUS[0]}" ;;
@@ -256,6 +378,7 @@ verifier_correctifs_journaux
 verifier_docker
 verifier_systeme
 verifier_site
+verifier_recette
 verifier_audience
 verifier_lynis
 echo "BILAN|échecs=$ECHECS"
