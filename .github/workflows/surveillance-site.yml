@@ -1,0 +1,83 @@
+# Surveillance externe du site (SITE-1) : toutes les 15 minutes depuis un runner GitHub.
+# Pages clés, /api/sante, temps de réponse, administration invisible, redirection www.
+# En cas d'échec : message Discord (webhook DISCORD_ALERTE_WEBHOOK). Aucune adresse du serveur
+# n'est écrite dans les journaux. Déclenchement manuel avec `bascule` : ajoute les contrôles
+# de l'adresse directe du serveur (secret FWS_CIBLE) et du certificat présenté.
+
+name: Surveillance du site
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      bascule:
+        description: "Contrôles de bascule (adresse directe refusée, ports fermés, certificat)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  surveillance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://fidwastafid.com
+    steps:
+      - name: Pages clés, santé, temps de réponse
+        id: pages
+        run: |
+          set -uo pipefail
+          echec=0
+          verifier() { # libellé, attendu, obtenu
+            if [ "$2" = "$3" ]; then echo "ok   $1 ($3)"; else echo "ECHEC $1 : attendu $2, obtenu $3"; echec=1; fi
+          }
+          for chemin in / /concept /robot /robots.txt /sitemap.xml /soumettre /confidentialite; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$chemin")"
+            verifier "$chemin" 200 "$code"
+          done
+          sante="$(curl -s --max-time 20 -w '\n%{http_code} %{time_total}' "$SITE/api/sante")"
+          code_sante="$(tail -n1 <<<"$sante" | cut -d' ' -f1)"; temps="$(tail -n1 <<<"$sante" | cut -d' ' -f2)"
+          verifier "/api/sante" 200 "$code_sante"
+          if ! head -n1 <<<"$sante" | jq -e '.ok == true and .base == "ok"' >/dev/null 2>&1; then echo "ECHEC /api/sante : corps inattendu"; echec=1; fi
+          if awk -v t="$temps" 'BEGIN { exit !(t > 5) }'; then echo "ECHEC /api/sante : $temps s (> 5 s)"; echec=1; else echo "ok   temps de réponse /api/sante : $temps s"; fi
+          verifier "/admin invisible" 404 "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/admin")"
+          verifier "/api/v1/admin invisible" 404 "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/api/v1/admin/deals")"
+          verifier "www redirige" 308 "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://www.fidwastafid.com/)"
+          verifier "servi par Cloudflare" cloudflare "$(curl -sI --max-time 20 "$SITE/" | tr -d '\r' | awk -F': ' 'tolower($1)=="server" {print tolower($2)}')"
+          echo "echec=$echec" >> "$GITHUB_OUTPUT"
+          exit "$echec"
+
+      - name: Bascule — adresse directe du serveur refusée, ports fermés
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.bascule }}
+        env:
+          CIBLE: ${{ secrets.FWS_CIBLE }}
+        run: |
+          set -uo pipefail
+          echo "::add-mask::$CIBLE"
+          ko=0
+          if curl -sk --connect-timeout 8 --max-time 12 -o /dev/null "https://$CIBLE/" 2>/dev/null; then echo "ECHEC : l'adresse directe répond en 443"; ko=1; else echo "ok   adresse directe 443 : refusée/injoignable sans passer par Cloudflare"; fi
+          for port in 22 3000 80 8443; do
+            if timeout 6 bash -c "exec 3<>/dev/tcp/$CIBLE/$port" 2>/dev/null; then echo "ECHEC : port $port ouvert"; ko=1; else echo "ok   port $port fermé"; fi
+          done
+          exit "$ko"
+
+      - name: Bascule — certificat présenté au public
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.bascule }}
+        run: |
+          set -uo pipefail
+          emetteur="$(echo | openssl s_client -connect fidwastafid.com:443 -servername fidwastafid.com 2>/dev/null | openssl x509 -noout -issuer)"
+          echo "$emetteur"
+          if grep -qiE 'cloudflare|google trust|let.s encrypt|ssl.com' <<<"$emetteur"; then echo "ok   certificat public émis par Cloudflare (pas le certificat d'origine)"; else echo "ECHEC certificat inattendu"; exit 1; fi
+
+      - name: Alerte Discord
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: |
+          set -uo pipefail
+          [ -n "$WEBHOOK" ] || { echo "webhook absent : alerte non envoyée"; exit 1; }
+          printf 'url = "%s"\n' "$WEBHOOK" | curl -sS -o /dev/null -K - -H 'Content-Type: application/json' \
+            --data "{\"content\":\"🚨 Surveillance du site : un contrôle a échoué (voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).\",\"allowed_mentions\":{\"parse\":[]}}"
