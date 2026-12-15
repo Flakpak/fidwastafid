@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Scheherazade_New } from "next/font/google";
 import "./globals.css";
 import { SITE_URL } from "../lib/siteUrl.js";
+import { MesureAudience } from "../components/MesureAudience.js";
 
 const scheherazade = Scheherazade_New({
   subsets: ["arabic"],
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" className={scheherazade.variable}>
       <body>
         {children}
+        <MesureAudience />
       </body>
     </html>
   );

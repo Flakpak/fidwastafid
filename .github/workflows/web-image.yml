@@ -46,6 +46,8 @@ env:
   # Valeurs publiques (présentes dans le HTML servi) : aucune n'est un secret.
   NEXT_PUBLIC_SITE_URL: https://fidwastafid.com
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAD1S8tPLIFj7PSov
+  # MESURE-1 : jeton du site Cloudflare Web Analytics (public, présent dans le HTML servi).
+  NEXT_PUBLIC_CF_ANALYTICS_TOKEN: fa3bebe681304068b3dadac146c48493
 
 jobs:
   image:
@@ -71,6 +73,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ env.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+            NEXT_PUBLIC_CF_ANALYTICS_TOKEN=${{ env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN }}
             APP_VERSION=${{ github.sha }}
             APP_COMMIT=${{ github.sha }}
           cache-from: type=gha
@@ -118,6 +121,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ env.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+            NEXT_PUBLIC_CF_ANALYTICS_TOKEN=${{ env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN }}
             APP_VERSION=${{ github.sha }}
             APP_COMMIT=${{ github.sha }}
           cache-from: type=gha

@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# fws-audience — historique quotidien de la mesure d'audience (Cloudflare Web Analytics, MESURE-1).
+# La rétention de Cloudflare est limitée : chaque journée est copiée dans /srv/fidwastafid/audience/AAAA-MM-JJ.json
+# (agrégats uniquement : visites, pages vues, pages, provenances, pays, appareils ; aucune adresse IP, aucun identifiant).
+# Usage : fws-audience                    écrit la veille et rattrape les journées manquantes depuis la mise en service
+#         fws-audience --jour AAAA-MM-JJ  (ré)écrit cette seule journée (idempotent : le fichier est remplacé)
+# Secret : cloudflare-analytics (jeton d'API en lecture seule), reçu par LoadCredential ; jamais affiché.
+# Config publique : /opt/fidwastafid/ops/vps/etc/audience.conf (SITE_TAG, DEPUIS, ACCOUNT_TAG facultatif).
+set -uo pipefail
+DEST=/srv/fidwastafid/audience
+ETC_OPS=/opt/fidwastafid/ops/vps/etc
+CONF="$ETC_OPS/audience.conf"
+SECRET=/etc/fidwastafid/secrets/cloudflare-analytics
+[ -n "${CREDENTIALS_DIRECTORY:-}" ] && [ -r "$CREDENTIALS_DIRECTORY/cloudflare-analytics" ] && SECRET="$CREDENTIALS_DIRECTORY/cloudflare-analytics"
+API="${FWS_AUDIENCE_API:-https://api.cloudflare.com/client/v4/graphql}"
+umask 027
+
+echec() {
+  echo "fws-audience : $*" >&2
+  /usr/local/sbin/fws-alerte "❌ Historique d'audience en échec ($*)." || true
+  exit 1
+}
+
+[ -r "$CONF" ] || echec "configuration absente ($CONF)"
+SITE_TAG=""; DEPUIS=""; ACCOUNT_TAG=""
+while IFS='=' read -r k v; do
+  if [ "$k" = SITE_TAG ]; then SITE_TAG="$v"; fi
+  if [ "$k" = DEPUIS ]; then DEPUIS="$v"; fi
+  if [ "$k" = ACCOUNT_TAG ]; then ACCOUNT_TAG="$v"; fi
+done < <(grep -vE '^[[:space:]]*(#|$)' "$CONF")
+[[ "$SITE_TAG" =~ ^[0-9a-f]{32}$ ]] || echec "SITE_TAG invalide dans audience.conf"
+[[ "$DEPUIS" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || echec "DEPUIS invalide dans audience.conf"
+[ -r "$SECRET" ] || echec "secret cloudflare-analytics absent"
+jeton="$(tr -d '\r\n' < "$SECRET")"
+[ -n "$jeton" ] || echec "secret cloudflare-analytics vide"
+
+install -d -m 0750 -o root -g root "$DEST" || echec "dossier $DEST inaccessible"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# appel GraphQL : le jeton passe par la configuration de curl (jamais en argument)
+graphql() { # corps JSON -> sortie JSON
+  printf 'header = "Authorization: Bearer %s"\n' "$jeton" | curl -sS --max-time 60 --retry 2 -K - \
+    -H 'Content-Type: application/json' --data "$1" "$API"
+}
+
+if [ -z "$ACCOUNT_TAG" ]; then
+  rep="$(graphql "$(<"$ETC_OPS/audience-compte.json")")" || echec "API GraphQL injoignable"
+  n="$(jq -r '.data.viewer.accounts | length' <<<"$rep" 2>/dev/null)" || n=""
+  [ "$n" = "1" ] || echec "identifiant de compte introuvable ou ambigu (${n:-réponse invalide}) : renseigner ACCOUNT_TAG"
+  ACCOUNT_TAG="$(jq -r '.data.viewer.accounts[0].accountTag' <<<"$rep")"
+fi
+
+corps_requete() { # jour suivant (AAAA-MM-JJ) : corps JSON de la requête GraphQL
+  jq -nc --arg q "$REQUETE" --arg acc "$ACCOUNT_TAG" --arg site "$SITE_TAG" --arg d0 "$1T00:00:00Z" --arg d1 "$2T00:00:00Z" -f "$ETC_OPS/audience-corps.jq"
+}
+jour_suivant() { date -u -d "$1 + 1 day" +%F; }
+REQUETE="$(<"$ETC_OPS/audience.graphql")"
+
+ecrire_jour() { # AAAA-MM-JJ
+  local jour resume suivant corps rep erreurs
+  jour="$1"
+  suivant="$(jour_suivant "$jour")" || echec "date invalide : $jour"
+  corps="$(corps_requete "$jour" "$suivant")"
+  rep="$(graphql "$corps")" || echec "API GraphQL injoignable ($jour)"
+  erreurs="$(jq -c '[.errors[]?.message] | .[0:2]' <<<"$rep" 2>/dev/null | cut -c1-200)"
+  jq -e '(.errors // []) | length == 0' >/dev/null 2>&1 <<<"$rep" || echec "réponse GraphQL en erreur ($jour) : $erreurs"
+  jq -e '.data.viewer.accounts[0]' >/dev/null 2>&1 <<<"$rep" || echec "réponse GraphQL sans données ($jour)"
+  jq --arg jour "$jour" --arg genere "$(date -u +%FT%TZ)" -f "$ETC_OPS/audience.jq" <<<"$rep" > "$tmp/$jour.json" \
+    || echec "mise en forme impossible ($jour)"
+  chmod 0640 "$tmp/$jour.json"
+  mv -f "$tmp/$jour.json" "$DEST/$jour.json" || echec "écriture impossible ($jour)"
+  resume="$(jq -r '[.visites, .pages_vues] | @tsv' "$DEST/$jour.json")"
+  echo "fws-audience : $jour écrit (visites et pages vues : $resume)"
+}
+
+if [ "${1:-}" = "--jour" ]; then
+  [[ "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "usage : fws-audience [--jour AAAA-MM-JJ]" >&2; exit 2; }
+  ecrire_jour "$2"
+  exit 0
+fi
+
+hier="$(date -u -d 'yesterday' +%F)"
+jour="$DEPUIS"
+while [[ ! "$jour" > "$hier" ]]; do
+  # la veille est toujours réécrite (journée désormais complète) ; les autres seulement si elles manquent
+  if [ "$jour" = "$hier" ] || [ ! -s "$DEST/$jour.json" ]; then ecrire_jour "$jour"; fi
+  jour="$(jour_suivant "$jour")"
+done

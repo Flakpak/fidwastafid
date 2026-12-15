@@ -10,6 +10,7 @@
 #         verifier.sh --deployer [--etiquette x]  lance un déploiement tout de suite et affiche son déroulement
 #         verifier.sh --logs-site           dernières lignes des journaux des conteneurs web et caddy
 #         verifier.sh --site                preuves du site seulement
+#         verifier.sh --audience            fichier d'audience de la veille et totaux des 7 derniers jours (agrégats)
 #         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -137,6 +138,19 @@ verifier_systeme() {
   grep -q '^UMASK[[:space:]]*027' /etc/login.defs && preuve umask_027 OK "UMASK 027" || preuve umask_027 KO ""
 }
 
+# MESURE-1 : le fichier d'audience de la veille existe et contient des totaux (agrégats, jamais d'identifiant)
+verifier_audience() {
+  local hier f resume
+  hier="$(date -u -d yesterday +%F)"; f="/srv/fidwastafid/audience/$hier.json"
+  if [ -s "$f" ] && jq -e '(.visites | type) == "number" and (.pages_vues | type) == "number"' "$f" >/dev/null 2>&1; then
+    resume="$(jq -r '[.visites, .pages_vues] | @tsv' "$f")"
+    preuve audience_veille OK "fichier de la veille ($hier) présent (visites et pages vues : $resume)"
+  else
+    preuve audience_veille KO "fichier d'audience de la veille ($hier) absent ou invalide"
+  fi
+  systemctl is-enabled fws-audience.timer >/dev/null 2>&1 && preuve audience_minuterie OK "minuterie fws-audience activée" || preuve audience_minuterie KO "minuterie fws-audience non activée"
+}
+
 verifier_site() {
   local s=/etc/fidwastafid/secrets web=fws-web-1 caddy=fws-caddy-1 ip4
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
@@ -221,6 +235,7 @@ case "${1:-}" in
   --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
   --derive) exec /usr/local/sbin/fws-derive ;;
   --site) verifier_site; exit "$ECHECS" ;;
+  --audience) verifier_audience; find /srv/fidwastafid/audience -name '*.json' 2>/dev/null | sort | tail -n 7 | while read -r f; do jq -c '{jour,visites,pages_vues}' "$f"; done; exit "$ECHECS" ;;
   --sante-test) exec /usr/local/sbin/fws-sante --test ;;
   --base-test) base_test; exit "$ECHECS" ;;
 esac
@@ -231,6 +246,7 @@ verifier_correctifs_journaux
 verifier_docker
 verifier_systeme
 verifier_site
+verifier_audience
 verifier_lynis
 echo "BILAN|échecs=$ECHECS"
 [ "$ECHECS" -eq 0 ]
