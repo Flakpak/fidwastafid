@@ -1,0 +1,110 @@
+# Image PostgreSQL 17 + pg_cron (REC-1) : construction, analyse Trivy bloquante, publication sur ghcr.io
+# et signature cosign sans clé (même chaîne que l'image web). Sert à la recette, puis à DATA-4.
+# Le serveur ne tire que ce qui est signé par CE workflow sur main.
+#
+# - pull_request : construit, analyse et démarre l'image (aucune publication) ;
+# - push sur main : idem, puis publie `:17` et `:17-<commit>` et signe.
+
+name: Image PostgreSQL
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ops/postgres/**"
+      - ".github/workflows/postgres-image.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "ops/postgres/**"
+      - ".github/workflows/postgres-image.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: postgres-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/flakpak/fidwastafid-postgres
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Construire l'image (chargée localement pour l'analyse)
+        uses: docker/build-push-action@v7
+        with:
+          context: ops/postgres
+          load: true
+          push: false
+          tags: ${{ env.IMAGE }}:analyse
+
+      - name: Trivy — vulnérabilités CRITICAL/HIGH corrigeables (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:analyse
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Trivy — secrets dans l'image (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:analyse
+          scanners: secret
+          exit-code: "1"
+          format: table
+
+      - name: Essai de démarrage (PostgreSQL 17, pg_cron)
+        run: |
+          set -euo pipefail
+          docker run -d --name pgessai -e POSTGRES_PASSWORD=essai-jetable "$IMAGE:analyse" >/dev/null
+          for i in $(seq 1 30); do docker exec pgessai pg_isready -U postgres -q && break; sleep 2; done
+          docker exec pgessai psql -U postgres -tAc "select current_setting('server_version_num')::int/10000" | grep -qx 17
+          docker exec pgessai psql -U postgres -c "create extension pg_cron" >/dev/null 2>&1 \
+            && { echo "pg_cron créée hors de cron.database_name : inattendu"; exit 1; } || true
+          docker exec pgessai psql -U postgres -tAc "select name from pg_available_extensions where name='pg_cron'" | grep -qx pg_cron
+          docker exec pgessai psql -U postgres -tAc "show shared_preload_libraries" | grep -q pg_cron
+          docker rm -f pgessai >/dev/null
+
+      - name: Connexion à ghcr.io
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier l'image PostgreSQL
+        id: publier
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: docker/build-push-action@v7
+        with:
+          context: ops/postgres
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:17
+            ${{ env.IMAGE }}:17-${{ github.sha }}
+
+      - uses: sigstore/cosign-installer@v4.1.4
+        if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Signer l'image (cosign sans clé, identité de ce workflow)
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          DIGEST: ${{ steps.publier.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [ -n "$DIGEST" ] || { echo "aucun digest à signer"; exit 1; }
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          echo "signé : ${IMAGE}@${DIGEST}"
