@@ -143,9 +143,12 @@ verifier_systeme() {
 
 # MESURE-1 : le fichier d'audience de la veille existe et contient des totaux (agrégats, jamais d'identifiant)
 verifier_audience() {
-  local hier f resume
+  local hier f resume depuis
   hier="$(date -u -d yesterday +%F)"; f="/srv/fidwastafid/audience/$hier.json"
-  if [ -s "$f" ] && jq -e '(.visites | type) == "number" and (.pages_vues | type) == "number"' "$f" >/dev/null 2>&1; then
+  depuis="$(sed -n 's/^DEPUIS=//p' /opt/fidwastafid/ops/vps/etc/audience.conf)"
+  if [[ "$hier" < "$depuis" ]]; then
+    preuve audience_veille OK "mesure mise en service le $depuis : aucun fichier antérieur attendu"
+  elif [ -s "$f" ] && jq -e '(.visites | type) == "number" and (.pages_vues | type) == "number"' "$f" >/dev/null 2>&1; then
     resume="$(jq -r '[.visites, .pages_vues] | @tsv' "$f")"
     preuve audience_veille OK "fichier de la veille ($hier) présent (visites et pages vues : $resume)"
   else
