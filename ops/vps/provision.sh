@@ -244,6 +244,10 @@ nettoyer_unites_orphelines() {
     uid="${unite#*@}"; uid="${uid%.service}"
     if ! getent passwd "$uid" >/dev/null; then systemctl reset-failed "$unite"; fi
   done
+  # unités transitoires (systemd-run) restées en échec avant l'ajout de --collect : seules les unités run-pN-iN.service
+  for unite in $(systemctl --failed --no-legend --plain | awk '{print $1}' | grep -E '^run-p[0-9]+-i[0-9]+\.service$' || true); do
+    systemctl reset-failed "$unite"
+  done
 }
 
 # --- 10. Supervision ---------------------------------------------------------------
