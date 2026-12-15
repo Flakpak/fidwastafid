@@ -1,0 +1,10 @@
+[Unit]
+Description=Historique quotidien de la mesure d'audience
+
+[Timer]
+OnCalendar=*-*-* 03:20 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { construireCsp } from "./lib/csp.js";
 
 /**
  * CSP par nonce, pas de 'unsafe-inline' — CONTRAT-V1/plan v2 §"sécurité by
@@ -68,22 +69,7 @@ export function middleware(request: NextRequest) {
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
 
-  const csp = `
-    default-src 'self';
-    script-src 'self' 'nonce-${nonce}' 'strict-dynamic';
-    style-src 'self' 'nonce-${nonce}';
-    img-src 'self' data: blob:;
-    font-src 'self';
-    connect-src 'self' https://challenges.cloudflare.com;
-    frame-src 'self' https://challenges.cloudflare.com;
-    object-src 'none';
-    base-uri 'self';
-    form-action 'self';
-    frame-ancestors 'none';
-    upgrade-insecure-requests;
-  `
-    .replace(/\s{2,}/g, " ")
-    .trim();
+  const csp = construireCsp(nonce);
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);

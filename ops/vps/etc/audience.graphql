@@ -1,0 +1,11 @@
+query($acc: String!, $f: AccountRumPageloadEventsAdaptiveGroupsFilter_InputObject) {
+  viewer {
+    accounts(filter: { accountTag: $acc }) {
+      total: rumPageloadEventsAdaptiveGroups(filter: $f, limit: 1) { count sum { visits } }
+      pages: rumPageloadEventsAdaptiveGroups(filter: $f, limit: 30, orderBy: [count_DESC]) { count sum { visits } dimensions { requestPath } }
+      provenances: rumPageloadEventsAdaptiveGroups(filter: $f, limit: 30, orderBy: [count_DESC]) { count sum { visits } dimensions { refererHost } }
+      pays: rumPageloadEventsAdaptiveGroups(filter: $f, limit: 50, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } }
+      appareils: rumPageloadEventsAdaptiveGroups(filter: $f, limit: 10, orderBy: [count_DESC]) { count sum { visits } dimensions { deviceType } }
+    }
+  }
+}

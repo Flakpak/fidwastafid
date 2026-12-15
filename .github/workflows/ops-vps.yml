@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fonctions appelées et définies nulle part (ops/vps)
         run: bash ops/vps/ci/fonctions-definies.sh
+      - name: fws-audience contre une fausse API (écriture, idempotence, alerte)
+        run: bash ops/vps/ci/audience-test.sh
       - name: shellcheck sur ops/
         run: |
           set -euo pipefail

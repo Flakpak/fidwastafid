@@ -76,7 +76,7 @@ socle_scripts() {
   chmod 0750 "$ETAT"
   installer 0755 bin/fws-appliquer /usr/local/sbin/fws-appliquer
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
-  for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance; do
+  for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -224,7 +224,7 @@ socle_arborescence() {
   journal "arborescence /etc/fidwastafid, /srv/fidwastafid"
   install -d -m 0755 -o root -g root "$ETC" /opt/fidwastafid
   install -d -m 0700 -o root -g root "$ETC/secrets"
-  for d in postgres wal images cache sauvegardes; do
+  for d in postgres wal images cache sauvegardes audience; do
     install -d -m 0750 -o root -g root "/srv/fidwastafid/$d"
   done
   install -d -m 0750 -o root -g root /srv/fidwastafid-recette
@@ -258,8 +258,11 @@ socle_supervision() {
     installer 0644 "systemd/$u.service" "/etc/systemd/system/$u.service"
     installer 0644 "systemd/$u.timer" "/etc/systemd/system/$u.timer"
   done
+  journal "historique d'audience quotidien (MESURE-1)"
+  installer 0644 "systemd/fws-audience.service" "/etc/systemd/system/fws-audience.service"
+  installer 0644 "systemd/fws-audience.timer" "/etc/systemd/system/fws-audience.timer"
   systemctl daemon-reload
-  systemctl enable --now fws-sante.timer fws-derive.timer fws-cloudflare.timer
+  systemctl enable --now fws-sante.timer fws-derive.timer fws-cloudflare.timer fws-audience.timer
 }
 
 # --- Réglages système (Lynis) ---------------------------------------------------------

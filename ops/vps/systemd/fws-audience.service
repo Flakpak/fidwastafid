@@ -1,0 +1,24 @@
+[Unit]
+Description=Historique quotidien de la mesure d'audience (Cloudflare Web Analytics)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fws-audience
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/fidwastafid/audience /var/lib/fidwastafid /run
+LoadCredential=cloudflare-analytics:/etc/fidwastafid/secrets/cloudflare-analytics
+LoadCredential=discord-infra:/etc/fidwastafid/secrets/discord-infra
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes

@@ -476,7 +476,7 @@ fermée).** Fait générateur : lot EV-1a.
   « {Événement} commence le {jour mois} » (fixe) ou « {Événement} : {n} promos en ce moment », bouton
   « Voir les promos ». Aucune carte hors de ces fenêtres.
 - **Fil d'Ariane** des pages événement : Accueil › Calendrier des promos › {Événement}.
-- **Consentement** *(remplacé par l'amendement 53 (en attente de validation, réécriture prévue au lot MESURE-1) : plus aucune mesure d'audience, plus de bandeau)* : un refus est mémorisé et respecté aussi durablement qu'une acceptation ; le bandeau
+- **Consentement** *(remplacé par l'amendement 53)* : un refus est mémorisé et respecté aussi durablement qu'une acceptation ; le bandeau
   ne revient pas, et aucune mesure ne part après un refus. Aucun clic n'est mesuré.
 - **Contenu exclu** (décision de Kamel du 01/12/2026) : aucun produit lié à l'alcool ou au porc n'est
   publié, sur aucune page. Règle fermée sur le titre et la catégorie d'origine, jamais la description
@@ -740,10 +740,10 @@ Fait générateur : lot SOCLE-1 (migration vers un serveur administré par Fidwa
 
 Amendement 49 — Hébergement (décembre 2026). La plateforme est hébergée sur une infrastructure administrée par Fidwastafid, organisée en zones séparées. Le public n'atteint le serveur que par Cloudflare, sur le seul port 443, et le serveur refuse toute connexion qui ne vient pas de Cloudflare. L'administration, la recette et la récupération des sauvegardes passent par un réseau privé réservé à Kamel et au NAS. La collecte s'exécute hors du serveur et dépose les deals par une API authentifiée, sans accès direct à la base. Les sauvegardes sont chiffrées avant de quitter le serveur. Aucun service n'exige de carte bancaire ni d'autorisation de facturation à l'usage, en dehors du serveur. Les règles de sécurité du §9 s'appliquent sans changement. Tout changement d'hébergement est décrit dans le dépôt et le dossier d'exploitation et prévoit un retour arrière testé.
 
-**Amendement du 15/12/2026 — Mesure d'audience et consentement retirés (cinquante-troisième amendement ; en attente de validation, réécriture prévue au lot MESURE-1).**
-Fait générateur : lot SITE-1b (le site a quitté Vercel, seul fournisseur de la mesure d'audience). Statut : en vigueur dès la fusion du lot.
+**Amendement du 15/12/2026 — Mesure d'audience sans cookie (cinquante-troisième amendement).**
+Fait générateur : lot MESURE-1. Statut : en vigueur dès la fusion du lot ; texte validé par Kamel le 15/12/2026.
 
-Amendement 53 — Aucune mesure d'audience (décembre 2026). Le site ne mesure plus son audience, ne charge aucun script de mesure et ne dépose aucun traceur : il n'affiche donc ni bandeau de consentement ni lien « Cookies » en pied de page. Seuls restent le cookie de session et le brouillon de soumission local, strictement nécessaires. La règle « Consentement » de la liste des comportements du site (bandeau, refus mémorisé) est remplacée par la présente. Toute mesure d'audience future exigera un nouvel amendement, un consentement préalable et un texte validé par Kamel. Aucun clic n'est mesuré.
+Amendement 53 — Mesure d'audience sans cookie (décembre 2026). Le site mesure sa fréquentation avec Cloudflare Web Analytics, sans cookie ni suivi d'un site à l'autre. Il n'affiche donc ni bandeau de consentement ni lien « Cookies » en pied de page. Seuls restent le cookie de session et le brouillon de soumission local, strictement nécessaires. La règle « Consentement » de la liste des comportements du site est remplacée par la présente. Tout autre outil de mesure exigera un nouvel amendement et un texte validé par Kamel. Aucun clic n'est mesuré.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au

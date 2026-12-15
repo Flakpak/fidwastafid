@@ -80,6 +80,14 @@ export default function ConfidentialitePage() {
             </ul>
           </Section>
 
+          <Section titre="Mesure d'audience">
+            <p>
+              Le site mesure sa fréquentation avec Cloudflare Web Analytics : nombre de visites, pages vues,
+              provenance et pays. Cet outil ne dépose aucun cookie et ne suit pas les visiteurs d&apos;un site
+              à l&apos;autre.
+            </p>
+          </Section>
+
           <Section titre="Vérification anti-robot">
             <p>
               Sur la page{" "}
