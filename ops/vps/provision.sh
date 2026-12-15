@@ -380,7 +380,9 @@ site() {
 # --- 12. Recette (REC-1) : pile séparée, jamais démarrée ici (fws-appliquer --recette-charger la crée) ----
 recette() {
   journal "recette : dossiers, Compose, état"
-  install -d -m 0750 -o root -g root /srv/fidwastafid-recette /srv/fidwastafid-recette/postgres
+  install -d -m 0750 -o root -g root /srv/fidwastafid-recette
+  # données PostgreSQL : propriété de l'utilisateur du conteneur une fois la base initialisée, ne jamais les re-propriétariser
+  [ -d /srv/fidwastafid-recette/postgres ] || install -d -m 0700 -o root -g root /srv/fidwastafid-recette/postgres
   install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid-recette/cache/web
   install -d -m 0750 -o root -g root "$ETAT/recette"
   installer 0644 etc/compose-recette.yml "$ETC/compose-recette.yml"
