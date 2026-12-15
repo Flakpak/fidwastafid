@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Brand } from "./Brand.js";
-import { GererConsentement } from "./GererConsentement.js";
 import { CHEMIN_CALENDRIER, NOM_CALENDRIER } from "../lib/calendrier.js";
 import { categoriesIndexables } from "../app/api/v1/_lib/hubs.js";
 
@@ -19,10 +18,7 @@ import { categoriesIndexables } from "../app/api/v1/_lib/hubs.js";
  *  vers des routes inexistantes (villes/catégories…) — c'est une décision
  *  d'architecture d'information, pas un swap de tokens. Le footer reste
  *  volontairement minimal.
- *
- *  « Cookies » (lot consentement) fait exception à dessein : ce n'est pas une
- *  route, c'est l'unique accès permanent pour revenir sur son choix de
- *  mesure d'audience — sans lui, un refus initial serait définitif. */
+ */
 export async function SiteFooter() {
   // Lot SEO-3 (vingt-deuxième amendement) : les routes catégorie et
   // événement existent désormais — la réserve ci-dessus (« pointeraient vers
@@ -77,8 +73,6 @@ export async function SiteFooter() {
         <Link href="/contact" className="hover:text-ink">
           Contact
         </Link>
-        <span aria-hidden="true">·</span>
-        <GererConsentement />
       </div>
     </footer>
   );

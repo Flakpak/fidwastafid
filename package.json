@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "lint": "eslint .",
     "test": "pnpm -r --if-present test",

@@ -34,7 +34,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" className={scheherazade.variable}>
       <body>
         {children}
-        {/* SITE-1 : Vercel Analytics retiré, bandeau masqué (non monté) — voir Consentement.tsx. */}
       </body>
     </html>
   );

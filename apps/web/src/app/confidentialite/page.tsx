@@ -23,9 +23,6 @@ function Section({ titre, children }: { titre: string; children: React.ReactNode
   );
 }
 
-/** SITE-1 : sections dont le texte n'est plus exact, en attente de validation (K4). */
-const AFFICHER_SECTIONS_A_VALIDER = false as boolean;
-
 export default function ConfidentialitePage() {
   return (
     <div className="min-h-screen bg-surface-base text-ink">
@@ -83,27 +80,6 @@ export default function ConfidentialitePage() {
             </ul>
           </Section>
 
-          {/* SITE-1 (15/12/2026) : section MASQUÉE — son texte (Vercel Web Analytics) n'est plus exact depuis la sortie de Vercel ; nouveau texte à valider mot pour mot par Kamel avant réaffichage. */}
-          {AFFICHER_SECTIONS_A_VALIDER && (
-            <>
-          <Section titre="Mesure d'audience">
-            <p>
-              Le site propose de mesurer son audience avec Vercel Web Analytics, pour savoir combien de pages
-              sont vues sans savoir par qui — ce script ne se charge que si tu l&apos;acceptes, jamais avant.
-              D&apos;après la documentation publique de Vercel : aucun cookie tiers, les visiteurs sont
-              identifiés par un hachage recalculé à chaque visite et jamais conservé plus de 24 h, et les
-              données enregistrées sont agrégées — horodatage, page vue, provenance, localisation approximative
-              (pays/région/ville) et type d&apos;appareil, jamais un nom, un email ou une adresse IP en clair.
-            </p>
-            <p>
-              Ton choix (accepter ou refuser) est mémorisé sur cet appareil, jamais transmis à nos serveurs, et
-              révocable à tout moment depuis le lien <strong className="text-ink">« Cookies »</strong> en pied
-              de page.
-            </p>
-          </Section>
-
-            </>
-          )}
           <Section titre="Vérification anti-robot">
             <p>
               Sur la page{" "}
@@ -119,20 +95,13 @@ export default function ConfidentialitePage() {
             </p>
           </Section>
 
-          {/* SITE-1 (15/12/2026) : section MASQUÉE — son texte (hébergement Vercel / Irlande) n'est plus exact depuis la sortie de Vercel ; nouveau texte à valider mot pour mot par Kamel avant réaffichage. */}
-          {AFFICHER_SECTIONS_A_VALIDER && (
-            <>
           <Section titre="Où sont hébergées tes données">
             <p>
-              La base de données (Supabase) et les serveurs qui font tourner le site (Vercel) sont configurés
-              dans la même région, en Irlande — Union européenne. Pour un visiteur au Maroc, cela veut dire que
-              tes données quittent le territoire marocain pour être traitées dans l&apos;UE ; pour un visiteur
-              résidant dans l&apos;UE, cela veut dire qu&apos;elles n&apos;en sortent pas.
+              Le site est hébergé chez OVHcloud en Allemagne et la base de données chez Supabase en Irlande,
+              dans l&apos;Union européenne. Cloudflare assure la protection et la diffusion du site.
             </p>
           </Section>
 
-            </>
-          )}
           <Section titre="Ce qui n'est pas fait">
             <ul className="list-disc pl-5 flex flex-col gap-1">
               <li>pas de revente de données à des tiers ;</li>
