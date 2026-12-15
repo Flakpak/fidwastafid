@@ -3,6 +3,8 @@
 #   fws-appliquer <commit>                  applique ops/ au commit donné (doit être sur main) puis lance provision.sh
 #   fws-appliquer --secret <nom>            installe le secret lu sur l'entrée standard (root 0600) sans l'afficher
 #                                           ni le journaliser (valeur jamais en argument)
+#   fws-appliquer --variable <NOM>          ajoute ou remplace UNE variable de app-env (liste fermée variables-autorisees,
+#                                           valeur lue sur l'entrée standard, validée), puis recrée le conteneur web
 set -euo pipefail
 DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
 DEPOT=/var/lib/fidwastafid/depot.git
@@ -41,6 +43,42 @@ if [ "${1:-}" = "--secret" ]; then
   trap - EXIT
   journal "secret $nom installé (valeur non journalisée)"
   exit 0
+fi
+
+if [ "${1:-}" = "--variable" ]; then
+  nom="${2:-}"
+  LISTE=/opt/fidwastafid/ops/vps/etc/variables-autorisees
+  [[ "$nom" =~ ^[A-Z][A-Z0-9_]{1,60}$ ]] || { echo "nom de variable invalide" >&2; exit 2; }
+  motif="$(grep -vE "^[[:space:]]*(#|$)" "$LISTE" | awk -v n="$nom" 'index($0, n "|") == 1 { print substr($0, length(n) + 2); exit }')"
+  [ -n "$motif" ] || { echo "variable hors de la liste fermée du dépôt" >&2; exit 2; }
+  f="$SECRETS/app-env"
+  [ -s "$f" ] || { echo "app-env absent" >&2; exit 2; }
+  valeur="$(head -c 512; printf x)"
+  valeur="${valeur%x}"
+  valeur="${valeur#$'\357\273\277'}"
+  valeur="${valeur//$'\r'/}"
+  while [[ "$valeur" == *$'\n' ]]; do valeur="${valeur%?}"; done
+  [ -n "$valeur" ] || { echo "aucune valeur reçue" >&2; exit 2; }
+  [[ "$valeur" != *$'\n'* ]] || { echo "valeur sur plusieurs lignes refusée" >&2; exit 2; }
+  [[ "$valeur" =~ $motif ]] || { echo "valeur au format inattendu (rien n'est écrit)" >&2; exit 2; }
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  trap 'rm -f "$tmp"' EXIT
+  { grep -v "^$nom=" "$f" || true; } | sed -e '$a\' > "$tmp"
+  printf '%s=%s\n' "$nom" "$valeur" >> "$tmp"
+  unset valeur
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$f"
+  trap - EXIT
+  journal "variable $nom écrite dans app-env (valeur non journalisée)"
+  docker compose -f /etc/fidwastafid/compose.yml --env-file /var/lib/fidwastafid/image.env up -d --force-recreate web >/dev/null 2>&1 \
+    || { echo "recréation du conteneur web en échec" >&2; exit 1; }
+  for _ in $(seq 1 30); do
+    if curl -fsS --max-time 5 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then
+      journal "conteneur web recréé, /api/sante conforme"; exit 0
+    fi
+    sleep 3
+  done
+  echo "/api/sante ne répond pas après la recréation du conteneur" >&2; exit 1
 fi
 
 commit="${1:-}"
