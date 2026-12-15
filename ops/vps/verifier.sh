@@ -12,6 +12,7 @@
 #         verifier.sh --site                preuves du site seulement
 #         verifier.sh --audience            fichier d'audience de la veille et totaux des 7 derniers jours (agrégats)
 #         verifier.sh --audience-lancer     lance tout de suite la collecte quotidienne d'audience (unité fws-audience)
+#         verifier.sh --audience-jour AAAA-MM-JJ  (ré)écrit le fichier d'audience de cette journée (idempotent)
 #         verifier.sh --audience-echec      démontre l'alerte d'échec (API volontairement injoignable, le jeton n'est pas touché)
 #         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
@@ -238,6 +239,7 @@ case "${1:-}" in
   --derive) exec /usr/local/sbin/fws-derive ;;
   --site) verifier_site; exit "$ECHECS" ;;
   --audience-lancer) /usr/bin/systemctl start fws-audience.service; code=$?; /usr/bin/journalctl -u fws-audience.service --no-pager -n 12 -o cat 2>&1 | cut -c1-220; exit "$code" ;;
+  --audience-jour) [[ "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "usage : --audience-jour AAAA-MM-JJ" >&2; exit 2; }; /usr/bin/systemd-run --quiet --collect --wait --pipe -p LoadCredential=cloudflare-analytics:/etc/fidwastafid/secrets/cloudflare-analytics -p LoadCredential=discord-infra:/etc/fidwastafid/secrets/discord-infra /usr/local/sbin/fws-audience --jour "$2" 2>&1 | cut -c1-220; exit "${PIPESTATUS[0]}" ;;
   --audience-echec) /usr/bin/systemd-run --quiet --collect --wait --pipe -p LoadCredential=cloudflare-analytics:/etc/fidwastafid/secrets/cloudflare-analytics -p LoadCredential=discord-infra:/etc/fidwastafid/secrets/discord-infra -E FWS_AUDIENCE_API=http://127.0.0.1:9/ /usr/local/sbin/fws-audience --jour "$(date -u -d yesterday +%F)" 2>&1 | cut -c1-220; exit "${PIPESTATUS[0]}" ;;
   --audience) verifier_audience; find /srv/fidwastafid/audience -name '*.json' 2>/dev/null | sort | tail -n 7 | while read -r f; do jq -c '{jour,visites,pages_vues}' "$f"; done; exit "$ECHECS" ;;
   --sante-test) exec /usr/local/sbin/fws-sante --test ;;
