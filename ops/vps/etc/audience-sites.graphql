@@ -1,0 +1,7 @@
+query($acc: String!, $f: AccountRumPageloadEventsAdaptiveGroupsFilter_InputObject) {
+  viewer {
+    accounts(filter: { accountTag: $acc }) {
+      sites: rumPageloadEventsAdaptiveGroups(filter: $f, limit: 20, orderBy: [count_DESC]) { count sum { visits } dimensions { siteTag } }
+    }
+  }
+}

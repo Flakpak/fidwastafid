@@ -6,7 +6,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 T="$(mktemp -d)"
 trap 'kill "${PID:-0}" 2>/dev/null || true; rm -rf "$T"' EXIT
 mkdir -p "$T/etc" "$T/dest" "$T/bin"
-cp etc/audience.graphql etc/audience.jq etc/audience-compte.json etc/audience-corps.jq "$T/etc/"
+cp etc/audience.graphql etc/audience.jq etc/audience-compte.json etc/audience-corps.jq etc/audience-sites.graphql etc/audience-sites.jq "$T/etc/"
 printf 'SITE_TAG=0123456789abcdef0123456789abcdef\nDEPUIS=%s\n' "$(date -u -d '3 days ago' +%F)" > "$T/etc/audience.conf"
 echo "jeton-de-test" > "$T/secret"
 printf '#!/bin/sh\necho "ALERTE: $*" >> %s/alertes\n' "$T" > "$T/bin/fws-alerte"
