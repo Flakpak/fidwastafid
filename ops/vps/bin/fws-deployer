@@ -39,11 +39,14 @@ attendre_sante() { # secondes
 }
 
 # 1. signature
-sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE:$etiquette" 2>&1)" || {
+erreurs="$(mktemp)"
+sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE:$etiquette" 2>"$erreurs")" || {
   journal "signature NON vérifiée pour $IMAGE:$etiquette : rien n'est déployé"
-  echo "$sortie" | tail -n 3 | cut -c1-200
+  tail -n 3 "$erreurs" | cut -c1-200
+  rm -f "$erreurs"
   exit 1
 }
+rm -f "$erreurs"
 digest="$(jq -r '.[0].critical.image["docker-manifest-digest"] // empty' <<<"$sortie")"
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { journal "digest introuvable dans la sortie cosign"; exit 1; }
 nouveau="$IMAGE@$digest"
