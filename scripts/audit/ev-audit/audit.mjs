@@ -99,7 +99,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
     }
     try {
       if (!(await client.autorise(url))) {
-        const injoignable = client.incidents.find((i) => i.type === "injoignable");
+        const injoignable = client.incidents.find((i) => i.type === "injoignable" && i.detail.startsWith(new URL(url).origin));
         if (injoignable) throw new Bloque(`robots.txt injoignable : ${injoignable.detail}`);
         ecartees.push(url);
         return null;
@@ -258,9 +258,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
     const liste = Array.isArray(d) ? d : (d.products ?? null);
     if (liste && liste.length === 0) break;
   }
-  if (accueil !== null && (cfg.pagesHtml?.length ?? 0) === 0) {
-    // source dont le collecteur lit l'accueil : titres et badges déjà lus à l'étape 2.
-  }
+  // Source dont le collecteur lit l'accueil : titres et badges déjà lus à l'étape 2.
   for (const depart of cfg.pagesHtml ?? []) {
     let url = depart;
     for (let i = 0; url && i < 4; i++) {
