@@ -55,6 +55,7 @@ const { appliquerMigrationsAuth } = await import("../../../packages/db/src/migra
 const actions = await import("../src/lib/authActions.js");
 const reset = await import("../src/app/auth/reset/route.js");
 const me = await import("../src/app/api/v1/me/route.js");
+const limites = await import("../src/app/api/v1/_lib/rateLimit.js");
 
 async function redirection(action: Promise<unknown>): Promise<string> {
   try {
@@ -149,7 +150,19 @@ try {
     assert.equal((await query(`select 1 from ${table}`)).length, 0, table);
   }
   assert.equal((await me.DELETE(requete(), undefined as never)).status, 401);
-  console.log("  ok  - mode local : actions du web, lien de réinitialisation, suppression du compte");
+
+  // limites de l'API (communes aux deux modes) : en rafale, exactement la limite passe, par utilisateur et par IP
+  const depuis = (ip: string) => new Request("https://site.test/", { headers: { "x-forwarded-for": ip } });
+  for (const [action, { limit }] of Object.entries(limites.RATE_LIMITS) as [keyof typeof limites.RATE_LIMITS, { limit: number }][]) {
+    const rafale = async (f: (i: number) => Promise<boolean>) =>
+      (await Promise.all(Array.from({ length: limit + 20 }, (_, i) => f(i)))).filter((bloque) => !bloque).length;
+    await query("delete from rate_limits");
+    assert.equal(await rafale((i) => limites.isRateLimited(action, depuis(`192.0.2.${i}`), "meme-membre")), limit, `${action} par membre`);
+    assert.equal(await rafale((i) => limites.isRateLimited(action, depuis("192.0.2.250"), `membre-${i}`)), limit, `${action} par IP`);
+    await query("delete from rate_limits");
+    assert.equal(await rafale((i) => limites.isRateLimitedByEmail(action, depuis(`192.0.2.${i}`), "a@resend.dev")), limit, `${action} par adresse`);
+  }
+  console.log("  ok  - mode local : actions du web, lien de réinitialisation, suppression du compte, rafales");
 } finally {
   mock.timers.reset();
   await closePoolAuth();

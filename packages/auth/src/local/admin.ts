@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { query, withTransaction } from "@fidwastafid/db";
 import { serveurAuth } from "./serveur.js";
-import { cle, compter, LIMITES, remettreAZero, tracer } from "./limites.js";
+import { cle, LIMITES, remettreAZero, reserver, tracer } from "./limites.js";
 import { base32, chiffrer, codesDeSecours, dechiffrer, empreinteCode, verifierTotp } from "./totp.js";
 
 export const DUREE_SESSION_ADMIN = 8 * 60 * 60;
@@ -80,15 +80,6 @@ async function ouvrirSession(sessionId: string): Promise<void> {
 
 const cleEssais = (userId: string) => cle("code_admin", "compte", userId);
 
-/**
- * Réserve un essai AVANT de vérifier le code (compteur atomique) : des requêtes simultanées ne dépassent pas le
- * maximum. Renvoie le rang de l'essai dans la fenêtre, ou null au-delà.
- */
-async function reserverEssai(userId: string): Promise<number | null> {
-  const rang = await compter(cleEssais(userId), LIMITES.connexion);
-  return rang > LIMITES.connexion.max ? null : rang;
-}
-
 async function echec(userId: string, rang: number): Promise<"refus" | "limite"> {
   if (rang < LIMITES.connexion.max) return "refus";
   await tracer("code_admin", cleEssais(userId));
@@ -104,7 +95,7 @@ export async function confirmerEnrolement(token: string, code: string): Promise<
     [c.userId]
   );
   if (!rows[0] || rows[0].actif) return "refus";
-  const rang = await reserverEssai(c.userId);
+  const rang = await reserver(cleEssais(c.userId), LIMITES.connexion);
   if (rang === null) return "limite";
   const pas = verifierTotp(dechiffrer(rows[0].secret, secretServeur()), code.replace(/\s/g, ""), null);
   if (pas === null) return echec(c.userId, rang);
@@ -137,7 +128,7 @@ export async function validerCode(token: string, saisie: string): Promise<Result
     [c.userId]
   );
   if (!rows[0]) return "refus";
-  const rang = await reserverEssai(c.userId);
+  const rang = await reserver(cleEssais(c.userId), LIMITES.connexion);
   if (rang === null) return "limite";
   const code = saisie.replace(/\s/g, "");
   let juste = false;
