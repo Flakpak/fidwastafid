@@ -4,7 +4,8 @@
  * appelle Supabase directement et n'entre jamais ici.
  */
 import { query, getPoolAuth } from "@fidwastafid/db";
-import { serveurAuth, envois, DUREE_SESSION } from "./local/serveur.js";
+import { serveurAuth, envois } from "./local/serveur.js";
+import { DUREE_SESSION_LOCALE } from "./mode.js";
 
 export interface SessionLocale {
   token: string;
@@ -14,7 +15,7 @@ export interface SessionLocale {
 export async function connecter(email: string, password: string): Promise<SessionLocale | null> {
   try {
     const { token } = await serveurAuth().api.signInEmail({ body: { email, password } });
-    return { token, expiresIn: DUREE_SESSION };
+    return { token, expiresIn: DUREE_SESSION_LOCALE };
   } catch (err) {
     if (estRefus(err)) return null;
     throw err;
@@ -54,7 +55,7 @@ export async function confirmer(jeton: string): Promise<SessionLocale | null> {
   try {
     const { headers } = await serveurAuth().api.verifyEmail({ query: { token: jeton }, returnHeaders: true });
     const token = headers.get("set-auth-token");
-    return token ? { token: decodeURIComponent(token), expiresIn: DUREE_SESSION } : null;
+    return token ? { token: decodeURIComponent(token), expiresIn: DUREE_SESSION_LOCALE } : null;
   } catch (err) {
     if (estRefus(err)) return null;
     throw err;

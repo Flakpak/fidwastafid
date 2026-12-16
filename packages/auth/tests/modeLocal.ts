@@ -14,7 +14,7 @@ process.env.RESEND_API_KEY = "cle-de-test";
 process.env.NEXT_PUBLIC_SITE_URL = "https://site.test";
 process.env.AUTH_EMAILS_AUTORISES = "@resend.dev,membre@exemple.test";
 
-const envois: { to: string[]; subject: string; html: string }[] = [];
+const envois: { from: string; to: string[]; subject: string; html: string; text: string }[] = [];
 let resendEnPanne = false;
 const fetchReel = globalThis.fetch;
 globalThis.fetch = (async (entree: string | URL | Request, init?: RequestInit) => {
@@ -31,7 +31,7 @@ globalThis.fetch = (async (entree: string | URL | Request, init?: RequestInit) =
 const { getCurrentUser, requireUser, requireAdmin, AuthError } = await import("../src/index.js");
 const comptes = await import("../src/comptes.js");
 const serveur = await import("../src/local/serveur.js");
-serveur.definirModelePourTests({ objet: "Objet de test", html: '<a href="{{ .ConfirmationURL }}">lien</a>' });
+const modeles = await import("../src/local/modeles.js");
 
 const avecCookie = (jeton: string) => new Request("http://x.test", { headers: { cookie: `fid_session=${jeton}` } });
 const avecBearer = (jeton: string) => new Request("http://x.test", { headers: { authorization: `Bearer ${jeton}` } });
@@ -56,6 +56,30 @@ async function main() {
   assert.equal(await comptes.inscrire(demande), true);
   assert.deepEqual(envois.at(-1)!.to, ["membre@exemple.test"]);
   assert.equal((await query("select pseudo from users")).length, 1);
+  const courriel = envois.at(-1)!;
+  assert.equal(courriel.from, "Fidwastafid <noreply@fidwastafid.com>");
+  assert.equal(courriel.subject, "Confirme ton adresse e-mail");
+  assert.match(courriel.html, /<p>Bonjour Testeur,<\/p>/);
+  assert.match(courriel.html, />Confirmer mon adresse<\/a>/);
+  assert.doesNotMatch(courriel.html, /<img/);
+  const lien = /href="([^"]+)"/.exec(courriel.html)![1]!.replace(/&amp;/g, "&");
+  assert.equal(
+    courriel.text,
+    [
+      "Bonjour Testeur,",
+      "Pour activer ton compte Fidwastafid, confirme ton adresse e-mail :",
+      `Confirmer mon adresse : ${lien}`,
+      "Ce lien est valable 24 heures. Si tu n'as pas créé de compte, ignore ce message.",
+      "Fidwastafid",
+    ].join("\n\n")
+  );
+  const charge = JSON.parse(Buffer.from(new URL(lien).searchParams.get("token_hash")!.split(".")[1]!, "base64url").toString()) as { iat: number; exp: number };
+  assert.equal(charge.exp - charge.iat, 24 * 60 * 60, "lien de confirmation valable 24 h");
+  assert.equal(serveur.options().emailAndPassword.resetPasswordTokenExpiresIn, 60 * 60);
+  const reinitialisation = modeles.composer(modeles.REINITIALISATION, "https://site.test/x");
+  assert.equal(reinitialisation.objet, "Réinitialise ton mot de passe");
+  assert.match(reinitialisation.texte, /Choisir un nouveau mot de passe : https:\/\/site\.test\/x\n\nCe lien est valable 1 heure\./);
+  assert.match(modeles.composer(modeles.CONFIRMATION, "https://site.test/x", "<b>&").html, /Bonjour &lt;b&gt;&amp;,/);
   assert.equal(await comptes.connecter(demande.email, demande.password), null, "refus avant confirmation");
 
   const nombre = envois.length;
@@ -69,7 +93,13 @@ async function main() {
   assert.equal(await comptes.connecter(demande.email, "mauvais-mot-de-passe"), null);
   const connexion = await comptes.connecter(demande.email, demande.password);
   assert.ok(connexion);
-  assert.equal(connexion.expiresIn, 3600);
+  assert.equal(connexion.expiresIn, 400 * 24 * 60 * 60);
+
+  // renouvellement glissant : une session entamée est repoussée à l'usage
+  await query(`update auth_app."session" set "expiresAt" = now() + interval '100 days' where token = $1`, [connexion.token]);
+  assert.ok(await getCurrentUser(avecCookie(connexion.token)));
+  const reste = await query<{ jours: number }>(`select extract(day from "expiresAt" - now())::int as jours from auth_app."session" where token = $1`, [connexion.token]);
+  assert.ok(reste[0]!.jours >= 399, "session repoussée à 400 jours");
 
   const membre = await requireUser(avecBearer(connexion.token));
   assert.equal(membre.pseudo, "Testeur");

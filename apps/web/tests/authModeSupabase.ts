@@ -48,6 +48,10 @@ globalThis.fetch = (async (entree: string | URL | Request, init?: RequestInit) =
 }) as typeof fetch;
 
 const actions = await import("../src/lib/authActions.js");
+const { middleware } = await import("../src/middleware.js");
+const { NextRequest } = await import("next/server");
+const cookieRenouvele = (chemin: string, methode = "GET") =>
+  middleware(new NextRequest(`http://x.test${chemin}`, { method: methode, headers: { cookie: "fid_session=j" } })).cookies.get("fid_session");
 const { getCurrentUser } = await import("@fidwastafid/auth");
 
 async function redirection(action: Promise<void>): Promise<string> {
@@ -71,6 +75,7 @@ for (const mode of [undefined, "supabase"]) {
   else delete process.env.AUTH_MODE;
   appels.length = 0;
   cookies.length = 0;
+  assert.equal(cookieRenouvele("/concept"), undefined, "mode supabase : cookie jamais réécrit");
 
   const vers = await redirection(actions.connexionAction(formulaire({ email: "a@b.test", password: "x", next: "/compte" })));
   assert.equal(vers, "/compte");
@@ -93,6 +98,11 @@ for (const mode of [undefined, "supabase"]) {
   assert.equal(reponse, null);
   assert.deepEqual(appels, [{ methode: "GET", chemin: "/auth/v1/user", autorisation: "Bearer jeton-a" }]);
 }
+
+process.env.AUTH_MODE = "local";
+assert.equal(cookieRenouvele("/concept")?.maxAge, 400 * 24 * 60 * 60);
+assert.equal(cookieRenouvele("/auth/confirm"), undefined);
+assert.equal(cookieRenouvele("/concept", "POST"), undefined);
 
 process.env.AUTH_MODE = "autre";
 await assert.rejects(redirection(actions.connexionAction(formulaire({ email: "a@b.test", password: "x" }))), /AUTH_MODE invalide/);

@@ -1,6 +1,27 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { construireCsp } from "./lib/csp.js";
+import { DUREE_SESSION_LOCALE } from "@fidwastafid/auth/mode";
+
+/**
+ * Mode local (DATA-2a) : le cookie de session glisse avec la session, sur chaque page lue. Jamais en mode
+ * Supabase, ni sur /auth/ (ces routes posent elles-mêmes le cookie), ni sur une action (POST : déconnexion).
+ */
+function prolongerSession(request: NextRequest, response: NextResponse): NextResponse {
+  if (process.env.AUTH_MODE !== "local" || request.method !== "GET") return response;
+  if (request.nextUrl.pathname.startsWith("/auth/")) return response;
+  const jeton = request.cookies.get("fid_session")?.value;
+  if (jeton) {
+    response.cookies.set("fid_session", jeton, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: DUREE_SESSION_LOCALE,
+    });
+  }
+  return response;
+}
 
 /**
  * CSP par nonce, pas de 'unsafe-inline' — CONTRAT-V1/plan v2 §"sécurité by
@@ -64,7 +85,7 @@ export function middleware(request: NextRequest) {
   if (redirect) return redirect;
 
   if (process.env.NODE_ENV !== "production") {
-    return NextResponse.next();
+    return prolongerSession(request, NextResponse.next());
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -80,7 +101,7 @@ export function middleware(request: NextRequest) {
   });
   response.headers.set("Content-Security-Policy", csp);
 
-  return response;
+  return prolongerSession(request, response);
 }
 
 /**

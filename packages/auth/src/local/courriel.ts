@@ -29,7 +29,7 @@ export async function envoyerCourriel(destinataire: string, courriel: Courriel):
   const reponse = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${cle}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: EXPEDITEUR, to: [destinataire], subject: courriel.objet, html: courriel.html }),
+    body: JSON.stringify({ from: EXPEDITEUR, to: [destinataire], subject: courriel.objet, html: courriel.html, text: courriel.texte }),
   });
   if (!reponse.ok) throw new Error(`Resend a refusé l'envoi à ${masquer(destinataire)} (statut ${reponse.status}).`);
 }
