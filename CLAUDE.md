@@ -4,3 +4,4 @@
 - DAT et DEX : sur le poste de Kamel, hors du dépôt (voir la skill fidwastafid-regles).
 - Kamel n'exécute rien lui-même : les prompts arrivent complets, le rapport est court et en tableaux.
 - Accès SSH au serveur depuis une session Claude Code (Git Bash) : utiliser le ssh de Windows, qui utilise l'agent où la clé de Kamel est chargée : `MSYS_NO_PATHCONV=1 /c/Windows/System32/OpenSSH/ssh.exe -o BatchMode=yes fws-app sudo /usr/local/sbin/fws-verifier --site`. Le `ssh` de Git Bash (`/usr/bin/ssh`) n'a pas accès à l'agent (« Permission denied (publickey) »). `MSYS_NO_PATHCONV=1` est obligatoire : sans lui Git Bash convertit `/usr/local/sbin/...` en chemin Windows et sudo demande un mot de passe. Ne jamais copier ni créer de clé.
+- Aucun amendement ni texte ajouté à docs/CONTRAT-V1.md sans validation préalable de Kamel, mot pour mot, même s'il reprend une consigne : le texte lui est présenté, le lot attend sa réponse.
