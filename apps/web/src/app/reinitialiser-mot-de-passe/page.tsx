@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { modeAuth } from "@fidwastafid/auth/mode";
+import { COOKIE_REINITIALISATION } from "../../lib/cookiesLocaux.js";
 import { resolveCurrentUser } from "../../lib/currentUser.js";
 import { reinitialiserMotDePasseAction } from "../../lib/authActions.js";
 import { SubmitButton } from "../../components/SubmitButton.js";
@@ -88,8 +91,21 @@ export default async function ReinitialiserMotDePassePage({ searchParams }: Page
     );
   }
 
-  const user = await resolveCurrentUser();
-  if (!user) redirect("/mot-de-passe-oublie");
+  if (modeAuth() === "local") {
+    const jeton = (await cookies()).get(COOKIE_REINITIALISATION)?.value;
+    if (!jeton) redirect("/mot-de-passe-oublie");
+    const { lienReinitialisationValide } = await import("@fidwastafid/auth/comptes");
+    if (!(await lienReinitialisationValide(jeton))) {
+      return (
+        <main className="min-h-screen bg-surface-base text-ink flex items-center justify-center p-6">
+          <LienInvalide />
+        </main>
+      );
+    }
+  } else {
+    const user = await resolveCurrentUser();
+    if (!user) redirect("/mot-de-passe-oublie");
+  }
 
   return (
     <main className="min-h-screen bg-surface-base text-ink flex items-center justify-center p-6">

@@ -26,7 +26,7 @@ export const CONFIRMATION: Modele = {
   apres: ["Ce lien est valable 24 heures. Si tu n'as pas créé de compte, ignore ce message.", "Fidwastafid"],
 };
 
-/** Utilisé par DATA-2b (mot de passe oublié). */
+/** Mot de passe oublié. */
 export const REINITIALISATION: Modele = {
   objet: "Réinitialise ton mot de passe",
   avant: ["Bonjour,", "Tu as demandé à réinitialiser ton mot de passe Fidwastafid. Choisis-en un nouveau :"],
@@ -38,7 +38,7 @@ export const REINITIALISATION: Modele = {
 };
 
 const echapper = (t: string) =>
-  t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 export function composer(modele: Modele, lien: string, pseudo = ""): Courriel {
   const nom = pseudo.replace(/\s+/g, " ").trim();

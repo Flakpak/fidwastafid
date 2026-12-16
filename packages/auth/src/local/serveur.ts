@@ -4,7 +4,7 @@ import { betterAuth } from "better-auth";
 import { bearer } from "better-auth/plugins/bearer";
 import { getPoolAuth, query } from "@fidwastafid/db";
 import { envoyerCourriel } from "./courriel.js";
-import { CONFIRMATION, composer, VALIDITE_CONFIRMATION, VALIDITE_REINITIALISATION } from "./modeles.js";
+import { CONFIRMATION, REINITIALISATION, composer, VALIDITE_CONFIRMATION, VALIDITE_REINITIALISATION } from "./modeles.js";
 import { DUREE_SESSION_LOCALE } from "../mode.js";
 import { creerProfil } from "./profil.js";
 
@@ -32,6 +32,16 @@ export function options() {
       requireEmailVerification: true,
       autoSignIn: false,
       resetPasswordTokenExpiresIn: VALIDITE_REINITIALISATION,
+      revokeSessionsOnPasswordReset: true,
+      async sendResetPassword({ user, token }: { user: { email: string }; token: string }) {
+        const lien = `${new URL("/auth/reset", site())}?token_hash=${encodeURIComponent(token)}&type=recovery`;
+        try {
+          await envoyerCourriel(user.email, composer(REINITIALISATION, lien));
+        } catch (err) {
+          // non remonté à l'appelant : la réponse doit être la même que pour une adresse inconnue
+          console.error(`[auth] e-mail de réinitialisation non envoyé. ${err instanceof Error ? err.message : String(err)}`);
+        }
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
