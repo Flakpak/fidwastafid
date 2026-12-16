@@ -85,7 +85,8 @@ registry.registerPath({
       evenement: z
         .string()
         .optional()
-        .openapi({ description: "Slug d'une page événement (amendement 54) : restreint à sa sélection" }),
+        .openapi({ description: "Slug d'une page événement (amendement 54) : sa liste ; seuls filtre et cursor s'appliquent alors" }),
+      filtre: z.string().optional().openapi({ description: "Avec evenement : meilleures-promos, moins-de-100 ou slug de catégorie" }),
       cursor: z.string().optional(),
       limit: z.string().optional(),
     }),
@@ -117,10 +118,6 @@ registry.registerPath({
       categorie: z.string().optional(),
       type: z.string().optional(),
       q: z.string().optional(),
-      evenement: z
-        .string()
-        .optional()
-        .openapi({ description: "Slug d'une page événement (amendement 54) : restreint à sa sélection" }),
     }),
   },
   responses: {

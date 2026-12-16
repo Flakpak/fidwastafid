@@ -1,6 +1,8 @@
 /**
- * Styles des contrôles de filtre, sans aucune dépendance (controlesFiltres.tsx
- * et FeuilleFiltres.tsx).
+ * Styles du bouton « Filtres », sans aucune dépendance : partagés par
+ * l'accueil (controlesFiltres.tsx) et les pages événement (lot EV-1b,
+ * FiltresEvenement.tsx), qui n'embarquent ainsi pas les modules de filtres
+ * du feed.
  */
 export const NEUTRE = "border-border-strong bg-surface text-ink-muted hover:border-accent-line hover:text-accent";
 export const ACTIF = "border-accent bg-accent-soft text-accent";

@@ -24,8 +24,6 @@ export interface FiltresFeed {
   type?: string;
   /** Recherche — filtre SERVEUR depuis le lot 7 (titre + enseigne). */
   q?: string;
-  /** Page événement (amendement 54) : slug de l'événement ; absent ailleurs. */
-  evenement?: string | null;
   /** Curseur opaque de la page précédente, retransmis TEL QUEL. */
   cursor?: string | null;
 }
@@ -41,7 +39,6 @@ function ajouterFiltres(params: URLSearchParams, f: FiltresFeed): URLSearchParam
   if (f.categorie) params.set("categorie", f.categorie);
   if (f.type) params.set("type", f.type);
   if (f.q) params.set("q", f.q);
-  if (f.evenement) params.set("evenement", f.evenement);
   return params;
 }
 

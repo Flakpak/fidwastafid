@@ -12,7 +12,6 @@ import {
   LIMITE_DEALS_EVENEMENT_EN_COURS,
   LIMITE_DEALS_HORS_SAISON,
   textesEvenement,
-  hubParCategorie,
 } from "../../../lib/hubs.js";
 import { maillonsEvenement } from "../../../lib/calendrier.js";
 import {
@@ -21,16 +20,15 @@ import {
   joursAvantProchainRendezVous,
   secondesRestantes,
 } from "../../../lib/evenementVisuel.js";
-import { CATEGORIES } from "@fidwastafid/schemas";
 import { lienWhatsApp } from "../../../lib/liens.js";
-import { lireFiltresUrl } from "../../../lib/filtresFeed.js";
-import { fetchFeed, fetchTotal, versSearchParams } from "../../../lib/feedServeur.js";
+import { lireDateTest } from "../../../lib/dateTest.js";
 import { resolveCurrentUser } from "../../../lib/currentUser.js";
+import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import {
   categoriesIndexables,
-  fetchCategoriesEvenement,
   fetchDealsAnnonces,
   fetchDealsEvenement,
+  fetchListeEvenement,
   jourDeLaPage,
 } from "../../api/v1/_lib/hubs.js";
 import { CLASSE_ANTON } from "../../polices.js";
@@ -41,8 +39,8 @@ import { CLASSE_ANTON } from "../../polices.js";
  * réutilisée à chaque édition. Jamais de 404 hors saison :
  * - toujours : deals publiés actifs REVUS À LA SOURCE dans les 48 dernières
  *   heures, tous rayons, règle de remise SEUIL-1 (amendement 54) ;
- * - liste : filtres et pagination du fil ; offres annoncées par les enseignes
- *   (pendant une édition), complétées jusqu'à 24 par les autres bons plans ;
+ * - liste : offres annoncées par les enseignes (pendant une édition), par pages
+ *   de 24, complétées jusqu'à 24 par les autres bons plans ;
  * - dans la fenêtre d'une édition, sous 8 deals, une phrase l'annonce ;
  * - hors fenêtre : annonce de la prochaine édition ;
  * - avec des textes validés : indexable et au sitemap, en ou hors saison ;
@@ -52,7 +50,7 @@ import { CLASSE_ANTON } from "../../polices.js";
  *
  * Refonte visuelle (lot EV-1b, quarante-et-unième amendement) : H1 = nom de
  * l'événement (soldes d'hiver : titre validé), en-tête « fête » ou Black Friday,
- * filtres du fil en paramètres d'URL, canonical sans paramètre.
+ * filtres `?filtre=` dont la canonical reste la page sans paramètre.
  */
 export const dynamic = "force-dynamic";
 
@@ -90,26 +88,26 @@ export default async function EvenementPage({ params, searchParams }: PageParams
   const { edition } = etatEvenement(evenement, jour);
   const { intro } = textesEvenement(evenement, jour);
   const limite = edition ? LIMITE_DEALS_EVENEMENT_EN_COURS : LIMITE_DEALS_HORS_SAISON;
-  // La liste lit ses filtres dans l'URL, comme le fil de l'accueil.
-  const filtres = lireFiltresUrl(versSearchParams(brut));
-  const [deals, annonces, liste, total, presentes, indexables, utilisateurCourant] = await Promise.all([
+  const [deals, annonces, liste, indexables, utilisateurCourant] = await Promise.all([
     fetchDealsEvenement(limite),
     edition ? fetchDealsAnnonces() : Promise.resolve([]),
-    fetchFeed(filtres, evenement.slug),
-    fetchTotal(filtres, evenement.slug),
-    fetchCategoriesEvenement(),
+    fetchListeEvenement(edition !== null, brut.filtre),
     categoriesIndexables(),
     resolveCurrentUser(),
   ]);
-  const liensCategories = CATEGORIES.filter((c) => presentes.includes(c))
-    .map((c) => hubParCategorie(c))
-    .filter((h): h is NonNullable<typeof h> => h !== null)
-    .map((h) => ({ categorie: h.categorie, slug: h.slug }));
+  // Sans curseur, la liste n'est jamais refusée.
+  if (!liste) throw new Error("Liste d'événement absente sans curseur.");
+  const mesVotes = utilisateurCourant
+    ? await fetchMesVotes(
+        utilisateurCourant.id,
+        [...liste.data, ...liste.complement, ...deals].map((d) => d.publicId)
+      )
+    : {};
 
   return (
     <div className="min-h-screen bg-surface-base text-ink">
       <SiteHeader collant={false} jour={jour} />
-      <div>
+      <main>
         <PageEvenement
           evenement={evenement}
           maillons={maillonsEvenement(evenement.nom)}
@@ -119,10 +117,10 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           deals={deals}
           annonces={annonces}
           liste={liste}
-          filtres={filtres}
-          total={total}
-          liensCategories={liensCategories}
           titrePrincipal={h1Evenement(evenement, jour)}
+          filtreBrut={brut.filtre}
+          dateTest={lireDateTest(brut.date_test, process.env.APP_ENV)}
+          mesVotes={mesVotes}
           connecte={Boolean(utilisateurCourant)}
           vide="Aucune promotion à afficher pour l'instant."
           titreLiens="Parcourir par catégorie"
@@ -133,7 +131,7 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           whatsapp={lienWhatsApp()}
           classeAnton={CLASSE_ANTON}
         />
-      </div>
+      </main>
       <SiteFooter />
     </div>
   );

@@ -3,8 +3,10 @@ import { query } from "@fidwastafid/db";
 import { CATEGORIES, type Deal } from "@fidwastafid/schemas";
 import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
 import type { HubCategorie } from "../../../../../content/hubs.js";
-import { hubParCategorie, estCategorieIndexable, evenementParSlug, etatEvenement } from "../../../../lib/hubs.js";
+import { hubParCategorie, estCategorieIndexable } from "../../../../lib/hubs.js";
 import { evaluerRemise } from "../../../../../../pipeline/remise.mjs";
+import { composerListe, type CurseurListe, type LigneListe } from "../../../../lib/listeEvenement.js";
+import { encodeCursor } from "./pagination.js";
 import { lireDateTest, maintenantDuJour } from "../../../../lib/dateTest.js";
 import { DUREE_LISTE, TAGS, enCache } from "../../../../lib/cacheDonnees.js";
 
@@ -136,15 +138,13 @@ interface LigneSelection {
   updated_at: string;
 }
 
-/** Deals retenus, du plus fortement au moins fortement remisé ; `categorie` null = tous rayons. */
-async function selectionEvenement(categorie: string | null): Promise<LigneSelection[]> {
+/** Deals retenus, tous rayons, du plus fortement au moins fortement remisé. */
+async function selectionEvenement(): Promise<LigneSelection[]> {
   const rows = await query<LigneSelection>(
     `select d.public_id, d.prix_promo, d.prix_normal, d.categorie, d.updated_at
        from deals d
       where ${CANDIDATS_EVENEMENT}
-        and ($1::text is null or d.categorie::text = $1)
-      ${ORDRE_REMISE}`,
-    [categorie]
+      ${ORDRE_REMISE}`
   );
   return rows.filter((r) => evaluerRemise(r.prix_promo, r.prix_normal, r.categorie).retenu);
 }
@@ -152,29 +152,57 @@ async function selectionEvenement(categorie: string | null): Promise<LigneSelect
 /** `vuLe` n'est pas dans le schéma public du deal : il ne sert qu'à la carte événement. */
 export type DealEvenement = Deal & { vuLe: string | null };
 
-/** Data Cache 15 min, tag accueil (lot CPU-1). Le filtre de catégorie s'applique AVANT la limite. */
+/** Deals à partir de leurs identifiants, dans l'ordre donné. */
+async function lireDeals(ids: readonly string[]): Promise<DealEvenement[]> {
+  if (ids.length === 0) return [];
+  const rows = await query<DealRow & { vu_le: string | null }>(`select ${DEAL_SELECT}, d.vu_le ${DEAL_FROM} where d.public_id = any($1)`, [ids]);
+  const parId = new Map(rows.map((r) => [r.public_id, { ...toDeal(r), vuLe: r.vu_le ? new Date(r.vu_le).toISOString() : null }]));
+  return ids.flatMap((id) => parId.get(id) ?? []);
+}
+
+/** Data Cache 15 min, tag accueil (lot CPU-1) : les offres les plus remisées, pour la frise et le décor. */
 export const fetchDealsEvenement = enCache(
-  async (limite: number, categorie: string | null = null): Promise<DealEvenement[]> => {
-    const ids = (await selectionEvenement(categorie)).slice(0, limite).map((r) => r.public_id);
-    if (ids.length === 0) return [];
-    const rows = await query<DealRow & { vu_le: string | null }>(
-      `select ${DEAL_SELECT}, d.vu_le ${DEAL_FROM}
-        where d.public_id = any($1)
-        ${ORDRE_REMISE}`,
-      [ids]
-    );
-    return rows.map((r) => ({ ...toDeal(r), vuLe: r.vu_le ? new Date(r.vu_le).toISOString() : null }));
-  },
+  async (limite: number): Promise<DealEvenement[]> => lireDeals((await selectionEvenement()).slice(0, limite).map((r) => r.public_id)),
   "deals-evenement",
   { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
 );
 
-/** Catégories ayant au moins un deal retenu, tous rayons : les choix du panneau « Filtres ». */
-export const fetchCategoriesEvenement = enCache(
-  async (): Promise<string[]> => [...new Set((await selectionEvenement(null)).map((r) => r.categorie))],
-  "categories-evenement",
+/** Toute la sélection, en lignes légères : de quoi filtrer et paginer la liste. */
+const lignesEvenement = enCache(
+  async (): Promise<LigneListe[]> =>
+    (await selectionEvenement()).map((r) => ({
+      publicId: r.public_id,
+      prixPromo: Number(r.prix_promo),
+      prixNormal: Number(r.prix_normal),
+      categorie: r.categorie as Deal["categorie"],
+    })),
+  "lignes-evenement",
   { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
 );
+
+/**
+ * Liste d'une page événement (amendement 54), pour la page et pour
+ * GET /api/v1/deals?evenement= : `edition` dit si les offres rattachées
+ * comptent. `null` : curseur d'un autre filtre.
+ */
+export async function fetchListeEvenement(edition: boolean, filtreBrut: unknown, curseur: CurseurListe | null = null) {
+  const annonces = edition ? await fetchDealsAnnonces() : [];
+  const rattaches = new Set(annonces.map((d) => d.publicId));
+  const autres = (await lignesEvenement()).filter((l) => !rattaches.has(l.publicId));
+  const liste = composerListe<LigneListe>(annonces, autres, filtreBrut, curseur);
+  if (!liste) return null;
+  const [data, complement] = await Promise.all([
+    lireDeals(liste.annonces.map((l) => l.publicId)),
+    lireDeals(liste.complement.map((l) => l.publicId)),
+  ]);
+  return {
+    data,
+    nextCursor: liste.suite ? encodeCursor(liste.suite) : null,
+    complement,
+    categories: liste.categories,
+    petitPrix: liste.petitPrix,
+  };
+}
 
 /**
  * Bloc « Offres annoncées par les enseignes » (amendement 54) : deals que
@@ -186,29 +214,9 @@ export async function fetchDealsAnnonces(): Promise<DealEvenement[]> {
   return [];
 }
 
-/**
- * Liste d'une page événement (amendement 54) : identifiants des offres
- * rattachées (pendant une édition seulement) et des autres offres retenues.
- * La règle SEUIL-1 est appliquée en TypeScript : la liste et le compte
- * restreignent leur requête à ces identifiants, sans recopier de seuil en SQL.
- */
-export const idsEvenement = enCache(
-  async (slug: string): Promise<{ annonces: string[]; autres: string[] }> => {
-    const evenement = evenementParSlug(slug);
-    if (!evenement) return { annonces: [], autres: [] };
-    const edition = etatEvenement(evenement, await aujourdhuiMaroc()).edition;
-    const annonces = edition ? (await fetchDealsAnnonces()).map((d) => d.publicId) : [];
-    const rattaches = new Set(annonces);
-    const autres = (await selectionEvenement(null)).map((r) => r.public_id).filter((id) => !rattaches.has(id));
-    return { annonces, autres };
-  },
-  "ids-evenement",
-  { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
-);
-
 /** lastmod d'un hub événement : mêmes règles de sélection que la page. */
 export async function derniereMajEvenement(): Promise<string | null> {
-  const dates = (await selectionEvenement(null)).map((r) => Date.parse(r.updated_at));
+  const dates = (await selectionEvenement()).map((r) => Date.parse(r.updated_at));
   return dates.length ? new Date(dates.reduce((a, b) => Math.max(a, b))).toISOString() : null;
 }
 

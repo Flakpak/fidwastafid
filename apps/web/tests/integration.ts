@@ -18,7 +18,7 @@ import { enregistrerRun } from "../../pipeline/_lib/pipelineRuns.mjs";
 import { GET as getSitemapIndex } from "../src/app/sitemap.xml/route.js";
 import { GET as getSitemapHubs } from "../src/app/sitemap-hubs.xml/route.js";
 import { GET as getSitemapDeals } from "../src/app/sitemap-deals.xml/route.js";
-import { fetchDealsEvenement, fetchCategoriesEvenement, categoriesFiltre, compterCategories, compterEnseignes } from "../src/app/api/v1/_lib/hubs.js";
+import { fetchDealsEvenement, categoriesFiltre, compterCategories, compterEnseignes } from "../src/app/api/v1/_lib/hubs.js";
 import { fetchDealsLies, fetchPromosMemeCategorie, LIMITE_PROMOS_MEME_CATEGORIE } from "../src/app/api/v1/_lib/dealsLies.js";
 import { DEAL_FROM, DEAL_SELECT, fetchCibleDoublon, fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
 import { CONDITION_ACTIF } from "../src/app/api/v1/_lib/hubs.js";
@@ -2177,31 +2177,19 @@ async function main() {
         for (const [i, [, , , attendu, libelle]] of SEUIL.entries()) {
           check(`page événement, SEUIL-1 : ${libelle}`, retenus.includes(idsSeuil[i]!) === attendu);
         }
-        const tech = await fetchDealsEvenement(1000, "High-Tech");
-        check("page événement : filtre de catégorie", tech.every((d) => d.categorie === "High-Tech") && tech.some((d) => d.publicId === idsSeuil[2]));
-        const presentes = await fetchCategoriesEvenement();
-        check("page événement : catégories de tous les rayons retenus", ["High-Tech", "Mode", "Maison"].every((c) => presentes.includes(c)));
-
-        // API de la liste (amendement 54). Aucune offre rattachée tant que le
-        // marquage n'existe pas : tout est dans le complément. q isole les fixtures.
-        const liste = async (qs: string) =>
-          (await (await getDealsList(new Request(`http://localhost/api/v1/deals?${qs}`))).json()) as {
-            data: unknown[];
-            nextCursor: string | null;
-            complement?: { publicId: string; vuLe?: string | null }[];
-          };
-        const compte = async (qs: string) =>
-          ((await (await getCompte(new Request(`http://localhost/api/v1/deals/compte?${qs}`))).json()) as { total: number }).total;
-        const BASE = "evenement=soldes-hiver&q=SEUIL-1";
-        const tout = await liste(BASE);
-        const rendus = (tout.complement ?? []).map((d) => d.publicId).sort();
-        check("GET /deals?evenement= : complément = les seules offres retenues par SEUIL-1", tout.data.length === 0 && tout.nextCursor === null && rendus.join() === [idsSeuil[1]!, idsSeuil[2]!].sort().join());
-        check("GET /deals?evenement= : vuLe servi aux cartes événement", (tout.complement ?? []).every((d) => typeof d.vuLe === "string"));
-        check("GET /deals/compte?evenement= : nombre de cartes affichées", (await compte(BASE)) === 2);
-        const hightech = await liste(`${BASE}&categorie=High-Tech`);
-        check("filtre de catégorie appliqué au complément et au compte", (hightech.complement ?? []).map((d) => d.publicId).join() === idsSeuil[2] && (await compte(`${BASE}&categorie=High-Tech`)) === 1);
-        check("complément : 24 cartes au plus", ((await liste("evenement=soldes-hiver")).complement ?? []).length <= 24 && (await compte("evenement=soldes-hiver")) <= 24);
-        check("événement inconnu : liste ordinaire, sans complément", (await liste("evenement=inconnu&q=SEUIL-1")).complement === undefined);
+        // API de la liste (amendement 54) : aucune offre rattachée tant que le
+        // marquage n'existe pas, tout est dans le complément.
+        const liste = async (qs: string) => {
+          const res = await getDealsList(new Request(`http://localhost/api/v1/deals?${qs}`));
+          return { statut: res.status, ...((await res.json()) as { data: unknown[]; nextCursor: string | null; complement?: { publicId: string; categorie: string; vuLe?: string | null }[] }) };
+        };
+        const tout = await liste("evenement=soldes-hiver");
+        const compl = tout.complement ?? [];
+        check("GET /deals?evenement= : 24 cartes au plus en complément, avec vuLe", tout.statut === 200 && tout.data.length === 0 && tout.nextCursor === null && compl.length > 0 && compl.length <= 24 && compl.every((d) => typeof d.vuLe === "string"));
+        const tech = (await liste("evenement=soldes-hiver&filtre=high-tech")).complement ?? [];
+        check("GET /deals?evenement=&filtre= : catégorie appliquée, offre SEUIL-1 incluse", tech.every((d) => d.categorie === "High-Tech") && tech.some((d) => d.publicId === idsSeuil[2]));
+        check("GET /deals?evenement= : curseur invalide refusé", (await liste("evenement=soldes-hiver&cursor=abc")).statut === 400);
+        check("événement inconnu : liste ordinaire, sans complément", (await liste("evenement=inconnu")).complement === undefined);
       } finally {
         await query("delete from deals where public_id = any($1::text[])", [idsSeuil]);
       }

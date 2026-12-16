@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { query } from "@fidwastafid/db";
 import { lireFiltres } from "../../_lib/dealsFilters.js";
 import { requeteTotal, type TotalDeals } from "../../_lib/dealsTotal.js";
-import { idsEvenement } from "../../_lib/hubs.js";
-import { totalListeEvenement } from "../../_lib/listeEvenement.js";
 
 export const runtime = "nodejs";
 
@@ -28,16 +26,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
   const filtres = lireFiltres(searchParams);
 
-  const compter = async (parmi: string[] | null): Promise<number> => {
-    const { text, values } = requeteTotal(filtres, parmi);
-    const rows = await query<TotalDeals>(text, values);
-    return rows[0]?.total ?? 0;
-  };
+  const { text, values } = requeteTotal(filtres);
+  const rows = await query<TotalDeals>(text, values);
 
-  if (!filtres.evenement) return NextResponse.json({ total: await compter(null) } satisfies TotalDeals);
-
-  // Page événement (amendement 54) : nombre de cartes que la liste affichera.
-  const { annonces, autres } = await idsEvenement(filtres.evenement);
-  const rattachees = await compter(annonces);
-  return NextResponse.json({ total: totalListeEvenement(rattachees, await compter(autres)) } satisfies TotalDeals);
+  return NextResponse.json({ total: rows[0]?.total ?? 0 } satisfies TotalDeals);
 }

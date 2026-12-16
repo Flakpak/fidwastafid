@@ -1,23 +1,22 @@
 import { NextResponse } from "next/server";
 import { query } from "@fidwastafid/db";
 import { requireUser } from "@fidwastafid/auth";
-import { dealInputSchema, generatePublicId, type Deal, type DealInput } from "@fidwastafid/schemas";
+import { dealInputSchema, generatePublicId, type DealInput } from "@fidwastafid/schemas";
 import { apiError, withAuthErrors } from "../_lib/errors.js";
 import { parseJsonBody, parseCandidate } from "../_lib/validation.js";
 import { isRateLimited, getClientIp } from "../_lib/rateLimit.js";
 import { verifierTurnstile, TurnstileIndisponibleError } from "../_lib/turnstile.js";
-import { decodeCursor, encodeCursor, isDealsCursor, type DealsCursor, type TriDeals } from "../_lib/pagination.js";
-import { idsEvenement } from "../_lib/hubs.js";
-import { partiesListeEvenement } from "../_lib/listeEvenement.js";
+import { decodeCursor, encodeCursor, isDealsCursor, type TriDeals } from "../_lib/pagination.js";
+import { aujourdhuiMaroc, fetchListeEvenement } from "../_lib/hubs.js";
+import { etatEvenement, evenementParSlug } from "../../../../lib/hubs.js";
+import { estCurseurListe } from "../../../../lib/listeEvenement.js";
 import {
   conditionCategorie,
   conditionType,
   conditionVille,
   conditionsBase,
-  lier,
   lireFiltres,
   signatureFiltres,
-  type FiltresDeals,
   type Lieur,
 } from "../_lib/dealsFilters.js";
 import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "../_lib/deals.js";
@@ -120,6 +119,18 @@ function tendanceExpr(asOfParamIdx: number): string {
 export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
 
+  // Page événement (amendement 54) : sa propre liste, avec son filtre et son curseur.
+  const evenement = evenementParSlug(searchParams.get("evenement") ?? "");
+  if (evenement) {
+    const brut = searchParams.get("cursor");
+    const curseur = brut ? decodeCursor(brut, estCurseurListe) : null;
+    if (brut && !curseur) return apiError("VALIDATION_ERROR", "Curseur invalide.");
+    const edition = etatEvenement(evenement, await aujourdhuiMaroc()).edition !== null;
+    const liste = await fetchListeEvenement(edition, searchParams.get("filtre"), curseur);
+    if (!liste) return apiError("VALIDATION_ERROR", "Curseur invalide pour ces filtres.");
+    return NextResponse.json({ data: liste.data, nextCursor: liste.nextCursor, complement: liste.complement });
+  }
+
   const filtres = lireFiltres(searchParams);
   const signature = signatureFiltres(filtres);
 
@@ -145,41 +156,6 @@ export async function GET(request: Request): Promise<NextResponse> {
     }
   }
 
-  // Figé à la première page (pas de curseur) puis reconduit tel quel par le
-  // curseur pour chaque page suivante — jamais recalculé en cours de
-  // pagination (cf. tendanceExpr ci-dessus).
-  const asOf = tri === "tendance" ? (cursor?.asOf ?? new Date().toISOString()) : null;
-
-  if (!filtres.evenement) {
-    return NextResponse.json(await lister({ filtres, tri, limit, cursor, asOf, parmi: null }));
-  }
-
-  // Page événement (amendement 54) : offres rattachées puis complément, mêmes filtres.
-  const liste = await partiesListeEvenement(await idsEvenement(filtres.evenement), cursor !== null, (parmi, taille, premiere) =>
-    lister({ filtres, tri, limit: taille, cursor: premiere ? null : cursor, asOf, parmi })
-  );
-  return NextResponse.json(liste);
-}
-
-/** Une page de la liste ; `parmi` restreint aux identifiants d'une page événement. */
-async function lister({
-  filtres,
-  tri,
-  limit,
-  cursor,
-  asOf,
-  parmi,
-}: {
-  filtres: FiltresDeals;
-  tri: TriDeals;
-  limit: number;
-  cursor: DealsCursor | null;
-  asOf: string | null;
-  parmi: string[] | null;
-}): Promise<{ data: (Deal & { vuLe?: string | null })[]; nextCursor: string | null }> {
-  if (parmi && parmi.length === 0) return { data: [], nextCursor: null };
-  const signature = signatureFiltres(filtres);
-
   // Mêmes prédicats que les compteurs (_lib/dealsFilters.ts) — c'est ce
   // partage, et lui seul, qui garantit qu'un compteur annonce exactement ce
   // que cette liste renverra.
@@ -189,13 +165,13 @@ async function lister({
     conditionVille(filtres, lieur),
     conditionCategorie(filtres, lieur),
     conditionType(filtres, lieur),
-    ...(parmi ? [`d.public_id = any(${lier(lieur, parmi)})`] : []),
   ];
   const values = lieur.values;
 
   // Figé à la première page (pas de curseur) puis reconduit tel quel par le
   // curseur pour chaque page suivante — jamais recalculé en cours de
   // pagination (cf. tendanceExpr ci-dessus).
+  const asOf = tri === "tendance" ? (cursor?.asOf ?? new Date().toISOString()) : null;
 
   let sortColumn: string;
   if (tri === "score") {
@@ -237,8 +213,8 @@ async function lister({
   // même expression que le ORDER BY/WHERE ci-dessus.
   const selectExtra = tri === "tendance" ? `, ${sortColumn} as tendance_rang` : "";
 
-  const rows = await query<DealRow & { tendance_rang?: string; vu_le?: string | null }>(
-    `select ${DEAL_SELECT}${parmi ? ", d.vu_le" : ""}${selectExtra}
+  const rows = await query<DealRow & { tendance_rang?: string }>(
+    `select ${DEAL_SELECT}${selectExtra}
      ${DEAL_FROM}
      where ${conditions.join(" and ")}
      order by ${sortColumn} desc, d.public_id desc
@@ -257,9 +233,7 @@ async function lister({
     nextCursor = encodeCursor({ tri, value, publicId: last.public_id, asOf: asOf ?? undefined, filtres: signature });
   }
 
-  // Page événement : la carte affiche l'âge depuis vu_le (amendement 27).
-  const data = pageRows.map((r) => (parmi ? { ...toDeal(r), vuLe: r.vu_le ? new Date(r.vu_le).toISOString() : null } : toDeal(r)));
-  return { data, nextCursor };
+  return NextResponse.json({ data: pageRows.map(toDeal), nextCursor });
 }
 
 /**

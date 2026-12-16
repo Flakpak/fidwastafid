@@ -16,10 +16,8 @@ import { DUREE_LISTE, NonMisEnCache, TAGS, enCache } from "./cacheDonnees.js";
  * (CONTRAT-V1 : une seule porte d'entrée /api/v1).
  */
 export interface DealsPage {
-  data: (Deal & { vuLe?: string | null })[];
+  data: Deal[];
   nextCursor: string | null;
-  /** Page événement seulement : offres non rattachées (amendement 54). */
-  complement?: (Deal & { vuLe?: string | null })[];
 }
 
 /**
@@ -32,27 +30,27 @@ function tagsFlux(filtres: EtatFiltres): string[] {
 }
 
 export const fetchFeed = enCache(
-  async (filtres: EtatFiltres, evenement: string | null = null): Promise<DealsPage> => {
-    const params = construireParamsFeed({ ...filtres, evenement });
+  async (filtres: EtatFiltres): Promise<DealsPage> => {
+    const params = construireParamsFeed(filtres);
     const response = await getDealsHandler(new Request(`http://localhost/api/v1/deals?${params.toString()}`));
     const body = (await response.json()) as DealsPage;
-    const page = { data: body.data, nextCursor: body.nextCursor, complement: body.complement };
+    const page = { data: body.data, nextCursor: body.nextCursor };
     if (!response.ok) throw new NonMisEnCache(page);
     return page;
   },
   "flux",
-  { revalidate: DUREE_LISTE, tags: (...[filtres]: [EtatFiltres, (string | null)?]) => tagsFlux(filtres) }
+  { revalidate: DUREE_LISTE, tags: tagsFlux }
 );
 
 export const fetchTotal = enCache(
-  async (filtres: EtatFiltres, evenement: string | null = null): Promise<number | null> => {
-    const params = construireParamsCompte({ ...filtres, evenement });
+  async (filtres: EtatFiltres): Promise<number | null> => {
+    const params = construireParamsCompte(filtres);
     const response = await getCompteHandler(new Request(`http://localhost/api/v1/deals/compte?${params.toString()}`));
     if (!response.ok) throw new NonMisEnCache(null);
     return ((await response.json()) as { total: number }).total;
   },
   "flux-total",
-  { revalidate: DUREE_LISTE, tags: (...[filtres]: [EtatFiltres, (string | null)?]) => tagsFlux(filtres) }
+  { revalidate: DUREE_LISTE, tags: tagsFlux }
 );
 
 /** Les valeurs répétées (`?ville=A&ville=B`) sont réduites à la première :

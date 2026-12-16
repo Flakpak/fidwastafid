@@ -1154,10 +1154,19 @@
           {
             "schema": {
               "type": "string",
-              "description": "Slug d'une page événement (amendement 54) : restreint à sa sélection"
+              "description": "Slug d'une page événement (amendement 54) : sa liste ; seuls filtre et cursor s'appliquent alors"
             },
             "required": false,
             "name": "evenement",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Avec evenement : meilleures-promos, moins-de-100 ou slug de catégorie"
+            },
+            "required": false,
+            "name": "filtre",
             "in": "query"
           },
           {
@@ -1333,15 +1342,6 @@
             },
             "required": false,
             "name": "q",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Slug d'une page événement (amendement 54) : restreint à sa sélection"
-            },
-            "required": false,
-            "name": "evenement",
             "in": "query"
           }
         ],

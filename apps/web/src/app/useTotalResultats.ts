@@ -18,8 +18,8 @@ import type { EtatFiltres } from "../lib/filtresFeed.js";
  * échec l'efface (`null`) plutôt que de figer le précédent sous de nouveaux
  * filtres.
  */
-export function useTotalResultats(filtres: EtatFiltres, initial: number | null = null, evenement: string | null = null): number | null {
-  const params = construireParamsCompte({ ...filtres, evenement }).toString();
+export function useTotalResultats(filtres: EtatFiltres, initial: number | null = null): number | null {
+  const params = construireParamsCompte(filtres).toString();
   const [total, setTotal] = useState<number | null>(initial);
   /** Jeu de paramètres déjà couvert par `total` — évite de rejouer côté
    *  client la requête que le serveur vient de faire au rendu initial. */

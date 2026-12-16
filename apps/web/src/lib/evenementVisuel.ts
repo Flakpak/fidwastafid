@@ -6,9 +6,10 @@
  * Les remises de décor (étiquettes, bandeaux) viennent toujours des deals de
  * l'édition, jamais d'une valeur fixe.
  */
-import { MAROC_UTC_OFFSET_MIN, type Deal } from "@fidwastafid/schemas";
+import { CATEGORIES, MAROC_UTC_OFFSET_MIN, type Deal } from "@fidwastafid/schemas";
 import { HUBS_EVENEMENTS, type HubEvenement } from "../../content/hubs.js";
 import { jours, lignesEnCours, lignesProchaines, type LigneEnCours, type LigneProchaine } from "./calendrier.js";
+import { hubParCategorie } from "./hubs.js";
 import { REMISE_MAX_PCT } from "../../../pipeline/remise.mjs";
 
 export const SLUG_BLACK_FRIDAY = "black-friday";
@@ -90,12 +91,19 @@ export function etiquettesBlackFriday(
 
 export const texteRemise = (p: number) => `-${p} %`;
 
-/** Bandeau défilant : remises des meilleures promos de la page (au plus 8), masqué (vide) sous 3. */
-export function remisesBandeau(deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[], max = 8, min = 3): number[] {
-  const r = parRemise(deals)
-    .slice(0, max)
-    .map(remisePct)
-    .filter(remiseAffichable);
+/** Les offres rattachées (meilleures remises), complétées par les autres jusqu'à `max` (amendement 54). */
+function rattacheesDAbord<T extends Pick<Deal, "prixPromo" | "prixNormal">>(rattachees: readonly T[], autres: readonly T[], max: number): T[] {
+  return [...parRemise(rattachees), ...parRemise(autres)].slice(0, max);
+}
+
+/** Bandeau défilant : remises des offres rattachées puis des meilleures promos (au plus 8), masqué (vide) sous 3. */
+export function remisesBandeau(
+  deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[],
+  autres: readonly Pick<Deal, "prixPromo" | "prixNormal">[] = [],
+  max = 8,
+  min = 3
+): number[] {
+  const r = rattacheesDAbord(deals, autres, max).map(remisePct).filter(remiseAffichable);
   return r.length >= min ? r : [];
 }
 
@@ -123,16 +131,91 @@ export function vignettesBande<T extends Pick<Deal, "prixPromo" | "prixNormal">>
   return v.length >= min ? v : null;
 }
 
-// ─── Frise d'une page événement ─────────────────────────────────────────────
+// ─── Filtres d'une édition ──────────────────────────────────────────────────
 
+export const SEUIL_PETIT_PRIX = 100;
+/** Filtre « Meilleures promos » : remise minimale, et repli sur les N plus fortes remises sous MIN deals. */
+export const SEUIL_MEILLEURES = 50;
+const MIN_MEILLEURES = 4;
+export const REPLI_MEILLEURES = 12;
 /** Ligne défilante : 12 cartes au plus, masquée sous 4. */
 export const MAX_LIGNE = 12;
 export const MIN_LIGNE = 4;
 
-/** Ligne défilante : les 12 meilleures remises (≤ 80 %), décroissantes ; vide (masquée) sous 4. */
-export function ligneDefilante<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] {
-  const l = parRemise(deals).slice(0, MAX_LIGNE);
+export interface CategorieFiltre {
+  slug: string;
+  categorie: string;
+}
+
+export type Filtre =
+  | { type: "toutes" }
+  | { type: "meilleures-promos" }
+  | { type: "moins-de-100" }
+  | ({ type: "categorie" } & CategorieFiltre);
+
+/** Catégories ayant au moins un deal dans la liste, dans l'ordre de l'enum ; « Autre » n'a pas de page. */
+export function categoriesDesDeals(deals: readonly Pick<Deal, "categorie">[]): CategorieFiltre[] {
+  const presentes = new Set(deals.map((d) => d.categorie));
+  return CATEGORIES.filter((c) => presentes.has(c)).flatMap((c) => {
+    const hub = hubParCategorie(c);
+    return hub ? [{ slug: hub.slug, categorie: hub.categorie }] : [];
+  });
+}
+
+/**
+ * `?filtre=` → filtre ; valeur inconnue, catégorie absente de la page ou
+ * « Moins de 100 DH » sans aucun petit prix (`petitPrix` faux : choix absent
+ * du panneau) → « Toutes ».
+ */
+export function lireFiltre(valeur: unknown, categories: readonly CategorieFiltre[], petitPrix = true): Filtre {
+  if (valeur === "meilleures-promos" || (valeur === "moins-de-100" && petitPrix)) return { type: valeur };
+  const c = categories.find((x) => x.slug === valeur);
+  return c ? { type: "categorie", ...c } : { type: "toutes" };
+}
+
+/** Deals à -50 % ou plus, triés par remise ; sous 4, les 12 plus fortes remises. */
+export function meilleuresPromos<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] {
+  const tries = parRemise(deals);
+  const fortes = tries.filter((d) => remisePct(d)! >= SEUIL_MEILLEURES);
+  return fortes.length >= MIN_MEILLEURES ? fortes : tries.slice(0, REPLI_MEILLEURES);
+}
+
+/** Frise : 12 cartes (≤ 80 %), les offres rattachées puis les meilleures remises ; vide (masquée) sous 4 au total. */
+export function ligneDefilante<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[], autres: readonly T[] = []): T[] {
+  const l = rattacheesDAbord(deals, autres, MAX_LIGNE);
   return l.length >= MIN_LIGNE ? l : [];
+}
+
+export const petitsPrix = <T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] =>
+  parRemise(deals.filter((d) => d.prixPromo < SEUIL_PETIT_PRIX));
+
+/** Deals d'un filtre, triés par remise. */
+export function filtrerDeals<T extends Pick<Deal, "prixPromo" | "prixNormal" | "categorie">>(
+  deals: readonly T[],
+  filtre: Filtre
+): T[] {
+  switch (filtre.type) {
+    case "meilleures-promos":
+      return meilleuresPromos(deals);
+    case "moins-de-100":
+      return petitsPrix(deals);
+    case "categorie":
+      return parRemise(deals.filter((d) => d.categorie === filtre.categorie));
+    default:
+      return parRemise(deals);
+  }
+}
+
+/**
+ * Lien d'un filtre. `dateTest` : jour simulé (?date_test=, jamais en
+ * production), conservé pour que la preview reste sur le même jour.
+ */
+export function hrefFiltre(chemin: string, filtre: string | null, dateTest: string | null = null): string {
+  const params = [
+    ...(filtre ? [`filtre=${encodeURIComponent(filtre)}`] : []),
+    ...(dateTest ? [`date_test=${encodeURIComponent(dateTest)}`] : []),
+  ];
+  return params.length ? `${chemin}?${params.join("&")}` : chemin;
 }
 
 // ─── Compte à rebours ───────────────────────────────────────────────────────
