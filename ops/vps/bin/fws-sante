@@ -44,6 +44,10 @@ if systemctl is-enabled --quiet fws-deployer.timer 2>/dev/null; then
     [ "$(date -d "$fin" +%s)" -lt $(( $(date +%s) + 60*86400 )) ] && anomalies+=("certificat d'origine : expiration proche ($fin)")
   fi
 fi
+# base de production du serveur (DATA-4a) ; les sauvegardes manquantes sont signalées par Healthchecks.io
+if [ -s /etc/fidwastafid/compose-base.yml ]; then
+  [ "$(docker inspect -f '{{.State.Health.Status}}' fws-base-postgres-1 2>/dev/null)" = "healthy" ] || anomalies+=("base de production arrêtée ou en mauvaise santé")
+fi
 for s in ssh auditd chrony docker; do
   systemctl is-active --quiet "$s" || anomalies+=("service $s inactif")
 done

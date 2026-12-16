@@ -1,0 +1,32 @@
+-- Rôles de la base autonome (comptes-et-acces §4). Idempotent. Aucun mot de passe ici : fws-base les pose
+-- depuis des secrets générés sur le serveur.
+-- BYPASSRLS : les politiques RLS héritées visent des rôles Supabase ; les droits de la base autonome sont
+-- donnés table par table (base-droits.sql), comme en recette.
+set client_min_messages = warning;
+
+do $$
+declare
+  r record;
+begin
+  for r in select * from (values
+    ('fws_proprietaire', 'nologin'),
+    ('fws_migration', 'login connection limit 3'),
+    ('fws_web', 'login bypassrls connection limit 20'),
+    ('fws_ingestion', 'login bypassrls connection limit 5'),
+    ('fws_taches', 'nologin'),
+    ('fws_sauvegarde', 'login bypassrls replication connection limit 5'),
+    ('fws_lecture', 'login bypassrls connection limit 5'),
+    -- rôles référencés par les migrations et leurs politiques RLS : sans connexion
+    ('anon', 'nologin noinherit'),
+    ('authenticated', 'nologin noinherit'),
+    ('service_role', 'nologin noinherit bypassrls'),
+    ('lecture_analytique', 'nologin noinherit')
+  ) as v(nom, options) loop
+    if not exists (select 1 from pg_roles where rolname = r.nom) then
+      execute format('create role %I %s', r.nom, r.options);
+    end if;
+  end loop;
+end $$;
+
+grant fws_proprietaire to fws_migration;
+grant pg_read_all_data to fws_sauvegarde;

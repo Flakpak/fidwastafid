@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# fws-base-commun — fonctions communes de la base de production (DATA-4a). Sourcé par fws-base et
+# fws-sauvegarde ; jamais lancé seul. Aucun secret ici.
+# shellcheck disable=SC2034  # variables utilisées par les scripts qui sourcent cette bibliothèque
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C.UTF-8
+export HOME=/var/lib/fidwastafid/deployer-home
+export DOCKER_CONFIG=$HOME/.docker
+export TUF_ROOT=$HOME/.sigstore
+
+ETC=/etc/fidwastafid
+ETAT=/var/lib/fidwastafid
+SECRETS=$ETC/secrets
+OPS=/opt/fidwastafid/ops
+BASE_COMPOSE=$ETC/compose-base.yml
+BASE_IMAGES=$ETAT/base-image.env
+CONTENEUR_PG=fws-base-postgres-1
+BASE=fidwastafid
+RACINE=/srv/fidwastafid
+IMAGE_PG=ghcr.io/flakpak/fidwastafid-postgres
+IDENTITE_PG='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/postgres-image\.yml@refs/heads/main$'
+EMETTEUR=https://token.actions.githubusercontent.com
+
+journal() { logger -t "${FWS_JOURNAL:-fws-base}" -- "$*" 2>/dev/null || true; echo "$*"; }
+echec() { journal "ECHEC : $*"; exit 1; }
+
+dcb() { docker compose -f "$BASE_COMPOSE" --env-file "$BASE_IMAGES" "$@"; }
+image_base() { grep -m1 '^PG_IMAGE=' "$BASE_IMAGES" 2>/dev/null | cut -d= -f2-; }
+
+# superutilisateur : socket locale du conteneur seulement (pg_hba : peer)
+pgb() { docker exec -i -u postgres "$CONTENEUR_PG" "$@"; }
+psqlb() { pgb psql -X -q -v ON_ERROR_STOP=1 -d "$BASE" "$@"; }
+
+# mot de passe aléatoire de 32 caractères, root 0600, créé une seule fois, jamais affiché
+secret_creer() {
+  local f="$SECRETS/$1" tmp
+  [ -s "$f" ] && return 0
+  install -d -m 0700 -o root -g root "$SECRETS"
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  head -c 96 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9' | head -c 32 > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$f"
+}

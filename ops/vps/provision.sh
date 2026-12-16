@@ -77,7 +77,8 @@ socle_scripts() {
   installer 0755 bin/fws-appliquer /usr/local/sbin/fws-appliquer
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
-    fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin; do
+    fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin \
+    fws-base-commun fws-base fws-sauvegarde; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -225,8 +226,12 @@ socle_arborescence() {
   journal "arborescence /etc/fidwastafid, /srv/fidwastafid"
   install -d -m 0755 -o root -g root "$ETC" /opt/fidwastafid
   install -d -m 0700 -o root -g root "$ETC/secrets"
-  for d in postgres wal images cache sauvegardes audience; do
+  for d in images cache sauvegardes audience; do
     install -d -m 0750 -o root -g root "/srv/fidwastafid/$d"
+  done
+  # données PostgreSQL et WAL : propriété de l'utilisateur du conteneur, ne jamais les re-propriétariser
+  for d in postgres wal; do
+    [ -d "/srv/fidwastafid/$d" ] || install -d -m 0700 -o root -g root "/srv/fidwastafid/$d"
   done
   install -d -m 0750 -o root -g root /srv/fidwastafid-recette
   install -d -m 0750 -o root -g root "$ETAT"
@@ -388,6 +393,38 @@ recette() {
   installer 0644 etc/compose-recette.yml "$ETC/compose-recette.yml"
 }
 
+# --- 13. Base de production et sauvegardes (DATA-4a) ------------------------------------------
+# age : la clé publique des sauvegardes est post-quantique (age1pq1…), illisible par l'age 1.2 de Debian 13
+AGE_VERSION=v1.4.0
+AGE_SHA256=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+
+base_age() {
+  if [ "$(/usr/local/bin/age --version 2>/dev/null)" = "$AGE_VERSION" ]; then return 0; fi
+  journal "age $AGE_VERSION (somme de contrôle figée dans le dépôt)"
+  local tmp; tmp="$(mktemp -d)"
+  curl -fsSL --max-time 120 "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz" -o "$tmp/age.tar.gz"
+  if [ "$(sha256sum "$tmp/age.tar.gz" | cut -d' ' -f1)" != "$AGE_SHA256" ]; then rm -rf "${tmp:?}"; echec "somme de contrôle de age inattendue"; fi
+  tar -xzf "$tmp/age.tar.gz" -C "$tmp"
+  install -m 0755 -o root -g root "$tmp/age/age" /usr/local/bin/age
+  rm -rf "${tmp:?}"
+}
+
+base() {
+  base_age
+  journal "base de production : Compose, droits, démarrage, minuteries des sauvegardes"
+  installer 0644 etc/compose-base.yml "$ETC/compose-base.yml"
+  # 0644 : lu par l'utilisateur du conteneur ; aucun secret
+  installer 0644 etc/pg_hba-base.conf "$ETC/pg_hba-base.conf"
+  /usr/local/sbin/fws-base demarrer
+  installer 0644 "systemd/fws-sauvegarde@.service" "/etc/systemd/system/fws-sauvegarde@.service"
+  local n
+  for n in dump wal base; do
+    installer 0644 "systemd/fws-sauvegarde-$n.timer" "/etc/systemd/system/fws-sauvegarde-$n.timer"
+  done
+  systemctl daemon-reload
+  systemctl enable --now fws-sauvegarde-dump.timer fws-sauvegarde-wal.timer fws-sauvegarde-base.timer
+}
+
 # --- Orchestration -----------------------------------------------------------------------
 tout() {
   socle_paquets
@@ -405,6 +442,7 @@ tout() {
   socle_pare_feu
   site
   recette
+  base
   socle_ssh        # en dernier : l'accès par Tailscale doit être vérifié avant de fermer la session courante
   journal "provisionnement terminé"
 }
@@ -414,7 +452,7 @@ case "${1:-}" in
   --fonction)
     fonction="${2:-}"
     case "$fonction" in
-      socle_*|site|site_*|recette|recette_*) "$fonction" ;;
+      socle_*|site|site_*|recette|recette_*|base|base_*) "$fonction" ;;
       *) echec "fonction inconnue : $fonction" ;;
     esac ;;
   --retirer-initial) retirer_utilisateur_initial ;;

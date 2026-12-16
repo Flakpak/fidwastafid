@@ -50,7 +50,7 @@ jobs:
           test "$(grep -c 'cpus:' ops/vps/etc/compose-recette.yml)" -eq 2
           # la recette n'est servie que sur l'adresse Tailscale (8444), jamais sur 443
           grep -q 'bind @@TAILSCALE_IP@@' ops/vps/etc/Caddyfile-fws
-          grep -q 'iifname "tailscale0" tcp dport { 22, 8443, 8444 } accept' ops/vps/etc/nftables-fws.conf
+          grep -q 'iifname "tailscale0" tcp dport { 22, 8443, 8444, 8445 } accept' ops/vps/etc/nftables-fws.conf
           test "$(grep -c '8444' ops/vps/etc/nftables-fws.conf)" -eq 2
 
   configuration-debian-13:

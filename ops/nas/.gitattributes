@@ -2,3 +2,4 @@
 Dockerfile text eol=lf
 config.example text eol=lf
 tests/bouchon/curl text eol=lf
+Dockerfile.base text eol=lf

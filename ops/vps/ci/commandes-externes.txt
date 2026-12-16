@@ -69,3 +69,7 @@ flock
 tail
 mktemp
 shred
+diff
+mapfile
+mkdir
+touch

@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# fws-base — base PostgreSQL de production du serveur (DATA-4a). Root.
+#   fws-base demarrer        image signée, conteneur, rôles, schéma (migrations du commit appliqué), droits
+#   fws-base arreter         arrête la base (les données restent)
+#   fws-base etat            conteneur, taille, connexions, migrations, mémoire et disque
+#   fws-base comparer        compare le schéma à celui de la recette
+#   fws-base essai-donnees   crée des données d'essai (preuves des sauvegardes)
+#   fws-base essai-nettoyer  les supprime
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-base-commun
+[ "$(id -u)" -eq 0 ] || echec "à lancer en root"
+
+image_preparer() {
+  local sortie condensat local_ci
+  # essai en CI seulement : image construite sur place (fichier témoin absent du serveur)
+  if [ -s "$ETC/ci-essai" ]; then
+    local_ci="$(cat "$ETC/ci-essai")"
+    printf 'PG_IMAGE=%s\n' "$local_ci" > "$BASE_IMAGES"; return 0
+  fi
+  if ! sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE_PG" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE_PG:17" 2>/dev/null)"; then
+    # sans réseau : l'image déjà vérifiée reste en service
+    [ -n "$(image_base)" ] && { journal "AVERTISSEMENT : signature non vérifiable maintenant, image déjà vérifiée conservée"; return 0; }
+    echec "signature de $IMAGE_PG:17 non vérifiée"
+  fi
+  condensat="$(jq -r '.[0].critical.image["docker-manifest-digest"] // empty' <<<"$sortie")"
+  [[ "$condensat" =~ ^sha256:[0-9a-f]{64}$ ]] || echec "condensat introuvable"
+  docker pull -q "$IMAGE_PG@$condensat" >/dev/null || echec "téléchargement de l'image PostgreSQL en échec"
+  printf 'PG_IMAGE=%s\n' "$IMAGE_PG@$condensat" > "$BASE_IMAGES"
+  journal "image PostgreSQL : $IMAGE_PG@$condensat (signature vérifiée)"
+}
+
+# migrations du commit appliqué (dépôt du serveur), une transaction par fichier
+APPLIQUEES=0
+migrations_rejouer() { # dossier table
+  local commit fichiers f nom deja
+  commit="$(cat "$OPS/COMMIT")"
+  fichiers="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" "$1/" | grep '\.sql$' | sort)"
+  [ -n "$fichiers" ] || echec "aucune migration dans $1"
+  psqlb -c "set client_min_messages = warning; create table if not exists public.$2 (id text primary key, applied_at timestamptz not null default now()); alter table public.$2 enable row level security"
+  for f in $fichiers; do
+    nom="${f##*/}"
+    [[ "$nom" =~ ^[0-9]{4}_[a-z0-9_]+\.sql$ ]] || echec "nom de migration inattendu : $nom"
+    deja=$(psqlb -At -c "select count(*) from public.$2 where id = '$nom'")
+    [ "$deja" = "0" ] || continue
+    # seuls remplacements : les extensions http et pg_net, absentes d'une base autonome (ecarts-portabilite.md)
+    { echo "set client_min_messages = warning; begin;"
+      git -C "$ETAT/depot.git" show "$commit:$f" \
+        | sed -E -e 's/^create extension if not exists (pg_net|http) .*/-- base autonome : extension \1 absente (stub)/' \
+              -e 's/^drop extension pg_net;.*/-- base autonome : pg_net jamais installée/'
+      echo
+      echo "insert into public.$2 (id) values ('$nom'); commit;"
+    } | psqlb -f - >/dev/null || echec "migration en échec : $nom"
+    APPLIQUEES=$((APPLIQUEES + 1))
+  done
+}
+
+demarrer() {
+  local s
+  for s in postgres web ingestion migration sauvegarde lecture; do secret_creer "base-pg-$s"; done
+  install -d -m 0750 -o root -g root "$RACINE/sauvegardes" "$ETAT"
+  # données et WAL : propriété de l'utilisateur du conteneur (999) ; jamais re-propriétarisées ensuite
+  [ -d "$RACINE/postgres" ] || install -d -m 0700 -o root -g root "$RACINE/postgres"
+  install -d -m 0700 -o 999 -g 999 "$RACINE/wal"
+  [ -s "$BASE_COMPOSE" ] || echec "compose-base.yml absent : lancer fws-appliquer <commit> d'abord"
+  image_preparer
+  dcb up -d --wait postgres >/dev/null || echec "la base ne démarre pas (docker logs $CONTENEUR_PG)"
+
+  psqlb -f - < "$OPS/vps/etc/base-roles.sql" >/dev/null
+  local vierge
+  vierge=$(psqlb -At -c "select to_regnamespace('http_prive') is null")
+  if [ "$vierge" = "t" ]; then
+    psqlb -f - < "$OPS/vps/etc/base-preparer.sql" >/dev/null || echec "préparation de la base en échec"
+  fi
+  migrations_rejouer packages/db/migrations schema_migrations
+  migrations_rejouer packages/db/migrations-auth schema_migrations_auth
+  if [ "$APPLIQUEES" -gt 0 ]; then
+    psqlb -f - < "$OPS/vps/etc/base-finaliser.sql" >/dev/null || echec "finalisation en échec"
+    journal "$APPLIQUEES migration(s) appliquée(s)"
+  fi
+  psqlb -f - < "$OPS/vps/etc/base-droits.sql" >/dev/null || echec "droits en échec"
+  # mots de passe : par l'entrée standard, jamais en argument ni dans le journal de la base
+  for s in web ingestion migration sauvegarde lecture; do
+    printf "set log_min_error_statement = panic; set log_min_duration_statement = -1; alter role fws_%s password '%s';\n" \
+      "$s" "$(cat "$SECRETS/base-pg-$s")" | psqlb -f - >/dev/null || echec "mot de passe du rôle fws_$s non posé"
+  done
+  journal "base de production prête (vide), rôles et droits appliqués"
+}
+
+schema_exporter() { # conteneur exec...
+  "$@" --schema-only --no-owner --no-privileges -n public -n analytique -n auth_app \
+    | grep -vE '^(--|SET |SELECT pg_catalog|\\(un)?restrict|$)'
+}
+
+dcr() { docker compose -f "$ETC/compose-recette.yml" --env-file "$ETAT/recette-images.env" "$@"; }
+
+comparer() {
+  local tmp etait
+  tmp="$(mktemp -d)"
+  etait="$(docker inspect -f '{{.State.Running}}' fws-recette-postgres-1 2>/dev/null || echo false)"
+  [ "$etait" = "true" ] || dcr up -d --wait postgres >/dev/null 2>&1 || echec "base de recette indisponible"
+  schema_exporter pgb pg_dump -d "$BASE" > "$tmp/base.sql"
+  schema_exporter docker exec -i fws-recette-postgres-1 sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec pg_dump -U postgres -d fidwastafid_recette "$@"' sh > "$tmp/recette.sql"
+  [ "$etait" = "true" ] || dcr stop postgres >/dev/null 2>&1 || true
+  echo "SCHEMA|lignes base=$(wc -l < "$tmp/base.sql") recette=$(wc -l < "$tmp/recette.sql")"
+  local t
+  for t in TABLE VIEW FUNCTION INDEX POLICY TYPE; do
+    echo "SCHEMA|$t|base=$(grep -c "^CREATE $t \|^CREATE UNIQUE $t " "$tmp/base.sql")|recette=$(grep -c "^CREATE $t \|^CREATE UNIQUE $t " "$tmp/recette.sql")"
+  done
+  # ordre indépendant : lignes présentes d'un seul côté (schéma seul, aucune donnée)
+  diff <(sed 's/_recette//g; s/,$//' "$tmp/base.sql" | sort) <(sed 's/_recette//g; s/,$//' "$tmp/recette.sql" | sort) \
+    | grep '^[<>]' | cut -c1-200 > "$tmp/ecarts" || true
+  echo "SCHEMA|lignes d'écart=$(wc -l < "$tmp/ecarts") (< base seule, > recette seule)"
+  head -n 150 "$tmp/ecarts"
+  rm -rf "$tmp"
+}
+
+etat() {
+  local taille publiques auth connexions taches archivage
+  taille=$(psqlb -At -c "select pg_size_pretty(pg_database_size('$BASE'))")
+  publiques=$(psqlb -At -c "select count(*) from schema_migrations")
+  auth=$(psqlb -At -c "select count(*) from schema_migrations_auth")
+  connexions=$(psqlb -At -c "select count(*) from pg_stat_activity where datname = '$BASE'")
+  taches=$(psqlb -At -c "select count(*) from cron.job")
+  archivage=$(psqlb -At -c "select 'archivés=' || archived_count || ' échecs=' || failed_count from pg_stat_archiver")
+  docker ps --filter "name=$CONTENEUR_PG" --format 'BASE|conteneur|{{.Status}}'
+  echo "BASE|image|$(image_base)"
+  echo "BASE|taille|$taille"
+  echo "BASE|migrations|$publiques+$auth"
+  echo "BASE|connexions|$connexions"
+  echo "BASE|tâches pg_cron|$taches"
+  echo "BASE|archivage|$archivage"
+  docker stats --no-stream --format 'BASE|mémoire|{{.MemUsage}}' "$CONTENEUR_PG"
+  echo "BASE|serveur mémoire|$(free -m | awk '/^Mem:/ {print "utilisée " $3 " Mo, disponible " $7 " Mo, totale " $2 " Mo"}')"
+  echo "BASE|disque|$(df -h / | awk 'NR==2 {print "utilisé " $3 " sur " $2 " (" $5 ")"}') ; données $(du -sh "$RACINE/postgres" | cut -f1), sauvegardes $(du -sh "$RACINE/sauvegardes" | cut -f1)"
+}
+
+essai_donnees() {
+  psqlb -f - <<'SQL'
+insert into enseignes (slug, nom) values ('essai-data4a', 'Essai DATA-4a') on conflict (slug) do nothing;
+insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, statut)
+select 'essai' || translate(lpad(n::text, 5, '0'), '01', 'ab'), 'Essai DATA-4a ' || n, e.id, 'Autre', 'physique', 10, 'rejete'
+  from generate_series(1, 200) n, enseignes e where e.slug = 'essai-data4a'
+on conflict (public_id) do nothing;
+SQL
+  local n
+  n=$(psqlb -At -c "select count(*) from deals where titre like 'Essai DATA-4a %'")
+  journal "données d'essai : $n deals"
+}
+essai_nettoyer() {
+  psqlb -c "delete from deals where enseigne_id in (select id from enseignes where slug = 'essai-data4a'); delete from enseignes where slug = 'essai-data4a'"
+  journal "données d'essai supprimées"
+}
+
+case "${1:-}" in
+  'demarrer') demarrer ;;
+  'arreter') dcb stop postgres; journal "base arrêtée (données conservées)" ;;
+  'etat') etat ;;
+  'comparer') comparer ;;
+  'essai-donnees') essai_donnees ;;
+  'essai-nettoyer') essai_nettoyer ;;
+  *) echo "usage : fws-base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer" >&2; exit 2 ;;
+esac
