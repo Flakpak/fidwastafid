@@ -120,14 +120,15 @@ recette_env_ecrire() {
 
 # applique à la base de recette les migrations d'authentification du commit déployé (rien si le commit n'en a pas)
 appliquer_migrations_auth() { # commit
-  local depot=$ETAT/depot.git fichiers f nom deja
+  local depot=$ETAT/depot.git fichiers f nom deja sql
   fichiers="$(git -C "$depot" ls-tree --name-only "$1" packages/db/migrations-auth/ 2>/dev/null | grep '\.sql$' | sort || true)"
   [ -n "$fichiers" ] || return 0
   psqlsu -d fidwastafid_recette -c "set client_min_messages = warning; create table if not exists public.schema_migrations_auth (id text primary key, applied_at timestamptz not null default now()); alter table public.schema_migrations_auth enable row level security; alter table public.schema_migrations_auth owner to fws_proprietaire_recette" >/dev/null
   for f in $fichiers; do
     nom="${f##*/}"
     [[ "$nom" =~ ^[0-9]{4}_[a-z0-9_]+\.sql$ ]] || echec "nom de migration auth inattendu : $nom"
-    deja="$(psqlsu -At -d fidwastafid_recette -c "select count(*) from public.schema_migrations_auth where id = '$nom'")"
+    sql="select count(*) from public.schema_migrations_auth where id = '$nom'"
+    deja="$(psqlsu -At -d fidwastafid_recette -c "$sql")"
     [ "$deja" = "0" ] || continue
     { echo "begin; set local role fws_proprietaire_recette;"
       git -C "$depot" show "$1:$f"
