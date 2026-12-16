@@ -1,41 +1,42 @@
 # EV-AUDIT — pages et marquages d'événements chez les enseignes sources
 
-16/12/2026, lecture seule. Code figé : `e1c6365`. Un seul lancement : run 49760643287 (runner GitHub, 09:09 UTC, 115 s), journaux dans l'artefact `ev-audit` (90 jours). JSON par source : `resultats/`.
+16/12/2026, lecture seule. Deux passages sur runner GitHub, règles et critères identiques (`regles.mjs` inchangé).
 
-## Résultat par source
+| Passage | Code figé | Run | Sources | Requêtes |
+|---|---|---|---|---|
+| 1 | `e1c6365` | 49760643287 | 17 | 194 |
+| 2 | `96e0bc3` | 49763135690 | carrefour, universparadiscount, diamantine, electrobousfiha, ab-maroc, ambiance-design, bringo-casablanca | 95 |
 
-Classe = celle que rendent les règles figées. La colonne « Lecture » dit ce qu'elle vaut.
+Corrections du passage 2 : hôte de Carrefour (`carrefour.ma`) ; pages HTML demandées en HTML seul ; délai de 60 s pour ab-maroc et ambiance-design (une tentative) ; Bringo ajouté (page de navigation, magasin, un rayon sur trois de la liste du pipeline, sans paramètre). Journaux : artefacts `ev-audit` et `ev-audit-2` (90 jours). JSON par source : `resultats/`.
 
-| Source | Classe | Signal et événements | Lecture |
+## Résultat par source (18)
+
+« Classe » = ce que rendent les règles figées. « Après relecture » = ce que valent les preuves.
+
+| Source | Classe | Après relecture | Signal et événements |
 |---|---|---|---|
-| guzelhome | A | `/collections/solde-dete` (soldes, 87 produits), `/collections/promos-black-friday` (117), `/collections/promo-ramadan` (63) ; étiquette `ramadan` dans products.json | Fiable S1 et S2 |
-| kiabi | A | Collections soldes, Ramadan, Aïd, rentrée, Black Friday (collections.json et sitemap) ; étiquette `BL RAMADAN` | Fiable S1, mais plusieurs collections sont vides |
-| mobilia | A | `/collections/soldes` (menu, sitemap, 94 produits) | Fiable S1 (soldes) |
-| monjouet | A | `/collections/blackfriday2025` (58), `/collections/rentree-scolaire-2025` (998) ; étiquette `Rentrée scolaire` | Fiable S1 et S2 |
-| vincicosmetique | B | « Prix soldé » | **Faux positif** : libellé masqué du thème sur le prix remisé, pas un événement |
-| universparadiscount | C | rien | **Non concluant** : accueil reçu vide (1 octet). La base porte « OFFRE BLACK FRIDAY » en titre (39 deals) |
-| diamantine | C | rien | **Non concluant** : accueil de 724 octets |
-| electrobousfiha | C | rien | **Non concluant** : accueil vide, /promotions reçue en JSON et non en HTML |
-| aswakassalam | C | rien | 16 sitemaps lus sur 22 |
-| biougnach | C | rien (14 sous-rayons de l'API) | Site rendu en JavaScript, aucun sitemap déclaré : menu non lu |
-| excellence | C | rien | Accueil et sitemaps lus |
-| inwi | C | rien | 16 sitemaps lus sur 45 |
-| lematelas | C | rien | Lu |
-| yves-rocher | inaccessible | Avant le blocage : le menu de l'accueil renvoie à `/c/soldes-beaute` (soldes) | HTTP 403 sur cette page filtrée ; accueil et /promotion_gd en 200 |
-| ab-maroc | inaccessible | — | robots.txt : délai dépassé (le pipeline l'a aussi vu injoignable ce matin) |
-| ambiance-design | inaccessible | — | Même constat |
-| carrefour | inaccessible | — | **Erreur du script** : point d'entrée `www.carrefour.ma`, qui n'existe pas en DNS. L'API `backend.carrefour.ma` n'a pas été interrogée |
+| guzelhome | A | A | `/collections/solde-dete` (soldes, 87 produits), `promos-black-friday` (117), `promo-ramadan` (63) ; étiquette `ramadan` |
+| kiabi | A | A | Collections soldes, Ramadan, Aïd, rentrée, Black Friday (plusieurs vides) ; étiquette `BL RAMADAN` |
+| mobilia | A | A | `/collections/soldes` (menu, sitemap, 94 produits) |
+| monjouet | A | A | `/collections/blackfriday2025` (58), `rentree-scolaire-2025` (998) ; étiquette `Rentrée scolaire` |
+| bringo-casablanca | A | A | Sitemap : rayons `/stores/carrefour-supermarket/` et `-hypermarket/` de Ramadan (`panier-ramadan`, `offres-ramadan`, `les-essentiels-de-ramadan`…) et de rentrée (`gouter-de-la-rentree`). Pages non lues (plafond de 40 atteint) |
+| yves-rocher | A | A, non collectable | Menu de l'accueil (lu au passage 1) : `/c/soldes-beaute`, libellé « Fin de série ». La page filtrée répond 403. Aucune nouvelle requête |
+| universparadiscount | A | **B** | Bannières « BLACK FRIDAY » sur l'accueil, liens `#` (aucune page). Chemins de produits `/garnier-black-friday/` (rayon non vérifié). Titres « OFFRE BLACK FRIDAY » en base (39 deals de novembre) |
+| ab-maroc | A | **C** | Faux positif : page de marque `…-promotion-solde` (formule de référencement). Images produit « Aid adha » et « ramadan » de 2024 : indices seulement |
+| vincicosmetique | B | **C** | Faux positif : « Prix soldé », libellé masqué du thème |
+| ambiance-design | C | C | Hors mots-clés : page `/white-friday/` « ROMO Fin d'année » au menu |
+| carrefour | C | C | Accueil et API lus, aucun sitemap déclaré |
+| diamantine | C | C | Accueil et sitemap lus ; « Déstockage » seulement |
+| electrobousfiha | C | C | Accueil et /promotions lus ; « Déstockage » seulement |
+| aswakassalam | C | C | 16 sitemaps lus sur 22 |
+| biougnach | C | C | API lue ; menu rendu en JavaScript, non lu |
+| excellence | C | C | Accueil et sitemaps lus. /promotions demandée avec l'ancien en-tête : badges de cette page probablement non lus |
+| inwi | C | C | 16 sitemaps lus sur 45 |
+| lematelas | C | C | Lu |
 
-Non audités : Decathlon et Bestmark (retirés), Bringo-casablanca (exclu par le prompt, mais collecté avec succès les 15 et 16/12).
+Non audités : Decathlon et Bestmark (retirés).
 
-## Défauts du script constatés après le lancement
-
-1. Carrefour : mauvais hôte d'accueil.
-2. PrestaShop : l'en-tête `Accept` demandait aussi du JSON ; PrestaShop répond alors en JSON. Cause prouvée pour electrobousfiha, probable pour universparadiscount et diamantine.
-
-Ni les règles ni le code n'ont été modifiés après lecture des résultats.
-
-## Libellés de novembre 2026 déjà en base (deals créés en novembre ; produits vus)
+## Libellés de novembre 2026 déjà en base
 
 | Domaine | Deals de novembre | Black Friday | Soldes, Ramadan, Aïd, rentrée |
 |---|---|---|---|
@@ -46,11 +47,11 @@ Ni les règles ni le code n'ont été modifiés après lecture des résultats.
 | carrefour.ma | 22 | 0 | 0 |
 | kiabi.ma | 20 | 0 | 0 |
 
-Autres sources : aucun deal de novembre rattachable par son domaine. `deals.titre`, `deals.lien`, `produits.titre` portent le libellé ; aucun dans `deals.rayon` ni `produits.categorie_origine`.
+Autres sources : aucun deal de novembre rattachable par son domaine.
 
 ## Libellés de campagne nouveaux (bruts, hors règles)
 
-`Vente Flash` (guzelhome) ; `DESTOCKAGE` (mobilia) ; `Destockage Oxybul`, `Déstockage`, `SAINT VALENTIN 2026`, `CRAZI-DAYS`, `Promos 2021`, `catalogue-noel-2024` (monjouet) ; `destockage`, `selection-aid-mawlid` (kiabi) ; `notre-selection-romantique-saint-valentin` (excellence).
+`white-friday`, `Fin d'année` (ambiance-design) ; `Vente Flash` (guzelhome) ; `Déstockage` (mobilia, monjouet, kiabi, diamantine, electrobousfiha) ; `SAINT VALENTIN 2026`, `CRAZI-DAYS`, `Promos 2021`, `catalogue-noel-2024` (monjouet) ; `selection-aid-mawlid` (kiabi) ; `saint-valentin`, `anniversaire` (excellence) ; `promos-can-2024`, `fete-des-meres`, `fete-de-fin-dannee`, `saint-valentin`, `fete-des-crepes` (bringo) ; « Jeudi tout est permis » (universparadiscount).
 
 ## État des lieux des sources (phase 1)
 
@@ -59,27 +60,28 @@ Autres sources : aucun deal de novembre rattachable par son domaine. `deals.titr
 | Shopify products.json | kiabi, guzelhome, monjouet, vincicosmetique, mobilia | titre, `tags`, `product_type`, description |
 | WooCommerce Store API | ab-maroc, aswakassalam, ambiance-design, lematelas | titre, catégories, étiquettes |
 | HTML PrestaShop | diamantine, excellence, electrobousfiha, universparadiscount | titre, drapeaux produit, rayon tiré du lien |
-| API propre | carrefour (`category`, `primaryCategory`), biougnach (`subCategory`) | titre, rayon |
-| HTML propre | inwi, yves-rocher | titre, `category` (Yves Rocher) |
-
-Toutes les sources sont isolées les unes des autres dans le run (CONF-1).
+| API propre | carrefour, biougnach | titre, rayon |
+| HTML propre | bringo, inwi, yves-rocher | titre, rayon |
 
 ## Critères de réussite
 
 | Critère | Résultat |
 |---|---|
-| Sources classées ou inaccessibles | 17 sur 17 en forme ; 4 lectures non valables (carrefour, universparadiscount, diamantine, electrobousfiha) |
+| Sources classées ou inaccessibles | 18 sur 18 classées, aucune inaccessible |
 | Requêtes hors des domaines des enseignes | 0 |
-| Requêtes refusées par robots.txt | 0 |
-| Plafond de 40 par source | respecté (maximum 26) ; total 194 |
+| Requêtes refusées par robots.txt | 0 envoyée. 15 adresses `?page=2` de Bringo écartées avant envoi |
+| Plafond de 40 par source et par passage | respecté (maximum 40, Bringo) ; total 289 |
 | Requêtes signées | oui |
 
-## Recommandation pour EV-MARQUAGE
+## Pour EV-MARQUAGE
+
+**Règle à retenir : « soldé » seul n'est pas un signal** (« Prix soldé »). Seuls les libellés et rayons explicites d'un événement comptent : ni formule de référencement dans une adresse, ni nom d'image, ni description, ni article « soldé » de déstockage. Une bannière sans page ne fait pas un S1.
 
 | Usage | Sources |
 |---|---|
 | S1 fiable | guzelhome, kiabi (ignorer les collections vides), mobilia, monjouet |
-| S2 fiable | guzelhome, monjouet, kiabi (étiquettes) ; universparadiscount (titres, preuve en base) |
-| Sans signal (bloc 2 seulement) | aswakassalam, biougnach, excellence, inwi, lematelas, vincicosmetique |
-| À refaire | carrefour, diamantine, electrobousfiha, universparadiscount (S1) ; ab-maroc, ambiance-design quand ils répondront |
-| Indéterminé | yves-rocher (page soldes visible au menu, refusée au robot : ne pas la collecter) |
+| S1 à confirmer à l'ouverture de l'édition | bringo (rayons listés au sitemap, non lus) |
+| S2 fiable | guzelhome, monjouet, kiabi (étiquettes) ; universparadiscount (titres) |
+| Sans signal (bloc 2 seulement) | ab-maroc, ambiance-design, aswakassalam, biougnach, carrefour, diamantine, electrobousfiha, excellence, inwi, lematelas, vincicosmetique |
+| Non collectable | yves-rocher (403 sur la page soldes) |
+| À décider | « White Friday » (ambiance-design) vaut-il Black Friday ? |

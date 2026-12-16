@@ -1,0 +1,54 @@
+{
+ "lance_le": "2026-12-16T09:22:59.813Z",
+ "duree_s": 89,
+ "requetes_total": 95,
+ "requetes_par_source": {
+  "diamantine": 3,
+  "universparadiscount": 3,
+  "carrefour": 6,
+  "electrobousfiha": 6,
+  "ambiance-design": 12,
+  "ab-maroc": 25,
+  "bringo-casablanca": 40
+ },
+ "classes": {
+  "diamantine": "C",
+  "universparadiscount": "A",
+  "carrefour": "C",
+  "electrobousfiha": "C",
+  "ambiance-design": "C",
+  "ab-maroc": "A",
+  "bringo-casablanca": "A"
+ },
+ "domaines_contactes": [
+  "ab-maroc.com",
+  "ambiance-design.ma",
+  "backend.carrefour.ma",
+  "bringo.ma",
+  "carrefour.ma",
+  "diamantine.com",
+  "electrobousfiha.com",
+  "universparadiscount.ma",
+  "www.bringo.ma"
+ ],
+ "refus_client": [],
+ "ecartees_robots": [
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/accessoires-de-maison?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/ambiance-cadeaux-de-fete-1?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/bougies-parfums-dinterieur-1?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/decoration-70?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/deodorants-hommes-12?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/draps-peignoirs-1?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/jardinage?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/kasa-by-carrefour-6?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/linge-de-maison-97?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/masques-huiles-1?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/oreillers-parures-de-lit-1?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/personnages-deco-de-noel-1?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/produits-nettoyants-1?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/sous-vetement-chaussettes-10?page=2",
+  "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/thes-boissons-glacees-4?page=2"
+ ],
+ "hors_domaine_bloquees": [],
+ "signature": true
+}
