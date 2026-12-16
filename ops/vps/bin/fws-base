@@ -7,6 +7,8 @@
 #   fws-base essai-donnees   crée des données d'essai (preuves des sauvegardes)
 #   fws-base essai-nettoyer  les supprime
 #   fws-base rotation-mdp    renouvelle les mots de passe des rôles applicatifs
+#   fws-base vider           sauvegarde chiffrée, puis remet la base vide (schéma, rôles, droits) (DATA-4r)
+#   fws-base essai-instant   écrit une marque avant et une après un instant, et l'affiche (preuve DATA-4r)
 set -euo pipefail
 # shellcheck source=/dev/null
 . /usr/local/sbin/fws-base-commun
@@ -157,8 +159,42 @@ SQL
   journal "données d'essai : $n deals"
 }
 essai_nettoyer() {
-  psqlb -c "delete from deals where enseigne_id in (select id from enseignes where slug = 'essai-data4a'); delete from enseignes where slug = 'essai-data4a'"
+  psqlb -c "delete from deals where enseigne_id in (select id from enseignes where slug = 'essai-data4a'); delete from enseignes where slug = 'essai-data4a' or slug like 'essai-pitr-%'"
   journal "données d'essai supprimées"
+}
+
+# marques d'essai de part et d'autre d'un instant (restauration à un instant donné)
+essai_instant() {
+  local instant
+  psqlb <<'SQL'
+delete from enseignes where slug like 'essai-pitr-%';
+insert into enseignes (slug, nom) values ('essai-pitr-avant', 'Essai avant');
+SQL
+  sleep 2
+  instant="$(psqlb -At <<'SQL'
+select to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+SQL
+)"
+  sleep 2
+  psqlb <<'SQL'
+insert into enseignes (slug, nom) values ('essai-pitr-apres', 'Essai après');
+select pg_switch_wal();
+SQL
+  echo "INSTANT|$instant"
+}
+
+# remet la base dans son état de DATA-4a. Refusé dès que le site de production s'en sert.
+vider() {
+  if [ -s "$SECRETS/app-env" ] && ! grep -q '^DATABASE_URL=.*supabase' "$SECRETS/app-env"; then
+    echec "le site de production utilise cette base : vidage refusé"
+  fi
+  /usr/local/sbin/fws-sauvegarde dump || echec "sauvegarde préalable en échec : rien n'est vidé"
+  psqlb -d postgres -c "drop database $BASE with (force)"
+  psqlb -d postgres -c "create database $BASE template template0"
+  demarrer
+  local comptes
+  comptes="$(psqlb -At -F "$(printf '\t')" <<<"$REQUETE_COMPTAGES" | awk -F'\t' '{n++; s += $2} END {print n " tables, " s " lignes (références posées par les migrations)"}')"
+  journal "base remise vide : $comptes"
 }
 
 case "${1:-}" in
@@ -169,5 +205,7 @@ case "${1:-}" in
   'essai-donnees') essai_donnees ;;
   'essai-nettoyer') essai_nettoyer ;;
   'rotation-mdp') rotation_mdp ;;
-  *) echo "usage : fws-base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|rotation-mdp" >&2; exit 2 ;;
+  'vider') vider ;;
+  'essai-instant') essai_instant ;;
+  *) echo "usage : fws-base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider" >&2; exit 2 ;;
 esac

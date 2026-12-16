@@ -399,6 +399,11 @@ verifier_base() {
   [ "$r" = "0" ] && [ ! -e /run/fws-sauvegarde ] && [ ! -e /srv/fidwastafid/sauvegardes-travail ] \
     && preuve base_aucun_clair OK "dépôt : archives age, empreintes et manifeste seulement ; aucun dossier de travail" \
     || preuve base_aucun_clair KO "$r fichier(s) inattendu(s) ou dossier de travail présent"
+  local avant
+  avant=$(psqlb -At -c "select count(*) from pg_database where datname = 'fidwastafid_avant'")
+  [ ! -e /run/fws-restauration ] && [ "$avant" = "0" ] \
+    && preuve base_aucun_reste_restauration OK "aucune mémoire de travail ni base mise de côté (DATA-4r)" \
+    || preuve base_aucun_reste_restauration KO "restauration interrompue : voir le DEX"
   for r in dump:420 base:11520; do
     local n="${r%%:*}" age="${r#*:}"
     [ -n "$(find "/srv/fidwastafid/sauvegardes/$n" -name '*.age' -mmin "-$age" 2>/dev/null)" ] \

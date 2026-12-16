@@ -10,8 +10,12 @@
 #   fws-appliquer --recette-arreter              arrête la recette (la production n'est pas touchée)
 #   fws-appliquer --recette-admin <email>        ajoute un compte de la recette à sa table admins (DATA-2b)
 #   fws-appliquer --admin-totp-reinit <email> recette   secours : réinitialise le TOTP d'un admin (DATA-2b)
-#   fws-appliquer --base <demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|rotation-mdp>   base de production (DATA-4a)
+#   fws-appliquer --base <demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider>
+#                                           base de production (DATA-4a, DATA-4r)
+#   fws-appliquer --base-restaurer <production|recette|essai> [--remplacer] [--instant AAAA-MM-JJTHH:MM:SSZ]
+#                                           restaure l'archive déchiffrée lue sur l'entrée standard (DATA-4r)
 #   fws-appliquer --sauvegarde <dump|wal|base|rotation|essai-echec>                     sauvegarde tout de suite
+#   fws-appliquer --sauvegarde-lire <liste|type/nom.tar.age>   liste, ou envoie une archive CHIFFRÉE (DATA-4r)
 set -euo pipefail
 DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
 DEPOT=/var/lib/fidwastafid/depot.git
@@ -96,9 +100,32 @@ case "${1:-}" in
   --admin-totp-reinit) shift; exec /usr/local/sbin/fws-recette-admin --totp-reinit "$@" ;;
   --base)
     case "${2:-}" in
-      'demarrer'|'arreter'|'etat'|'comparer'|'essai-donnees'|'essai-nettoyer'|'rotation-mdp') journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;
-      *) echo "usage : fws-appliquer --base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|rotation-mdp" >&2; exit 2 ;;
+      'demarrer'|'arreter'|'etat'|'comparer'|'essai-donnees'|'essai-nettoyer'|'essai-instant'|'rotation-mdp'|'vider') journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;
+      *) echo "usage : fws-appliquer --base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider" >&2; exit 2 ;;
     esac ;;
+  --base-restaurer)
+    # arguments d'une liste fermée ; les données arrivent par l'entrée standard, jamais par un chemin
+    shift
+    for a in "$@"; do
+      case "$a" in
+        'production'|'recette'|'essai'|'--remplacer'|'--instant') ;;
+        *) [[ "$a" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$ ]] || { echo "argument refusé" >&2; exit 2; } ;;
+      esac
+    done
+    journal "base-restaurer : $*"
+    exec /usr/local/sbin/fws-base-restaurer "$@" ;;
+  --sauvegarde-lire)
+    depot=/srv/fidwastafid/sauvegardes
+    nom="${2:-}"
+    if [ "$nom" = "liste" ]; then
+      journal "sauvegarde-lire : liste"
+      find /srv/fidwastafid/sauvegardes -mindepth 2 -maxdepth 2 -name '*.tar.age' -printf '%P %s\n' | sort
+      exit 0
+    fi
+    [[ "$nom" =~ ^(dump/dump|wal/wal|base/base)-[0-9]{8}T[0-9]{6}Z\.tar\.age$ ]] || { echo "usage : fws-appliquer --sauvegarde-lire liste|<type>/<nom>.tar.age" >&2; exit 2; }
+    [ -f "$depot/$nom" ] || { echo "archive absente" >&2; exit 1; }
+    logger -t fws-appliquer -- "($utilisateur) sauvegarde-lire : $nom"
+    exec cat "$depot/$nom" ;;
   --sauvegarde)
     # un seul mot d'une liste fermée : aucun chemin ne passe par ici
     case "${2:-}" in

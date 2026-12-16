@@ -1,0 +1,368 @@
+#!/usr/bin/env bash
+# fws-base-restaurer — restauration d'une sauvegarde DÉCHIFFRÉE lue sur l'entrée standard (DATA-4r). Root.
+#   fws-base-restaurer <production|recette|essai> [--remplacer] [--instant AAAA-MM-JJTHH:MM:SSZ]
+# Entrée standard :
+#   sans --instant : le tar d'un dump (base.dump, roles.sql, comptages.tsv, audience/)
+#   avec --instant : le tar d'une sauvegarde de base suivi des tars de WAL postérieurs, mis bout à bout
+# essai      : contrôle dans une base jetable seulement, aucune base en service n'est touchée
+# production : base PostgreSQL du serveur ; recette : base de recette, anonymisée après la restauration
+# --remplacer : obligatoire si la cible contient des données ; l'état courant est d'abord sauvegardé, chiffré
+# Le clair n'existe qu'en mémoire (tmpfs) et il est supprimé à la fin, même en échec. Aucune clé privée ici.
+# Les rôles sont ceux de DATA-4a (base-roles.sql) : roles.sql de l'archive n'est jamais appliqué.
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-base-commun
+# shellcheck disable=SC2034  # lu par journal() de fws-base-commun
+FWS_JOURNAL=fws-restaurer
+[ "$(id -u)" -eq 0 ] || echec "à lancer en root"
+umask 027
+
+# chemins fixes
+TRAVAIL=/run/fws-restauration
+JETABLE_NOM=fws-restaurer-essai
+CONTENEUR_RECETTE=fws-recette-postgres-1
+WEB_RECETTE=fws-recette-web-1
+BASE_RECETTE=fidwastafid_recette
+BASE_AVANT=fidwastafid_avant
+DEPOT_RECETTE=/srv/fidwastafid-recette/sauvegardes
+AGE=/usr/local/bin/age
+CLE=$ETC/sauvegardes-age.pub
+FLUX_MAX=3221225472 # 3 Go : au-delà, le flux ne tient pas en mémoire
+
+usage() { echo "usage : fws-base-restaurer <production|recette|essai> [--remplacer] [--instant AAAA-MM-JJTHH:MM:SSZ]" >&2; exit 2; }
+
+CIBLE="${1:-}"
+case "$CIBLE" in 'production' | 'recette' | 'essai') shift ;; *) usage ;; esac
+REMPLACER=0
+INSTANT=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    '--remplacer') REMPLACER=1; shift ;;
+    '--instant') INSTANT="${2:-}"; [[ "$INSTANT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$ ]] || usage; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[ "$CIBLE" != "essai" ] || [ "$REMPLACER" -eq 0 ] || usage
+
+OPERATION="préparation"
+BASCULEE=0 # 1 : la base en service est renommée, un retour est nécessaire en cas d'échec
+WEB_RELANCER=0
+DEBUT=$SECONDS
+
+psqlp() { pgb psql -X -q -At -v ON_ERROR_STOP=1 -d postgres "$@"; }
+psqlj() { docker exec -i -u postgres "$JETABLE_NOM" psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 "$@"; }
+pgr() { docker exec -i "$CONTENEUR_RECETTE" sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec "$@"' sh "$@"; }
+psqlr() { pgr psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 -U postgres "$@"; }
+
+# lignes dans les tables d'usage (les lignes de référence posées par les migrations ne comptent pas)
+REQUETE_USAGE="$(cat <<'SQL'
+select format('select count(*) from %s', t) from unnest(array['public.deals','public.users','public.admins','public.produits','public.releves_prix','public.votes','public.commentaires','public.diffusions','public.pipeline_runs','auth_app."user"']) t where to_regclass(t) is not null \gexec
+SQL
+)"
+somme() { awk '{s += $1} END {print s + 0}'; }
+
+retour_arriere() {
+  journal "retour à la base d'avant la restauration"
+  psqlp -c "drop database if exists $BASE with (force)" \
+    && psqlp -c "alter database $BASE_AVANT rename to $BASE" \
+    && psqlp -c "alter database $BASE allow_connections true" \
+    && journal "base d'avant la restauration remise en service" \
+    || journal "ECHEC du retour arrière : la base d'avant est « $BASE_AVANT » (DEX, restauration)"
+}
+
+finir() {
+  local code=$?
+  trap - EXIT
+  set +e
+  [ "$BASCULEE" -eq 0 ] || retour_arriere
+  docker rm -f "$JETABLE_NOM" >/dev/null 2>&1
+  if mountpoint -q /run/fws-restauration; then umount /run/fws-restauration || umount -l /run/fws-restauration; fi
+  rm -rf /run/fws-restauration
+  [ "$WEB_RELANCER" -eq 0 ] || docker start "$WEB_RECETTE" >/dev/null 2>&1
+  if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then
+    journal "ECHEC de la restauration ($CIBLE), dernière opération : $OPERATION"
+    /usr/local/sbin/fws-alerte "❌ Restauration du serveur en échec (${CIBLE}) : ${OPERATION}" || journal "alerte Discord non envoyée"
+  fi
+  exit "$code"
+}
+
+# un refus n'est pas un échec : rien n'est touché, aucune alerte
+refuser() { journal "REFUS : $*"; exit 3; }
+rater() { OPERATION="$*"; journal "$OPERATION"; exit 1; }
+
+# coupure de la connexion SSH : la restauration va à son terme (ou revient en arrière)
+trap '' HUP PIPE
+trap 'exit 130' INT TERM
+exec 7>/run/fws-restaurer.lock
+flock -n 7 || { echo "une restauration est déjà en cours" >&2; exit 3; }
+trap finir EXIT
+
+# ── contrôles de la cible, avant de lire le flux ─────────────────────────────────────────────────
+case "$CIBLE" in
+  'production')
+    [ "$(docker inspect -f '{{.State.Running}}' "$CONTENEUR_PG" 2>/dev/null)" = "true" ] || rater "base de production arrêtée"
+    n=$(psqlp -c "select count(*) from pg_database where datname = '$BASE_AVANT'")
+    [ "$n" = "0" ] \
+      || rater "la base $BASE_AVANT existe déjà (restauration interrompue) : voir le DEX"
+    lignes="$(psqlb -At -c "$REQUETE_USAGE" | somme)"
+    ;;
+  'recette')
+    [ "$(docker inspect -f '{{.State.Running}}' "$CONTENEUR_RECETTE" 2>/dev/null)" = "true" ] \
+      || rater "base de recette arrêtée : la charger d'abord (fws-appliquer --recette-charger)"
+    exec 8>/run/fws-recette.lock
+    flock -n 8 || refuser "une autre opération de recette est en cours"
+    n=$(psqlr -d postgres -c "select count(*) from pg_roles where rolname = 'fws_proprietaire_recette'")
+    [ "$n" = "1" ] \
+      || rater "rôles de la recette absents : la charger d'abord (fws-appliquer --recette-charger)"
+    lignes=0
+    n=$(psqlr -d postgres -c "select count(*) from pg_database where datname = '$BASE_RECETTE'")
+    if [ "$n" = "1" ]; then
+      lignes="$(psqlr -d "$BASE_RECETTE" <<<"$REQUETE_USAGE" | somme)"
+    fi
+    ;;
+  'essai') lignes=0 ;;
+esac
+if [ "$lignes" -gt 0 ] && [ "$REMPLACER" -eq 0 ]; then
+  refuser "la cible $CIBLE n'est pas vide ($lignes lignes dans les tables d'usage) : ajouter --remplacer"
+fi
+journal "restauration ($CIBLE${INSTANT:+, instant $INSTANT}) : lecture du flux"
+
+# ── flux : en mémoire, complet et de la forme attendue ───────────────────────────────────────────
+OPERATION="préparation de la mémoire de travail"
+docker rm -f "$JETABLE_NOM" >/dev/null 2>&1 || true
+if mountpoint -q "$TRAVAIL"; then umount "$TRAVAIL"; fi
+install -d -m 0700 -o root -g root "$TRAVAIL"
+mount -t tmpfs -o size=4g,mode=0700 fws-restauration "$TRAVAIL"
+
+OPERATION="lecture du flux"
+head -c "$FLUX_MAX" >"$TRAVAIL/flux.tar"
+taille="$(stat -c %s "$TRAVAIL/flux.tar")"
+[ "$taille" -lt "$FLUX_MAX" ] || rater "flux trop volumineux (3 Go ou plus)"
+# BOM ajouté par certaines consoles Windows
+if [ "$(head -c 3 "$TRAVAIL/flux.tar" | od -An -tx1 | tr -d ' \n')" = "efbbbf" ]; then
+  tail -c +4 "$TRAVAIL/flux.tar" >"$TRAVAIL/flux.sans-bom" && mv "$TRAVAIL/flux.sans-bom" "$TRAVAIL/flux.tar"
+  taille=$((taille - 3))
+fi
+[ "$taille" -ge 10240 ] || rater "flux vide ou trop court ($taille octets) : déchiffrement en échec ?"
+# une archive tar complète se termine par des blocs nuls
+[ $((taille % 512)) -eq 0 ] && [ "$(tail -c 1024 "$TRAVAIL/flux.tar" | tr -d '\0' | wc -c)" -eq 0 ] \
+  || rater "flux tronqué : l'archive tar n'est pas complète"
+journal "flux reçu : $taille octets"
+
+OPERATION="contrôle de l'archive"
+options=()
+if [ -n "$INSTANT" ]; then
+  options=(--ignore-zeros)
+  motif='^(\./)?(base\.tar\.gz|backup_manifest|[0-9A-F]{24}(\.[0-9A-F]{8}\.backup)?|[0-9A-F]{8}\.history)?$'
+else
+  motif='^(\./)?(base\.dump|roles\.sql|comptages\.tsv|audience/([A-Za-z0-9_][A-Za-z0-9._-]*)?)$'
+fi
+tar "${options[@]}" -tvf "$TRAVAIL/flux.tar" >"$TRAVAIL/liste" 2>/dev/null || rater "flux illisible : ce n'est pas une archive tar valide"
+[ "$(grep -cv '^[-d]' "$TRAVAIL/liste" || true)" = "0" ] || rater "archive refusée : lien ou fichier spécial"
+tar "${options[@]}" -tf "$TRAVAIL/flux.tar" >"$TRAVAIL/noms" || rater "flux illisible"
+[ "$(grep -cvE "$motif" "$TRAVAIL/noms" || true)" = "0" ] || rater "archive refusée : contenu inattendu"
+
+install -d -m 0750 -o 999 -g 999 "$TRAVAIL/travail"
+install -d -m 0700 -o 999 -g 999 "$TRAVAIL/pg"
+
+jetable_demarrer() { # options postgres
+  docker run -d --name "$JETABLE_NOM" --network none --memory 3g --cpus 1 --pids-limit 256 \
+    -e POSTGRES_HOST_AUTH_METHOD=trust -v "$TRAVAIL/pg:/var/lib/postgresql/data" \
+    -v "$TRAVAIL/travail:/travail" -v "$TRAVAIL/walcopie:/walcopie:ro" \
+    "$(image_base)" postgres -c shared_preload_libraries=pg_cron -c cron.database_name="$BASE" -c cron.launch_active_jobs=off "$@" >/dev/null
+}
+install -d -m 0750 -o 999 -g 999 "$TRAVAIL/walcopie"
+
+comptages_controler() { # fichier obtenu : identique aux comptages attendus
+  diff "$TRAVAIL/travail/comptages.tsv" "$1" >/dev/null || {
+    diff "$TRAVAIL/travail/comptages.tsv" "$1" | head -n 10 || true
+    return 1
+  }
+}
+
+if [ -z "$INSTANT" ]; then
+  tar -C "$TRAVAIL/travail" --no-same-owner -xf "$TRAVAIL/flux.tar" || rater "extraction en échec"
+  rm -f "$TRAVAIL/flux.tar"
+  for f in base.dump roles.sql comptages.tsv; do
+    [ -s "$TRAVAIL/travail/$f" ] || rater "archive incomplète : $f absent"
+  done
+  [ -d "$TRAVAIL/travail/audience" ] || rater "archive incomplète : audience/ absent"
+  chown -R 999:999 "$TRAVAIL/travail"
+  OPERATION="restauration dans une base jetable"
+  jetable_demarrer
+  for _ in {1..90}; do docker exec "$JETABLE_NOM" pg_isready -h 127.0.0.1 -q && break; sleep 1; done
+  psqlj -d postgres -f - <"$OPS/vps/etc/base-roles.sql" >/dev/null || rater "rôles non créés dans la base jetable"
+  docker exec -u postgres "$JETABLE_NOM" createdb "$BASE"
+  docker exec -u postgres "$JETABLE_NOM" pg_restore -d "$BASE" --exit-on-error /travail/base.dump >/dev/null \
+    || rater "base.dump invalide : pg_restore en échec dans la base jetable (rien n'est touché)"
+else
+  OPERATION="préparation du rejeu des WAL"
+  export DEST_PG="$TRAVAIL/pg" DEST_WAL="$TRAVAIL/walcopie"
+  # les WAL sont gardés compressés : la mémoire ne porte pas leurs zéros
+  # shellcheck disable=SC2016  # développé par le shell que tar lance pour chaque fichier
+  tar --ignore-zeros -xf "$TRAVAIL/flux.tar" --to-command='n="${TAR_FILENAME#./}"; case "$n" in base.tar.gz | backup_manifest) cat >"$DEST_PG/../$n" ;; *) gzip -1 >"$DEST_WAL/$n.gz" ;; esac' \
+    || rater "extraction en échec"
+  rm -f "$TRAVAIL/flux.tar"
+  [ -s "$TRAVAIL/base.tar.gz" ] || rater "archive incomplète : base.tar.gz absent (sauvegarde de base non fournie)"
+  tar -xzf "$TRAVAIL/base.tar.gz" -C "$TRAVAIL/pg" || rater "sauvegarde de base illisible"
+  rm -f "$TRAVAIL/base.tar.gz" "$TRAVAIL/backup_manifest"
+  printf "restore_command = 'test -f /walcopie/%%f.gz && gunzip -c /walcopie/%%f.gz > %%p'\nrecovery_target_time = '%s'\nrecovery_target_action = 'promote'\n" "$INSTANT" >>"$TRAVAIL/pg/postgresql.auto.conf"
+  touch "$TRAVAIL/pg/recovery.signal"
+  chown -R 999:999 "$TRAVAIL/pg" "$TRAVAIL/walcopie"
+  chmod 0700 "$TRAVAIL/pg"
+  journal "rejeu de $(find "$TRAVAIL/walcopie" -type f | wc -l) fichier(s) WAL jusqu'à $INSTANT"
+  OPERATION="rejeu des WAL jusqu'à l'instant demandé"
+  jetable_demarrer -c max_connections=60
+  etat=""
+  for _ in {1..600}; do
+    etat="$(psqlj -d postgres -c 'select pg_is_in_recovery()' 2>/dev/null || true)"
+    [ "$etat" = "f" ] && break
+    [ "$(docker inspect -f '{{.State.Running}}' "$JETABLE_NOM")" = "true" ] || break
+    sleep 1
+  done
+  traces="$(docker logs "$JETABLE_NOM" 2>&1)"
+  if [ "$etat" != "f" ] || ! grep -q 'recovery stopping' <<<"$traces"; then
+    grep -E 'FATAL|recovery' <<<"$traces" | tail -n 5 | cut -c1-200 || true
+    rater "instant non atteint : il doit suivre la sauvegarde de base et être suivi d'au moins une écriture présente dans les WAL fournis"
+  fi
+  journal "instant atteint : $(grep -m1 -o 'recovery stopping.*' <<<"$traces" | cut -c1-160)"
+  grep -m1 -o 'last completed transaction was at log time.*' <<<"$traces" | sed 's/^/INSTANT|/' || true
+  # de l'état obtenu, un dump et ses comptages : la suite est la même que pour une archive de dump
+  OPERATION="extraction de l'état à l'instant demandé"
+  docker exec -u postgres "$JETABLE_NOM" pg_dump --format=custom -d "$BASE" -f /travail/base.dump || rater "pg_dump de l'état obtenu en échec"
+  psqlj -d "$BASE" <<<"$REQUETE_COMPTAGES" >"$TRAVAIL/travail/comptages.tsv"
+fi
+
+OPERATION="contrôle dans la base jetable"
+psqlj -d "$BASE" <<<"$REQUETE_COMPTAGES" >"$TRAVAIL/comptages-jetable.tsv"
+comptages_controler "$TRAVAIL/comptages-jetable.tsv" || rater "comptages différents de ceux de l'archive (rien n'est touché)"
+docker exec -u postgres "$JETABLE_NOM" pg_amcheck --install-missing -d "$BASE" >/dev/null 2>&1 \
+  || rater "contrôle d'intégrité (pg_amcheck) en échec sur la base jetable (rien n'est touché)"
+tables=$(wc -l <"$TRAVAIL/travail/comptages.tsv")
+total=$(awk -F'\t' '{s += $2} END {print s + 0}' "$TRAVAIL/travail/comptages.tsv")
+journal "archive valide : $tables tables, $total lignes, intégrité contrôlée dans une base jetable"
+awk -F'\t' '$2 > 0 {print "COMPTAGE|" $1 "|" $2}' "$TRAVAIL/travail/comptages.tsv"
+if [ -n "$INSTANT" ]; then
+  marques="$(psqlj -d "$BASE" <<'SQL'
+select coalesce(string_agg(slug, ',' order by slug), 'aucune') from enseignes where slug like 'essai-pitr%'
+SQL
+)"
+  echo "INSTANT|marques d'essai présentes|$marques"
+fi
+docker rm -f "$JETABLE_NOM" >/dev/null
+
+if [ "$CIBLE" = "essai" ]; then
+  journal "essai terminé en $((SECONDS - DEBUT)) s : aucune base en service touchée"
+  exit 0
+fi
+
+# ── production ───────────────────────────────────────────────────────────────────────────────────
+restaurer_production() {
+  if [ "$REMPLACER" -eq 1 ]; then
+    OPERATION="sauvegarde chiffrée de l'état courant"
+    /usr/local/sbin/fws-sauvegarde dump || rater "sauvegarde de l'état courant en échec : rien n'est remplacé"
+  fi
+  # aucune sauvegarde planifiée pendant le remplacement
+  exec 9>/run/fws-sauvegarde.lock
+  flock -w 900 9 || rater "une sauvegarde dure depuis plus de 15 minutes"
+
+  OPERATION="mise de côté de la base en service"
+  psqlp -c "alter database $BASE allow_connections false"
+  BASCULEE=1
+  psqlp -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$BASE'" >/dev/null
+  local renommee=0
+  for _ in {1..30}; do
+    if psqlp -c "alter database $BASE rename to $BASE_AVANT" 2>/dev/null; then renommee=1; break; fi
+    psqlp -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$BASE'" >/dev/null
+    sleep 1
+  done
+  if [ "$renommee" -eq 0 ]; then
+    BASCULEE=0
+    psqlp -c "alter database $BASE allow_connections true"
+    rater "la base en service ne se libère pas : rien n'est remplacé"
+  fi
+
+  OPERATION="restauration sur la base en service"
+  psqlp -c "create database $BASE template template0"
+  pgb pg_restore -d "$BASE" --exit-on-error <"$TRAVAIL/travail/base.dump" >/dev/null || rater "pg_restore en échec"
+  if [ -s "$ETC/ci-essai" ] && [ "${FWS_CI_ECHEC_APRES_BASCULE:-}" = "1" ]; then rater "échec provoqué (CI)"; fi
+  psqlp -c "alter database $BASE owner to fws_proprietaire"
+  psqlp -c "alter database $BASE set search_path = public, extensions"
+
+  OPERATION="contrôle de la base restaurée"
+  psqlb -At -F "$(printf '\t')" <<<"$REQUETE_COMPTAGES" >"$TRAVAIL/comptages-cible.tsv"
+  comptages_controler "$TRAVAIL/comptages-cible.tsv" || rater "comptages différents de ceux de l'archive"
+  pgb pg_amcheck --install-missing=pg_catalog -d "$BASE" >/dev/null 2>&1 || rater "contrôle d'intégrité (pg_amcheck) en échec"
+  psqlb -c "drop extension if exists amcheck"
+  psqlb -c "analyze"
+  journal "comptages identiques sur $tables tables ($total lignes), intégrité contrôlée"
+
+  # rôles, droits et mots de passe du serveur ; migrations postérieures à l'archive
+  OPERATION="rôles, droits et migrations (fws-base demarrer)"
+  /usr/local/sbin/fws-base demarrer >/dev/null || rater "rôles, droits ou migrations en échec"
+
+  OPERATION="suppression de la base mise de côté"
+  BASCULEE=0
+  psqlp -c "drop database $BASE_AVANT with (force)"
+
+  if [ "$REMPLACER" -eq 1 ] && [ -z "$INSTANT" ]; then
+    OPERATION="restauration de audience/"
+    local audience=/srv/fidwastafid/audience
+    install -d -m 0750 -o root -g root "$audience"
+    find /srv/fidwastafid/audience -mindepth 1 -maxdepth 1 -type f -delete
+    find "$TRAVAIL/travail/audience" -mindepth 1 -maxdepth 1 -type f -exec install -m 0640 -o root -g root -t "$audience" {} +
+    journal "audience/ restaurée : $(find "$audience" -type f | wc -l) fichier(s)"
+  else
+    journal "audience/ non modifiée (restaurée seulement avec --remplacer, depuis une archive de dump)"
+  fi
+}
+
+# ── recette ──────────────────────────────────────────────────────────────────────────────────────
+restaurer_recette() {
+  if [ "$REMPLACER" -eq 1 ] && [ "$lignes" -gt 0 ]; then
+    OPERATION="sauvegarde chiffrée de l'état courant de la recette"
+    local h
+    h="$(date -u +%Y%m%dT%H%M%SZ)"
+    install -d -m 0750 -o root -g root "$DEPOT_RECETTE"
+    pgr pg_dump -U postgres --format=custom -d "$BASE_RECETTE" | "$AGE" -R "$CLE" -o "$DEPOT_RECETTE/recette-$h.dump.age" \
+      || rater "sauvegarde de la recette en échec : rien n'est remplacé"
+    [ "$(head -c 21 "$DEPOT_RECETTE/recette-$h.dump.age")" = "age-encryption.org/v1" ] || rater "sauvegarde de la recette non chiffrée"
+    find /srv/fidwastafid-recette/sauvegardes -maxdepth 1 -name 'recette-*.dump.age' | sort | head -n -3 | xargs -r rm -f
+    journal "état courant de la recette sauvegardé : $DEPOT_RECETTE/recette-$h.dump.age"
+  fi
+  if [ "$(docker inspect -f '{{.State.Running}}' "$WEB_RECETTE" 2>/dev/null)" = "true" ]; then
+    WEB_RELANCER=1
+    docker stop "$WEB_RECETTE" >/dev/null
+  fi
+  OPERATION="restauration sur la base de recette"
+  psqlr -d postgres -c "drop database if exists $BASE_RECETTE with (force)"
+  psqlr -d postgres -c "create database $BASE_RECETTE template template0"
+  pgr pg_restore -U postgres -d "$BASE_RECETTE" --no-owner --no-privileges --exit-on-error <"$TRAVAIL/travail/base.dump" >/dev/null \
+    || rater "pg_restore en échec sur la recette (la recharger : fws-appliquer --recette-charger)"
+  OPERATION="contrôle de la recette restaurée"
+  psqlr -d "$BASE_RECETTE" <<<"$REQUETE_COMPTAGES" >"$TRAVAIL/comptages-cible.tsv"
+  comptages_controler "$TRAVAIL/comptages-cible.tsv" || rater "comptages différents de ceux de l'archive"
+  journal "comptages identiques sur $tables tables ($total lignes), avant anonymisation"
+  OPERATION="propriété, droits et anonymisation de la recette"
+  sed -e 's/fws_proprietaire\b/fws_proprietaire_recette/g' -e "s/alter database $BASE /alter database $BASE_RECETTE /" \
+    "$OPS/vps/etc/base-finaliser.sql" | psqlr -d "$BASE_RECETTE" -f - >/dev/null
+  psqlr -d "$BASE_RECETTE" -f - <<'SQL'
+grant usage on schema public, analytique to fws_web_recette, fws_lecture_recette, fws_taches_recette;
+grant select, insert, update, delete on all tables in schema public to fws_web_recette;
+grant select on all tables in schema analytique to fws_web_recette;
+grant usage, select, update on all sequences in schema public to fws_web_recette;
+grant select on all tables in schema public to fws_lecture_recette;
+grant select on all tables in schema analytique to fws_lecture_recette;
+grant usage on schema auth_app to fws_web_recette;
+grant select, insert, update, delete on all tables in schema auth_app to fws_web_recette;
+SQL
+  psqlr -d "$BASE_RECETTE" -f - <"$OPS/vps/etc/recette-anonymiser.sql" >/dev/null || rater "anonymisation en échec : ne pas utiliser la recette, la recharger"
+  psqlr -d "$BASE_RECETTE" -c "analyze"
+  journal "recette anonymisée ; comptes à recréer (fws-appliquer --recette-admin)"
+}
+
+case "$CIBLE" in
+  'production') restaurer_production ;;
+  'recette') restaurer_recette ;;
+esac
+journal "restauration terminée ($CIBLE) en $((SECONDS - DEBUT)) s"

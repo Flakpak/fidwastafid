@@ -77,5 +77,7 @@ touch "$faux/base/base-$vieux.tar.age" "$faux/base/base-$moyen.tar.age" "$faux/w
 reste="$(cd "$faux" && find . -type f | sort | tr '\n' ' ')"
 attendu="./base/base-$moyen.tar.age ./dump/dump-$neuf.tar.age ./wal/wal-$moyen.tar.age "
 [ "$reste" = "$attendu" ] || { echo "KO rotation : $reste (attendu $attendu)"; exit 1; }
+echo "== restauration (DATA-4r)"
+bash ops/vps/ci/restaurer-test.sh "$tmp/cle-essai.txt"
 rm -rf "${tmp:?}"
 echo "BASE|essai complet réussi"
