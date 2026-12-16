@@ -71,7 +71,7 @@ export function VerificationAdmin({ enrolement }: Props) {
           {enrolement ? "Code à 6 chiffres" : "Code"}
           <Input type="text" name="code" required autoComplete="one-time-code" maxLength={16} />
         </label>
-        <SubmitButton pendingLabel="Vérification..." className={buttonClasses({ variant: "primary" })}>
+        <SubmitButton pendingLabel="Vérification…" className={buttonClasses({ variant: "primary" })}>
           {enrolement ? "Activer" : "Valider"}
         </SubmitButton>
       </form>
