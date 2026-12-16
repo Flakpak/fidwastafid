@@ -94,31 +94,41 @@ async function main() {
   assert.equal(await comptes.connecter(demande.email, "mauvais-mot-de-passe"), null);
   const connexion = await comptes.connecter(demande.email, demande.password);
   assert.ok(connexion);
-  assert.equal(connexion.expiresIn, 400 * 24 * 60 * 60);
+  assert.equal(connexion.expiresIn, 30 * 24 * 60 * 60);
 
-  // renouvellement glissant : une session entamée est repoussée à l'usage
-  await query(`update auth_app."session" set "expiresAt" = now() + interval '100 days' where token = $1`, [connexion.token]);
-  assert.ok(await getCurrentUser(avecCookie(connexion.token)));
-  const reste = await query<{ jours: number }>(`select extract(day from "expiresAt" - now())::int as jours from auth_app."session" where token = $1`, [connexion.token]);
-  assert.ok(reste[0]!.jours >= 399, "session repoussée à 400 jours");
-
-  // horloge simulée : toujours connecté bien au-delà d'une heure, déconnecté après 400 jours sans visite
+  // horloge simulée : 30 jours glissants, renouvellement à la visite, au plus une fois par jour
   const HEURE = 60 * 60 * 1000;
   const JOUR = 24 * HEURE;
-  const autre = await comptes.connecter(demande.email, demande.password);
-  assert.ok(autre);
+  const active = await comptes.connecter(demande.email, demande.password);
+  const oubliee = await comptes.connecter(demande.email, demande.password);
+  assert.ok(active && oubliee);
+  const echeance = async (jeton: string) =>
+    (await query<{ e: Date }>(`select "expiresAt" as e from auth_app."session" where token = $1`, [jeton]))[0]!.e.getTime();
   mock.timers.enable({ apis: ["Date"], now: Date.now() });
   try {
+    const initiale = await echeance(active.token);
     mock.timers.tick(HEURE + 60_000);
-    assert.ok(await getCurrentUser(avecCookie(autre.token)), "connecté après 1 h");
-    mock.timers.tick(30 * JOUR);
-    assert.ok(await getCurrentUser(avecCookie(autre.token)), "connecté après 30 jours");
-    mock.timers.tick(300 * JOUR);
-    assert.ok(await getCurrentUser(avecCookie(autre.token)), "visite au jour 330 : session repoussée");
-    mock.timers.tick(300 * JOUR);
-    assert.ok(await getCurrentUser(avecCookie(autre.token)), "connecté au jour 630 grâce au renouvellement");
-    mock.timers.tick(401 * JOUR);
-    assert.equal(await getCurrentUser(avecCookie(autre.token)), null, "401 jours sans visite : déconnecté");
+    assert.ok(await getCurrentUser(avecCookie(active.token)), "connecté après 1 h");
+    assert.equal(await echeance(active.token), initiale, "moins d'un jour : aucune écriture");
+    mock.timers.tick(10 * JOUR);
+    assert.ok(await getCurrentUser(avecCookie(active.token)), "visite au jour 10");
+    const repoussee = await echeance(active.token);
+    assert.ok(repoussee >= initiale + 10 * JOUR, "session repoussée à la visite");
+    mock.timers.tick(HEURE);
+    await getCurrentUser(avecCookie(active.token));
+    assert.equal(await echeance(active.token), repoussee, "au plus un renouvellement par jour");
+    mock.timers.tick(29 * JOUR - HEURE);
+    assert.ok(await getCurrentUser(avecCookie(active.token)), "active à J+29 après une visite");
+    assert.equal(await getCurrentUser(avecCookie(oubliee.token)), null, "expirée après plus de 31 jours sans visite");
+  } finally {
+    mock.timers.reset();
+  }
+  const seule = await comptes.connecter(demande.email, demande.password);
+  assert.ok(seule);
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    mock.timers.tick(31 * JOUR);
+    assert.equal(await getCurrentUser(avecCookie(seule.token)), null, "expirée à J+31 sans visite");
   } finally {
     mock.timers.reset();
   }

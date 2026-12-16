@@ -13,8 +13,8 @@ export function modeAuth(): ModeAuth {
 }
 
 /**
- * Durée d'une session locale, glissante : 400 jours, plafond des navigateurs pour un cookie. Équivalent des
- * réglages Supabase mesurés le 16/12/2026 (ni durée maximale ni expiration par inactivité). Ici sans
+ * Durée d'une session locale de membre, glissante : 30 jours, repoussée à la visite, au plus une fois par jour
+ * (décision de Kamel du 16/12/2026 ; la session admin de 8 h avec TOTP est prévue en DATA-2b). Ici sans
  * dépendance Node : le middleware l'importe.
  */
-export const DUREE_SESSION_LOCALE = 400 * 24 * 60 * 60;
+export const DUREE_SESSION_LOCALE = 30 * 24 * 60 * 60;

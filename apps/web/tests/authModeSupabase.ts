@@ -100,7 +100,7 @@ for (const mode of [undefined, "supabase"]) {
 }
 
 process.env.AUTH_MODE = "local";
-assert.equal(cookieRenouvele("/concept")?.maxAge, 400 * 24 * 60 * 60);
+assert.equal(cookieRenouvele("/concept")?.maxAge, 30 * 24 * 60 * 60);
 assert.equal(cookieRenouvele("/auth/confirm"), undefined);
 assert.equal(cookieRenouvele("/concept", "POST"), undefined);
 
