@@ -155,7 +155,41 @@ export interface HubEvenement {
   finHabituelle?: string;
   /** Le titre principal (H1) est le titre validé, et non le nom de l'événement (soldes d'hiver, lot EV-PAGES). */
   titreEnH1?: boolean;
+  /** Questions fréquentes propres à l'événement, sous la liste (lot EV-CONTENU-a) ; null = pas de bloc. */
+  faq: readonly QuestionFrequente[] | null;
 }
+
+export interface QuestionFrequente {
+  question: string;
+  reponse: string;
+}
+
+/** Titre du bloc de questions fréquentes (validé le 16/12/2026). */
+export const TITRE_BLOC_FAQ = "Questions fréquentes";
+
+/** Textes validés mot pour mot par Kamel le 16/12/2026. */
+const FAQ_SOLDES_HIVER: readonly QuestionFrequente[] = [
+  {
+    question: "Quand commencent les soldes d'hiver au Maroc ?",
+    reponse:
+      "Il n'y a pas de date officielle au Maroc : chaque enseigne fixe la sienne. Les soldes d'hiver commencent en général début janvier, juste après les fêtes de fin d'année.",
+  },
+  {
+    question: "Quelles enseignes font les soldes d'hiver ?",
+    reponse:
+      "Il n'y a pas de liste officielle : chaque enseigne décide de faire des soldes ou non. Quand une enseigne présente une offre comme soldes, elle apparaît en premier sur cette page.",
+  },
+  {
+    question: "Les offres de cette page sont-elles toutes des soldes ?",
+    reponse:
+      "Non. Quand des enseignes annoncent des offres comme soldes, elles apparaissent en premier. Les autres bons plans du moment complètent la page ; ils ne sont pas présentés comme des soldes.",
+  },
+  {
+    question: "D'où viennent les prix ?",
+    reponse:
+      "Chaque offre affiche le prix d'origine indiqué par l'enseigne et la remise. Les prix sont relevés chaque jour sur le site de l'enseigne.",
+  },
+];
 
 /** Titres des deux blocs d'une page événement (amendement 54, validés le 16/12/2026). */
 export const TITRE_BLOC_ANNONCES = "Offres annoncées par les enseignes";
@@ -189,6 +223,7 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
         darija: "بلاك فرايدي فالمغرب: الهميزات الحقيقية ديال نونبر",
       },
     ],
+    faq: null,
     textes: {
       enSaison: {
         titre: (annee) => `Black Friday Maroc ${annee} : les meilleures promos`,
@@ -202,7 +237,7 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
       },
     },
   },
-  { slug: "ramadan", nom: "Ramadan", editions: [], joursJ: [{ date: "2027-02-08", lunaire: true }], textes: null },
+  { slug: "ramadan", nom: "Ramadan", editions: [], joursJ: [{ date: "2027-02-08", lunaire: true }], textes: null, faq: null },
   {
     slug: "aid",
     nom: "Aïd",
@@ -212,9 +247,10 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
       { nom: "Aïd al-Adha", date: "2027-05-16", lunaire: true },
     ],
     textes: null,
+    faq: null,
   },
-  { slug: "rentree", nom: "Rentrée", editions: [], joursJ: [], textes: null },
-  { slug: "soldes-ete", nom: "Soldes d'été", editions: [], joursJ: [], textes: null },
+  { slug: "rentree", nom: "Rentrée", editions: [], joursJ: [], textes: null, faq: null },
+  { slug: "soldes-ete", nom: "Soldes d'été", editions: [], joursJ: [], textes: null, faq: null },
   {
     slug: "soldes-hiver",
     nom: "Soldes d'hiver",
@@ -222,6 +258,7 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
     joursJ: [],
     finHabituelle: "01-31",
     titreEnH1: true,
+    faq: FAQ_SOLDES_HIVER,
     textes: {
       enSaison: {
         titre: (annee) => `Soldes d'hiver ${annee} au Maroc : les bonnes affaires`,

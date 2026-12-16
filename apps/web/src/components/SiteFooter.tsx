@@ -42,6 +42,11 @@ export async function SiteFooter() {
             </Link>
           </li>
           <li>
+            <Link href="/bons-plans/soldes-hiver" className="font-bold hover:text-ink">
+              Soldes d&apos;hiver
+            </Link>
+          </li>
+          <li>
             <Link href={CHEMIN_CALENDRIER} className="font-bold hover:text-ink">
               {NOM_CALENDRIER}
             </Link>
