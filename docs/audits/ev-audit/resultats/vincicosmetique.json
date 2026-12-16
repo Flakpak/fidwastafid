@@ -1,0 +1,154 @@
+{
+ "source": "vincicosmetique",
+ "methode": "shopify (products.json)",
+ "domaine": "vincicosmetique.ma",
+ "classe": "B",
+ "inaccessible": null,
+ "preuves": [
+  {
+   "type": "badge_html",
+   "evenement": "soldes",
+   "adresse": "https://vincicosmetique.ma/",
+   "emplacement": "badge ou étiquette HTML",
+   "champ": "visually-hidden visually-hidden--inline regular-price-label",
+   "extrait": "Prix soldé",
+   "lu_le": "2026-12-16T09:10:33.005Z"
+  }
+ ],
+ "totaux": {
+  "badge_html|soldes": 13
+ },
+ "verifications": [],
+ "requetes": 10,
+ "pages": [
+  {
+   "url": "https://vincicosmetique.ma/",
+   "statut": 200,
+   "taille": 259472
+  },
+  {
+   "url": "https://vincicosmetique.ma/collections.json?limit=250&page=1",
+   "statut": 200,
+   "taille": 3811
+  },
+  {
+   "url": "https://vincicosmetique.ma/sitemap.xml",
+   "statut": 200,
+   "taille": 892
+  },
+  {
+   "url": "https://vincicosmetique.ma/sitemap_agentic_discovery.xml",
+   "statut": 200,
+   "taille": 215
+  },
+  {
+   "url": "https://vincicosmetique.ma/sitemap_pages_1.xml?from=701769089396&to=704418840948",
+   "statut": 200,
+   "taille": 1165
+  },
+  {
+   "url": "https://vincicosmetique.ma/sitemap_collections_1.xml?from=629221261684&to=630673342836",
+   "statut": 200,
+   "taille": 3848
+  },
+  {
+   "url": "https://vincicosmetique.ma/sitemap_products_1.xml?from=14875542258036&to=15102584095092",
+   "statut": 200,
+   "taille": 16143
+  },
+  {
+   "url": "https://vincicosmetique.ma/products.json?limit=250&page=1",
+   "statut": 200,
+   "taille": 141381
+  },
+  {
+   "url": "https://vincicosmetique.ma/products.json?limit=250&page=2",
+   "statut": 200,
+   "taille": 15
+  }
+ ],
+ "adresses_sitemap": 52,
+ "sitemaps_lus": [
+  "https://vincicosmetique.ma/sitemap.xml",
+  "https://vincicosmetique.ma/sitemap_agentic_discovery.xml",
+  "https://vincicosmetique.ma/sitemap_pages_1.xml?from=701769089396&to=704418840948",
+  "https://vincicosmetique.ma/sitemap_collections_1.xml?from=629221261684&to=630673342836",
+  "https://vincicosmetique.ma/sitemap_products_1.xml?from=14875542258036&to=15102584095092"
+ ],
+ "ecartees_robots": [],
+ "refus_client": [],
+ "incidents": [],
+ "hors_domaine_bloquees": [],
+ "hotes": [
+  "vincicosmetique.ma"
+ ],
+ "delais": {
+  "vincicosmetique.ma": {
+   "crawlDelayS": null,
+   "intervalleMs": 2000
+  }
+ },
+ "signature": true,
+ "notes": [],
+ "campagnes_autres": [],
+ "badges_et_etiquettes": [
+  "Prix habituel",
+  "Prix soldé",
+  "22%",
+  "40%",
+  "SAVE 50%",
+  "50%",
+  "SAVE 55%",
+  "55%",
+  "SAVE 25%",
+  "25%",
+  "SAVE 34%",
+  "34%",
+  "SAVE 33%",
+  "33%",
+  "SAVE 43%",
+  "43%",
+  "SAVE 16%",
+  "16%",
+  ""
+ ],
+ "intitules": [
+  "Ignorer et passer au contenu",
+  "Accueil",
+  "Boutique",
+  "Contactez-nous",
+  "À propos de nous",
+  "Livraison & Retours",
+  "Connexion",
+  "Vinci cosmétique Vinci cosmétique",
+  "Panier",
+  "Continuer les achats",
+  "Connectez-vous",
+  "PACK KERATINE",
+  "Pack Intime Éclat VINCI",
+  "PACK OMEGA VINCI",
+  "Chic matte lipstick",
+  "BB cream soin magique perfecteur - 50ml",
+  "Curl Max Mascara de Vinci 1301017",
+  "Rouge à Lèvres VINCI VELVET MATTE",
+  "Tout afficher",
+  "Mask GARLIC oignon & ail - 500ml",
+  "MASK KERATINE",
+  "Sérum kératine therapy - 30ML",
+  "SUNSCREEN ANTI UVA/UVB - 50ML",
+  "SUN PROTECTION DE VINCI - 50ML",
+  "PACKS CORPS",
+  "PACK HYGIÈNE",
+  "PACKS CHEVEUX",
+  "PACKS MAKEUP",
+  "PACKS PARFUMS",
+  "PACKS VISAGE",
+  "PACK ENFANT",
+  "Glow & Protect",
+  "En savoir plus",
+  "Vinci cosmétique",
+  "Nouveau Pack",
+  "Page d'accueil"
+ ],
+ "duree_s": 18
+}

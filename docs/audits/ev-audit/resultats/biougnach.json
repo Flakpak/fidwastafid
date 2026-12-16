@@ -1,0 +1,153 @@
+{
+ "source": "biougnach",
+ "methode": "API JSON du site (FilterItemsAsync)",
+ "domaine": "biougnach.ma",
+ "classe": "C",
+ "inaccessible": null,
+ "preuves": [],
+ "totaux": {},
+ "verifications": [],
+ "requetes": 16,
+ "pages": [
+  {
+   "url": "https://www.biougnach.ma/",
+   "statut": 200,
+   "taille": 36534
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=75&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 817822
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=76&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 90329
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=21&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 774227
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=74&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 425758
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=13&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 99032
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=52&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 146247
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=15&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 72585
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=19&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 211332
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=6&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 226842
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=2&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 99768
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=38&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 101547
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=45&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 72291
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=41&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 12277
+  },
+  {
+   "url": "https://www.biougnach.ma/webapigw/api/v1/c/Catalog/FilterItemsAsync/?FamilyCode=0&CategoryCode=0&SubCategoryCode=3&OfferId=0&PageIndex=0&pageSize=1000&MaxPrice=0&MinPrice=0",
+   "statut": 200,
+   "taille": 56076
+  }
+ ],
+ "adresses_sitemap": 0,
+ "sitemaps_lus": [],
+ "ecartees_robots": [],
+ "refus_client": [],
+ "incidents": [],
+ "hors_domaine_bloquees": [],
+ "hotes": [
+  "www.biougnach.ma"
+ ],
+ "delais": {
+  "www.biougnach.ma": {
+   "crawlDelayS": null,
+   "intervalleMs": 2000
+  }
+ },
+ "signature": true,
+ "notes": [
+  "aucun sitemap déclaré dans robots.txt"
+ ],
+ "campagnes_autres": [],
+ "badges_et_etiquettes": [
+  "75",
+  "GSM",
+  "|5|",
+  "|43|",
+  "76",
+  "TABLETTE",
+  "|29|",
+  "21",
+  "TV",
+  "74",
+  "PC PORTABLE",
+  "|31|",
+  "|34|",
+  "|32|",
+  "|33|33|",
+  "|32|32|",
+  "|34|34|",
+  "|33|",
+  "|37|37|",
+  "|36|",
+  "|37|",
+  "13",
+  "CLIMATISEUR",
+  "52",
+  "ASPIRATEUR",
+  "15",
+  "CHAUFFAGE",
+  "19",
+  "REFRIGERATEUR",
+  "6",
+  "MACHINE A LAVER",
+  "2",
+  "FOUR",
+  "38",
+  "CAFETIERE",
+  "45",
+  "FRITEUSE",
+  "41",
+  "ROBOT",
+  "3",
+  "MICRO-ONDES"
+ ],
+ "intitules": [],
+ "duree_s": 30
+}

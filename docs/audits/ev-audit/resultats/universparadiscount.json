@@ -1,0 +1,41 @@
+{
+ "source": "universparadiscount",
+ "methode": "HTML (accueil)",
+ "domaine": "universparadiscount.ma",
+ "classe": "C",
+ "inaccessible": null,
+ "preuves": [],
+ "totaux": {},
+ "verifications": [],
+ "requetes": 2,
+ "pages": [
+  {
+   "url": "https://universparadiscount.ma/",
+   "statut": 200,
+   "taille": 1
+  }
+ ],
+ "adresses_sitemap": 0,
+ "sitemaps_lus": [],
+ "ecartees_robots": [],
+ "refus_client": [],
+ "incidents": [],
+ "hors_domaine_bloquees": [],
+ "hotes": [
+  "universparadiscount.ma"
+ ],
+ "delais": {
+  "universparadiscount.ma": {
+   "crawlDelayS": null,
+   "intervalleMs": 2000
+  }
+ },
+ "signature": true,
+ "notes": [
+  "aucun sitemap déclaré dans robots.txt"
+ ],
+ "campagnes_autres": [],
+ "badges_et_etiquettes": [],
+ "intitules": [],
+ "duree_s": 2
+}

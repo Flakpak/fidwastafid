@@ -1,0 +1,307 @@
+{
+ "source": "mobilia",
+ "methode": "shopify (products.json)",
+ "domaine": "mobilia.ma",
+ "classe": "A",
+ "inaccessible": null,
+ "preuves": [
+  {
+   "type": "page_menu",
+   "evenement": "soldes",
+   "adresse": "https://mobilia.ma/collections/soldes",
+   "emplacement": "lien HTML (menu ou page)",
+   "champ": null,
+   "extrait": "PROFITEZ DE NOS SOLDES JUSQU’À -70 % ⏱ 00J 00H 00M 00S /collections/soldes",
+   "lu_le": "2026-12-16T09:10:33.702Z"
+  },
+  {
+   "type": "page_menu",
+   "evenement": "soldes",
+   "adresse": "https://mobilia.ma/collections/soldes",
+   "emplacement": "lien HTML (menu ou page)",
+   "champ": null,
+   "extrait": "plus de produits /collections/soldes",
+   "lu_le": "2026-12-16T09:10:33.710Z"
+  },
+  {
+   "type": "texte_accueil",
+   "evenement": "soldes",
+   "adresse": "https://mobilia.ma/",
+   "emplacement": "titres HTML de la page",
+   "champ": null,
+   "extrait": "| | SOLDES | Salon d'angle MILIO 290 X 200 cm | Salon d'angle UGO avec pouf 200 X 220 cm | SALON D’ANGLE VALMORA | Canapé SALDA 168 x 100 x 75 cm | Pack HERMES Canapé avec table café intégrée + 2 faut",
+   "lu_le": "2026-12-16T09:10:33.715Z"
+  },
+  {
+   "type": "categorie_api",
+   "evenement": "soldes",
+   "adresse": "https://mobilia.ma/collections/soldes",
+   "emplacement": "API JSON (catégories) : https://mobilia.ma/collections.json?limit=250&page=1",
+   "champ": "count=94",
+   "extrait": "SOLDES soldes",
+   "lu_le": "2026-12-16T09:10:35.615Z"
+  },
+  {
+   "type": "page_sitemap",
+   "evenement": "soldes",
+   "adresse": "https://mobilia.ma/collections/soldes",
+   "emplacement": "sitemap : https://mobilia.ma/sitemap_collections_1.xml?from=412717056221&to=517366218973",
+   "champ": null,
+   "extrait": "/collections/soldes",
+   "lu_le": "2026-12-16T09:10:43.628Z"
+  }
+ ],
+ "totaux": {
+  "page_menu|soldes": 2,
+  "texte_accueil|soldes": 1,
+  "categorie_api|soldes": 1,
+  "page_sitemap|soldes": 1
+ },
+ "verifications": [
+  {
+   "adresse": "https://mobilia.ma/collections/soldes",
+   "statut": 200,
+   "titre": ""
+  }
+ ],
+ "requetes": 15,
+ "pages": [
+  {
+   "url": "https://mobilia.ma/",
+   "statut": 200,
+   "taille": 552453
+  },
+  {
+   "url": "https://mobilia.ma/collections.json?limit=250&page=1",
+   "statut": 200,
+   "taille": 12060
+  },
+  {
+   "url": "https://mobilia.ma/sitemap.xml",
+   "statut": 200,
+   "taille": 1057
+  },
+  {
+   "url": "https://mobilia.ma/sitemap_agentic_discovery.xml",
+   "statut": 200,
+   "taille": 207
+  },
+  {
+   "url": "https://mobilia.ma/sitemap_pages_1.xml?from=101020958941&to=127266324701",
+   "statut": 200,
+   "taille": 2887
+  },
+  {
+   "url": "https://mobilia.ma/sitemap_collections_1.xml?from=412717056221&to=517366218973",
+   "statut": 200,
+   "taille": 11473
+  },
+  {
+   "url": "https://mobilia.ma/sitemap_articles_1.xml",
+   "statut": 200,
+   "taille": 1548
+  },
+  {
+   "url": "https://mobilia.ma/sitemap_products_1.xml?from=7889869832413&to=15545917702365",
+   "statut": 200,
+   "taille": 521453
+  },
+  {
+   "url": "https://mobilia.ma/sitemap_products_2.xml?from=15545919504605&to=15615842484445",
+   "statut": 200,
+   "taille": 53571
+  },
+  {
+   "url": "https://mobilia.ma/products.json?limit=250&page=1",
+   "statut": 200,
+   "taille": 282410
+  },
+  {
+   "url": "https://mobilia.ma/products.json?limit=250&page=2",
+   "statut": 200,
+   "taille": 537294
+  },
+  {
+   "url": "https://mobilia.ma/products.json?limit=250&page=3",
+   "statut": 200,
+   "taille": 945430
+  },
+  {
+   "url": "https://mobilia.ma/products.json?limit=250&page=4",
+   "statut": 200,
+   "taille": 1019192
+  },
+  {
+   "url": "https://mobilia.ma/collections/soldes",
+   "statut": 200,
+   "taille": 799605
+  }
+ ],
+ "adresses_sitemap": 1185,
+ "sitemaps_lus": [
+  "https://mobilia.ma/sitemap.xml",
+  "https://mobilia.ma/sitemap_agentic_discovery.xml",
+  "https://mobilia.ma/sitemap_pages_1.xml?from=101020958941&to=127266324701",
+  "https://mobilia.ma/sitemap_collections_1.xml?from=412717056221&to=517366218973",
+  "https://mobilia.ma/sitemap_articles_1.xml",
+  "https://mobilia.ma/sitemap_products_1.xml?from=7889869832413&to=15545917702365",
+  "https://mobilia.ma/sitemap_products_2.xml?from=15545919504605&to=15615842484445"
+ ],
+ "ecartees_robots": [],
+ "refus_client": [],
+ "incidents": [],
+ "hors_domaine_bloquees": [],
+ "hotes": [
+  "mobilia.ma"
+ ],
+ "delais": {
+  "mobilia.ma": {
+   "crawlDelayS": null,
+   "intervalleMs": 2000
+  }
+ },
+ "signature": true,
+ "notes": [],
+ "campagnes_autres": [
+  "<p><span class=\"a-list-item\">Décoration murale en métal avec un design de fleurs épanouies, une bell",
+  "DESTOCKAGE"
+ ],
+ "badges_et_etiquettes": [
+  "",
+  "table a manger",
+  "List Adulte",
+  "Best Deals",
+  "Bonnes affaires",
+  "decoration",
+  "happy summer",
+  "salon 3 2 1",
+  "Salon en U",
+  "CHAISE DE BUREAU",
+  "chaises de bureau",
+  "fauteuil et chaise de bureau",
+  "Salon 3.2.1",
+  "Decoration",
+  "Bureaux Junior",
+  "Armoire",
+  "buffet",
+  "décoration",
+  "DESTOCKAGE",
+  "canapes d'angle",
+  "Console",
+  "table de coin",
+  "canape & Sofa",
+  "poufs",
+  "commode",
+  "table basse",
+  "chaises",
+  "canapes Lits",
+  "Lits Enfants",
+  "Meuble Tv",
+  "Matelas"
+ ],
+ "intitules": [
+  "Aller au contenu",
+  "Salon d’angle",
+  "Salon En U",
+  "Salon Marocain",
+  "Salon 3 2 1",
+  "Canapé & sofa",
+  "Clic-Clac",
+  "Méridienne",
+  "Fauteuil",
+  "Pouf",
+  "Table à manger",
+  "Chaise",
+  "Table basse",
+  "Table de coin",
+  "Buffet & Console",
+  "Meuble TV",
+  "Lit adulte",
+  "Chevet",
+  "Commode",
+  "Matelas",
+  "Lit enfant",
+  "Lit Junior",
+  "Bureaux Junior",
+  "Chaises de bureaux",
+  "Meuble à chaussures",
+  "Armoire",
+  "Mobilier de jardin",
+  "PACKS PROMOS",
+  "Mobilia Outlet Roches Noires",
+  "Compte",
+  "PROFITEZ DE NOS SOLDES JUSQU’À -70 % ⏱ 00J 00H 00M 00S",
+  "Mobilia Home",
+  "Salon",
+  "Table",
+  "Chambre",
+  "Chambre à Coucher Adulte",
+  "Chambre à Coucher Enfant",
+  "Rangements",
+  "Mobilier de jardinMobilier de jardin",
+  "PACKS PROMOSPACKS PROMOS",
+  "Mobilia Outlet Roches NoiresMobilia Outlet Roches Noires",
+  "Showroom 1",
+  "Showroom 2",
+  "Showroom 3",
+  "Showroom 4",
+  "Showroom 5",
+  "Login",
+  "Rechercher",
+  "Salon d'angle MILIO 290 X 200 cm",
+  "Salon d'angle UGO avec pouf 200 X 220 cm",
+  "SALON D’ANGLE VALMORA",
+  "Canapé SALDA 168 x 100 x 75 cm",
+  "Pack HERMES Canapé avec table café intégrée + 2 fauteuils 1 place",
+  "Duo tables basses",
+  "Meuble tv 2 tiroirs",
+  "plus de produits",
+  "Salons D'angle Plus de produits",
+  "Salles à manger Plus de produits",
+  "Tables basses Plus de produits",
+  "Buffets Plus de produits",
+  "lits adultes plus de produits",
+  "Rangements plus de produits",
+  "SAVOIR PLUS",
+  "Service Satisfaction Clients Service satisfaction clients",
+  "Crédit Gratuit",
+  "Paiement Sécurisé",
+  "Livraison Sous 48H",
+  "Montage Gratuit",
+  "Conseil Déco Gratuit Conseil Deco gratuit",
+  "Tendances couleurs 2027",
+  "Voir plus",
+  "PETITS ESPACES, GRANDES IDÉES",
+  "L’art d’aménager son salon",
+  "Plus d'articles",
+  "Nos Services",
+  "Politique de Remboursement",
+  "Politique de Confidentialité",
+  "Conditions d'utilisation",
+  "Localisation",
+  "Contacter-Nous",
+  "© Mobilia Home",
+  "© Designed and created by MOBILIA",
+  "Buffets",
+  "Chaises",
+  "Console",
+  "Espace d'exterieur",
+  "Fauteuil et chaise de bureau",
+  "Lits Adulte",
+  "Lits Enfants",
+  "Nouvelle Collection",
+  "Outlet Roches Noires",
+  "Packs Promos",
+  "Poufs",
+  "Salon en u",
+  "Salons 3 2 1 places",
+  "Salons D'angle",
+  "SOLDES",
+  "SUPER DEALS",
+  "Table Basses",
+  "Tables Basses",
+  "Tables à Manger",
+  "Étagère & BIBLIOTHÈQUE"
+ ],
+ "duree_s": 28
+}
