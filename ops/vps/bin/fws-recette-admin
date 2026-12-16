@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# fws-recette-admin — comptes admin de la RECETTE (DATA-2b). Root, appelée par fws-appliquer :
+#   fws-appliquer --recette-admin <email>                ajoute le compte à la table admins de la recette
+#   fws-appliquer --admin-totp-reinit <email> recette    secours : TOTP perdu (enrôlement à refaire)
+# Le compte doit déjà exister (inscription faite sur la recette). L'adresse n'est jamais journalisée en clair.
+# La production n'a pas encore de base locale : la commande de secours sera étendue à la BASCULE.
+set -euo pipefail
+# shellcheck source=/dev/null
+. "${FWS_RECETTE_COMMUN:-/usr/local/sbin/fws-recette-commun}"
+
+action=promouvoir
+if [ "${1:-}" = "--totp-reinit" ]; then action=reinitialiser; shift; fi
+email="${1:-}"
+usage() { echo "usage : fws-appliquer --recette-admin <email> | --admin-totp-reinit <email> recette" >&2; exit 2; }
+[[ "$email" =~ ^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$ ]] || usage
+if [ "$action" = "reinitialiser" ]; then
+  [ "${2:-}" = "recette" ] || usage
+fi
+[ -n "${FWS_RECETTE_COMMUN:-}" ] || [ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer)"
+verrouiller
+
+# l'adresse passe par une variable psql (:'email'), jamais dans le texte SQL
+base() { psqlsu -At -d fidwastafid_recette -v email="$email" -f -; }
+masquee="${email:0:2}***@${email#*@}"
+
+compte="$(base <<'SQL'
+select count(*) from public.users u join auth_app."user" c on c.id = u.id where c.email = lower(:'email');
+SQL
+)" || echec "base de recette injoignable"
+[ "$compte" = "1" ] || echec "aucun compte $masquee sur la recette (inscription et confirmation d'abord)"
+
+if [ "$action" = "promouvoir" ]; then
+  base >/dev/null <<'SQL' || echec "écriture refusée"
+insert into public.admins (id) select id from auth_app."user" where email = lower(:'email') on conflict do nothing;
+SQL
+  journal "recette : compte $masquee admin (TOTP demandé à sa prochaine visite de /admin)"
+  exit 0
+fi
+
+admin="$(base <<'SQL'
+select count(*) from public.admins a join auth_app."user" c on c.id = a.id where c.email = lower(:'email');
+SQL
+)" || echec "base de recette injoignable"
+[ "$admin" = "1" ] || echec "le compte $masquee n'est pas admin de la recette"
+# TOTP et codes de secours effacés, toutes les sessions fermées, trace au journal d'audit
+base >/dev/null <<'SQL' || echec "réinitialisation refusée"
+begin;
+delete from auth_app.admin_totp where user_id in (select id from auth_app."user" where email = lower(:'email'));
+delete from auth_app."session" where "userId" in (select id from auth_app."user" where email = lower(:'email'));
+insert into public.journal_audit (admin_id, action, cible_type, cible_id)
+  select u.id, 'totp_reinitialise', 'compte', u.public_id
+    from public.users u join auth_app."user" c on c.id = u.id where c.email = lower(:'email');
+commit;
+SQL
+journal "recette : TOTP réinitialisé pour $masquee (enrôlement à refaire à la prochaine visite de /admin)"
