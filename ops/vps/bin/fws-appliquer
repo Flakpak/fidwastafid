@@ -10,7 +10,7 @@
 #   fws-appliquer --recette-arreter              arrête la recette (la production n'est pas touchée)
 #   fws-appliquer --recette-admin <email>        ajoute un compte de la recette à sa table admins (DATA-2b)
 #   fws-appliquer --admin-totp-reinit <email> recette   secours : réinitialise le TOTP d'un admin (DATA-2b)
-#   fws-appliquer --base <demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer>   base de production (DATA-4a)
+#   fws-appliquer --base <demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|rotation-mdp>   base de production (DATA-4a)
 #   fws-appliquer --sauvegarde <dump|wal|base|rotation|essai-echec>                     sauvegarde tout de suite
 set -euo pipefail
 DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
@@ -96,8 +96,8 @@ case "${1:-}" in
   --admin-totp-reinit) shift; exec /usr/local/sbin/fws-recette-admin --totp-reinit "$@" ;;
   --base)
     case "${2:-}" in
-      'demarrer'|'arreter'|'etat'|'comparer'|'essai-donnees'|'essai-nettoyer') journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;
-      *) echo "usage : fws-appliquer --base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer" >&2; exit 2 ;;
+      'demarrer'|'arreter'|'etat'|'comparer'|'essai-donnees'|'essai-nettoyer'|'rotation-mdp') journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;
+      *) echo "usage : fws-appliquer --base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|rotation-mdp" >&2; exit 2 ;;
     esac ;;
   --sauvegarde)
     # un seul mot d'une liste fermée : aucun chemin ne passe par ici
