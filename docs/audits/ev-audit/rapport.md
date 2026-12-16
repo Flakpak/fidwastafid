@@ -36,6 +36,21 @@ Corrections du passage 2 : hôte de Carrefour (`carrefour.ma`) ; pages HTML dema
 
 Non audités : Decathlon et Bestmark (retirés).
 
+## Envoi direct du passage `96e0bc3`
+
+Pour ab-maroc et ambiance-design, l’appel réseau a été fait par une fonction du script et non par `packages/robot`. Le client commun a continué de lire robots.txt, de poser les en-têtes et d’espacer les requêtes.
+
+| Point | Constat (journal du run 49763135690) |
+|---|---|
+| Requêtes concernées | 37, dont 2 robots.txt, toutes en HTTP 200 |
+| Domaines | ab-maroc.com (25), ambiance-design.ma (12) |
+| User-Agent | `FidwastafidBot/1.0 (+https://fidwastafid.com/robot)` |
+| Signature | signées (indicateur du client vrai, aucun incident de signature ; le journal n’enregistre pas les en-têtes, transmis tels quels par la fonction) |
+| robots.txt | respecté : 0 adresse refusée ou écartée pour ces deux sources |
+| Hors domaine | 0 |
+
+Règle : toute requête vers une enseigne passe par `packages/robot`, sans exception, essai compris.
+
 ## Libellés de novembre 2026 déjà en base
 
 | Domaine | Deals de novembre | Black Friday | Soldes, Ramadan, Aïd, rentrée |
@@ -75,6 +90,10 @@ Autres sources : aucun deal de novembre rattachable par son domaine.
 
 ## Pour EV-MARQUAGE
 
+**Décision de Kamel (16/12) : « White Friday » est un équivalent explicite de « Black Friday »** pour EV-MARQUAGE. Aucune autre extension des mots-clés ; les classes de cet audit restent celles des règles figées.
+
+**excellence : badges à revérifier dans EV-MARQUAGE** (pas de troisième passage).
+
 **Règle à retenir : « soldé » seul n'est pas un signal** (« Prix soldé »). Seuls les libellés et rayons explicites d'un événement comptent : ni formule de référencement dans une adresse, ni nom d'image, ni description, ni article « soldé » de déstockage. Une bannière sans page ne fait pas un S1.
 
 | Usage | Sources |
@@ -82,6 +101,6 @@ Autres sources : aucun deal de novembre rattachable par son domaine.
 | S1 fiable | guzelhome, kiabi (ignorer les collections vides), mobilia, monjouet |
 | S1 à confirmer à l'ouverture de l'édition | bringo (rayons listés au sitemap, non lus) |
 | S2 fiable | guzelhome, monjouet, kiabi (étiquettes) ; universparadiscount (titres) |
-| Sans signal (bloc 2 seulement) | ab-maroc, ambiance-design, aswakassalam, biougnach, carrefour, diamantine, electrobousfiha, excellence, inwi, lematelas, vincicosmetique |
+| Sans signal (bloc 2 seulement) | ab-maroc, aswakassalam, biougnach, carrefour, diamantine, electrobousfiha, excellence, inwi, lematelas, vincicosmetique |
 | Non collectable | yves-rocher (403 sur la page soldes) |
-| À décider | « White Friday » (ambiance-design) vaut-il Black Friday ? |
+| S1 Black Friday par « White Friday » | ambiance-design : `/white-friday/` au menu (page non lue) |
