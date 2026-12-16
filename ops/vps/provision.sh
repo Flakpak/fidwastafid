@@ -77,7 +77,7 @@ socle_scripts() {
   installer 0755 bin/fws-appliquer /usr/local/sbin/fws-appliquer
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
-    fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter; do
+    fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
