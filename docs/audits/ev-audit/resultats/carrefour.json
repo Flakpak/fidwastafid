@@ -1,0 +1,33 @@
+{
+ "source": "carrefour",
+ "methode": "API JSON backend.carrefour.ma",
+ "domaine": "carrefour.ma",
+ "classe": "inaccessible",
+ "inaccessible": "robots.txt injoignable (ENOTFOUND)",
+ "preuves": [],
+ "totaux": {},
+ "verifications": [],
+ "requetes": 1,
+ "pages": [],
+ "adresses_sitemap": 0,
+ "sitemaps_lus": [],
+ "ecartees_robots": [],
+ "refus_client": [],
+ "incidents": [
+  {
+   "type": "injoignable",
+   "detail": "https://www.carrefour.ma/robots.txt (ENOTFOUND)"
+  }
+ ],
+ "hors_domaine_bloquees": [],
+ "hotes": [
+  "www.carrefour.ma"
+ ],
+ "delais": {},
+ "signature": true,
+ "notes": [],
+ "campagnes_autres": [],
+ "badges_et_etiquettes": [],
+ "intitules": [],
+ "duree_s": 0
+}

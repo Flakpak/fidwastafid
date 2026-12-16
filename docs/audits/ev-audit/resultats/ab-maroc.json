@@ -1,0 +1,33 @@
+{
+ "source": "ab-maroc",
+ "methode": "WooCommerce Store API",
+ "domaine": "ab-maroc.com",
+ "classe": "inaccessible",
+ "inaccessible": "robots.txt injoignable (ETIMEDOUT)",
+ "preuves": [],
+ "totaux": {},
+ "verifications": [],
+ "requetes": 1,
+ "pages": [],
+ "adresses_sitemap": 0,
+ "sitemaps_lus": [],
+ "ecartees_robots": [],
+ "refus_client": [],
+ "incidents": [
+  {
+   "type": "injoignable",
+   "detail": "https://ab-maroc.com/robots.txt (ETIMEDOUT)"
+  }
+ ],
+ "hors_domaine_bloquees": [],
+ "hotes": [
+  "ab-maroc.com"
+ ],
+ "delais": {},
+ "signature": true,
+ "notes": [],
+ "campagnes_autres": [],
+ "badges_et_etiquettes": [],
+ "intitules": [],
+ "duree_s": 1
+}

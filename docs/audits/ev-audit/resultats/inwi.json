@@ -1,0 +1,228 @@
+{
+ "source": "inwi",
+ "methode": "HTML (page Offres du moment)",
+ "domaine": "inwi.ma",
+ "classe": "C",
+ "inaccessible": null,
+ "preuves": [],
+ "totaux": {},
+ "verifications": [],
+ "requetes": 21,
+ "pages": [
+  {
+   "url": "https://inwi.ma/particuliers",
+   "statut": 200,
+   "taille": 282927
+  },
+  {
+   "url": "https://inwi.ma/fr/sitemap.xml",
+   "statut": 200,
+   "taille": 1109
+  },
+  {
+   "url": "https://inwi.ma/ar/sitemap.xml",
+   "statut": 200,
+   "taille": 1109
+  },
+  {
+   "url": "https://inwi.ma/en/sitemap.xml",
+   "statut": 200,
+   "taille": 1109
+  },
+  {
+   "url": "https://inwi.ma/fr/sitemap-particuliers.xml",
+   "statut": 200,
+   "taille": 48378
+  },
+  {
+   "url": "https://inwi.ma/ar/sitemap-particuliers.xml",
+   "statut": 200,
+   "taille": 45511
+  },
+  {
+   "url": "https://inwi.ma/fr/sitemap-entreprise.xml",
+   "statut": 200,
+   "taille": 14070
+  },
+  {
+   "url": "https://inwi.ma/ar/sitemap-entreprise.xml",
+   "statut": 200,
+   "taille": 13032
+  },
+  {
+   "url": "https://inwi.ma/en/sitemap-entreprise.xml",
+   "statut": 200,
+   "taille": 13032
+  },
+  {
+   "url": "https://inwi.ma/fr/sitemap-corporate.xml",
+   "statut": 200,
+   "taille": 1435
+  },
+  {
+   "url": "https://inwi.ma/ar/sitemap-corporate.xml",
+   "statut": 200,
+   "taille": 1598
+  },
+  {
+   "url": "https://inwi.ma/en/sitemap-corporate.xml",
+   "statut": 200,
+   "taille": 1435
+  },
+  {
+   "url": "https://inwi.ma/fr/sitemap-pro.xml",
+   "statut": 200,
+   "taille": 6053
+  },
+  {
+   "url": "https://inwi.ma/ar/sitemap-pro.xml",
+   "statut": 200,
+   "taille": 6532
+  },
+  {
+   "url": "https://inwi.ma/en/sitemap-pro.xml",
+   "statut": 200,
+   "taille": 5397
+  },
+  {
+   "url": "https://inwi.ma/fr/sitemap-wholesale.xml",
+   "statut": 200,
+   "taille": 3272
+  },
+  {
+   "url": "https://inwi.ma/ar/sitemap-wholesale.xml",
+   "statut": 200,
+   "taille": 3109
+  },
+  {
+   "url": "https://inwi.ma/particuliers/offres-du-moment",
+   "statut": 200,
+   "taille": 3855108
+  }
+ ],
+ "adresses_sitemap": 953,
+ "sitemaps_lus": [
+  "https://inwi.ma/fr/sitemap.xml",
+  "https://inwi.ma/ar/sitemap.xml",
+  "https://inwi.ma/en/sitemap.xml",
+  "https://inwi.ma/fr/sitemap-particuliers.xml",
+  "https://inwi.ma/ar/sitemap-particuliers.xml",
+  "https://inwi.ma/fr/sitemap-entreprise.xml",
+  "https://inwi.ma/ar/sitemap-entreprise.xml",
+  "https://inwi.ma/en/sitemap-entreprise.xml",
+  "https://inwi.ma/fr/sitemap-corporate.xml",
+  "https://inwi.ma/ar/sitemap-corporate.xml",
+  "https://inwi.ma/en/sitemap-corporate.xml",
+  "https://inwi.ma/fr/sitemap-pro.xml",
+  "https://inwi.ma/ar/sitemap-pro.xml",
+  "https://inwi.ma/en/sitemap-pro.xml",
+  "https://inwi.ma/fr/sitemap-wholesale.xml",
+  "https://inwi.ma/ar/sitemap-wholesale.xml"
+ ],
+ "ecartees_robots": [],
+ "refus_client": [],
+ "incidents": [],
+ "hors_domaine_bloquees": [],
+ "hotes": [
+  "inwi.ma"
+ ],
+ "delais": {
+  "inwi.ma": {
+   "crawlDelayS": null,
+   "intervalleMs": 2000
+  }
+ },
+ "signature": true,
+ "notes": [
+  "29 sitemap(s) déclaré(s) non lu(s) (limite de 16)"
+ ],
+ "campagnes_autres": [],
+ "badges_et_etiquettes": [
+  "BOX 5G à seulement 100dh au lieu de 350dh",
+  "Nouveau"
+ ],
+ "intitules": [
+  "Particuliers",
+  "Pro",
+  "Entreprises",
+  "Wholesale",
+  "Corporate",
+  "5G inwi",
+  "Mobile",
+  "Nos Forfaits",
+  "Payer une facture",
+  "Acheter un Pass",
+  "Recharges",
+  "Recharge rapide",
+  "Identification",
+  "Fidélité",
+  "Portabilité",
+  "Esim",
+  "Voyageurs",
+  "Roaming",
+  "VoLTE Roaming",
+  "Divertissement",
+  "Services",
+  "Wifi",
+  "La Fibre inwi",
+  "5G i-Box",
+  "ADSL XTRA",
+  "i-dar",
+  "Vacay wifi",
+  "Accessoires Wifi",
+  "Suivi de commande ADSL et FTTH",
+  "Changer mon wifi",
+  "Paiement factures",
+  "Nos clients",
+  "Offres du moment",
+  "Smartphones",
+  "Apple",
+  "Samsung",
+  "Xiaomi",
+  "Nokia",
+  "TP-link",
+  "Huawei",
+  "Assistance",
+  "FAQ par thème",
+  "Recharges & SIM",
+  "Forfaits Mobiles",
+  "Offres Internet",
+  "Programme fidélité",
+  "Urgences",
+  "Contactez-nous",
+  "T’chat My inwi",
+  "Trouver une agence",
+  "Accueil",
+  "La 5G i-Box50 Méga à 299 dh par moisJE DÉCOUVRE La 5G i-Box",
+  "Contacter nos conseillers Contacter nos conseillers",
+  "Poser une question Poser une question",
+  "Trouver une agence Trouver une agence",
+  "Recharges Recharges",
+  "Forfaits Forfaits",
+  "Wifi f'dar Wifi f'dar",
+  "Factures Factures",
+  "Assistance Assistance",
+  "Offres Mobiles",
+  "Forfaits",
+  "Catalogue Smartphones",
+  "Fibre Optique",
+  "ADSL XTRA by inwi",
+  "Vacay wifi by inwi",
+  "Accessoires",
+  "Mon compte",
+  "Payer ma facture",
+  "Mon espace",
+  "Nous contacter",
+  "Nos boutiques",
+  "Cookies",
+  "CGU",
+  "Brochure",
+  "Plan de site",
+  "Choisir",
+  "Voir le catalogue Smartphones",
+  "Forfait Promo",
+  "Voir le détail",
+  "Je découvre"
+ ],
+ "duree_s": 46
+}

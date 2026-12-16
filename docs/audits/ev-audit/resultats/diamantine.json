@@ -1,0 +1,46 @@
+{
+ "source": "diamantine",
+ "methode": "HTML PrestaShop (accueil)",
+ "domaine": "diamantine.com",
+ "classe": "C",
+ "inaccessible": null,
+ "preuves": [],
+ "totaux": {},
+ "verifications": [],
+ "requetes": 3,
+ "pages": [
+  {
+   "url": "https://diamantine.com/fr/",
+   "statut": 200,
+   "taille": 724
+  },
+  {
+   "url": "https://diamantine.com/sitemap.xml",
+   "statut": 200,
+   "taille": 657
+  }
+ ],
+ "adresses_sitemap": 2,
+ "sitemaps_lus": [
+  "https://diamantine.com/sitemap.xml"
+ ],
+ "ecartees_robots": [],
+ "refus_client": [],
+ "incidents": [],
+ "hors_domaine_bloquees": [],
+ "hotes": [
+  "diamantine.com"
+ ],
+ "delais": {
+  "diamantine.com": {
+   "crawlDelayS": null,
+   "intervalleMs": 2000
+  }
+ },
+ "signature": true,
+ "notes": [],
+ "campagnes_autres": [],
+ "badges_et_etiquettes": [],
+ "intitules": [],
+ "duree_s": 5
+}
