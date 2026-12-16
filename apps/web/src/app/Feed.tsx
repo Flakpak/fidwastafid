@@ -39,6 +39,8 @@ export function Feed({
   liensCategories,
   categorieFigee = "",
   lienEvenement = null,
+  evenement = null,
+  initialComplement = [],
 }: {
   /** Catégories du filtre, rendues en liens `/categorie/[slug]` (lot
    *  SEO-3b) — calculées serveur : celles qui ont au moins 1 deal actif. */
@@ -47,9 +49,13 @@ export function Feed({
    *  l'état client. Elle reste appliquée quoi qu'il arrive (réinitialiser,
    *  retour arrière) et n'est jamais écrite en paramètre. "" = accueil. */
   categorieFigee?: string;
+  /** Page événement (amendement 54) : mêmes filtres et même pagination ; les
+   *  offres rattachées, puis le complément après son séparateur. */
+  evenement?: { slug: string; titreAnnonces: React.ReactNode; titreAutres: React.ReactNode; vide: string } | null;
+  initialComplement?: (Deal & { vuLe?: string | null })[];
   /** Entrée ponctuelle du filtre (Black Friday en saison, accueil). */
   lienEvenement?: LienEvenementFiltre | null;
-  initialDeals: Deal[];
+  initialDeals: (Deal & { vuLe?: string | null })[];
   /** Curseur de la page suivante, tel que renvoyé par l'API — `null` si la
    *  première page épuise déjà la liste. */
   initialCursor: string | null;
@@ -67,6 +73,8 @@ export function Feed({
   estConnecte: boolean;
 }) {
   const [deals, setDeals] = useState(initialDeals);
+  const [complement, setComplement] = useState(initialComplement);
+  const slugEvenement = evenement?.slug ?? null;
   /** Curseur courant. Retransmis verbatim à l'API : il encode `asOf` (fige le
    *  classement pendant la navigation), `publicId` (départage les ex æquo) et
    *  la signature des filtres qui l'ont produit. */
@@ -86,7 +94,7 @@ export function Feed({
   /** Barre collée en haut du cadre — pilote la seule ombre, rien d'autre. */
   const [epinglee, setEpinglee] = useState(false);
 
-  const total = useTotalResultats(filtres, initialTotal);
+  const total = useTotalResultats(filtres, initialTotal, slugEvenement);
 
   /**
    * Le bouton « Charger plus » est rendu par le SSR mais ne répond qu'une fois
@@ -162,7 +170,7 @@ export function Feed({
 
   /** Le premier rendu a déjà les données SSR (mêmes filtres) — refetch uniquement quand un filtre change réellement. */
   const premierRendu = useRef(true);
-  const cleFiltres = construireParamsFeed(filtres).toString();
+  const cleFiltres = construireParamsFeed({ ...filtres, evenement: slugEvenement }).toString();
 
   useEffect(() => {
     if (premierRendu.current) {
@@ -199,10 +207,11 @@ export function Feed({
           if (!cancelled) setErreur(messageErreurFeed(res.status));
           return;
         }
-        const body = (await res.json()) as { data: Deal[]; nextCursor: string | null };
+        const body = (await res.json()) as { data: Deal[]; nextCursor: string | null; complement?: Deal[] };
         if (cancelled) return;
         // Changement de filtre = nouvelle liste, donc nouveau curseur.
         setDeals(body.data);
+        setComplement(body.complement ?? []);
         setCursor(body.nextCursor);
       } catch (err) {
         console.error("[feed] filtrage échoué — erreur réseau", err);
@@ -237,7 +246,7 @@ export function Feed({
 
   useEffect(() => {
     if (!estConnecte) return;
-    const manquants = deals.map((d) => d.publicId).filter((id) => !idsInterrogesRef.current.has(id));
+    const manquants = [...deals, ...complement].map((d) => d.publicId).filter((id) => !idsInterrogesRef.current.has(id));
     if (manquants.length === 0) return;
     for (const id of manquants) idsInterrogesRef.current.add(id);
 
@@ -265,7 +274,7 @@ export function Feed({
         for (const id of manquants) idsInterrogesRef.current.delete(id);
       }
     })();
-  }, [deals, estConnecte]);
+  }, [deals, complement, estConnecte]);
 
   /**
    * Page suivante — le curseur est réémis tel quel, jamais reconstruit. Les
@@ -276,7 +285,7 @@ export function Feed({
     if (!cursor || chargement) return;
     setChargement(true);
     setErreur(null);
-    const params = construireParamsFeed({ ...filtres, cursor });
+    const params = construireParamsFeed({ ...filtres, cursor, evenement: slugEvenement });
     try {
       const res = await fetch(`/api/v1/deals?${params.toString()}`);
       if (!res.ok) {
@@ -293,7 +302,7 @@ export function Feed({
     } finally {
       setChargement(false);
     }
-  }, [cursor, chargement, filtres]);
+  }, [cursor, chargement, filtres, slugEvenement]);
 
   const reinitialiser = useCallback(() => appliquer({ ...FILTRES_PAR_DEFAUT }), [appliquer]);
   /** Stables : la feuille les garde en dépendances d'effet, une identité
@@ -312,6 +321,16 @@ export function Feed({
   // « Élargir » ramènerait à la même page — c'est un feed vide, pas une
   // recherche infructueuse.
   const parDefaut = filtresParDefaut(categorieFigee ? { ...filtres, categorie: "" } : filtres);
+  const Principal = evenement ? "div" : "main";
+  const carte = (deal: Deal & { vuLe?: string | null }) => (
+    <DealCard
+      key={deal.publicId}
+      deal={deal}
+      variant={evenement ? "evenement" : undefined}
+      vuLe={deal.vuLe}
+      monVote={estConnecte && idsConnus.has(deal.publicId) ? (mesVotes[deal.publicId] ?? null) : undefined}
+    />
+  );
 
 
   return (
@@ -344,6 +363,7 @@ export function Feed({
             nbActifs={nbActifs}
             onChange={(patch) => appliquer({ ...filtres, ...patch })}
             onReinitialiser={reinitialiser}
+            categoriesEnBoutons={evenement !== null}
           />
         </aside>
 
@@ -410,15 +430,15 @@ export function Feed({
             {total === null ? "" : `${total === 1 ? "1 deal" : `${total} deals`}${resume.length > 0 ? ` — ${resume.join(", ")}` : ""}`}
           </div>
 
-          <main className={`${MARGES_CONTENU} py-4`}>
+          <Principal className={`${MARGES_CONTENU} py-4`}>
             <div className="flex flex-col gap-3">
-            {deals.length === 0 && !chargement && !erreur && (
+            {deals.length === 0 && complement.length === 0 && !chargement && !erreur && (
               // État vide EXPLIQUÉ : ce qui a été filtré, et de quoi élargir.
               // Sans filtre actif, le message d'origine est conservé — c'est
               // un feed réellement vide, pas une recherche infructueuse.
               <div className="py-16 text-center">
                 {parDefaut ? (
-                  <p className="text-ink-muted">Aucun bon plan pour l&apos;instant.</p>
+                  <p className="text-ink-muted">{evenement ? evenement.vide : <>Aucun bon plan pour l&apos;instant.</>}</p>
                 ) : (
                   <>
                     <p className="text-ink-muted">
@@ -435,13 +455,19 @@ export function Feed({
                 )}
               </div>
             )}
-            {deals.map((deal) => (
-              <DealCard
-                key={deal.publicId}
-                deal={deal}
-                monVote={estConnecte && idsConnus.has(deal.publicId) ? (mesVotes[deal.publicId] ?? null) : undefined}
-              />
-            ))}
+            {!evenement && deals.map(carte)}
+            {evenement && deals.length > 0 && (
+              <div id="bloc-annonces" className="flex flex-col gap-3">
+                {evenement.titreAnnonces}
+                {deals.map(carte)}
+              </div>
+            )}
+            {evenement && complement.length > 0 && (
+              <div id="bloc-autres" className="flex flex-col gap-3">
+                {evenement.titreAutres}
+                {complement.map(carte)}
+              </div>
+            )}
           </div>
 
           {/* Échec de chargement — message honnête + reprise. Jamais un
@@ -483,10 +509,10 @@ export function Feed({
 
           {/* Fin de liste explicite : sans elle, l'absence de bouton est
               ambiguë (fin réelle ou bouton disparu ?). */}
-            {!cursor && !erreur && deals.length > 0 && (
+            {!evenement && !cursor && !erreur && deals.length > 0 && (
               <p className="py-6 text-center text-xs text-ink-subtle">Tu as vu tous les bons plans du moment.</p>
             )}
-          </main>
+          </Principal>
         </div>
       </div>
 
@@ -502,6 +528,7 @@ export function Feed({
           liensCategories={liensCategories}
           lienEvenement={lienEvenement}
           totalInitial={total}
+          evenement={slugEvenement}
           onFermer={fermerFeuille}
           onAppliquer={appliquer}
         />

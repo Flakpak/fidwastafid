@@ -12,20 +12,20 @@ import {
   LIMITE_DEALS_EVENEMENT_EN_COURS,
   LIMITE_DEALS_HORS_SAISON,
   textesEvenement,
+  hubParCategorie,
 } from "../../../lib/hubs.js";
 import { maillonsEvenement } from "../../../lib/calendrier.js";
 import {
-  categoriesDesDeals,
   estBlackFriday,
   joursAvantAidElFitr,
   joursAvantProchainRendezVous,
   secondesRestantes,
 } from "../../../lib/evenementVisuel.js";
-import type { Deal } from "@fidwastafid/schemas";
+import { CATEGORIES } from "@fidwastafid/schemas";
 import { lienWhatsApp } from "../../../lib/liens.js";
-import { lireDateTest } from "../../../lib/dateTest.js";
+import { lireFiltresUrl } from "../../../lib/filtresFeed.js";
+import { fetchFeed, fetchTotal, versSearchParams } from "../../../lib/feedServeur.js";
 import { resolveCurrentUser } from "../../../lib/currentUser.js";
-import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import {
   categoriesIndexables,
   fetchCategoriesEvenement,
@@ -41,10 +41,10 @@ import { CLASSE_ANTON } from "../../polices.js";
  * réutilisée à chaque édition. Jamais de 404 hors saison :
  * - toujours : deals publiés actifs REVUS À LA SOURCE dans les 48 dernières
  *   heures, tous rayons, règle de remise SEUIL-1 (amendement 54) ;
- * - dans la fenêtre d'une édition : bloc des offres annoncées par les enseignes
- *   (masqué s'il est vide) puis 60 autres bons plans au plus ; sous 8 deals,
- *   une phrase l'annonce ;
- * - hors fenêtre : annonce de la prochaine édition, 12 max ;
+ * - liste : filtres et pagination du fil ; offres annoncées par les enseignes
+ *   (pendant une édition), complétées jusqu'à 24 par les autres bons plans ;
+ * - dans la fenêtre d'une édition, sous 8 deals, une phrase l'annonce ;
+ * - hors fenêtre : annonce de la prochaine édition ;
  * - avec des textes validés : indexable et au sitemap, en ou hors saison ;
  *   sans textes : `noindex, follow` (et hors sitemap).
  * Le jour courant est le jour marocain (public.jour_maroc(), lot TZ-1), ou
@@ -52,7 +52,7 @@ import { CLASSE_ANTON } from "../../polices.js";
  *
  * Refonte visuelle (lot EV-1b, quarante-et-unième amendement) : H1 = nom de
  * l'événement (soldes d'hiver : titre validé), en-tête « fête » ou Black Friday,
- * filtres `?filtre=` dont la canonical reste la page sans paramètre.
+ * filtres du fil en paramètres d'URL, canonical sans paramètre.
  */
 export const dynamic = "force-dynamic";
 
@@ -90,28 +90,26 @@ export default async function EvenementPage({ params, searchParams }: PageParams
   const { edition } = etatEvenement(evenement, jour);
   const { intro } = textesEvenement(evenement, jour);
   const limite = edition ? LIMITE_DEALS_EVENEMENT_EN_COURS : LIMITE_DEALS_HORS_SAISON;
-  const [deals, annonces, presentes, indexables, utilisateurCourant] = await Promise.all([
+  // La liste lit ses filtres dans l'URL, comme le fil de l'accueil.
+  const filtres = lireFiltresUrl(versSearchParams(brut));
+  const [deals, annonces, liste, total, presentes, indexables, utilisateurCourant] = await Promise.all([
     fetchDealsEvenement(limite),
     edition ? fetchDealsAnnonces() : Promise.resolve([]),
+    fetchFeed(filtres, evenement.slug),
+    fetchTotal(filtres, evenement.slug),
     fetchCategoriesEvenement(),
     categoriesIndexables(),
     resolveCurrentUser(),
   ]);
-  const categories = categoriesDesDeals(presentes.map((categorie) => ({ categorie: categorie as Deal["categorie"] })));
-  // Filtre de catégorie : appliqué à tous les deals retenus, avant la limite d'affichage.
-  const choisie = categories.find((c) => c.slug === brut.filtre);
-  const dealsCategorie = choisie ? await fetchDealsEvenement(limite, choisie.categorie) : null;
-  const mesVotes = utilisateurCourant
-    ? await fetchMesVotes(
-        utilisateurCourant.id,
-        [...annonces, ...deals, ...(dealsCategorie ?? [])].map((d) => d.publicId)
-      )
-    : {};
+  const liensCategories = CATEGORIES.filter((c) => presentes.includes(c))
+    .map((c) => hubParCategorie(c))
+    .filter((h): h is NonNullable<typeof h> => h !== null)
+    .map((h) => ({ categorie: h.categorie, slug: h.slug }));
 
   return (
     <div className="min-h-screen bg-surface-base text-ink">
       <SiteHeader collant={false} jour={jour} />
-      <main>
+      <div>
         <PageEvenement
           evenement={evenement}
           maillons={maillonsEvenement(evenement.nom)}
@@ -120,12 +118,11 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           note={edition ? noteEdition(edition, new Set([...annonces, ...deals].map((d) => d.publicId)).size) : null}
           deals={deals}
           annonces={annonces}
-          categories={categories}
-          dealsCategorie={dealsCategorie}
+          liste={liste}
+          filtres={filtres}
+          total={total}
+          liensCategories={liensCategories}
           titrePrincipal={h1Evenement(evenement, jour)}
-          filtreBrut={brut.filtre}
-          dateTest={lireDateTest(brut.date_test, process.env.APP_ENV)}
-          mesVotes={mesVotes}
           connecte={Boolean(utilisateurCourant)}
           vide="Aucune promotion à afficher pour l'instant."
           titreLiens="Parcourir par catégorie"
@@ -136,7 +133,7 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           whatsapp={lienWhatsApp()}
           classeAnton={CLASSE_ANTON}
         />
-      </main>
+      </div>
       <SiteFooter />
     </div>
   );

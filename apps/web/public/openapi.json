@@ -919,6 +919,12 @@
               "string",
               "null"
             ]
+          },
+          "complement": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deal"
+            }
           }
         },
         "required": [
@@ -1147,6 +1153,15 @@
           },
           {
             "schema": {
+              "type": "string",
+              "description": "Slug d'une page événement (amendement 54) : restreint à sa sélection"
+            },
+            "required": false,
+            "name": "evenement",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "required": false,
@@ -1164,7 +1179,7 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "OK. Avec evenement : data = offres rattachées (24 par page), complement = offres non rattachées jusqu'à 24 au total.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1318,6 +1333,15 @@
             },
             "required": false,
             "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Slug d'une page événement (amendement 54) : restreint à sa sélection"
+            },
+            "required": false,
+            "name": "evenement",
             "in": "query"
           }
         ],

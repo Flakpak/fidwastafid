@@ -63,6 +63,7 @@ export function ColonneFiltres({
   nbActifs,
   onChange,
   onReinitialiser,
+  categoriesEnBoutons = false,
 }: {
   filtres: EtatFiltres;
   liensCategories: LienCategorieFiltre[];
@@ -70,6 +71,8 @@ export function ColonneFiltres({
   nbActifs: number;
   onChange: (patch: Partial<EtatFiltres>) => void;
   onReinitialiser: () => void;
+  /** Page événement : la catégorie filtre la page au lieu de la quitter. */
+  categoriesEnBoutons?: boolean;
 }) {
   const villeInactive = villeSansObjet(filtres);
 
@@ -116,6 +119,20 @@ export function ColonneFiltres({
           listées (calcul serveur, `categoriesFiltre`). */}
       <p className={TITRE}>Catégories</p>
       <div className="px-4 flex flex-col gap-0.5">
+        {categoriesEnBoutons ? (
+          [{ categorie: "", slug: "" }, ...liensCategories].map((c) => (
+            <button
+              key={c.slug || "toutes"}
+              type="button"
+              aria-pressed={filtres.categorie === c.categorie}
+              onClick={() => onChange({ categorie: c.categorie })}
+              className={catBtnClass(filtres.categorie === c.categorie)}
+            >
+              {c.categorie || DIMENSIONS.categorie.neutre}
+            </button>
+          ))
+        ) : (
+          <>
         <LienFiltre href={cheminCategorieFiltre(null)} filtres={filtres} className={catBtnClass(filtres.categorie === "")}>
           {DIMENSIONS.categorie.neutre}
         </LienFiltre>
@@ -135,6 +152,8 @@ export function ColonneFiltres({
             {c.categorie}
           </LienFiltre>
         ))}
+          </>
+        )}
       </div>
 
       {/* ── Ville — menu déroulant : neuf valeurs aujourd'hui, et c'est la

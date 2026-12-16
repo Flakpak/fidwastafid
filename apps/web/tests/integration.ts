@@ -2181,6 +2181,27 @@ async function main() {
         check("page événement : filtre de catégorie", tech.every((d) => d.categorie === "High-Tech") && tech.some((d) => d.publicId === idsSeuil[2]));
         const presentes = await fetchCategoriesEvenement();
         check("page événement : catégories de tous les rayons retenus", ["High-Tech", "Mode", "Maison"].every((c) => presentes.includes(c)));
+
+        // API de la liste (amendement 54). Aucune offre rattachée tant que le
+        // marquage n'existe pas : tout est dans le complément. q isole les fixtures.
+        const liste = async (qs: string) =>
+          (await (await getDealsList(new Request(`http://localhost/api/v1/deals?${qs}`))).json()) as {
+            data: unknown[];
+            nextCursor: string | null;
+            complement?: { publicId: string; vuLe?: string | null }[];
+          };
+        const compte = async (qs: string) =>
+          ((await (await getCompte(new Request(`http://localhost/api/v1/deals/compte?${qs}`))).json()) as { total: number }).total;
+        const BASE = "evenement=soldes-hiver&q=SEUIL-1";
+        const tout = await liste(BASE);
+        const rendus = (tout.complement ?? []).map((d) => d.publicId).sort();
+        check("GET /deals?evenement= : complément = les seules offres retenues par SEUIL-1", tout.data.length === 0 && tout.nextCursor === null && rendus.join() === [idsSeuil[1]!, idsSeuil[2]!].sort().join());
+        check("GET /deals?evenement= : vuLe servi aux cartes événement", (tout.complement ?? []).every((d) => typeof d.vuLe === "string"));
+        check("GET /deals/compte?evenement= : nombre de cartes affichées", (await compte(BASE)) === 2);
+        const hightech = await liste(`${BASE}&categorie=High-Tech`);
+        check("filtre de catégorie appliqué au complément et au compte", (hightech.complement ?? []).map((d) => d.publicId).join() === idsSeuil[2] && (await compte(`${BASE}&categorie=High-Tech`)) === 1);
+        check("complément : 24 cartes au plus", ((await liste("evenement=soldes-hiver")).complement ?? []).length <= 24 && (await compte("evenement=soldes-hiver")) <= 24);
+        check("événement inconnu : liste ordinaire, sans complément", (await liste("evenement=inconnu&q=SEUIL-1")).complement === undefined);
       } finally {
         await query("delete from deals where public_id = any($1::text[])", [idsSeuil]);
       }

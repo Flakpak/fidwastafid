@@ -50,7 +50,12 @@ const bearerAuth = registry.registerComponent("securitySchemes", "bearerAuth", {
 function paginated(itemSchema: z.ZodTypeAny, name: string) {
   return registry.register(
     name,
-    z.object({ data: z.array(itemSchema), nextCursor: z.string().nullable() })
+    z.object({
+      data: z.array(itemSchema),
+      nextCursor: z.string().nullable(),
+      // Liste des deals d'une page événement seulement (amendement 54).
+      ...(name === "DealPage" ? { complement: z.array(itemSchema).optional() } : {}),
+    })
   );
 }
 
@@ -77,12 +82,19 @@ registry.registerPath({
       type: z.string().optional().openapi({ description: "physique|en_ligne — disponibilité, pas égalité stricte" }),
       q: z.string().optional().openapi({ description: "Recherche sur le titre et l'enseigne" }),
       tri: z.string().optional().openapi({ description: "tendance|score|recent — tendance par défaut" }),
+      evenement: z
+        .string()
+        .optional()
+        .openapi({ description: "Slug d'une page événement (amendement 54) : restreint à sa sélection" }),
       cursor: z.string().optional(),
       limit: z.string().optional(),
     }),
   },
   responses: {
-    200: { description: "OK", content: { "application/json": { schema: paginated(Deal, "DealPage") } } },
+    200: {
+      description: "OK. Avec evenement : data = offres rattachées (24 par page), complement = offres non rattachées jusqu'à 24 au total.",
+      content: { "application/json": { schema: paginated(Deal, "DealPage") } },
+    },
     400: errorResponse("Curseur invalide pour ce tri ou pour ces filtres"),
   },
   tags: ["deals"],
@@ -105,6 +117,10 @@ registry.registerPath({
       categorie: z.string().optional(),
       type: z.string().optional(),
       q: z.string().optional(),
+      evenement: z
+        .string()
+        .optional()
+        .openapi({ description: "Slug d'une page événement (amendement 54) : restreint à sa sélection" }),
     }),
   },
   responses: {

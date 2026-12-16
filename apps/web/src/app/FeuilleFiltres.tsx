@@ -185,7 +185,10 @@ export function FeuilleFiltres({
   totalInitial,
   onFermer,
   onAppliquer,
+  evenement = null,
 }: {
+  /** Page événement : la catégorie est un choix de la feuille, pas un lien. */
+  evenement?: string | null;
   liensCategories: LienCategorieFiltre[];
   lienEvenement: LienEvenementFiltre | null;
   section: SectionFeuille;
@@ -201,7 +204,7 @@ export function FeuilleFiltres({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const corpsRef = useRef<HTMLDivElement>(null);
   const [brouillon, setBrouillon] = useState<EtatFiltres>(filtres);
-  const total = useTotalResultats(brouillon, totalInitial);
+  const total = useTotalResultats(brouillon, totalInitial, evenement);
 
   const villeInactive = villeSansObjet(brouillon);
 
@@ -296,6 +299,19 @@ export function FeuilleFiltres({
 
         <div ref={corpsRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <Section id="categorie" titre={DIMENSIONS.categorie.nom}>
+            {evenement ? (
+              [{ categorie: "", slug: "" }, ...liensCategories].map((c) => (
+                <Option
+                  key={c.slug || "toutes"}
+                  name="feuille-categorie"
+                  label={c.categorie || DIMENSIONS.categorie.neutre}
+                  valeur={c.categorie}
+                  choisi={brouillon.categorie === c.categorie}
+                  onChoisir={(v) => modifier({ categorie: v })}
+                />
+              ))
+            ) : (
+              <>
             <OptionLien
               href={cheminCategorieFiltre(null)}
               filtres={brouillon}
@@ -315,6 +331,8 @@ export function FeuilleFiltres({
                 choisi={brouillon.categorie === c.categorie}
               />
             ))}
+              </>
+            )}
           </Section>
 
           {/* Désactivée avec sa raison plutôt que laissée active sans

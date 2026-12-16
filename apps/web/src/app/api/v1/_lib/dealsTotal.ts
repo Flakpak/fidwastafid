@@ -3,6 +3,7 @@ import {
   conditionType,
   conditionVille,
   conditionsBase,
+  lier,
   type FiltresDeals,
   type Lieur,
 } from "./dealsFilters.js";
@@ -29,13 +30,14 @@ export interface TotalDeals {
   total: number;
 }
 
-export function requeteTotal(f: FiltresDeals): { text: string; values: unknown[] } {
+export function requeteTotal(f: FiltresDeals, parmi: string[] | null = null): { text: string; values: unknown[] } {
   const l: Lieur = { values: [] };
   const conditions = [
     ...conditionsBase(f, l),
     conditionVille(f, l),
     conditionCategorie(f, l),
     conditionType(f, l),
+    ...(parmi ? [`d.public_id = any(${lier(l, parmi)})`] : []),
   ];
 
   return {

@@ -3,7 +3,7 @@ import { query } from "@fidwastafid/db";
 import { CATEGORIES, type Deal } from "@fidwastafid/schemas";
 import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
 import type { HubCategorie } from "../../../../../content/hubs.js";
-import { hubParCategorie, estCategorieIndexable } from "../../../../lib/hubs.js";
+import { hubParCategorie, estCategorieIndexable, evenementParSlug, etatEvenement } from "../../../../lib/hubs.js";
 import { evaluerRemise } from "../../../../../../pipeline/remise.mjs";
 import { lireDateTest, maintenantDuJour } from "../../../../lib/dateTest.js";
 import { DUREE_LISTE, TAGS, enCache } from "../../../../lib/cacheDonnees.js";
@@ -185,6 +185,26 @@ export const fetchCategoriesEvenement = enCache(
 export async function fetchDealsAnnonces(): Promise<DealEvenement[]> {
   return [];
 }
+
+/**
+ * Liste d'une page événement (amendement 54) : identifiants des offres
+ * rattachées (pendant une édition seulement) et des autres offres retenues.
+ * La règle SEUIL-1 est appliquée en TypeScript : la liste et le compte
+ * restreignent leur requête à ces identifiants, sans recopier de seuil en SQL.
+ */
+export const idsEvenement = enCache(
+  async (slug: string): Promise<{ annonces: string[]; autres: string[] }> => {
+    const evenement = evenementParSlug(slug);
+    if (!evenement) return { annonces: [], autres: [] };
+    const edition = etatEvenement(evenement, await aujourdhuiMaroc()).edition;
+    const annonces = edition ? (await fetchDealsAnnonces()).map((d) => d.publicId) : [];
+    const rattaches = new Set(annonces);
+    const autres = (await selectionEvenement(null)).map((r) => r.public_id).filter((id) => !rattaches.has(id));
+    return { annonces, autres };
+  },
+  "ids-evenement",
+  { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
+);
 
 /** lastmod d'un hub événement : mêmes règles de sélection que la page. */
 export async function derniereMajEvenement(): Promise<string | null> {

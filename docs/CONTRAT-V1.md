@@ -748,6 +748,11 @@ Amendement 53 — Mesure d'audience sans cookie (décembre 2026). Le site mesure
 **Amendement du 16/12/2026 — pages événements à deux blocs (cinquante-quatrième amendement conscient de la liste fermée).**
 Fait générateur : lot EV-PAGES (conception validée le 15/12/2026 ; décision du 16/12 : aucun événement n'est associé à des rayons). Statut : en vigueur à la fusion d'EV-PAGES. Modifie, pour les pages événement, l'indexation (vingt-deuxième amendement) et la borne de remise (vingt-septième) ; les titres de liste du quarante-et-unième sont remplacés par ceux des deux blocs, et les soldes d'hiver ont pour titre principal le titre validé le 16/12 au lieu du seul nom de l'événement.
 
+Disposition (complément du 16/12/2026, après le contrôle visuel de Kamel ; même amendement, avant son entrée en vigueur), pour toutes les pages événement :
+- la frise des meilleures remises (titre existant) ne montre que des offres rattachées à l'événement, les plus fortement remisées ; elle est masquée sous 4 offres ;
+- sous la frise, une seule liste, avec les filtres, le tri et la pagination du fil habituel (mêmes composants ; les catégories filtrent la page, sans lien vers /categorie/) ; le panneau « Filtres » du quarante-et-unième amendement (« Toutes », « Meilleures promos », « Moins de 100 DH ») est supprimé ;
+- la liste présente les offres rattachées sous « Offres annoncées par les enseignes », puis, après le séparateur « Autres bons plans du moment », des offres non rattachées (pendant l'édition : publiées pendant celle-ci ; hors édition : bons plans du moment), seulement si les offres rattachées sont moins de 24 pour les filtres choisis, et seulement jusqu'à 24 au total ; les mêmes filtres s'appliquent aux deux parties ; un titre dont la partie est vide est absent.
+
 Amendement 54 — Pages événements à deux blocs (décembre 2026). Une page événement présente d'abord les offres que l'enseigne rattache elle-même à l'événement (page, rayon ou libellé de l'enseigne), puis, sous un titre distinct, les autres bons plans publiés pendant l'événement. Une offre que l'enseigne ne rattache pas à l'événement n'est jamais présentée comme en faisant partie. Une page événement couvre tous les rayons ; les filtres de catégorie du site s'y appliquent. Les dates d'une édition sont celles constatées chez les enseignes, jamais inventées. Une page événement dotée de textes validés reste indexable hors édition. La règle de remise des pages événements est celle de SEUIL-1.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
@@ -1062,6 +1067,10 @@ GET /api/v1/deals?cursor=xxx&limit=20  →  { "data": [...], "nextCursor": "yyy"
 # Public, lecture (sans auth)
 GET  /api/v1/deals                          liste (filtres: statut=publie par défaut, enseigne, ville, categorie, type, q)
 GET  /api/v1/deals/compte                   nombre de deals correspondant aux filtres (sans pagination)
+                                             — `evenement=<slug>` (54e amendement) sur les deux endpoints :
+                                             restreint à la sélection de la page événement ; la liste rend
+                                             alors `data` (offres rattachées) et `complement` (24 moins
+                                             leur nombre), le compte rend le nombre de cartes affichables
                                              — ajouté le 27/07/2026, septième amendement conscient
 GET  /api/v1/deals/:publicId                détail
 GET  /api/v1/enseignes                      liste des enseignes

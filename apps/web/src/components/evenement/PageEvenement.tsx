@@ -1,37 +1,28 @@
 import Link from "next/link";
-import type { Deal, VoteSens } from "@fidwastafid/schemas";
+import type { Deal } from "@fidwastafid/schemas";
 import { TITRE_BLOC_ANNONCES, TITRE_BLOC_AUTRES, type EditionEvenement, type HubEvenement } from "../../../content/hubs.js";
-import {
-  categoriesDesDeals,
-  estBlackFriday,
-  filtrerDeals,
-  hrefFiltre,
-  ligneDefilante,
-  lireFiltre,
-  petitsPrix,
-  remisesBandeau,
-  type CategorieFiltre,
-} from "../../lib/evenementVisuel.js";
+import { estBlackFriday, ligneDefilante, parRemise, remisesBandeau } from "../../lib/evenementVisuel.js";
 import type { MaillonAriane } from "../../lib/hubs.js";
-import { DealCard } from "../DealCard.js";
+import type { EtatFiltres, LienCategorieFiltre } from "../../lib/filtresFeed.js";
+import { Feed } from "../../app/Feed.js";
 import type { LienHub } from "../HubPage.js";
 import { Cloche } from "./Decor.js";
 import { EnteteBlackFriday, EnteteFete } from "./EnteteEvenement.js";
-import { FiltresEvenement, type OptionFiltre } from "./FiltresEvenement.js";
 import { LigneMeilleures } from "./LigneMeilleures.js";
 import { BandeauRemises } from "./Vignettes.js";
+
+type DealCarte = Deal & { vuLe?: string | null };
 
 /**
  * Corps d'une page /bons-plans/[evenement] (lot EV-1b, quarante-et-unième
  * amendement, correctifs du 03/12). UNE seule mise en page, pendant et hors
- * édition, centrée dans le conteneur du site : en-tête thématique, bandeau
- * défilant des remises, textes existants, ligne défilante des meilleures
- * promos, encart WhatsApp (Ramadan), puis les deux blocs (amendement 54) :
- * offres annoncées par les enseignes (pendant une édition, masqué s'il est
- * vide) et autres bons plans du moment. La barre collante porte le bouton
- * « Filtres », qui agit sur les deux blocs.
+ * édition : en-tête thématique, bandeau défilant des remises, textes existants,
+ * frise des meilleures remises (offres rattachées seulement, masquée sous 4),
+ * encart WhatsApp (Ramadan), puis la liste avec les filtres et la pagination du
+ * fil habituel (amendement 54) : offres annoncées par les enseignes, puis, sous
+ * leur séparateur, le complément d'offres non rattachées jusqu'à 24.
  * Textes visibles : annexe de l'amendement, plus les textes existants de la
- * page (intro, darija, note, liens de catégorie).
+ * page (intro, darija, note, liens de catégorie) et ceux du fil.
  */
 export interface PageEvenementProps {
   evenement: HubEvenement;
@@ -39,19 +30,18 @@ export interface PageEvenementProps {
   edition: EditionEvenement | null;
   intro: string;
   note: string | null;
-  deals: (Deal & { vuLe?: string | null })[];
+  /** Sélection de l'événement, pour le décor (en-tête, bandeau) seulement. */
+  deals: DealCarte[];
   /** Offres que l'enseigne rattache à l'événement ; ignorées hors édition. */
-  annonces?: (Deal & { vuLe?: string | null })[];
-  /** Catégories de tous les deals retenus (au-delà de la limite d'affichage) ; par défaut, celles de la liste. */
-  categories?: CategorieFiltre[];
-  /** Deals de la catégorie filtrée, lus avant la limite d'affichage. */
-  dealsCategorie?: (Deal & { vuLe?: string | null })[] | null;
+  annonces?: DealCarte[];
   /** Titre principal ; par défaut le nom de l'événement. */
   titrePrincipal?: string;
-  filtreBrut: unknown;
-  /** Jour simulé (?date_test=, hors production seulement), conservé dans les liens des filtres. */
-  dateTest: string | null;
-  mesVotes: Record<string, VoteSens>;
+  /** Première page de la liste, telle que rendue par GET /api/v1/deals?evenement=. */
+  liste: { data: DealCarte[]; nextCursor: string | null; complement?: DealCarte[] };
+  filtres: EtatFiltres;
+  total: number | null;
+  /** Catégories ayant au moins une offre retenue : les choix du filtre. */
+  liensCategories: LienCategorieFiltre[];
   connecte: boolean;
   liens: LienHub[];
   vide: string;
@@ -66,22 +56,6 @@ export interface PageEvenementProps {
 
 const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2";
 
-/** Options du panneau « Filtres », dans l'ordre : Toutes, Meilleures promos, Moins de 100 DH, catégories présentes. */
-function optionsFiltre(
-  chemin: string,
-  categories: { slug: string; categorie: string }[],
-  petitPrix: boolean,
-  dateTest: string | null
-): OptionFiltre[] {
-  return [
-    { cle: "toutes", libelle: "Toutes", href: hrefFiltre(chemin, null, dateTest) },
-    { cle: "meilleures-promos", libelle: "Meilleures promos", href: hrefFiltre(chemin, "meilleures-promos", dateTest) },
-    // Sans aucun deal à moins de 100 DH, le choix n'apparaît pas.
-    ...(petitPrix ? [{ cle: "moins-de-100", libelle: "Moins de 100 DH", href: hrefFiltre(chemin, "moins-de-100", dateTest) }] : []),
-    ...categories.map((c) => ({ cle: c.slug, libelle: c.categorie, href: hrefFiltre(chemin, c.slug, dateTest) })),
-  ];
-}
-
 function TitreSection({ titre, bf, classeAnton }: { titre: string; bf: boolean; classeAnton: string }) {
   return (
     <h2 className={bf ? `${classeAnton} text-[28px] leading-tight text-(--ev-vert)` : "text-[22px] font-bold leading-tight"}>{titre}</h2>
@@ -90,33 +64,10 @@ function TitreSection({ titre, bf, classeAnton }: { titre: string; bf: boolean; 
 
 export function PageEvenement(p: PageEvenementProps) {
   const bf = estBlackFriday(p.evenement.slug);
-  const chemin = `/bons-plans/${p.evenement.slug}`;
-  // Bloc 1 : pendant une édition seulement. Un deal du bloc 1 n'est jamais répété dans le bloc 2.
+  // Offres rattachées : pendant une édition seulement. Elles seules composent la frise.
   const annonces = p.edition ? (p.annonces ?? []) : [];
   const idsAnnonces = new Set(annonces.map((d) => d.publicId));
-  const horsAnnonces = (deals: typeof p.deals) => deals.filter((d) => !idsAnnonces.has(d.publicId));
-  const autres = horsAnnonces(p.deals);
-  const tous = [...annonces, ...autres];
-  const categories = p.categories ?? categoriesDesDeals(tous);
-  const aPetitPrix = petitsPrix(tous).length > 0;
-  // Filtre réellement appliqué : c'est lui que reflètent la pastille et l'option en évidence.
-  const filtre = lireFiltre(p.filtreBrut, categories, aPetitPrix);
-  const carte = (d: Deal & { vuLe?: string | null }) => (
-    <DealCard
-      key={d.publicId}
-      deal={d}
-      variant="evenement"
-      vuLe={d.vuLe}
-      monVote={p.connecte ? (p.mesVotes[d.publicId] ?? null) : undefined}
-    />
-  );
-  const liste = (deals: typeof p.deals) =>
-    deals.length === 0 ? (
-      <p className="py-16 text-center text-ink-muted">{p.vide}</p>
-    ) : (
-      // Toute la largeur du conteneur : bords alignés sur la ligne défilante et la ligne de titre.
-      <div className="flex flex-col gap-3">{deals.map(carte)}</div>
-    );
+  const tous = [...annonces, ...p.deals.filter((d) => !idsAnnonces.has(d.publicId))];
 
   // Encart WhatsApp : page Ramadan seulement, EN PERMANENCE (pendant une édition comme hors édition)
   // dès que le lien de la chaîne est renseigné — quarante-et-unième amendement, complété le 03/12/2026.
@@ -136,18 +87,7 @@ export function PageEvenement(p: PageEvenementProps) {
 
   const titreMeilleures = bf ? "TOP REMISES" : "Les meilleures promos";
 
-  const actif = filtre.type === "categorie" ? filtre.slug : filtre.type;
-  // Ligne défilante : indépendante du filtre, elle ne change pas.
-  const ligne = ligneDefilante(tous);
-  const annoncesFiltrees = annonces.length > 0 ? filtrerDeals(annonces, filtre) : [];
-  const autresFiltres =
-    filtre.type === "categorie" && p.dealsCategorie
-      ? filtrerDeals(horsAnnonces(p.dealsCategorie), filtre)
-      : filtrerDeals(autres, filtre);
-  const boutonFiltres = (
-    <FiltresEvenement options={optionsFiltre(chemin, categories, aPetitPrix, p.dateTest)} actif={actif} idListe="liste-evenement-deals" />
-  );
-  const titreAutres = <TitreSection titre={TITRE_BLOC_AUTRES} bf={bf} classeAnton={p.classeAnton} />;
+  const ligne = ligneDefilante(parRemise(annonces));
 
   return (
     <>
@@ -184,42 +124,37 @@ export function PageEvenement(p: PageEvenementProps) {
         {p.note && <p className="font-bold text-ink">{p.note}</p>}
       </div>
 
-      <div className="ev mx-auto flex max-w-6xl flex-col gap-8 p-4">
-        {ligne.length > 0 && (
-          <section className="flex flex-col gap-3">
-            <TitreSection titre={titreMeilleures} bf={bf} classeAnton={p.classeAnton} />
-            <LigneMeilleures deals={ligne} bordure={bf ? "vert" : "fine"} />
-          </section>
-        )}
-        {encart}
-        {/* Les filtres agissent sur les deux blocs. La barre qui les porte est collante :
-            elle ne colle qu'une fois atteinte, jamais au-dessus de la ligne défilante. L'en-tête
-            du site n'est pas collant sur ces pages (SiteHeader collant={false}) : top-0. */}
-        <section id="liste-evenement" className="flex flex-col gap-3">
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-surface-base py-2">
-            {/* Sans bloc 1, la barre porte le titre du bloc 2 ; avec, chaque bloc a son titre sous la barre. */}
-            {annonces.length === 0 ? titreAutres : <span />}
-            {boutonFiltres}
-          </div>
-          <div id="liste-evenement-deals" className={annonces.length === 0 ? undefined : "flex flex-col gap-3"}>
-            {annonces.length === 0 ? (
-              liste(autresFiltres)
-            ) : (
-              <>
-                {annoncesFiltrees.length > 0 && (
-                  <div id="bloc-annonces" className="flex flex-col gap-3">
-                    <TitreSection titre={TITRE_BLOC_ANNONCES} bf={bf} classeAnton={p.classeAnton} />
-                    {liste(annoncesFiltrees)}
-                  </div>
-                )}
-                <div id="bloc-autres" className="flex flex-col gap-3">
-                  {titreAutres}
-                  {liste(autresFiltres)}
-                </div>
-              </>
-            )}
-          </div>
-        </section>
+      {(ligne.length > 0 || encart) && (
+        <div className="ev mx-auto flex max-w-6xl flex-col gap-8 p-4">
+          {ligne.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <TitreSection titre={titreMeilleures} bf={bf} classeAnton={p.classeAnton} />
+              <LigneMeilleures deals={ligne} bordure={bf ? "vert" : "fine"} />
+            </section>
+          )}
+          {encart}
+        </div>
+      )}
+
+      {/* La barre de recherche du fil est collante ; l'en-tête du site ne
+          l'est pas sur ces pages (SiteHeader collant={false}) : top-0. */}
+      <div id="liste-evenement" className="ev">
+        <Feed
+          hero={null}
+          liensCategories={p.liensCategories}
+          initialDeals={p.liste.data}
+          initialCursor={p.liste.nextCursor}
+          initialComplement={p.liste.complement ?? []}
+          initialFiltres={p.filtres}
+          initialTotal={p.total}
+          estConnecte={p.connecte}
+          evenement={{
+            slug: p.evenement.slug,
+            titreAnnonces: <TitreSection titre={TITRE_BLOC_ANNONCES} bf={bf} classeAnton={p.classeAnton} />,
+            titreAutres: <TitreSection titre={TITRE_BLOC_AUTRES} bf={bf} classeAnton={p.classeAnton} />,
+            vide: p.vide,
+          }}
+        />
       </div>
 
       {p.liens.length > 0 && (

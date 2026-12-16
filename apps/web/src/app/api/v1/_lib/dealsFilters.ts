@@ -1,5 +1,6 @@
 import { CATEGORIES, VILLES } from "@fidwastafid/schemas";
 import { PUBLIC_STATUTS } from "./deals.js";
+import { evenementParSlug } from "../../../../lib/hubs.js";
 
 /**
  * Prédicats de filtrage du feed — SOURCE UNIQUE, partagée par
@@ -61,6 +62,8 @@ export interface FiltresDeals {
   type: string | null;
   /** Recherche plein texte sur le titre et l'enseigne. */
   q: string | null;
+  /** Page événement (amendement 54) : slug de la liste fermée, sinon null. */
+  evenement?: string | null;
 }
 
 function valeurAutorisee(brut: string | null, autorisees: readonly string[]): string | null {
@@ -90,6 +93,7 @@ export function lireFiltres(searchParams: URLSearchParams): FiltresDeals {
     categorie: valeurAutorisee(searchParams.get("categorie"), CATEGORIES),
     type,
     q: q ? q : null,
+    evenement: evenementParSlug(searchParams.get("evenement") ?? "")?.slug ?? null,
   };
 }
 
@@ -197,5 +201,6 @@ export function conditionType(f: FiltresDeals, _l: Lieur, alias = "d"): string {
  * signature, donc ne cassent pas une pagination en cours.
  */
 export function signatureFiltres(f: FiltresDeals): string {
-  return JSON.stringify([f.statut, f.enseigne, f.ville, f.categorie, f.type, f.q]);
+  // L'événement n'est ajouté que s'il existe : les curseurs déjà émis restent valides.
+  return JSON.stringify([f.statut, f.enseigne, f.ville, f.categorie, f.type, f.q, ...(f.evenement ? [f.evenement] : [])]);
 }
