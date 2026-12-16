@@ -43,10 +43,11 @@ migrations_rejouer() { # dossier table
     [[ "$nom" =~ ^[0-9]{4}_[a-z0-9_]+\.sql$ ]] || echec "nom de migration inattendu : $nom"
     deja="$(psqlb -At -c "select count(*) from public.$2 where id = '$nom'")"
     [ "$deja" = "0" ] || continue
-    # seuls remplacements : les deux extensions absentes d'une base autonome (ecarts-portabilite.md)
+    # seuls remplacements : les extensions http et pg_net, absentes d'une base autonome (ecarts-portabilite.md)
     { echo "set client_min_messages = warning; begin;"
       git -C "$ETAT/depot.git" show "$commit:$f" \
-        | sed -E 's/^create extension if not exists (pg_net|http) .*/-- base autonome : extension \1 absente (stub)/'
+        | sed -E -e 's/^create extension if not exists (pg_net|http) .*/-- base autonome : extension \1 absente (stub)/' \
+              -e 's/^drop extension pg_net;.*/-- base autonome : pg_net jamais installée/'
       echo
       echo "insert into public.$2 (id) values ('$nom'); commit;"
     } | psqlb -f - >/dev/null || echec "migration en échec : $nom"
