@@ -7,14 +7,15 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "tsx src/verify.ts",
+    "test": "tsx src/verify.ts && tsx tests/gardeAuth.ts",
     "migrate": "tsx src/migrate.ts",
     "seed": "tsx src/seed.ts",
     "check-migrations-sync": "tsx src/checkMigrationsSync.ts",
     "check-migrations-rls": "tsx src/checkMigrationsRls.ts",
     "rejeter-contenu-exclu": "tsx src/rejeterContenuExclu.ts",
     "ajouter-enseigne": "tsx src/ajouterEnseigne.ts",
-    "test:surveillance": "node tests/surveillance-db.test.mjs"
+    "test:surveillance": "node tests/surveillance-db.test.mjs",
+    "migrate:auth": "tsx src/migrateAuth.ts"
   },
   "dependencies": {
     "@fidwastafid/schemas": "workspace:*",

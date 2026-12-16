@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE_NAME } from "@fidwastafid/auth";
+import { modeAuth } from "@fidwastafid/auth/mode";
 import { getAuthClient, updateUserPassword } from "./supabaseAuthClient.js";
 import { setSessionCookie } from "./sessionCookie.js";
 import { SITE_URL } from "./siteUrl.js";
@@ -14,6 +15,16 @@ export async function connexionAction(formData: FormData): Promise<void> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const next = safeNextPath(formData.get("next"));
+
+  if (modeAuth() === "local") {
+    const { connecter } = await import("@fidwastafid/auth/comptes");
+    const session = await connecter(email, password);
+    if (!session) {
+      redirect(`/connexion?erreur=1&next=${encodeURIComponent(next)}`);
+    }
+    await setSessionCookie(session.token, session.expiresIn);
+    redirect(next);
+  }
 
   const { data, error } = await getAuthClient().auth.signInWithPassword({ email, password });
 
@@ -36,6 +47,14 @@ export async function inscriptionAction(formData: FormData): Promise<void> {
   const password = String(formData.get("password") ?? "");
   const pseudo = String(formData.get("pseudo") ?? "").trim();
   const next = safeNextPath(formData.get("next"));
+
+  if (modeAuth() === "local") {
+    const { inscrire } = await import("@fidwastafid/auth/comptes");
+    if (!(await inscrire({ email, password, pseudo }))) {
+      redirect(`/inscription?erreur=1&next=${encodeURIComponent(next)}`);
+    }
+    redirect("/inscription?etape=verification");
+  }
 
   const { data, error } = await getAuthClient().auth.signUp({
     email,
@@ -69,6 +88,13 @@ export async function inscriptionAction(formData: FormData): Promise<void> {
 
 export async function deconnexionAction(): Promise<void> {
   const store = await cookies();
+  if (modeAuth() === "local") {
+    const jeton = store.get(SESSION_COOKIE_NAME)?.value;
+    if (jeton) {
+      const { deconnecter } = await import("@fidwastafid/auth/comptes");
+      await deconnecter(jeton);
+    }
+  }
   store.delete(SESSION_COOKIE_NAME);
   redirect("/");
 }

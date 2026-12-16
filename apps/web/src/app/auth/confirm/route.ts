@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { modeAuth } from "@fidwastafid/auth/mode";
 import { getAuthClient } from "../../../lib/supabaseAuthClient.js";
 import { setSessionCookie } from "../../../lib/sessionCookie.js";
 import { SITE_URL } from "../../../lib/siteUrl.js";
@@ -27,7 +28,14 @@ export async function GET(request: Request): Promise<NextResponse> {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
 
-  if (tokenHash && type) {
+  if (tokenHash && type && modeAuth() === "local") {
+    const { confirmer } = await import("@fidwastafid/auth/comptes");
+    const session = await confirmer(tokenHash);
+    if (session) {
+      await setSessionCookie(session.token, session.expiresIn);
+      return NextResponse.redirect(new URL("/", SITE_URL));
+    }
+  } else if (tokenHash && type) {
     const { data, error } = await getAuthClient().auth.verifyOtp({ token_hash: tokenHash, type });
     if (!error && data.session) {
       await setSessionCookie(data.session.access_token, data.session.expires_in);

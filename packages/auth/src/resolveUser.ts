@@ -1,6 +1,7 @@
 import { query } from "@fidwastafid/db";
 import { authUserSchema, generatePublicId, type AuthUser } from "@fidwastafid/schemas";
 import { getSupabaseClient } from "./supabaseClient.js";
+import { modeAuth } from "./mode.js";
 
 interface UserRow {
   public_id: string;
@@ -55,11 +56,16 @@ const USER_LOOKUP_SQL = `
 `;
 
 /**
- * Vérifie le JWT auprès de Supabase Auth puis résout public_id/pseudo/isAdmin
+ * Vérifie le JWT auprès de Supabase Auth (ou la session locale, AUTH_MODE=local) puis résout public_id/pseudo/isAdmin
  * depuis notre base — jamais l'inverse (CONTRAT-V1 §5 : rien d'autre ne sort
  * du module, l'uuid interne ne quitte jamais cette fonction).
  */
 export async function resolveAuthUser(token: string): Promise<AuthUser | null> {
+  if (modeAuth() === "local") {
+    const { resoudreLocal } = await import("./local/resoudre.js");
+    return resoudreLocal(token, USER_LOOKUP_SQL);
+  }
+
   const { data, error } = await getSupabaseClient().auth.getUser(token);
   if (error || !data.user) return null;
 

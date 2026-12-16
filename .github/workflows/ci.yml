@@ -210,6 +210,38 @@ jobs:
       # Surveillance de toutes les tâches pg_cron (lot BACKUP-1, migration 0049).
       - run: pnpm --filter @fidwastafid/db run test:surveillance
 
+  # DATA-2a : authentification auto-hébergée (AUTH_MODE=local) sur un PostgreSQL nu jetable, sans aucun secret.
+  # Image postgres ordinaire : l'image Supabase porte les marqueurs que la garde des migrations auth refuse.
+  auth-locale:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: fidwastafid
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -h localhost"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgres://postgres:fidwastafid@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @fidwastafid/auth test:local
+
   migrations-check:
     runs-on: ubuntu-latest
 
