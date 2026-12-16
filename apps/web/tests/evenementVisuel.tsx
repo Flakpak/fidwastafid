@@ -3,7 +3,7 @@ import { renderToStaticMarkup as rendreBrut } from "react-dom/server";
 import type { ReactElement } from "react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { CATEGORIES, jourMaroc, type Deal } from "@fidwastafid/schemas";
-import { HUBS_EVENEMENTS } from "../content/hubs.js";
+import { TITRE_BLOC_FAQ, HUBS_EVENEMENTS } from "../content/hubs.js";
 import { CarteEvenement, type CarteEvenementProps } from "../src/components/CarteEvenement.js";
 import { HeroAccueil } from "../src/components/HeroAccueil.js";
 import { DealCard } from "../src/components/DealCard.js";
@@ -604,6 +604,30 @@ console.log("\nEV-PAGES — compteur réel et visuel propre à chaque événemen
     check(`visuel ${e.slug} : ${attendu[e.slug]}`,
       attendu[e.slug] === "lunaire" ? lune && h.includes(LANTERNE) && !etoile : !lune && !h.includes(LANTERNE) && etoile && bande.includes("anton") === (attendu[e.slug] === "commerce"));
   }
+}
+
+// ─── EV-CONTENU-a : questions fréquentes (textes validés le 16/12) ─────────
+console.log("\nEV-CONTENU-a — questions fréquentes des soldes d'hiver");
+{
+  const attendu: [string, string][] = [
+    ["Quand commencent les soldes d'hiver au Maroc ?", "Il n'y a pas de date officielle au Maroc : chaque enseigne fixe la sienne. Les soldes d'hiver commencent en général début janvier, juste après les fêtes de fin d'année."],
+    ["Quelles enseignes font les soldes d'hiver ?", "Il n'y a pas de liste officielle : chaque enseigne décide de faire des soldes ou non. Les offres que les enseignes présentent comme soldes apparaissent en premier sur cette page."],
+    ["Les offres de cette page sont-elles toutes des soldes ?", "Non. Les offres annoncées par les enseignes comme soldes apparaissent en premier. En dessous, les autres bons plans du moment complètent la page ; ils ne sont pas présentés comme des soldes."],
+    ["D'où viennent les prix ?", "Chaque offre affiche le prix d'origine indiqué par l'enseigne et la remise. Les prix sont relevés chaque jour sur le site de l'enseigne."],
+  ];
+  const sh = evenementParSlug("soldes-hiver")!;
+  check("titre du bloc exact", TITRE_BLOC_FAQ === "Questions fréquentes");
+  check("questions et réponses identiques aux textes validés, dans l'ordre", JSON.stringify(sh.faq?.map((q) => [q.question, q.reponse])) === JSON.stringify(attendu));
+  const echappe = (s: string) => s.replaceAll("'", "&#x27;");
+  const edition = { debut: "2027-01-02", fin: "2027-01-31", jourJ: "2027-01-02", darija: null, messagePeuDeDeals: "" };
+  for (const [nom, ed] of [["hors saison", null], ["en saison", edition]] as const) {
+    const h = renderToStaticMarkup(<Page {...pageProps(sh, ed)} liens={[{ href: "/categorie/mode", libelle: "Mode" }]} />);
+    const bloc = h.indexOf(">Questions fréquentes</h2>");
+    check(`soldes d'hiver ${nom} : bloc sous la liste, avant les liens de catégorie`, bloc > h.indexOf('id="liste-evenement"') && bloc < h.indexOf('id="hub-liens"'));
+    check(`soldes d'hiver ${nom} : les quatre questions et réponses rendues`, attendu.every(([q, r]) => h.includes(`>${echappe(q)}</h3>`) && h.includes(`>${echappe(r)}</p>`)));
+    check(`soldes d'hiver ${nom} : aucune donnée structurée FAQPage`, !h.includes("FAQPage"));
+  }
+  check("aucun autre événement n'a de bloc", HUBS_EVENEMENTS.filter((e) => e.slug !== "soldes-hiver").every((e) => e.faq === null && !renderToStaticMarkup(<Page {...pageProps(e, null)} />).includes("Questions fréquentes")));
 }
 
 console.log(`\n${pass} passés, ${fail} échoués`);

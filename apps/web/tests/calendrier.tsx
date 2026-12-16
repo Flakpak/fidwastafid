@@ -50,7 +50,7 @@ check("16/02/2027 : Aïd el-Fitr à J-21 → Aïd el-Fitr, hub aid", lienDynamiq
 check("les deux Aïd ont leur propre nom", lienDynamique("2027-05-10").libelle === "Aïd al-Adha" && lienDynamique("2027-05-10").href === "/bons-plans/aid");
 check("Black Friday 2027 : J-21 du jour J, sans édition", lienDynamique("2027-11-05").libelle === "Black Friday" && lienDynamique("2027-11-04").libelle === "Calendrier des promos");
 
-const base = { textes: null, editions: [] };
+const base = { textes: null, faq: null, editions: [] };
 const proches: HubEvenement[] = [
   { ...base, slug: "ramadan", nom: "Loin", joursJ: [{ date: "2027-02-20", lunaire: true }] },
   { ...base, slug: "aid", nom: "Proche", joursJ: [{ date: "2027-02-10", lunaire: false }] },

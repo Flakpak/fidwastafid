@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Deal, VoteSens } from "@fidwastafid/schemas";
-import { TITRE_BLOC_ANNONCES, TITRE_BLOC_AUTRES, type EditionEvenement, type HubEvenement } from "../../../content/hubs.js";
+import { TITRE_BLOC_ANNONCES, TITRE_BLOC_AUTRES, TITRE_BLOC_FAQ, type EditionEvenement, type HubEvenement } from "../../../content/hubs.js";
 import {
   estBlackFriday,
   estLunaire,
@@ -31,6 +31,8 @@ import { BandeauRemises } from "./Vignettes.js";
  * « Filtres », qui agit sur les deux blocs.
  * Textes visibles : annexe de l'amendement, plus les textes existants de la
  * page (intro, darija, note, liens de catégorie).
+ * Sous la liste, les questions fréquentes de l'événement quand il en a
+ * (lot EV-CONTENU-a), sans données structurées.
  */
 export interface PageEvenementProps {
   evenement: HubEvenement;
@@ -221,6 +223,23 @@ export function PageEvenement(p: PageEvenementProps) {
           </div>
         </section>
       </div>
+
+      {p.evenement.faq && (
+        <section aria-labelledby="questions-frequentes" className="ev mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-4 pb-8">
+          <h2
+            id="questions-frequentes"
+            className={bf ? `${p.classeAnton} text-[28px] leading-tight text-(--ev-vert)` : "text-[22px] font-bold leading-tight"}
+          >
+            {TITRE_BLOC_FAQ}
+          </h2>
+          {p.evenement.faq.map((q) => (
+            <div key={q.question} className="flex flex-col gap-1 lg:max-w-3xl">
+              <h3 className="font-bold">{q.question}</h3>
+              <p className="leading-relaxed text-ink-muted">{q.reponse}</p>
+            </div>
+          ))}
+        </section>
+      )}
 
       {p.liens.length > 0 && (
         <section aria-labelledby="hub-liens" className="mx-auto flex max-w-6xl flex-col gap-2 px-4 pb-6">
