@@ -173,7 +173,7 @@ restaurer 0 "$t/dump.tar" recette --remplacer
 docker rm -f fws-recette-postgres-1 >/dev/null
 
 echo "== lecture des archives chiffrées (fws-appliquer)"
-/usr/local/sbin/fws-appliquer --sauvegarde-lire liste | grep -q '^dump/dump-' || ko "liste"
+grep -q '^dump/dump-' < <(/usr/local/sbin/fws-appliquer --sauvegarde-lire liste) || ko "liste"
 f="$(dernier dump)"
 /usr/local/sbin/fws-appliquer --sauvegarde-lire "${f#"$depot"/}" | cmp - "$f" || ko "archive envoyée différente"
 if /usr/local/sbin/fws-appliquer --sauvegarde-lire ../../etc/passwd >/dev/null 2>&1; then ko "chemin accepté"; fi

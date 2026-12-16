@@ -44,6 +44,9 @@ while [ "$#" -gt 0 ]; do
 done
 [ "$CIBLE" != "essai" ] || [ "$REMPLACER" -eq 0 ] || usage
 
+# le flux est mis de côté : « docker exec -i » le consommerait pendant les contrôles de la cible
+exec 3<&0 </dev/null
+
 OPERATION="préparation"
 BASCULEE=0 # 1 : la base en service est renommée, un retour est nécessaire en cas d'échec
 WEB_RELANCER=0
@@ -54,9 +57,10 @@ psqlj() { docker exec -i -u postgres "$JETABLE_NOM" psql -X -q -At -F "$(printf 
 pgr() { docker exec -i "$CONTENEUR_RECETTE" sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec "$@"' sh "$@"; }
 psqlr() { pgr psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 -U postgres "$@"; }
 
-# lignes dans les tables d'usage (les lignes de référence posées par les migrations ne comptent pas)
+# lignes dans les tables d'usage ; ne comptent pas les références posées par les migrations, dont le compte
+# système « Pipeline » (migration 0016)
 REQUETE_USAGE="$(cat <<'SQL'
-select format('select count(*) from %s', t) from unnest(array['public.deals','public.users','public.admins','public.produits','public.releves_prix','public.votes','public.commentaires','public.diffusions','public.pipeline_runs','auth_app."user"']) t where to_regclass(t) is not null \gexec
+select format('select count(*) from %s%s', t, case t when 'public.users' then ' where id <> ''00000000-0000-0000-0000-000000000001''' else '' end) from unnest(array['public.deals','public.users','public.admins','public.produits','public.releves_prix','public.votes','public.commentaires','public.diffusions','public.pipeline_runs','auth_app."user"']) t where to_regclass(t) is not null \gexec
 SQL
 )"
 somme() { awk '{s += $1} END {print s + 0}'; }
@@ -104,7 +108,7 @@ case "$CIBLE" in
     n=$(psqlp -c "select count(*) from pg_database where datname = '$BASE_AVANT'")
     [ "$n" = "0" ] \
       || rater "la base $BASE_AVANT existe déjà (restauration interrompue) : voir le DEX"
-    lignes="$(psqlb -At -c "$REQUETE_USAGE" | somme)"
+    lignes="$(psqlb -At <<<"$REQUETE_USAGE" | somme)"
     ;;
   'recette')
     [ "$(docker inspect -f '{{.State.Running}}' "$CONTENEUR_RECETTE" 2>/dev/null)" = "true" ] \
@@ -135,7 +139,7 @@ install -d -m 0700 -o root -g root "$TRAVAIL"
 mount -t tmpfs -o size=4g,mode=0700 fws-restauration "$TRAVAIL"
 
 OPERATION="lecture du flux"
-head -c "$FLUX_MAX" >"$TRAVAIL/flux.tar"
+head -c "$FLUX_MAX" <&3 >"$TRAVAIL/flux.tar"
 taille="$(stat -c %s "$TRAVAIL/flux.tar")"
 [ "$taille" -lt "$FLUX_MAX" ] || rater "flux trop volumineux (3 Go ou plus)"
 # BOM ajouté par certaines consoles Windows
@@ -192,6 +196,8 @@ if [ -z "$INSTANT" ]; then
   jetable_demarrer
   for _ in {1..90}; do docker exec "$JETABLE_NOM" pg_isready -h 127.0.0.1 -q && break; sleep 1; done
   psqlj -d postgres -f - <"$OPS/vps/etc/base-roles.sql" >/dev/null || rater "rôles non créés dans la base jetable"
+  # rôle créé par la migration 0005, présent dans la base du serveur ; ici sans connexion
+  psqlj -d postgres -c "create role ci_migrations_check nologin" || rater "rôles non créés dans la base jetable"
   docker exec -u postgres "$JETABLE_NOM" createdb "$BASE"
   docker exec -u postgres "$JETABLE_NOM" pg_restore -d "$BASE" --exit-on-error /travail/base.dump >/dev/null \
     || rater "base.dump invalide : pg_restore en échec dans la base jetable (rien n'est touché)"
@@ -206,7 +212,10 @@ else
   [ -s "$TRAVAIL/base.tar.gz" ] || rater "archive incomplète : base.tar.gz absent (sauvegarde de base non fournie)"
   tar -xzf "$TRAVAIL/base.tar.gz" -C "$TRAVAIL/pg" || rater "sauvegarde de base illisible"
   rm -f "$TRAVAIL/base.tar.gz" "$TRAVAIL/backup_manifest"
-  printf "restore_command = 'test -f /walcopie/%%f.gz && gunzip -c /walcopie/%%f.gz > %%p'\nrecovery_target_time = '%s'\nrecovery_target_action = 'promote'\n" "$INSTANT" >>"$TRAVAIL/pg/postgresql.auto.conf"
+  # PostgreSQL n'accepte pas la forme « …T…Z » dans ce réglage
+  cible_temps="${INSTANT/T/ }"
+  cible_temps="${cible_temps%Z}+00"
+  printf "restore_command = 'test -f /walcopie/%%f.gz && gunzip -c /walcopie/%%f.gz > %%p'\nrecovery_target_time = '%s'\nrecovery_target_action = 'promote'\n" "$cible_temps" >>"$TRAVAIL/pg/postgresql.auto.conf"
   touch "$TRAVAIL/pg/recovery.signal"
   chown -R 999:999 "$TRAVAIL/pg" "$TRAVAIL/walcopie"
   chmod 0700 "$TRAVAIL/pg"

@@ -190,6 +190,8 @@ vider() {
   fi
   /usr/local/sbin/fws-sauvegarde dump || echec "sauvegarde préalable en échec : rien n'est vidé"
   psqlb -d postgres -c "drop database $BASE with (force)"
+  # rôle créé sans condition par la migration 0005 : retiré pour qu'elle puisse être rejouée
+  psqlb -d postgres -c "drop role if exists ci_migrations_check"
   psqlb -d postgres -c "create database $BASE template template0"
   demarrer
   local comptes
