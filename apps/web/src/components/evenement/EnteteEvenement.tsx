@@ -57,6 +57,7 @@ const RANGEE_REPERES = "relative mt-4 flex justify-start gap-2";
 
 export function EnteteFete({
   evenement,
+  titrePrincipal,
   maillons,
   edition,
   deals,
@@ -64,6 +65,7 @@ export function EnteteFete({
   joursAvantDebut,
 }: {
   evenement: HubEvenement;
+  titrePrincipal?: string;
   maillons: readonly MaillonAriane[];
   edition: EditionEvenement | null;
   deals: readonly Deal[];
@@ -84,7 +86,7 @@ export function EnteteFete({
           <FilAriane maillons={maillons} teinte="ev-texte" />
         </div>
         <div aria-hidden="true" className="h-[70px]" />
-        <h1 className="relative font-arabic text-[44px] font-bold leading-tight">{evenement.nom}</h1>
+        <h1 className="relative font-arabic text-[44px] font-bold leading-tight">{titrePrincipal ?? evenement.nom}</h1>
         {edition && <p className="relative font-bold">{`Jusqu'au ${jourMois(edition.fin)}`}</p>}
         <div className={RANGEE_REPERES}>
           <Repere valeur={String(deals.length)} libelle="promos en cours" />

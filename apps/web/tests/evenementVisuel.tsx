@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup as rendreBrut } from "react-dom/server";
 import type { ReactElement } from "react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
-import { jourMaroc, type Deal } from "@fidwastafid/schemas";
+import { CATEGORIES, jourMaroc, type Deal } from "@fidwastafid/schemas";
 import { HUBS_EVENEMENTS } from "../content/hubs.js";
 import { CarteEvenement, type CarteEvenementProps } from "../src/components/CarteEvenement.js";
 import { HeroAccueil } from "../src/components/HeroAccueil.js";
@@ -34,7 +34,7 @@ import {
   texteLecteurDecompte,
   vignettesBande,
 } from "../src/lib/evenementVisuel.js";
-import { evenementParSlug } from "../src/lib/hubs.js";
+import { etatEvenement, evenementParSlug, h1Evenement, textesEvenement } from "../src/lib/hubs.js";
 import { lienWhatsApp, WHATSAPP_CANAL_URL } from "../src/lib/liens.js";
 import { nettoyerTitre } from "../src/lib/titre.js";
 import { formatPrix } from "../src/lib/format.js";
@@ -261,12 +261,12 @@ const ramHorsLiens = renderToStaticMarkup(
   <PageEvenement {...pageProps(ram, null)} liens={[{ href: "/categorie/maison", libelle: "Maison", nombre: 9 }]} />
 );
 check(
-  "Ramadan hors édition : encart entre la ligne des meilleures promos et « Toutes les promos », avant les liens de catégorie",
+  "Ramadan hors édition : encart entre la ligne des meilleures promos et le titre de la liste, avant les liens de catégorie",
   ramHorsLiens.indexOf("ev-ligne ") < ramHorsLiens.indexOf("Recevoir les meilleures promos") &&
-    ramHorsLiens.indexOf("Recevoir les meilleures promos") < ramHorsLiens.indexOf(">Toutes les promos<") &&
+    ramHorsLiens.indexOf("Recevoir les meilleures promos") < ramHorsLiens.indexOf(">Autres bons plans du moment<") &&
     ramHorsLiens.indexOf("Recevoir les meilleures promos") < ramHorsLiens.indexOf('id="hub-liens"')
 );
-check("Ramadan pendant une édition : 1 encart, entre la ligne et « Toutes les promos »", encarts(pages.ramEnCours) === 1 && pages.ramEnCours.indexOf("ev-ligne ") < pages.ramEnCours.indexOf("Recevoir") && pages.ramEnCours.indexOf("Recevoir") < pages.ramEnCours.indexOf(">Toutes les promos<"));
+check("Ramadan pendant une édition : 1 encart, entre la ligne et le titre de la liste", encarts(pages.ramEnCours) === 1 && pages.ramEnCours.indexOf("ev-ligne ") < pages.ramEnCours.indexOf("Recevoir") && pages.ramEnCours.indexOf("Recevoir") < pages.ramEnCours.indexOf(">Autres bons plans du moment<"));
 const aid = evenementParSlug("aid")!;
 check(
   "autre fête (Aïd) et Black Friday, en et hors édition : aucun encart",
@@ -283,7 +283,7 @@ check(
 );
 check("pastille de remise : 13 px, gras 800, or, padding 3 × 9", /rounded-full bg-\(--ev-or\) px-\[9px\] py-\[3px\] text-\[13px\] font-extrabold/.test(pages.ramEnCours));
 // Ligne de titre de la liste = barre collante : titre à gauche, « Filtres » à droite, fond de la page, filet bas.
-const ligneTitre = (h: string) => h.match(/<div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-surface-base py-2"><h2[^>]*>(?:Toutes les promos|TOUTES LES PROMOS)<\/h2><button[^>]*aria-haspopup="dialog"[\s\S]*?<\/button>/)?.[0] ?? "";
+const ligneTitre = (h: string) => h.match(/<div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-surface-base py-2"><h2[^>]*>Autres bons plans du moment<\/h2><button[^>]*aria-haspopup="dialog"[\s\S]*?<\/button>/)?.[0] ?? "";
 check("barre collante = ligne de titre de la liste (titre + bouton « Filtres », fond de page, filet bas), une seule", Object.values(pages).every((h) => ligneTitre(h) !== "" && (h.match(/sticky top-0/g) ?? []).length === 1));
 check("bouton « Filtres » dans la ligne de titre, à l'intérieur de la section de la liste", Object.values(pages).every((h) => h.indexOf('aria-haspopup="dialog"') > h.indexOf('id="liste-evenement"') && h.indexOf('aria-haspopup="dialog"') < h.indexOf('id="liste-evenement-deals"')));
 check("liste sur toute la largeur du conteneur (plus de max-w-3xl), recalage sur le début des deals", Object.values(pages).every((h) => /<div id="liste-evenement-deals"><div class="flex flex-col gap-3">/.test(h) && !(h.split('id="liste-evenement"')[1] ?? "").includes("max-w-3xl")) && pages.ramEnCours.includes('id="liste-evenement-deals"'));
@@ -381,8 +381,8 @@ const FIXES = new Set([
   "Être prévenu sur WhatsApp", "Être prévenu", "Dates du Ramadan et de l'Aïd",
   "Elles dépendent de l'observation de la lune et sont confirmées la veille. Le calendrier se met à jour dès l'annonce officielle.",
   "promos en cours", "meilleure remise", "avant l'Aïd", "Toutes", "Meilleures promos", "Moins de 100 DH",
-  "Les meilleures promos", "Toutes les promos", "Recevoir les meilleures promos du Ramadan sur WhatsApp",
-  "En cours", "Fin dans", "jours", "heures", "min", "s", "TOP REMISES", "TOUTES LES PROMOS", "BLACK FRIDAY", "★",
+  "Les meilleures promos", "Autres bons plans du moment", "Recevoir les meilleures promos du Ramadan sur WhatsApp",
+  "En cours", "Fin dans", "jours", "heures", "min", "s", "TOP REMISES", "BLACK FRIDAY", "★",
   // Texte existant de l'accueil (bouton et panneau de filtres)
   "Filtres",
   // EV-1a, déjà validés
@@ -475,12 +475,61 @@ const PAIRES: [string, string, RGBA, RGBA[], boolean][] = [
   ["page Black Friday", "repère « avant le début » : blanc sur vert foncé", V.blanc, [V.vertFonce], false],
   ["page fête", "bandeau : remises --ev-texte sur blanc", V.texte, [V.blanc], false],
   ["pages événement", "bouton « Filtres » : encre secondaire sur blanc (style de l'accueil)", V.inkMuted, [V.blanc], false],
-  ["page fête", "titre « Toutes les promos » de la barre collante : encre sur plâtre", V.ink, [V.plâtre], true],
+  ["page fête", "titre de la liste dans la barre collante : encre sur plâtre", V.ink, [V.plâtre], true],
 ];
 for (const [ecran, element, texte, fond, grand] of PAIRES) {
   const r = ratio(texte, empiler(...fond));
   const seuil = grand ? 3 : 4.5;
   check(`${ecran} — ${element} : ${r.toFixed(2)}:1 ≥ ${seuil}`, r >= seuil);
+}
+
+// ─── Amendement 54 : deux blocs, filtres, textes, indexation ────────────────
+console.log("\nEV-PAGES — deux blocs, filtres de catégorie, soldes d'hiver");
+{
+  const rendu = (p: Partial<PageEvenementProps>, filtre?: string, ev = bf, edition: PageEvenementProps["edition"] = editionBf) =>
+    renderToStaticMarkup(<PageEvenement {...pageProps(ev, edition, filtre)} {...p} />);
+  const marque = deal(50, 100, "High-Tech");
+  const autre = deal(60, 100, "Mode");
+  const autreTech = deal(55, 100, "High-Tech");
+  const bloc = (h: string, id: string) => h.split(`id="${id}"`)[1]?.split('id="bloc-autres"')[0]?.split('id="hub-liens"')[0] ?? "";
+  const h = rendu({ deals: [marque, autre, autreTech], annonces: [marque] });
+  const titre1 = ">Offres annoncées par les enseignes<";
+  const titre2 = ">Autres bons plans du moment<";
+  check("édition avec offres annoncées : bloc 1 puis bloc 2, titres exacts", h.indexOf(titre1) > 0 && h.indexOf(titre1) < h.indexOf(titre2));
+  check("bloc 1 : l'offre annoncée, aucune offre du bloc 2", bloc(h, "bloc-annonces").includes(marque.titre) && !bloc(h, "bloc-annonces").includes(autre.titre) && !bloc(h, "bloc-annonces").includes(autreTech.titre));
+  check("bloc 2 : jamais l'offre du bloc 1", !bloc(h, "bloc-autres").includes(marque.titre) && bloc(h, "bloc-autres").includes(autre.titre));
+  check("bloc 1 vide : masqué, sans titre ni conteneur", !rendu({ annonces: [] }).includes(titre1) && !rendu({ annonces: [] }).includes("bloc-annonces"));
+  const hors = rendu({ deals: [autre], annonces: [marque] }, undefined, bf, null);
+  check("hors édition : bloc 2 seul, sous le même titre, offres annoncées ignorées", !hors.includes(titre1) && !hors.includes(marque.titre) && hors.includes(titre2));
+  const f = rendu({ deals: [marque, autre, autreTech], annonces: [marque] }, "high-tech");
+  check("filtre de catégorie : appliqué aux deux blocs", bloc(f, "bloc-annonces").includes(marque.titre) && bloc(f, "bloc-autres").includes(autreTech.titre) && !bloc(f, "bloc-autres").includes(autre.titre));
+  const m = rendu({ deals: [marque, autre], annonces: [marque] }, "mode");
+  check("filtre sans offre annoncée dans la catégorie : bloc 1 masqué", !m.includes(titre1) && m.includes(autre.titre));
+  const horsLimite = deal(70, 100, "Gaming");
+  const cats = categoriesDesDeals([autre, horsLimite]);
+  const g = rendu({ deals: [autre], categories: cats, dealsCategorie: [horsLimite] }, "gaming", bf, null);
+  const listeFiltree = g.split('id="liste-evenement-deals"')[1] ?? "";
+  check("filtre : catégorie absente de la liste limitée, lue avant la limite", g.includes("?filtre=gaming") && listeFiltree.includes(horsLimite.titre) && !listeFiltree.includes(autre.titre));
+  const toutes = CATEGORIES.filter((c) => c !== "Autre").map((c) => deal(50, 100, c));
+  check("aucune restriction par rayon : chaque catégorie présente a son filtre, sur chaque événement", HUBS_EVENEMENTS.every((e) => {
+    const html = rendu({ deals: toutes }, undefined, e, null);
+    return categoriesDesDeals(toutes).length === toutes.length && categoriesDesDeals(toutes).every((c) => html.includes(`?filtre=${c.slug}"`));
+  }));
+  check("baisse High-Tech arrondie à 0 % (SEUIL-1) : gardée dans la liste, jamais « -0 % » en décor", parRemise([deal(29900, 30000, "High-Tech")]).length === 1 && remisesDistinctes([deal(29900, 30000, "High-Tech")], 3).length === 0);
+
+  const sh = evenementParSlug("soldes-hiver")!;
+  const horsSaison = textesEvenement(sh, "2026-12-16");
+  check("soldes d'hiver hors saison : titre validé", horsSaison.titre === "Soldes d'hiver au Maroc");
+  check("soldes d'hiver hors saison : intro validée, année suivante", horsSaison.intro === "Les soldes d'hiver commencent en général début janvier 2027, à des dates fixées par chaque enseigne. En attendant, voici les bons plans du moment.");
+  check("soldes d'hiver : année de la prochaine édition (janvier, puis février)", textesEvenement(sh, "2027-01-10").intro.includes("janvier 2027,") && textesEvenement(sh, "2027-02-01").intro.includes("janvier 2028,"));
+  const shEdition = { ...sh, editions: [{ debut: "2027-01-02", fin: "2027-01-31", jourJ: "2027-01-02", darija: null, messagePeuDeDeals: "" }] };
+  const enSaisonSh = textesEvenement(shEdition, "2027-01-10");
+  check("soldes d'hiver en saison : titre validé", enSaisonSh.titre === "Soldes d'hiver 2027 au Maroc : les bonnes affaires");
+  check("soldes d'hiver en saison : intro validée", enSaisonSh.intro === "Les soldes d'hiver repérés chez les enseignes au Maroc, mis à jour chaque jour.");
+  check("soldes d'hiver : aucune édition déclarée, aucun jour J", sh.editions.length === 0 && sh.joursJ.length === 0);
+  check("H1 soldes d'hiver = titre validé", h1Evenement(sh, "2026-12-16") === "Soldes d'hiver au Maroc" && /<h1[^>]*>Soldes d&#x27;hiver au Maroc<\/h1>/.test(rendu({ titrePrincipal: h1Evenement(sh, "2026-12-16") }, undefined, sh, null)));
+  check("H1 des autres événements inchangé", h1Evenement(bf, "2026-12-16") === "Black Friday" && h1Evenement(ram, "2026-12-16") === "Ramadan");
+  check("indexation selon la présence de textes", HUBS_EVENEMENTS.every((e) => etatEvenement(e, "2026-12-16").indexable === (e.textes !== null)) && HUBS_EVENEMENTS.filter((e) => e.textes !== null).map((e) => e.slug).join() === "black-friday,soldes-hiver");
 }
 
 console.log(`\n${pass} passés, ${fail} échoués`);

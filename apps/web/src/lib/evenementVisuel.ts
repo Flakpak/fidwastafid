@@ -9,7 +9,8 @@
 import { CATEGORIES, MAROC_UTC_OFFSET_MIN, type Deal } from "@fidwastafid/schemas";
 import { HUBS_EVENEMENTS, type HubEvenement } from "../../content/hubs.js";
 import { jours, lignesEnCours, lignesProchaines, type LigneEnCours, type LigneProchaine } from "./calendrier.js";
-import { hubParCategorie, REMISE_MAX_EVENEMENT } from "./hubs.js";
+import { hubParCategorie } from "./hubs.js";
+import { REMISE_MAX_PCT } from "../../../pipeline/remise.mjs";
 
 export const SLUG_BLACK_FRIDAY = "black-friday";
 /** Fêtes dont la date dépend de la lune : encadré « Dates du Ramadan et de l'Aïd ». */
@@ -60,8 +61,10 @@ export function remisePct(deal: Pick<Deal, "prixPromo" | "prixNormal">): number 
   return Math.round((1 - deal.prixPromo / deal.prixNormal) * 100);
 }
 
-const REMISE_MAX_PCT = Math.round(REMISE_MAX_EVENEMENT * 100);
-const remiseValide = (p: number | null): p is number => p !== null && p > 0 && p <= REMISE_MAX_PCT;
+/** 0 admis : une baisse réelle retenue par SEUIL-1 (High-Tech, Électroménager) peut s'arrondir à 0 %. */
+const remiseValide = (p: number | null): p is number => p !== null && p >= 0 && p <= REMISE_MAX_PCT;
+/** Décor (étiquettes, bandeaux) : jamais « -0 % ». */
+const remiseAffichable = (p: number | null): p is number => remiseValide(p) && p > 0;
 
 /** Deals à remise valide (≤ 80 %), du plus fort au plus faible ; ordre d'origine à égalité. */
 export function parRemise<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] {
@@ -74,7 +77,7 @@ export function parRemise<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deal
 
 /** Remises distinctes (≤ 80 %), décroissantes, au plus `n`. */
 export function remisesDistinctes(deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[], n: number): number[] {
-  const toutes = deals.map(remisePct).filter(remiseValide);
+  const toutes = deals.map(remisePct).filter(remiseAffichable);
   return [...new Set(toutes)].sort((a, b) => b - a).slice(0, n);
 }
 
@@ -93,7 +96,7 @@ export function remisesBandeau(deals: readonly Pick<Deal, "prixPromo" | "prixNor
   const r = parRemise(deals)
     .slice(0, max)
     .map(remisePct)
-    .filter((p): p is number => p !== null);
+    .filter(remiseAffichable);
   return r.length >= min ? r : [];
 }
 

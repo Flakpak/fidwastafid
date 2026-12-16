@@ -3,7 +3,8 @@ import { query } from "@fidwastafid/db";
 import { CATEGORIES, type Deal } from "@fidwastafid/schemas";
 import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
 import type { HubCategorie } from "../../../../../content/hubs.js";
-import { hubParCategorie, estCategorieIndexable, REMISE_MIN_EVENEMENT, REMISE_MAX_EVENEMENT } from "../../../../lib/hubs.js";
+import { hubParCategorie, estCategorieIndexable } from "../../../../lib/hubs.js";
+import { evaluerRemise } from "../../../../../../pipeline/remise.mjs";
 import { lireDateTest, maintenantDuJour } from "../../../../lib/dateTest.js";
 import { DUREE_LISTE, TAGS, enCache } from "../../../../lib/cacheDonnees.js";
 
@@ -116,27 +117,51 @@ export const categoriesFiltre = cache(async (): Promise<{ categorie: string; slu
 });
 
 /**
- * Deals d'une page événement, en saison comme hors saison (vingt-septième
- * amendement) : publiés actifs, revus à la source dans les 48 dernières heures
- * (preuve que l'offre existe encore), remise entre REMISE_MIN_EVENEMENT et
- * REMISE_MAX_EVENEMENT incluses, donc un prix d'origine, triés par remise.
+ * Deals d'une page événement, en saison comme hors saison (vingt-septième et
+ * cinquante-quatrième amendements) : publiés actifs, revus à la source dans les
+ * 48 dernières heures (preuve que l'offre existe encore), tous rayons, retenus
+ * par la règle de remise commune SEUIL-1 (apps/pipeline/remise.mjs, source
+ * unique, prix barré exigé), triés par remise. La règle n'est pas recopiée en
+ * SQL : la base rend les candidats à prix barré, evaluerRemise décide.
  */
-const SELECTION_EVENEMENT = `${CONDITION_ACTIF}
+const CANDIDATS_EVENEMENT = `${CONDITION_ACTIF}
   and d.vu_le >= now() - interval '48 hours'
-  and ${REMISE_SQL} between ${REMISE_MIN_EVENEMENT} and ${REMISE_MAX_EVENEMENT}`;
+  and d.prix_normal > d.prix_promo and d.prix_normal > 0`;
+
+interface LigneSelection {
+  public_id: string;
+  prix_promo: string;
+  prix_normal: string;
+  categorie: string;
+  updated_at: string;
+}
+
+/** Deals retenus, du plus fortement au moins fortement remisé ; `categorie` null = tous rayons. */
+async function selectionEvenement(categorie: string | null): Promise<LigneSelection[]> {
+  const rows = await query<LigneSelection>(
+    `select d.public_id, d.prix_promo, d.prix_normal, d.categorie, d.updated_at
+       from deals d
+      where ${CANDIDATS_EVENEMENT}
+        and ($1::text is null or d.categorie::text = $1)
+      ${ORDRE_REMISE}`,
+    [categorie]
+  );
+  return rows.filter((r) => evaluerRemise(r.prix_promo, r.prix_normal, r.categorie).retenu);
+}
 
 /** `vuLe` n'est pas dans le schéma public du deal : il ne sert qu'à la carte événement. */
 export type DealEvenement = Deal & { vuLe: string | null };
 
-/** Data Cache 15 min, tag accueil (lot CPU-1). */
+/** Data Cache 15 min, tag accueil (lot CPU-1). Le filtre de catégorie s'applique AVANT la limite. */
 export const fetchDealsEvenement = enCache(
-  async (limite: number): Promise<DealEvenement[]> => {
+  async (limite: number, categorie: string | null = null): Promise<DealEvenement[]> => {
+    const ids = (await selectionEvenement(categorie)).slice(0, limite).map((r) => r.public_id);
+    if (ids.length === 0) return [];
     const rows = await query<DealRow & { vu_le: string | null }>(
       `select ${DEAL_SELECT}, d.vu_le ${DEAL_FROM}
-        where ${SELECTION_EVENEMENT}
-        ${ORDRE_REMISE}
-        limit $1`,
-      [limite]
+        where d.public_id = any($1)
+        ${ORDRE_REMISE}`,
+      [ids]
     );
     return rows.map((r) => ({ ...toDeal(r), vuLe: r.vu_le ? new Date(r.vu_le).toISOString() : null }));
   },
@@ -144,12 +169,27 @@ export const fetchDealsEvenement = enCache(
   { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
 );
 
+/** Catégories ayant au moins un deal retenu, tous rayons : les choix du panneau « Filtres ». */
+export const fetchCategoriesEvenement = enCache(
+  async (): Promise<string[]> => [...new Set((await selectionEvenement(null)).map((r) => r.categorie))],
+  "categories-evenement",
+  { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
+);
+
+/**
+ * Bloc « Offres annoncées par les enseignes » (amendement 54) : deals que
+ * l'enseigne rattache elle-même à l'événement. Aucune donnée tant que le
+ * marquage à la collecte (lot EV-MARQUAGE) n'est pas livré : liste vide, bloc
+ * masqué. Jamais alimenté par une déduction du site (date, remise, catégorie).
+ */
+export async function fetchDealsAnnonces(): Promise<DealEvenement[]> {
+  return [];
+}
+
 /** lastmod d'un hub événement : mêmes règles de sélection que la page. */
 export async function derniereMajEvenement(): Promise<string | null> {
-  const rows = await query<{ derniere_maj: string | null }>(
-    `select max(d.updated_at) as derniere_maj from deals d where ${SELECTION_EVENEMENT}`
-  );
-  return rows[0]?.derniere_maj ?? null;
+  const dates = (await selectionEvenement(null)).map((r) => Date.parse(r.updated_at));
+  return dates.length ? new Date(dates.reduce((a, b) => Math.max(a, b))).toISOString() : null;
 }
 
 export interface CompteEnseigne {

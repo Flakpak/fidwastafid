@@ -18,7 +18,7 @@ import { enregistrerRun } from "../../pipeline/_lib/pipelineRuns.mjs";
 import { GET as getSitemapIndex } from "../src/app/sitemap.xml/route.js";
 import { GET as getSitemapHubs } from "../src/app/sitemap-hubs.xml/route.js";
 import { GET as getSitemapDeals } from "../src/app/sitemap-deals.xml/route.js";
-import { fetchDealsEvenement, categoriesFiltre, compterCategories, compterEnseignes } from "../src/app/api/v1/_lib/hubs.js";
+import { fetchDealsEvenement, fetchCategoriesEvenement, categoriesFiltre, compterCategories, compterEnseignes } from "../src/app/api/v1/_lib/hubs.js";
 import { fetchDealsLies, fetchPromosMemeCategorie, LIMITE_PROMOS_MEME_CATEGORIE } from "../src/app/api/v1/_lib/dealsLies.js";
 import { DEAL_FROM, DEAL_SELECT, fetchCibleDoublon, fetchCibleFusion } from "../src/app/api/v1/_lib/deals.js";
 import { CONDITION_ACTIF } from "../src/app/api/v1/_lib/hubs.js";
@@ -2106,8 +2106,9 @@ async function main() {
       check("8 deals actifs → /categorie/voyages dans sitemap-hubs", hubsA8.includes("/categorie/voyages</loc>"));
       check("sitemap-hubs contient l'accueil", hubsA8.includes("<loc>https://") && hubsA8.includes("<priority>1</priority>"));
       check("sitemap-hubs contient /bons-plans (calendrier)", hubsA8.includes("/bons-plans</loc>"));
-      check("sitemap-hubs contient /bons-plans/black-friday (édition configurée)", hubsA8.includes("/bons-plans/black-friday</loc>"));
-      check("sitemap-hubs ne contient pas /bons-plans/ramadan (aucune édition → noindex)", !hubsA8.includes("/bons-plans/ramadan</loc>"));
+      check("sitemap-hubs contient /bons-plans/soldes-hiver (textes, sans édition)", hubsA8.includes("/bons-plans/soldes-hiver</loc>"));
+      check("sitemap-hubs contient /bons-plans/black-friday (textes)", hubsA8.includes("/bons-plans/black-friday</loc>"));
+      check("sitemap-hubs ne contient pas /bons-plans/ramadan (sans textes → noindex)", !hubsA8.includes("/bons-plans/ramadan</loc>"));
       check("sitemap-hubs ne contient jamais /categorie/autre", !hubsA8.includes("/categorie/autre</loc>"));
 
       if (idsVoyages.length > 0) {
@@ -2126,7 +2127,7 @@ async function main() {
 
   // ----------------------------------------------------------------
   // Black Friday (lot SEO-2i) : deals publiés actifs REVUS à la source dans
-  // les 48 dernières heures, remise ≥ 20 %.
+  // les 48 dernières heures, règle de remise SEUIL-1 (amendement 54), tous rayons.
   // ----------------------------------------------------------------
   console.log("\nBlack Friday — deals publiés revus sous 48 h");
   {
@@ -2156,6 +2157,33 @@ async function main() {
       check("remise de 15 % → exclu", !ids.includes(SOUS_REMISE));
       check("remise de 80,0 % → inclus", ids.includes(REMISE_80));
       check("remise de 80,1 % → exclu", !ids.includes(REMISE_80_1));
+      const SEUIL = [
+        // [prix, prix barré, catégorie, retenu, libellé]
+        [75, 100, "Mode", false, "25 % et 25 DH → exclu"],
+        [225, 300, "Mode", true, "25 % et 75 DH → inclus"],
+        [2900, 3000, "High-Tech", true, "High-Tech, 3 % et 100 DH → inclus"],
+        [2900, 3000, "Maison", false, "Maison, 3 % et 100 DH → exclu"],
+      ] as const;
+      const idsSeuil = SEUIL.map(() => generatePublicId());
+      try {
+        for (const [i, [prix, barre, categorie]] of SEUIL.entries()) {
+          await query(
+            `insert into deals (public_id, titre, categorie, type, prix_promo, prix_normal, statut, score, vu_le)
+             values ($1, 'SEUIL-1 — test événement', $2, 'en_ligne', $3, $4, 'publie', 0, now())`,
+            [idsSeuil[i], categorie, prix, barre]
+          );
+        }
+        const retenus = (await fetchDealsEvenement(1000)).map((d) => d.publicId);
+        for (const [i, [, , , attendu, libelle]] of SEUIL.entries()) {
+          check(`page événement, SEUIL-1 : ${libelle}`, retenus.includes(idsSeuil[i]!) === attendu);
+        }
+        const tech = await fetchDealsEvenement(1000, "High-Tech");
+        check("page événement : filtre de catégorie", tech.every((d) => d.categorie === "High-Tech") && tech.some((d) => d.publicId === idsSeuil[2]));
+        const presentes = await fetchCategoriesEvenement();
+        check("page événement : catégories de tous les rayons retenus", ["High-Tech", "Mode", "Maison"].every((c) => presentes.includes(c)));
+      } finally {
+        await query("delete from deals where public_id = any($1::text[])", [idsSeuil]);
+      }
     } finally {
       await query("delete from deals where public_id = any($1::text[])", [[REVU, NON_REVU, SOUS_REMISE, REMISE_80, REMISE_80_1]]);
     }

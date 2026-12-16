@@ -142,13 +142,24 @@ export interface JourJ {
 export interface HubEvenement {
   slug: SlugEvenement;
   nom: string;
-  /** Éditions configurées. Vide = aucune édition : page en noindex. */
+  /** Éditions configurées, constatées chez les enseignes. Vide = aucune édition. */
   editions: readonly EditionEvenement[];
   /** Vide = aucune date connue : absent du calendrier. */
   joursJ: readonly JourJ[];
-  /** Textes propres à l'événement ; null = textes génériques. Années calculées dans lib/hubs.ts. */
+  /** Textes propres à l'événement ; null = textes génériques et page en noindex (amendement 54). Années calculées dans lib/hubs.ts. */
   textes: TextesEvenement | null;
+  /**
+   * Fin habituelle (MM-JJ), sans édition déclarée : sert au seul calcul de l'année de la prochaine
+   * édition. Jamais affichée, ni au calendrier, ni comme date d'édition.
+   */
+  finHabituelle?: string;
+  /** Le titre principal (H1) est le titre validé, et non le nom de l'événement (soldes d'hiver, lot EV-PAGES). */
+  titreEnH1?: boolean;
 }
+
+/** Titres des deux blocs d'une page événement (amendement 54, validés le 16/12/2026). */
+export const TITRE_BLOC_ANNONCES = "Offres annoncées par les enseignes";
+export const TITRE_BLOC_AUTRES = "Autres bons plans du moment";
 
 /** `titre` sert de title et de H1 ; `intro` de meta description et d'intro visible (lot EV-0). */
 export interface TextesEvenement {
@@ -204,5 +215,23 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
   },
   { slug: "rentree", nom: "Rentrée", editions: [], joursJ: [], textes: null },
   { slug: "soldes-ete", nom: "Soldes d'été", editions: [], joursJ: [], textes: null },
-  { slug: "soldes-hiver", nom: "Soldes d'hiver", editions: [], joursJ: [], textes: null },
+  {
+    slug: "soldes-hiver",
+    nom: "Soldes d'hiver",
+    editions: [],
+    joursJ: [],
+    finHabituelle: "01-31",
+    titreEnH1: true,
+    textes: {
+      enSaison: {
+        titre: (annee) => `Soldes d'hiver ${annee} au Maroc : les bonnes affaires`,
+        intro: "Les soldes d'hiver repérés chez les enseignes au Maroc, mis à jour chaque jour.",
+      },
+      horsSaison: {
+        titre: "Soldes d'hiver au Maroc",
+        intro: (anneeProchaine) =>
+          `Les soldes d'hiver commencent en général début janvier ${anneeProchaine}, à des dates fixées par chaque enseigne. En attendant, voici les bons plans du moment.`,
+      },
+    },
+  },
 ];
