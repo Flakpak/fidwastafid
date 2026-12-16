@@ -1,9 +1,11 @@
 // ============================================================
 // EV-AUDIT — les sources auditées et leurs points d'entrée, ceux que le
 // pipeline lit déjà (apps/pipeline). `domaine` : seul domaine autorisé
-// (sous-domaines compris). Bringo-casablanca, Decathlon et Bestmark : non
-// audités (prompt EV-AUDIT et sourcesRetirees.mjs).
+// (sous-domaines compris). Decathlon et Bestmark : non audités
+// (sourcesRetirees.mjs).
 // ============================================================
+
+import { readFileSync } from "node:fs";
 
 const shopify = (domaine) => ({
   methode: "shopify (products.json)",
@@ -32,14 +34,22 @@ const CARREFOUR_API = "https://backend.carrefour.ma/api/products?status=active&i
 /** Sous-rayons Biougnach lus : un échantillon fixe de ceux du collecteur (SOUS_RAYONS). */
 const BIOUGNACH = [75, 76, 21, 74, 13, 52, 15, 19, 6, 2, 38, 45, 41, 3];
 
+const RAYONS_BRINGO = readFileSync(new URL("../../../apps/pipeline/bringo-categories.txt", import.meta.url), "utf8")
+  .split("\n")
+  .map((l) => l.trim())
+  .filter((l) => l.startsWith("https://"))
+  .filter((_, i) => i % 3 === 0);
+const MAGASIN_BRINGO = "https://www.bringo.ma/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/";
+
 export const SOURCES = {
+  "bringo-casablanca": html("bringo.ma", "https://www.bringo.ma/fr_MA/stores/carrefour-hypermarket", [MAGASIN_BRINGO, ...RAYONS_BRINGO], "HTML (rayons du magasin, sans paramètre)"),
   inwi: html("inwi.ma", "https://inwi.ma/particuliers", ["https://inwi.ma/particuliers/offres-du-moment"], "HTML (page Offres du moment)"),
   universparadiscount: html("universparadiscount.ma", "https://universparadiscount.ma/", [], "HTML (accueil)"),
   kiabi: shopify("kiabi.ma"),
   carrefour: {
     methode: "API JSON backend.carrefour.ma",
     domaine: "carrefour.ma",
-    accueil: "https://www.carrefour.ma/",
+    accueil: "https://carrefour.ma/",
     produits: [1, 2, 3].map((p) => `${CARREFOUR_API}&page=${p}`),
   },
   "ab-maroc": woo("ab-maroc.com"),

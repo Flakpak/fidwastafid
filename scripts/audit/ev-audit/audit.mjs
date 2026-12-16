@@ -8,6 +8,8 @@
 //   - GET seulement, aucun envoi hors du domaine de l'enseigne ;
 //   - 401, 403, 429, challenge ou robots.txt injoignable : source
 //     « inaccessible », abandonnée aussitôt, jamais contournée.
+// Le second passage (commit 96e0bc3, run 49763135690) allongeait le délai pour ab-maroc et
+// ambiance-design par un envoi propre : retiré ensuite, le garde-fou du dépôt le refuse.
 // Aucune base, aucune insertion. Sortie : <dossier>/<source>.json,
 // synthese.json et journal.jsonl.
 //
@@ -91,7 +93,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
   };
 
   /** GET par le client commun. null = non lue (écartée, budget, erreur). Bloque = source abandonnée. */
-  async function lire(url, accept = "text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8") {
+  async function lire(url, accept = "text/html,application/xhtml+xml") {
     if (inaccessible) return null;
     if (!dansDomaine(url, cfg.domaine)) {
       notes.push(`hors domaine, non demandée : ${url}`);
@@ -170,6 +172,9 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
       });
     $(".product-title, .product_name, .woocommerce-loop-product__title, .prod-tile [itemprop=name], h2.line-clamp-2, .product-name").each((_, el) => {
       preuve("titre_produit_html", $(el).text().replace(/\s+/g, " ").trim(), url, "titre de produit HTML");
+    });
+    $("[data-cnstrc-item-name]").each((_, el) => {
+      preuve("titre_produit_html", $(el).attr("data-cnstrc-item-name"), url, "titre de produit HTML (attribut)");
     });
     preuve("texte_accueil", $("h1, h2, h3").map((_, h) => $(h).text().replace(/\s+/g, " ").trim()).get().join(" | "), url, "titres HTML de la page");
     const suivante = $("link[rel=next]").attr("href") || $("a[rel=next]").first().attr("href");
