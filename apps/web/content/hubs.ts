@@ -177,12 +177,12 @@ const FAQ_SOLDES_HIVER: readonly QuestionFrequente[] = [
   {
     question: "Quelles enseignes font les soldes d'hiver ?",
     reponse:
-      "Il n'y a pas de liste officielle : chaque enseigne décide de faire des soldes ou non. Les offres que les enseignes présentent comme soldes apparaissent en premier sur cette page.",
+      "Il n'y a pas de liste officielle : chaque enseigne décide de faire des soldes ou non. Quand une enseigne présente une offre comme soldes, elle apparaît en premier sur cette page.",
   },
   {
     question: "Les offres de cette page sont-elles toutes des soldes ?",
     reponse:
-      "Non. Les offres annoncées par les enseignes comme soldes apparaissent en premier. En dessous, les autres bons plans du moment complètent la page ; ils ne sont pas présentés comme des soldes.",
+      "Non. Quand des enseignes annoncent des offres comme soldes, elles apparaissent en premier. Les autres bons plans du moment complètent la page ; ils ne sont pas présentés comme des soldes.",
   },
   {
     question: "D'où viennent les prix ?",

@@ -611,8 +611,8 @@ console.log("\nEV-CONTENU-a — questions fréquentes des soldes d'hiver");
 {
   const attendu: [string, string][] = [
     ["Quand commencent les soldes d'hiver au Maroc ?", "Il n'y a pas de date officielle au Maroc : chaque enseigne fixe la sienne. Les soldes d'hiver commencent en général début janvier, juste après les fêtes de fin d'année."],
-    ["Quelles enseignes font les soldes d'hiver ?", "Il n'y a pas de liste officielle : chaque enseigne décide de faire des soldes ou non. Les offres que les enseignes présentent comme soldes apparaissent en premier sur cette page."],
-    ["Les offres de cette page sont-elles toutes des soldes ?", "Non. Les offres annoncées par les enseignes comme soldes apparaissent en premier. En dessous, les autres bons plans du moment complètent la page ; ils ne sont pas présentés comme des soldes."],
+    ["Quelles enseignes font les soldes d'hiver ?", "Il n'y a pas de liste officielle : chaque enseigne décide de faire des soldes ou non. Quand une enseigne présente une offre comme soldes, elle apparaît en premier sur cette page."],
+    ["Les offres de cette page sont-elles toutes des soldes ?", "Non. Quand des enseignes annoncent des offres comme soldes, elles apparaissent en premier. Les autres bons plans du moment complètent la page ; ils ne sont pas présentés comme des soldes."],
     ["D'où viennent les prix ?", "Chaque offre affiche le prix d'origine indiqué par l'enseigne et la remise. Les prix sont relevés chaque jour sur le site de l'enseigne."],
   ];
   const sh = evenementParSlug("soldes-hiver")!;
