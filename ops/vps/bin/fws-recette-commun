@@ -86,3 +86,54 @@ attendre_sante_web() { # secondes
   done
   return 1
 }
+
+# --- DATA-2a : authentification auto-hébergée de la recette (AUTH_MODE=local) ---
+
+# écrit recette-env (root 0600) ; appelée au chargement et à chaque déploiement d'une branche
+recette_env_ecrire() {
+  local supabase_url tmp
+  supabase_url="$(grep -m1 '^SUPABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
+  [ -n "$supabase_url" ] || echec "SUPABASE_URL absente de app-env (URL publique, nécessaire à la lecture des images)"
+  # secret de Better Auth : 32 octets aléatoires, créé une seule fois, jamais affiché
+  if [ ! -s "$SECRETS/recette-better-auth" ]; then
+    tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+    head -c 32 /dev/urandom | base64 -w0 > "$tmp"
+    mv -f "$tmp" "$SECRETS/recette-better-auth"
+  fi
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  {
+    echo "APP_ENV=recette"
+    echo "DATABASE_URL=postgres://fws_web_recette:$(cat "$SECRETS/recette-pg-web")@postgres:5432/fidwastafid_recette"
+    echo "SUPABASE_URL=$supabase_url"
+    # clé secrète de test officielle de Cloudflare Turnstile (toujours valide)
+    echo "TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
+    echo "REVALIDATE_TOKEN=$(cat "$SECRETS/recette-revalidate")"
+    echo "AUTH_MODE=local"
+    echo "BETTER_AUTH_SECRET=$(cat "$SECRETS/recette-better-auth")"
+    # liste fermée des destinataires : absente ou vide, aucun e-mail ne part
+    echo "AUTH_EMAILS_AUTORISES=$(grep -vE '^[[:space:]]*(#|$)' "$SECRETS/recette-emails-autorises" 2>/dev/null | tr '\n' ',' || true)"
+    if [ -s "$SECRETS/resend-api-key" ]; then echo "RESEND_API_KEY=$(cat "$SECRETS/resend-api-key")"; fi
+  } > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$SECRETS/recette-env"
+}
+
+# applique à la base de recette les migrations d'authentification du commit déployé (rien si le commit n'en a pas)
+appliquer_migrations_auth() { # commit
+  local depot=$ETAT/depot.git fichiers f nom deja
+  fichiers="$(git -C "$depot" ls-tree --name-only "$1" packages/db/migrations-auth/ 2>/dev/null | grep '\.sql$' | sort || true)"
+  [ -n "$fichiers" ] || return 0
+  psqlsu -d fidwastafid_recette -c "set client_min_messages = warning; create table if not exists public.schema_migrations_auth (id text primary key, applied_at timestamptz not null default now()); alter table public.schema_migrations_auth enable row level security; alter table public.schema_migrations_auth owner to fws_proprietaire_recette" >/dev/null
+  for f in $fichiers; do
+    nom="${f##*/}"
+    [[ "$nom" =~ ^[0-9]{4}_[a-z0-9_]+\.sql$ ]] || echec "nom de migration auth inattendu : $nom"
+    deja="$(psqlsu -At -d fidwastafid_recette -c "select count(*) from public.schema_migrations_auth where id = '$nom'")"
+    [ "$deja" = "0" ] || continue
+    { echo "begin; set local role fws_proprietaire_recette;"
+      git -C "$depot" show "$1:$f"
+      echo "insert into public.schema_migrations_auth (id) values ('$nom'); commit;"
+    } | psqlsu -d fidwastafid_recette -f - >/dev/null || echec "migration auth en échec : $nom"
+    journal "migration auth appliquée à la recette : $nom"
+  done
+  psqlsu -d fidwastafid_recette -c "grant usage on schema auth_app to fws_web_recette; grant select, insert, update, delete on all tables in schema auth_app to fws_web_recette" >/dev/null
+}
