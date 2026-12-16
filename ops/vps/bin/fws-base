@@ -108,8 +108,8 @@ comparer() {
     echo "SCHEMA|$t|base=$(grep -c "^CREATE $t \|^CREATE UNIQUE $t " "$tmp/base.sql")|recette=$(grep -c "^CREATE $t \|^CREATE UNIQUE $t " "$tmp/recette.sql")"
   done
   # ordre indépendant : lignes présentes d'un seul côté (schéma seul, aucune donnée)
-  diff <(sed 's/_recette//g; s/,$//' "$tmp/base.sql" | sort) <(sed 's/_recette//g; s/,$//' "$tmp/recette.sql" | sort) \
-    | grep '^[<>]' | cut -c1-200 > "$tmp/ecarts" || true
+  diff <(sed 's/\r$//; s/_recette//g; s/,$//' "$tmp/base.sql" | sort) <(sed 's/\r$//; s/_recette//g; s/,$//' "$tmp/recette.sql" | sort) \
+    | grep '^[<>]' | grep -vE '^[<>][[:space:]]*$' | cut -c1-200 > "$tmp/ecarts" || true
   echo "SCHEMA|lignes d'écart=$(wc -l < "$tmp/ecarts") (< base seule, > recette seule)"
   head -n 150 "$tmp/ecarts"
   rm -rf "$tmp"
