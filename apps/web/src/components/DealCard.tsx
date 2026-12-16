@@ -72,6 +72,8 @@ export function DealCard({
   const dealHref = `/deal/${dealUrlSlug(deal.titre, deal.publicId)}`;
   const isHot = deal.score >= SEUIL_CHAUD;
   const urg = urgence(deal);
+  // Les listes des pages événement sont sous un titre de section h2 ; ailleurs, la carte suit le H1.
+  const Titre = evenement ? "h3" : "h2";
 
   return (
     <div
@@ -161,9 +163,9 @@ export function DealCard({
               au profit d'un passage en `accent`, au survol ET au focus clavier.
               Sans le second, l'affordance disparaîtrait pour qui navigue au
               clavier, où l'ombre de la carte ne dit rien. */}
-          <h2 className="font-bold text-base leading-snug line-clamp-2 text-ink transition-colors duration-[130ms] motion-reduce:transition-none group-hover:text-accent group-focus-visible/lien:text-accent">
+          <Titre className="font-bold text-base leading-snug line-clamp-2 text-ink transition-colors duration-[130ms] motion-reduce:transition-none group-hover:text-accent group-focus-visible/lien:text-accent">
             {titre}
-          </h2>
+          </Titre>
 
           {/* c. Prix + confiance. Le prix reste en ENCRE : dans ce système
               `accent` dit « cliquable » et `hot` dit « deal chaud » — un prix
