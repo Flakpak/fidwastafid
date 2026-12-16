@@ -64,7 +64,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 52 | 12/12/2026 | Crawl-delay et dix sources SRC-5 | Collecte | en vigueur (PR #299, migration 0052) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 53 | 15/12/2026 | Mesure d'audience sans cookie | Site | en vigueur (lot MESURE-1 ; texte validé par Kamel le 15/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 54 | 16/12/2026 | Pages événements à deux blocs | SEO | en vigueur (PR #361, fusionnée le 16/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 55 | 16/12/2026 | Visuel propre à chaque événement | Site | en vigueur (PR #361, fusionnée le 16/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 55 | 16/12/2026 | Visuel propre à chaque événement | Site | en vigueur (PR #361, fusionnée le 16/12/2026 ; validé par Kamel le 16/12) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 
