@@ -8,6 +8,8 @@
 //   - GET seulement, aucun envoi hors du domaine de l'enseigne ;
 //   - 401, 403, 429, challenge ou robots.txt injoignable : source
 //     « inaccessible », abandonnée aussitôt, jamais contournée.
+// Le second passage (commit 96e0bc3, run 49763135690) allongeait le délai pour ab-maroc et
+// ambiance-design par un envoi propre : retiré ensuite, le garde-fou du dépôt le refuse.
 // Aucune base, aucune insertion. Sortie : <dossier>/<source>.json,
 // synthese.json et journal.jsonl.
 //
@@ -41,16 +43,6 @@ export const dansDomaine = (url, domaine) => {
   return h === domaine || h.endsWith(`.${domaine}`);
 };
 
-export const DELAI_LONG_MS = 60_000;
-/** fetch avec connexion et réponse attendues 60 s ; en-têtes (User-Agent, signature) posés par le client. */
-async function envoyerLent(url, options = {}) {
-  await fetch("data:,"); // charge undici, qui publie alors son répartiteur global
-  const Agent = globalThis[Symbol.for("undici.globalDispatcher.1")].constructor;
-  const dispatcher = new Agent({ connect: { timeout: DELAI_LONG_MS, autoSelectFamilyAttemptTimeout: 10_000 } });
-  // robots.txt : le signal court du client est remplacé par le signal long.
-  return fetch(url, { ...options, dispatcher, signal: AbortSignal.timeout(DELAI_LONG_MS) });
-}
-
 export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_MS, cleSignature, horloge } = {}) {
   const debut = Date.now();
   const journal = [];
@@ -67,7 +59,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
   let inaccessible = null;
 
   const client = creerClient({
-    ...(envoyer ? { envoyer } : cfg.delaiLong ? { envoyer: envoyerLent } : {}),
+    ...(envoyer ? { envoyer } : {}),
     ...(horloge ? { horloge } : {}),
     cleSignature,
     delaiMinMs,

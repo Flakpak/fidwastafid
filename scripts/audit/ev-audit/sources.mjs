@@ -2,7 +2,7 @@
 // EV-AUDIT — les sources auditées et leurs points d'entrée, ceux que le
 // pipeline lit déjà (apps/pipeline). `domaine` : seul domaine autorisé
 // (sous-domaines compris). Decathlon et Bestmark : non audités
-// (sourcesRetirees.mjs). ab-maroc et ambiance-design : délai long au second passage.
+// (sourcesRetirees.mjs).
 // ============================================================
 
 import { readFileSync } from "node:fs";
@@ -52,7 +52,7 @@ export const SOURCES = {
     accueil: "https://carrefour.ma/",
     produits: [1, 2, 3].map((p) => `${CARREFOUR_API}&page=${p}`),
   },
-  "ab-maroc": { ...woo("ab-maroc.com"), delaiLong: true },
+  "ab-maroc": woo("ab-maroc.com"),
   aswakassalam: woo("aswakassalam.com"),
   biougnach: {
     methode: "API JSON du site (FilterItemsAsync)",
@@ -66,7 +66,7 @@ export const SOURCES = {
   monjouet: shopify("monjouet.ma"),
   vincicosmetique: shopify("vincicosmetique.ma"),
   mobilia: shopify("mobilia.ma"),
-  "ambiance-design": { ...woo("ambiance-design.ma"), delaiLong: true },
+  "ambiance-design": woo("ambiance-design.ma"),
   lematelas: woo("lematelas.com"),
   diamantine: html("diamantine.com", "https://diamantine.com/fr/", [], "HTML PrestaShop (accueil)"),
   "yves-rocher": { ...html("yves-rocher.ma", "https://www.yves-rocher.ma/", ["https://www.yves-rocher.ma/promotion_gd"], "HTML (pages promotion)") },

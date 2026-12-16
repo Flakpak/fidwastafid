@@ -7,7 +7,7 @@
 | 1 | `e1c6365` | 49760643287 | 17 | 194 |
 | 2 | `96e0bc3` | 49763135690 | carrefour, universparadiscount, diamantine, electrobousfiha, ab-maroc, ambiance-design, bringo-casablanca | 95 |
 
-Corrections du passage 2 : hôte de Carrefour (`carrefour.ma`) ; pages HTML demandées en HTML seul ; délai de 60 s pour ab-maroc et ambiance-design (une tentative) ; Bringo ajouté (page de navigation, magasin, un rayon sur trois de la liste du pipeline, sans paramètre). Journaux : artefacts `ev-audit` et `ev-audit-2` (90 jours). JSON par source : `resultats/`.
+Corrections du passage 2 : hôte de Carrefour (`carrefour.ma`) ; pages HTML demandées en HTML seul ; délai de 60 s pour ab-maroc et ambiance-design (une tentative ; envoi retiré du script après le run, le garde-fou du dépôt le refusant : version exécutée au commit `96e0bc3`) ; Bringo ajouté (page de navigation, magasin, un rayon sur trois de la liste du pipeline, sans paramètre). Journaux : artefacts `ev-audit` et `ev-audit-2` (90 jours). JSON par source : `resultats/`.
 
 ## Résultat par source (18)
 

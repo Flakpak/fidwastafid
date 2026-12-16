@@ -26,7 +26,6 @@ assert.equal(dansDomaine("https://backend.carrefour.ma/x", "carrefour.ma"), true
 assert.equal(dansDomaine("https://fauxcarrefour.ma/x", "carrefour.ma"), false);
 assert.equal(Object.keys(SOURCES).length, 18);
 assert.equal(SOURCES.carrefour.accueil, "https://carrefour.ma/");
-assert.equal(SOURCES["ab-maroc"].delaiLong, true);
 assert.ok(SOURCES["bringo-casablanca"].pagesHtml.length > 15 && SOURCES["bringo-casablanca"].pagesHtml.every((u) => !u.includes("?")));
 
 const reponse = (corps, status = 200, headers = {}) => new Response(corps, { status, headers });
