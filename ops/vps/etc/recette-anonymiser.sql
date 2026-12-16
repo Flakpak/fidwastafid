@@ -16,6 +16,24 @@ update public.commentaires
    set contenu = regexp_replace(contenu, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', 'membre@recette.invalid', 'g')
  where contenu ~ '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}';
 
+-- Comptes de l'authentification locale, présents après la restauration d'une sauvegarde du serveur (DATA-4r) :
+-- adresses et noms neutralisés ; mots de passe, sessions, jetons et secrets TOTP supprimés
+do $$
+begin
+  if to_regclass('auth_app."user"') is not null then
+    update auth_app."user" u
+       set email = 'membre-' || n.rang || '@recette.invalid', name = 'membre-' || n.rang, image = null
+      from (select id, row_number() over (order by "createdAt", id) as rang from auth_app."user") n
+     where u.id = n.id;
+    delete from auth_app."session";
+    delete from auth_app."account";
+    delete from auth_app."verification";
+  end if;
+  if to_regclass('auth_app.admin_totp') is not null then
+    delete from auth_app.admin_totp;
+  end if;
+end $$;
+
 -- Tâches pg_cron de la recette : désactivées (aucune n'est restaurée ; ceci couvre toute tâche ajoutée à la main)
 update cron.job set active = false;
 

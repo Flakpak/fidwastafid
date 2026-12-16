@@ -73,8 +73,6 @@ client() {
     --entrypoint bash "$(image_base)" -s
 }
 
-REQUETE_COMPTAGES="select format('select %L, count(*) from %I.%I', n.nspname || '.' || c.relname, n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname in ('public', 'analytique', 'auth_app') order by 1 \\gexec"
-
 psqlr() { docker exec -i -u postgres "$RESTAURATION" psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 "$@"; }
 
 jetable_demarrer() { # dossier de données, options postgres...

@@ -73,3 +73,9 @@ diff
 mapfile
 mkdir
 touch
+od
+mount
+umount
+gzip
+gunzip
+cmp

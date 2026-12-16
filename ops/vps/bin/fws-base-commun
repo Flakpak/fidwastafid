@@ -20,6 +20,8 @@ RACINE=/srv/fidwastafid
 IMAGE_PG=ghcr.io/flakpak/fidwastafid-postgres
 IDENTITE_PG='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/postgres-image\.yml@refs/heads/main$'
 EMETTEUR=https://token.actions.githubusercontent.com
+# comptages par table des trois schémas : sauvegardes (DATA-4a) et restauration (DATA-4r)
+REQUETE_COMPTAGES="select format('select %L, count(*) from %I.%I', n.nspname || '.' || c.relname, n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname in ('public', 'analytique', 'auth_app') order by 1 \\gexec"
 
 journal() { logger -t "${FWS_JOURNAL:-fws-base}" -- "$*" 2>/dev/null || true; echo "$*"; }
 echec() { journal "ECHEC : $*"; exit 1; }
