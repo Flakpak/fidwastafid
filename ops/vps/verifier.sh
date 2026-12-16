@@ -170,6 +170,7 @@ verifier_site() {
   [ "$(stat -c '%a %U' "$s/app-env" 2>/dev/null)" = "600 root" ] && preuve site_app_env_0600 OK "app-env root 0600" || preuve site_app_env_0600 KO ""
   if grep -q '^VERCEL' "$s/app-env" 2>/dev/null; then preuve site_app_env_sans_vercel KO "variable VERCEL_* présente"; else preuve site_app_env_sans_vercel OK "aucune variable VERCEL_*"; fi
   grep -q '^APP_ENV=production$' "$s/app-env" 2>/dev/null && preuve site_app_env_production OK "APP_ENV=production" || preuve site_app_env_production KO ""
+  if grep -q '^AUTH_MODE=local' "$s/app-env" 2>/dev/null; then preuve site_auth_mode_supabase KO "AUTH_MODE=local en production avant la BASCULE"; else preuve site_auth_mode_supabase OK "AUTH_MODE absent ou supabase : authentification de production inchangée"; fi
   if grep -q '^TELEGRAM_CHAT_ID=.' "$s/app-env" 2>/dev/null && docker exec "$web" printenv TELEGRAM_CHAT_ID >/dev/null 2>&1; then preuve site_telegram_chat_id OK "TELEGRAM_CHAT_ID présent dans app-env et dans le conteneur web (valeur non affichée)"; else preuve site_telegram_chat_id KO "TELEGRAM_CHAT_ID absent : la diffusion Telegram est refusée"; fi
   local web_etat; web_etat="$(docker inspect -f '{{.State.Running}}|{{.Config.User}}|{{.HostConfig.ReadonlyRootfs}}|{{.HostConfig.CapDrop}}|{{.HostConfig.SecurityOpt}}|{{.HostConfig.Memory}}' "$web" 2>/dev/null)"
   if grep -Eq "^true[|]nextjs[|]true[|].*ALL.*[|].*no-new-privileges.*[|][1-9][0-9]*$" <<<"$web_etat"; then preuve site_web_durci OK "non root (nextjs), système de fichiers en lecture seule, capacités retirées, no-new-privileges, mémoire plafonnée"
@@ -270,10 +271,18 @@ SQL
 select count(*) from cron.job where active
 SQL
 )" = "0" ] && preuve recette_cron_desactive OK "aucune tâche pg_cron active" || preuve recette_cron_desactive KO ""
-  # collecte, diffusions et envois désactivés : aucune clé d'envoi ni de Supabase dans l'environnement du web de recette
-  if ! grep -qE '^(DISCORD|TELEGRAM|RESEND|SUPABASE_(SECRET|PUBLISHABLE|ANON|SERVICE)|BRINGO|HEALTHCHECK)' "$s/recette-env" 2>/dev/null && grep -q '^TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA$' "$s/recette-env" 2>/dev/null; then
-    preuve recette_aucune_cle_externe OK "recette-env : aucune clé Supabase, Discord, Telegram ni Resend ; Turnstile de test de Cloudflare"
+  # collecte et diffusions désactivées : aucune clé d'envoi ni de Supabase ; Resend seulement en authentification
+  # locale (DATA-2a), et alors avec une liste fermée de destinataires
+  if ! grep -qE '^(DISCORD|TELEGRAM|SUPABASE_(SECRET|PUBLISHABLE|ANON|SERVICE)|BRINGO|HEALTHCHECK)' "$s/recette-env" 2>/dev/null && grep -q '^TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA$' "$s/recette-env" 2>/dev/null \
+     && { ! grep -q '^RESEND' "$s/recette-env" || grep -q '^AUTH_MODE=local$' "$s/recette-env"; }; then
+    preuve recette_aucune_cle_externe OK "recette-env : aucune clé Supabase, Discord ni Telegram ; Turnstile de test de Cloudflare"
   else preuve recette_aucune_cle_externe KO "recette-env contient une clé externe ou Turnstile n'est pas celui de test"; fi
+  if grep -q '^AUTH_MODE=local$' "$s/recette-env" 2>/dev/null; then
+    if [ "$(stat -c '%a:%U' "$s/recette-better-auth" 2>/dev/null)" = "600:root" ] && [ "$(stat -c '%a:%U' "$s/resend-api-key" 2>/dev/null)" = "600:root" ] \
+       && grep -qE '^AUTH_EMAILS_AUTORISES=.+' "$s/recette-env"; then
+      preuve recette_auth_locale OK "AUTH_MODE=local, secrets root 0600 (valeurs non lues), destinataires en liste fermée"
+    else preuve recette_auth_locale KO "secret Better Auth, clé Resend ou liste des destinataires manquant"; fi
+  fi
 }
 
 ressources_recette() {

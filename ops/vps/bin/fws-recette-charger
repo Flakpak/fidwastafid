@@ -32,19 +32,9 @@ journal "chargement de la recette : début ($horodatage)"
 
 # --- 1. secrets de la recette (générés sur le serveur, root 0600, jamais affichés)
 for s in recette-pg-postgres recette-pg-web recette-pg-lecture recette-pg-migration recette-revalidate; do secret_creer "$s"; done
-supabase_url="$(grep -m1 '^SUPABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
-[ -n "$supabase_url" ] || echec "SUPABASE_URL absente de app-env (URL publique, nécessaire à la lecture des images)"
 url_prod="$(grep -m1 '^DATABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
 [ -n "$url_prod" ] || echec "DATABASE_URL absente de app-env"
-{
-  echo "APP_ENV=recette"
-  echo "DATABASE_URL=postgres://fws_web_recette:$(cat "$SECRETS/recette-pg-web")@postgres:5432/fidwastafid_recette"
-  echo "SUPABASE_URL=$supabase_url"
-  # clé secrète de test officielle de Cloudflare Turnstile (toujours valide) ; aucune autre clé en recette
-  echo "TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
-  echo "REVALIDATE_TOKEN=$(cat "$SECRETS/recette-revalidate")"
-} > "$SECRETS/recette-env.tmp"
-chmod 0600 "$SECRETS/recette-env.tmp"; chown root:root "$SECRETS/recette-env.tmp"; mv -f "$SECRETS/recette-env.tmp" "$SECRETS/recette-env"
+recette_env_ecrire
 
 # --- 2. dossiers, image PostgreSQL signée, pile (base seule)
 install -d -m 0750 -o root -g root /srv/fidwastafid-recette
@@ -117,6 +107,10 @@ SQL
 journal "anonymisation"
 psqlsu -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-anonymiser.sql"
 psqlsu -d fidwastafid_recette -c "analyze" >/dev/null
+
+# authentification locale (DATA-2a) : base recréée, donc migrations du commit déployé à rejouer
+commit_deploye="$(awk '{print $3}' "$ETAT/recette-deploiement" 2>/dev/null || true)"
+if [ -n "$commit_deploye" ]; then appliquer_migrations_auth "$commit_deploye"; fi
 
 # --- 8. comptages recette contre production et recherche d'e-mails réels
 pgexec psql -X -At -F "$(printf '\t')" -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-comptages.sql" > "$RECETTE_ETAT/comptages-recette.tsv"

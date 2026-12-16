@@ -38,6 +38,8 @@ precedente="$(images_lire WEB_IMAGE)"
 postgres_image_preparer
 images_definir WEB_IMAGE "$IMAGE_WEB@$condensat"
 dcr up -d --wait postgres >/dev/null || echec "la base de recette ne démarre pas"
+recette_env_ecrire
+appliquer_migrations_auth "$commit"
 dcr up -d --no-deps --force-recreate web >/dev/null
 
 if attendre_sante_web 90; then
