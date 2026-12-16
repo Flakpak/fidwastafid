@@ -4,6 +4,7 @@
  * déconnexion, envoi refusé hors liste. L'envoi Resend est intercepté (aucun e-mail réel).
  */
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import { closePool, closePoolAuth, query } from "@fidwastafid/db";
 import { appliquerMigrationsAuth } from "../../db/src/migrateAuth.js";
 import { getMigrations } from "better-auth/db/migration";
@@ -100,6 +101,27 @@ async function main() {
   assert.ok(await getCurrentUser(avecCookie(connexion.token)));
   const reste = await query<{ jours: number }>(`select extract(day from "expiresAt" - now())::int as jours from auth_app."session" where token = $1`, [connexion.token]);
   assert.ok(reste[0]!.jours >= 399, "session repoussée à 400 jours");
+
+  // horloge simulée : toujours connecté bien au-delà d'une heure, déconnecté après 400 jours sans visite
+  const HEURE = 60 * 60 * 1000;
+  const JOUR = 24 * HEURE;
+  const autre = await comptes.connecter(demande.email, demande.password);
+  assert.ok(autre);
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    mock.timers.tick(HEURE + 60_000);
+    assert.ok(await getCurrentUser(avecCookie(autre.token)), "connecté après 1 h");
+    mock.timers.tick(30 * JOUR);
+    assert.ok(await getCurrentUser(avecCookie(autre.token)), "connecté après 30 jours");
+    mock.timers.tick(300 * JOUR);
+    assert.ok(await getCurrentUser(avecCookie(autre.token)), "visite au jour 330 : session repoussée");
+    mock.timers.tick(300 * JOUR);
+    assert.ok(await getCurrentUser(avecCookie(autre.token)), "connecté au jour 630 grâce au renouvellement");
+    mock.timers.tick(401 * JOUR);
+    assert.equal(await getCurrentUser(avecCookie(autre.token)), null, "401 jours sans visite : déconnecté");
+  } finally {
+    mock.timers.reset();
+  }
 
   const membre = await requireUser(avecBearer(connexion.token));
   assert.equal(membre.pseudo, "Testeur");
