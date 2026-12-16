@@ -2,6 +2,7 @@ import type { Deal } from "@fidwastafid/schemas";
 import type { EditionEvenement, HubEvenement } from "../../../content/hubs.js";
 import { jourMois } from "../../lib/calendrier.js";
 import {
+  estLunaire,
   etiquettesBlackFriday,
   parRemise,
   remisePct,
@@ -57,16 +58,21 @@ const RANGEE_REPERES = "relative mt-4 flex justify-start gap-2";
 
 export function EnteteFete({
   evenement,
+  titrePrincipal,
   maillons,
   edition,
   deals,
+  nombre,
   joursAvantAid,
   joursAvantDebut,
 }: {
   evenement: HubEvenement;
+  titrePrincipal?: string;
   maillons: readonly MaillonAriane[];
   edition: EditionEvenement | null;
   deals: readonly Deal[];
+  /** Offres de la page, filtre actif compris. */
+  nombre: number;
   /** J-{n} avant l'Aïd el-Fitr : page Ramadan pendant une édition seulement, null ailleurs. */
   joursAvantAid: number | null;
   /** Hors édition : J-{n} avant le prochain rendez-vous (content/hubs.ts), null s'il n'est pas daté. */
@@ -78,16 +84,20 @@ export function EnteteFete({
     <header className="ev relative overflow-hidden bg-(--ev-voile) text-(--ev-texte)">
       <div className="relative mx-auto max-w-6xl px-4 pb-6 pt-4">
         <Etoiles positions={ETOILES_ENTETE} />
-        <Lune className="absolute right-4 top-6 h-[78px] w-[78px]" />
-        <Lanterne className="absolute right-[110px] top-0 h-[70px] w-[28px]" />
+        {estLunaire(evenement.slug) && (
+          <>
+            <Lune className="absolute right-4 top-6 h-[78px] w-[78px]" />
+            <Lanterne className="absolute right-[110px] top-0 h-[70px] w-[28px]" />
+          </>
+        )}
         <div className="relative">
           <FilAriane maillons={maillons} teinte="ev-texte" />
         </div>
         <div aria-hidden="true" className="h-[70px]" />
-        <h1 className="relative font-arabic text-[44px] font-bold leading-tight">{evenement.nom}</h1>
+        <h1 className="relative font-arabic text-[44px] font-bold leading-tight">{titrePrincipal ?? evenement.nom}</h1>
         {edition && <p className="relative font-bold">{`Jusqu'au ${jourMois(edition.fin)}`}</p>}
         <div className={RANGEE_REPERES}>
-          <Repere valeur={String(deals.length)} libelle="promos en cours" />
+          <Repere valeur={String(nombre)} libelle="promos en cours" />
           {remise !== null && <Repere valeur={texteRemise(remise)} libelle="meilleure remise" />}
           {edition
             ? joursAvantAid !== null && <Repere valeur={texteJ(joursAvantAid)} libelle="avant l'Aïd" />
@@ -110,6 +120,7 @@ export function EnteteBlackFriday({
   maillons,
   edition,
   deals,
+  nombre,
   secondesRestantes,
   joursAvantDebut,
   classeAnton,
@@ -118,6 +129,8 @@ export function EnteteBlackFriday({
   maillons: readonly MaillonAriane[];
   edition: EditionEvenement | null;
   deals: readonly Deal[];
+  /** Offres de la page, filtre actif compris. */
+  nombre: number;
   secondesRestantes: number;
   /** Hors édition : J-{n} avant le prochain Black Friday daté, sinon null. */
   joursAvantDebut: number | null;
@@ -163,7 +176,7 @@ export function EnteteBlackFriday({
                 <span className="ev-pouls inline-block rounded-full bg-white px-2.5 py-0.5 text-xs font-black uppercase text-(--ev-vert)">
                   En cours
                 </span>
-                <span>{`${deals.length} promos · jusqu'au ${jourMois(edition.fin)}`}</span>
+                <span>{`${nombre} promos · jusqu'au ${jourMois(edition.fin)}`}</span>
               </p>
               {secondesRestantes > 0 && <CompteARebours secondesInitiales={secondesRestantes} taille="page" libelle />}
             </div>

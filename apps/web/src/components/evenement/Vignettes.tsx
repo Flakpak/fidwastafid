@@ -69,16 +69,19 @@ export function BandeDefilante({ children, className = "" }: { children: React.R
 /**
  * Bandeau blanc des remises réelles, sous l'en-tête (aria-hidden, fixe sous
  * prefers-reduced-motion). Commerce : Anton vert, séparateur « ★ » vert.
- * Fêtes : Scheherazade gras --ev-texte, séparateur croissant safran de 14 px.
+ * Autres événements : Scheherazade gras --ev-texte ; séparateur croissant safran
+ * de 14 px pour les fêtes religieuses, « ★ » vert (neutre) sinon.
  * Rien sous 3 remises.
  */
 export function BandeauRemises({
   remises,
   commerce,
+  lunaire,
   classeAnton,
 }: {
   remises: readonly number[];
   commerce: boolean;
+  lunaire: boolean;
   classeAnton: string;
 }) {
   if (remises.length < 3) return null;
@@ -90,7 +93,7 @@ export function BandeauRemises({
           className={`flex items-center gap-4 pr-4 text-lg ${commerce ? `${classeAnton} text-(--ev-vert)` : "font-arabic font-bold text-(--ev-texte)"}`}
         >
           <span className="tabular-nums">{texteRemise(r)}</span>
-          {commerce ? <span>★</span> : <Lune lueur={false} className="h-[14px] w-[14px] shrink-0" />}
+          {lunaire ? <Lune lueur={false} className="h-[14px] w-[14px] shrink-0" /> : <span className={commerce ? undefined : "text-(--ev-vert)"}>★</span>}
         </span>
       ))}
     </BandeDefilante>

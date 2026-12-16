@@ -745,6 +745,22 @@ Fait générateur : lot MESURE-1. Statut : en vigueur dès la fusion du lot ; te
 
 Amendement 53 — Mesure d'audience sans cookie (décembre 2026). Le site mesure sa fréquentation avec Cloudflare Web Analytics, sans cookie ni suivi d'un site à l'autre. Il n'affiche donc ni bandeau de consentement ni lien « Cookies » en pied de page. Seuls restent le cookie de session et le brouillon de soumission local, strictement nécessaires. La règle « Consentement » de la liste des comportements du site est remplacée par la présente. Tout autre outil de mesure exigera un nouvel amendement et un texte validé par Kamel. Aucun clic n'est mesuré.
 
+**Amendement du 16/12/2026 — pages événements à deux blocs (cinquante-quatrième amendement conscient de la liste fermée).**
+Fait générateur : lot EV-PAGES (conception validée le 15/12/2026 ; décision du 16/12 : aucun événement n'est associé à des rayons). Statut : en vigueur à la fusion d'EV-PAGES. Modifie, pour les pages événement, l'indexation (vingt-deuxième amendement) et la borne de remise (vingt-septième) ; les titres de liste du quarante-et-unième sont remplacés par ceux des deux blocs, et les soldes d'hiver ont pour titre principal le titre validé le 16/12 au lieu du seul nom de l'événement.
+
+Complément du 16/12/2026 (contrôle visuel de Kamel, avant l'entrée en vigueur), pour toutes les pages événement :
+- la mise en page reste celle du quarante-et-unième amendement (en-tête, compte à rebours, bandeau des remises, frise de cartes, liste avec le bouton « Filtres » et son panneau) ; seul le contenu de la frise, du bandeau et de la liste change ;
+- la frise et le bandeau présentent d'abord les offres rattachées à l'événement (meilleures remises), puis, s'il y en a moins que leur capacité, les meilleures offres du moment ; titres existants inchangés ;
+- la liste présente les offres rattachées sous « Offres annoncées par les enseignes », par pages de 24 avec « Charger plus de deals » ; si elles sont moins de 24 pour le filtre choisi, suivent, sous « Autres bons plans du moment », des offres non rattachées (pendant une édition : publiées pendant celle-ci ; hors édition : bons plans du moment) jusqu'à 24 au total ; le même filtre s'applique aux deux parties ; un titre dont la partie est vide est absent.
+
+Amendement 54 — Pages événements à deux blocs (décembre 2026). Une page événement présente d'abord les offres que l'enseigne rattache elle-même à l'événement (page, rayon ou libellé de l'enseigne), puis, sous un titre distinct, les autres bons plans publiés pendant l'événement. Une offre que l'enseigne ne rattache pas à l'événement n'est jamais présentée comme en faisant partie. Une page événement couvre tous les rayons ; les filtres de catégorie du site s'y appliquent. Les dates d'une édition sont celles constatées chez les enseignes, jamais inventées. Une page événement dotée de textes validés reste indexable hors édition. La règle de remise des pages événements est celle de SEUIL-1.
+
+**Amendement du 16/12/2026 — visuel propre à chaque événement (cinquante-cinquième amendement
+conscient de la liste fermée).** Fait générateur : contrôle K1 du lot EV-PAGES (croissant de lune du
+Ramadan sur la page des soldes d'hiver).
+
+Amendement 55 — Chaque événement a un séparateur et des couleurs qui lui correspondent, ou le visuel neutre par défaut (étoile, comme Black Friday) s'il n'en a pas de propre ; jamais le visuel d'un autre événement. Visuels propres : Black Friday, et les fêtes religieuses (Ramadan, Aïd : lune et lanterne, quarante-et-unième amendement). Soldes d'hiver, soldes d'été et rentrée : visuel neutre.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
@@ -1056,6 +1072,10 @@ GET /api/v1/deals?cursor=xxx&limit=20  →  { "data": [...], "nextCursor": "yyy"
 ```
 # Public, lecture (sans auth)
 GET  /api/v1/deals                          liste (filtres: statut=publie par défaut, enseigne, ville, categorie, type, q)
+                                             — `evenement=<slug>` (54e amendement) : liste d'une page événement,
+                                             avec `filtre` (filtre de la page) et `cursor` seulement ; rend
+                                             `data` (offres rattachées, 24 par page), `nextCursor` et
+                                             `complement` (offres non rattachées jusqu'à 24 au total)
 GET  /api/v1/deals/compte                   nombre de deals correspondant aux filtres (sans pagination)
                                              — ajouté le 27/07/2026, septième amendement conscient
 GET  /api/v1/deals/:publicId                détail

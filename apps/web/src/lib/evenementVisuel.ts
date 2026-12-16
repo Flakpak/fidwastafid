@@ -9,13 +9,20 @@
 import { CATEGORIES, MAROC_UTC_OFFSET_MIN, type Deal } from "@fidwastafid/schemas";
 import { HUBS_EVENEMENTS, type HubEvenement } from "../../content/hubs.js";
 import { jours, lignesEnCours, lignesProchaines, type LigneEnCours, type LigneProchaine } from "./calendrier.js";
-import { hubParCategorie, REMISE_MAX_EVENEMENT } from "./hubs.js";
+import { hubParCategorie } from "./hubs.js";
+import { REMISE_MAX_PCT } from "../../../pipeline/remise.mjs";
 
 export const SLUG_BLACK_FRIDAY = "black-friday";
 /** Fêtes dont la date dépend de la lune : encadré « Dates du Ramadan et de l'Aïd ». */
 const SLUGS_LUNAIRES = new Set(["ramadan", "aid"]);
 
-/** Toute page événement hors Black Friday prend le décor « fête ». */
+/**
+ * Décor lunaire (croissant, lanterne) : fêtes religieuses seulement. Les autres
+ * événements sans visuel propre prennent le visuel neutre, étoile « ★ »
+ * (amendement 55) ; jamais le visuel d'un autre événement.
+ */
+export const estLunaire = (slug: string) => SLUGS_LUNAIRES.has(slug);
+/** Toute page événement hors Black Friday prend la mise en page « fête ». */
 export const estBlackFriday = (slug: string) => slug === SLUG_BLACK_FRIDAY;
 
 export const texteJ = (n: number) => `J-${n}`;
@@ -60,8 +67,10 @@ export function remisePct(deal: Pick<Deal, "prixPromo" | "prixNormal">): number 
   return Math.round((1 - deal.prixPromo / deal.prixNormal) * 100);
 }
 
-const REMISE_MAX_PCT = Math.round(REMISE_MAX_EVENEMENT * 100);
-const remiseValide = (p: number | null): p is number => p !== null && p > 0 && p <= REMISE_MAX_PCT;
+/** 0 admis : une baisse réelle retenue par SEUIL-1 (High-Tech, Électroménager) peut s'arrondir à 0 %. */
+const remiseValide = (p: number | null): p is number => p !== null && p >= 0 && p <= REMISE_MAX_PCT;
+/** Décor (étiquettes, bandeaux) : jamais « -0 % ». */
+const remiseAffichable = (p: number | null): p is number => remiseValide(p) && p > 0;
 
 /** Deals à remise valide (≤ 80 %), du plus fort au plus faible ; ordre d'origine à égalité. */
 export function parRemise<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] {
@@ -74,7 +83,7 @@ export function parRemise<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deal
 
 /** Remises distinctes (≤ 80 %), décroissantes, au plus `n`. */
 export function remisesDistinctes(deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[], n: number): number[] {
-  const toutes = deals.map(remisePct).filter(remiseValide);
+  const toutes = deals.map(remisePct).filter(remiseAffichable);
   return [...new Set(toutes)].sort((a, b) => b - a).slice(0, n);
 }
 
@@ -88,12 +97,19 @@ export function etiquettesBlackFriday(
 
 export const texteRemise = (p: number) => `-${p} %`;
 
-/** Bandeau défilant : remises des meilleures promos de la page (au plus 8), masqué (vide) sous 3. */
-export function remisesBandeau(deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[], max = 8, min = 3): number[] {
-  const r = parRemise(deals)
-    .slice(0, max)
-    .map(remisePct)
-    .filter((p): p is number => p !== null);
+/** Les offres rattachées (meilleures remises), complétées par les autres jusqu'à `max` (amendement 54). */
+function rattacheesDAbord<T extends Pick<Deal, "prixPromo" | "prixNormal">>(rattachees: readonly T[], autres: readonly T[], max: number): T[] {
+  return [...parRemise(rattachees), ...parRemise(autres)].slice(0, max);
+}
+
+/** Bandeau défilant : remises des offres rattachées puis des meilleures promos (au plus 8), masqué (vide) sous 3. */
+export function remisesBandeau(
+  deals: readonly Pick<Deal, "prixPromo" | "prixNormal">[],
+  autres: readonly Pick<Deal, "prixPromo" | "prixNormal">[] = [],
+  max = 8,
+  min = 3
+): number[] {
+  const r = rattacheesDAbord(deals, autres, max).map(remisePct).filter(remiseAffichable);
   return r.length >= min ? r : [];
 }
 
@@ -170,9 +186,9 @@ export function meilleuresPromos<T extends Pick<Deal, "prixPromo" | "prixNormal"
   return fortes.length >= MIN_MEILLEURES ? fortes : tries.slice(0, REPLI_MEILLEURES);
 }
 
-/** Ligne défilante : les 12 meilleures remises (≤ 80 %), décroissantes ; vide (masquée) sous 4. */
-export function ligneDefilante<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[]): T[] {
-  const l = parRemise(deals).slice(0, MAX_LIGNE);
+/** Frise : 12 cartes (≤ 80 %), les offres rattachées puis les meilleures remises ; vide (masquée) sous 4 au total. */
+export function ligneDefilante<T extends Pick<Deal, "prixPromo" | "prixNormal">>(deals: readonly T[], autres: readonly T[] = []): T[] {
+  const l = rattacheesDAbord(deals, autres, MAX_LIGNE);
   return l.length >= MIN_LIGNE ? l : [];
 }
 

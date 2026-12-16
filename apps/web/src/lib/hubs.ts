@@ -20,10 +20,6 @@ export const SEUIL_INDEXATION_CATEGORIE = 8;
 /** Plafonds de liste (amendement + lot SEO-3). */
 export const LIMITE_DEALS_EVENEMENT_EN_COURS = 60;
 export const LIMITE_DEALS_HORS_SAISON = 12;
-/** Remise minimale d'un deal listé pendant la fenêtre d'un événement. */
-export const REMISE_MIN_EVENEMENT = 0.2;
-/** Remise maximale, incluse, sur toute page événement (vingt-septième amendement). */
-export const REMISE_MAX_EVENEMENT = 0.8;
 
 /** Slug hors liste, ou « autre » (sans page) → null. */
 export function hubParSlug(slug: string): HubCategorie | null {
@@ -80,14 +76,14 @@ export function anneeEdition(edition: EditionEvenement): number {
 
 /**
  * Année de la prochaine édition : celle de `aujourdhui`, ou la suivante si la
- * fin de fenêtre (mois et jour de la dernière édition configurée) est passée.
- * null sans édition configurée.
+ * fin de fenêtre (mois et jour de la dernière édition configurée, sinon
+ * `finHabituelle`) est passée. null sans l'une ni l'autre.
  */
 export function anneeProchaineEdition(evenement: HubEvenement, aujourdhui: string): number | null {
-  const derniere = evenement.editions.at(-1);
-  if (!derniere) return null;
+  const fin = evenement.editions.at(-1)?.fin.slice(5) ?? evenement.finHabituelle;
+  if (!fin) return null;
   const annee = Number(aujourdhui.slice(0, 4));
-  return aujourdhui.slice(5) > derniere.fin.slice(5) ? annee + 1 : annee;
+  return aujourdhui.slice(5) > fin ? annee + 1 : annee;
 }
 
 /** `titre` = title et H1 ; `intro` = meta description et intro visible. */
@@ -101,16 +97,21 @@ export function textesEvenement(evenement: HubEvenement, aujourdhui: string): { 
   return annee === null ? generiques : { titre: horsSaison.titre, intro: horsSaison.intro(annee) };
 }
 
+/** Titre principal (H1) d'une page événement : le nom, ou le titre validé quand le hub le demande. */
+export function h1Evenement(evenement: HubEvenement, aujourdhui: string): string {
+  return evenement.titreEnH1 ? textesEvenement(evenement, aujourdhui).titre : evenement.nom;
+}
+
 export interface EtatEvenement {
   edition: EditionEvenement | null;
-  /** Indexable si au moins une édition est configurée (en ou hors fenêtre). */
+  /** Indexable si la page a des textes validés, en saison comme hors saison (amendement 54). */
   indexable: boolean;
 }
 
 export function etatEvenement(evenement: HubEvenement, aujourdhui: string): EtatEvenement {
   return {
     edition: editionEnCours(evenement, aujourdhui),
-    indexable: evenement.editions.length > 0,
+    indexable: evenement.textes !== null,
   };
 }
 

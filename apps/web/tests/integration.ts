@@ -2106,8 +2106,9 @@ async function main() {
       check("8 deals actifs → /categorie/voyages dans sitemap-hubs", hubsA8.includes("/categorie/voyages</loc>"));
       check("sitemap-hubs contient l'accueil", hubsA8.includes("<loc>https://") && hubsA8.includes("<priority>1</priority>"));
       check("sitemap-hubs contient /bons-plans (calendrier)", hubsA8.includes("/bons-plans</loc>"));
-      check("sitemap-hubs contient /bons-plans/black-friday (édition configurée)", hubsA8.includes("/bons-plans/black-friday</loc>"));
-      check("sitemap-hubs ne contient pas /bons-plans/ramadan (aucune édition → noindex)", !hubsA8.includes("/bons-plans/ramadan</loc>"));
+      check("sitemap-hubs contient /bons-plans/soldes-hiver (textes, sans édition)", hubsA8.includes("/bons-plans/soldes-hiver</loc>"));
+      check("sitemap-hubs contient /bons-plans/black-friday (textes)", hubsA8.includes("/bons-plans/black-friday</loc>"));
+      check("sitemap-hubs ne contient pas /bons-plans/ramadan (sans textes → noindex)", !hubsA8.includes("/bons-plans/ramadan</loc>"));
       check("sitemap-hubs ne contient jamais /categorie/autre", !hubsA8.includes("/categorie/autre</loc>"));
 
       if (idsVoyages.length > 0) {
@@ -2126,7 +2127,7 @@ async function main() {
 
   // ----------------------------------------------------------------
   // Black Friday (lot SEO-2i) : deals publiés actifs REVUS à la source dans
-  // les 48 dernières heures, remise ≥ 20 %.
+  // les 48 dernières heures, règle de remise SEUIL-1 (amendement 54), tous rayons.
   // ----------------------------------------------------------------
   console.log("\nBlack Friday — deals publiés revus sous 48 h");
   {
@@ -2156,6 +2157,42 @@ async function main() {
       check("remise de 15 % → exclu", !ids.includes(SOUS_REMISE));
       check("remise de 80,0 % → inclus", ids.includes(REMISE_80));
       check("remise de 80,1 % → exclu", !ids.includes(REMISE_80_1));
+      const SEUIL = [
+        // [prix, prix barré, catégorie, retenu, libellé]
+        [75, 100, "Mode", false, "25 % et 25 DH → exclu"],
+        [225, 300, "Mode", true, "25 % et 75 DH → inclus"],
+        [2900, 3000, "High-Tech", true, "High-Tech, 3 % et 100 DH → inclus"],
+        [2900, 3000, "Maison", false, "Maison, 3 % et 100 DH → exclu"],
+      ] as const;
+      const idsSeuil = SEUIL.map(() => generatePublicId());
+      try {
+        for (const [i, [prix, barre, categorie]] of SEUIL.entries()) {
+          await query(
+            `insert into deals (public_id, titre, categorie, type, prix_promo, prix_normal, statut, score, vu_le)
+             values ($1, 'SEUIL-1 — test événement', $2, 'en_ligne', $3, $4, 'publie', 0, now())`,
+            [idsSeuil[i], categorie, prix, barre]
+          );
+        }
+        const retenus = (await fetchDealsEvenement(1000)).map((d) => d.publicId);
+        for (const [i, [, , , attendu, libelle]] of SEUIL.entries()) {
+          check(`page événement, SEUIL-1 : ${libelle}`, retenus.includes(idsSeuil[i]!) === attendu);
+        }
+        // API de la liste (amendement 54) : aucune offre rattachée tant que le
+        // marquage n'existe pas, tout est dans le complément.
+        const liste = async (qs: string) => {
+          const res = await getDealsList(new Request(`http://localhost/api/v1/deals?${qs}`));
+          return { statut: res.status, ...((await res.json()) as { data: unknown[]; nextCursor: string | null; complement?: { publicId: string; categorie: string; vuLe?: string | null }[] }) };
+        };
+        const tout = await liste("evenement=soldes-hiver");
+        const compl = tout.complement ?? [];
+        check("GET /deals?evenement= : 24 cartes au plus en complément, avec vuLe", tout.statut === 200 && tout.data.length === 0 && tout.nextCursor === null && compl.length > 0 && compl.length <= 24 && compl.every((d) => typeof d.vuLe === "string"));
+        const tech = (await liste("evenement=soldes-hiver&filtre=high-tech")).complement ?? [];
+        check("GET /deals?evenement=&filtre= : catégorie appliquée, offre SEUIL-1 incluse", tech.every((d) => d.categorie === "High-Tech") && tech.some((d) => d.publicId === idsSeuil[2]));
+        check("GET /deals?evenement= : curseur invalide refusé", (await liste("evenement=soldes-hiver&cursor=abc")).statut === 400);
+        check("événement inconnu : liste ordinaire, sans complément", (await liste("evenement=inconnu")).complement === undefined);
+      } finally {
+        await query("delete from deals where public_id = any($1::text[])", [idsSeuil]);
+      }
     } finally {
       await query("delete from deals where public_id = any($1::text[])", [[REVU, NON_REVU, SOUS_REMISE, REMISE_80, REMISE_80_1]]);
     }

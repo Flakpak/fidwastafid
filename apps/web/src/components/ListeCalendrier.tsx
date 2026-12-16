@@ -3,7 +3,7 @@ import type { Deal } from "@fidwastafid/schemas";
 import { dateEnCours, dateProchaine } from "../lib/calendrier.js";
 import {
   afficherEncadreLunaire,
-  estBlackFriday,
+  estBlackFriday, estLunaire,
   joursAvant,
   texteJ,
   type CarteCalendrier,
@@ -79,8 +79,12 @@ function GrandeCarte({
           {!bf && (
             <>
               <Etoiles positions={ETOILES_GRANDE} />
-              <Lune className="absolute right-5 top-4 h-[86px] w-[86px] lg:right-10" />
-              <Lanterne className="absolute right-[124px] top-0 h-[84px] w-[34px] lg:right-[160px]" />
+              {estLunaire(carte.ligne.slug) && (
+                <>
+                  <Lune className="absolute right-5 top-4 h-[86px] w-[86px] lg:right-10" />
+                  <Lanterne className="absolute right-[124px] top-0 h-[84px] w-[34px] lg:right-[160px]" />
+                </>
+              )}
             </>
           )}
           <div className={`absolute bottom-4 left-5 right-5 ${encre}`}>
@@ -146,7 +150,7 @@ function PetiteCarte({ carte, aujourdhui, classeAnton }: { carte: CarteCalendrie
         <div className={`flex h-[88px] items-center gap-4 px-4 ${bf ? "" : "bg-(--ev-voile)"} ${encre}`}>
           {!bf && (
             <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-(--ev-voile-fort)">
-              <Lune lueur={false} className="h-8 w-8" />
+              {estLunaire(carte.ligne.slug) ? <Lune lueur={false} className="h-8 w-8" /> : <span className="text-2xl text-(--ev-vert)">★</span>}
             </span>
           )}
           <span className="flex min-w-0 flex-1 flex-col">

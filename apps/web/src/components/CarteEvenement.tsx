@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Deal } from "@fidwastafid/schemas";
 import type { EvenementEnVue } from "../lib/calendrier.js";
-import { estBlackFriday, texteJ, texteRemise } from "../lib/evenementVisuel.js";
+import { estBlackFriday, estLunaire, texteJ, texteRemise } from "../lib/evenementVisuel.js";
 import { CompteARebours } from "./evenement/CompteARebours.js";
 import { Cloche, Etoiles, Lune } from "./evenement/Decor.js";
 import { BandeDefilante, Vignette } from "./evenement/Vignettes.js";
@@ -62,7 +62,7 @@ function CarteFete({ evenement, texte, joursAvant, vignettes, whatsapp }: CarteE
     <div className="ev relative overflow-hidden rounded-[22px] bg-white">
       <div className="relative flex flex-col gap-3 bg-(--ev-voile) p-5 text-(--ev-texte)">
         <Etoiles positions={["left-[46%] top-4 h-[4px] w-[4px]", "left-[62%] top-9 h-[3px] w-[3px]", "right-28 top-[60%] h-[5px] w-[5px]"]} />
-        <Lune className="absolute right-5 top-4 h-16 w-16" />
+        {estLunaire(evenement.slug) && <Lune className="absolute right-5 top-4 h-16 w-16" />}
         <div className="relative pr-20">
           {avant && <p className="text-[30px] font-black leading-none tabular-nums">{texteJ(joursAvant)}</p>}
           <p className="font-arabic text-[26px] font-bold leading-tight">{texte}</p>
