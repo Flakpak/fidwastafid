@@ -43,7 +43,7 @@ grant select, insert, update, delete on all tables in schema auth_app to fws_web
 grant select on all tables in schema analytique to fws_web;
 grant select on public.releves_prix_mensuels, public.runs_qualite, public.pipeline_ecartes to fws_web;
 grant execute on function analytique.rechercher_produits to fws_web;
-grant execute on function analytique.premier_jour_fiable() to fws_web;
+grant execute on function analytique.premier_jour_fiable() to fws_web, fws_lecture;
 grant execute on function public.jour_maroc to fws_web, fws_ingestion, fws_lecture;
 grant execute on function public.contenu_exclu(text, text, text) to fws_web, fws_ingestion;
 grant execute on function analytique.sans_accents to fws_web, fws_ingestion, fws_lecture;
