@@ -242,6 +242,10 @@ jobs:
 
       - run: pnpm --filter @fidwastafid/auth test:local
 
+      # DATA-2b : le même PostgreSQL, vidé, pour les actions du web et la suppression de compte.
+      - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "drop schema if exists auth_app cascade" -c "drop schema public cascade" -c "create schema public"
+      - run: pnpm --filter @fidwastafid/web test:local
+
   migrations-check:
     runs-on: ubuntu-latest
 

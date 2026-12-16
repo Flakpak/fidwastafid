@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction, type PoolClient } from "@fidwastafid/db";
 import { requireUser } from "@fidwastafid/auth";
+import { modeAuth } from "@fidwastafid/auth/mode";
 import { meUpdateSchema } from "@fidwastafid/schemas";
 import { apiError, withAuthErrors } from "../_lib/errors.js";
 import { TAGS, revaliderTags } from "../../../../lib/cacheDonnees.js";
@@ -90,8 +91,10 @@ export const DELETE = withAuthErrors(async (request) => {
 
     await client.query("delete from users where id = $1", [user.id]);
 
-    const authDeleted = await deleteAuthUser(user.id);
-    if (!authDeleted) {
+    if (modeAuth() === "local") {
+      const { supprimerCompte } = await import("@fidwastafid/auth/comptes");
+      await supprimerCompte(client, user.id);
+    } else if (!(await deleteAuthUser(user.id))) {
       throw new Error("Suppression du compte Supabase Auth échouée — transaction annulée.");
     }
   });

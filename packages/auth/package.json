@@ -24,6 +24,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./comptes": "./src/comptes.ts",
-    "./mode": "./src/mode.ts"
+    "./mode": "./src/mode.ts",
+    "./admin": "./src/local/admin.ts"
   }
 }

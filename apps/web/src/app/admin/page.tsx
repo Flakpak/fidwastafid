@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { SESSION_COOKIE_NAME } from "@fidwastafid/auth";
+import { modeAuth } from "@fidwastafid/auth/mode";
+import { VerificationAdmin } from "./VerificationAdmin.js";
+import { qrSvg } from "../../lib/qrSvg.js";
 import type { Enseigne } from "@fidwastafid/schemas";
 import { AdminPipeline } from "./AdminPipeline.js";
 import { Brand } from "../../components/Brand.js";
@@ -43,6 +48,18 @@ export default async function AdminPage() {
   const user = await resolveCurrentUser();
   if (!user) redirect("/connexion?next=/admin");
   if (!user.isAdmin) notFound();
+
+  // Mode local (DATA-2b) : rien de l'administration avant le code TOTP, pas même ses composants.
+  if (modeAuth() === "local") {
+    const jeton = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
+    const { etatAdmin, preparerEnrolement } = await import("@fidwastafid/auth/admin");
+    const etat = await etatAdmin(jeton);
+    if (etat === "refus") notFound();
+    if (etat !== "ouvert") {
+      const enrolement = etat === "enrolement" ? await preparerEnrolement(jeton) : null;
+      return <VerificationAdmin enrolement={enrolement && { cle: enrolement.cle, ...qrSvg(enrolement.uri) }} />;
+    }
+  }
 
   // Liste des enseignes pour le <select> d'édition (AdminDealItem) — même
   // source que SoumettreForm (GET /api/v1/enseignes).

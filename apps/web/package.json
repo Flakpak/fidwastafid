@@ -11,7 +11,8 @@
     "openapi:generate": "tsx scripts/generate-openapi.ts",
     "favicon:generate": "tsx scripts/generate-favicon.ts",
     "test": "tsx tests/unit.ts && tsx tests/repertoireCles.ts && tsx --tsconfig tests/tsconfig.json tests/middlewareMatcher.ts && tsx tests/imageDepuisLien.ts && tsx tests/mesureAudience.ts && tsx --tsconfig tests/tsconfig.json tests/primitives.ts && tsx --tsconfig tests/tsconfig.json tests/calendrier.tsx && tsx --tsconfig tests/tsconfig.json tests/evenementVisuel.tsx && tsx --tsconfig tests/tsconfig.json tests/navigationCategories.tsx && tsx --tsconfig tests/tsconfig.json tests/navigationClic.tsx && tsx --tsconfig tests/tsconfig.json tests/promosMemeCategorie.tsx && tsx --tsconfig tests/tsconfig.json tests/historiquePrix.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/adminMount.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/authModeSupabase.ts",
-    "test:integration": "tsx tests/integration.ts"
+    "test:integration": "tsx tests/integration.ts",
+    "test:local": "tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/compteLocal.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.3.0",
@@ -21,6 +22,7 @@
     "@fidwastafid/schemas": "workspace:*",
     "@supabase/supabase-js": "^2.112.2",
     "next": "^15.5.29",
+    "qrcode": "1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "sharp": "^0.35.6",
@@ -30,6 +32,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^22.10.0",
+    "@types/qrcode": "1.5.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "jsdom": "^30.0.1",
