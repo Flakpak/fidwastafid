@@ -57,7 +57,7 @@ SQL
 [ "${#RELATIONS[@]}" -ge 30 ] || { echo "KO : seulement ${#RELATIONS[@]} relations"; exit 1; }
 
 for ligne in "${RELATIONS[@]}"; do
-  read -r rel genre col <<<"$ligne"
+  read -r rel _ col <<<"$ligne"
   for role in fws_web fws_ingestion fws_lecture; do
     droits="${DROITS["$role $rel"]:-}"
     case "$role:$rel" in
