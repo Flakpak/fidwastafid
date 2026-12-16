@@ -1,0 +1,29 @@
+# base-donnees.yml — base du serveur (DATA-4a) sur un PostgreSQL jetable : image construite sur place,
+# migrations rejouées sur base vierge, droits de chaque rôle, sauvegardes chiffrées et restaurées, rotation,
+# récupération par le script du NAS. Aucun secret, aucune base réelle.
+name: base-donnees
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['ops/**', 'packages/db/migrations*/**', '.github/workflows/base-donnees.yml']
+  push:
+    branches: [main]
+    paths: ['ops/**', 'packages/db/migrations*/**', '.github/workflows/base-donnees.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Image PostgreSQL (ops/postgres)
+        run: docker build -q -t fws-postgres-ci ops/postgres
+      - name: Base, droits, sauvegardes, restauration, rotation
+        run: sudo CI=true bash ops/vps/ci/base-test.sh fws-postgres-ci
+      - name: Récupération par le NAS (script, serveur factice)
+        run: bash ops/nas/tests/test-base.sh

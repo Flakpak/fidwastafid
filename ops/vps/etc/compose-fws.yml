@@ -47,6 +47,8 @@ services:
       - /etc/fidwastafid/secrets/origine-cle:/certs/origine.key:ro
       - /etc/fidwastafid/cloudflare-aop-ca.pem:/certs/cloudflare-aop-ca.pem:ro
       - /etc/fidwastafid/maintenance:/maint:ro
+      # point de récupération des sauvegardes chiffrées (DATA-4a), lecture seule
+      - /srv/fidwastafid/sauvegardes:/sauvegardes:ro
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

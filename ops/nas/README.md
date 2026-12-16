@@ -53,3 +53,11 @@ du gestionnaire de mots de passe : `gpg --decrypt fichier.sql.gz.gpg > fichier.s
 Jeton à grain fin, dépôt `Flakpak/fidwastafid` seul, permission Actions en lecture seule. Son
 échéance est inscrite au DEX ; à l'expiration, l'exécution échoue à « lecture des runs GitHub »
 et l'alerte part sur Discord.
+
+## Base du serveur (DATA-4a)
+
+Seconde tâche, à côté de la précédente (qui reste en place jusqu'à la bascule) : `lancer-base.sh` récupère chaque
+nuit, par Tailscale, les archives chiffrées (`dump`, `wal`, `base`) du serveur et les range dans
+`base-serveur/` (30 jours) et `base-serveur-mensuel/` (12 mois). Fichiers : `lancer-base.sh`, `recuperer-base.sh`,
+`Dockerfile.base`. Configuration : le même `config`, plus `FWS_SOURCE` et `HC_NAS_URL`. DSM 7 n'autorise les
+connexions sortantes par Tailscale qu'après la tâche de démarrage `tailscale configure-host` (DEX).

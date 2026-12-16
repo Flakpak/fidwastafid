@@ -16,6 +16,8 @@
 #         verifier.sh --audience-lancer     lance tout de suite la collecte quotidienne d'audience (unité fws-audience)
 #         verifier.sh --audience-jour AAAA-MM-JJ  (ré)écrit le fichier d'audience de cette journée (idempotent)
 #         verifier.sh --audience-echec      démontre l'alerte d'échec (API volontairement injoignable, le jeton n'est pas touché)
+#         verifier.sh --base                preuves de la base de production et des sauvegardes (DATA-4a)
+#         verifier.sh --base-nas            dernières requêtes du NAS au point de récupération
 #         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -340,6 +342,81 @@ base_test() {
     || preuve base_connexion KO "$(head -n1 <<<"$sortie" | sed -E 's/"[^"]*"/"…"/g; s/[A-Za-z0-9._-]+\.supabase\.[a-z]+/…/g' | cut -c1-120)"
 }
 
+# --- DATA-4a : base de production du serveur et sauvegardes -----------------------------------
+verifier_base() {
+  # shellcheck source=/dev/null
+  . /usr/local/sbin/fws-base-commun
+  local img ip=172.30.21.10 sortie r
+  img="$(image_base)"
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" = "healthy" ] \
+    && preuve base_conteneur_sain OK "$CONTENEUR_PG en service" || { preuve base_conteneur_sain KO "absent ou en mauvaise santé"; return; }
+  if [[ "$img" =~ @sha256:[0-9a-f]{64}$ ]] && cosign verify --certificate-identity-regexp "$IDENTITE_PG" --certificate-oidc-issuer "$EMETTEUR" "$img" >/dev/null 2>&1 \
+     && [ "$(docker inspect -f '{{.Config.Image}}' "$CONTENEUR_PG")" = "$img" ]; then
+    preuve base_image_signee OK "cosign verify : image en service signée par le workflow de main"
+  else preuve base_image_signee KO "signature non vérifiée : $img"; fi
+  [ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Memory}} {{.HostConfig.RestartPolicy.Name}} {{json .HostConfig.CapDrop}}' "$CONTENEUR_PG")" = 'true 2147483648 unless-stopped ["ALL"]' ] \
+    && preuve base_conteneur_durci OK "lecture seule, 2 Go, redémarrage automatique, capacités retirées" || preuve base_conteneur_durci KO ""
+  [ -z "$(docker port "$CONTENEUR_PG")" ] && [ -z "$(ss -tlnH 'sport = :5432')" ] \
+    && preuve base_aucun_port_publie OK "aucun port publié, rien en écoute sur 5432" || preuve base_aucun_port_publie KO ""
+  [ "$(docker network inspect -f '{{.Internal}}' fws-data)" = "true" ] \
+    && preuve base_reseau_data_interne OK "fws-data : réseau interne, sans Internet" || preuve base_reseau_data_interne KO ""
+  if timeout 30 docker run --rm --network bridge --entrypoint pg_isready "$img" -h "$ip" -t 4 >/dev/null 2>&1; then
+    preuve base_injoignable_hors_data KO "joignable depuis le réseau bridge"
+  else preuve base_injoignable_hors_data OK "injoignable depuis un conteneur hors du réseau data"; fi
+  essai() { # réseau utilisateur mot_de_passe
+    PGPASSWORD="$3" timeout 30 docker run --rm --network "$1" -e PGPASSWORD -e PGCONNECT_TIMEOUT=5 --entrypoint psql "$img" \
+      -h "$ip" -U "$2" -d "$BASE" -X -At -c 'select 1' 2>&1
+  }
+  sortie="$(essai host fws_web "$(cat "$SECRETS/base-pg-web")")"
+  grep -q 'pg_hba.conf rejects' <<<"$sortie" && preuve base_hote_refuse OK "depuis l'hôte, bon mot de passe : refusé par pg_hba" || preuve base_hote_refuse KO "$(head -c 160 <<<"$sortie")"
+  sortie="$(essai fws-data fws_web mauvais-mot-de-passe)"
+  grep -q 'password authentication failed' <<<"$sortie" && preuve base_mot_de_passe_exige OK "mauvais mot de passe : refusé" || preuve base_mot_de_passe_exige KO ""
+  sortie="$(essai fws-data postgres "$(cat "$SECRETS/base-pg-postgres")")"
+  grep -q 'pg_hba.conf rejects' <<<"$sortie" && preuve base_superutilisateur_socket_seule OK "postgres par le réseau : refusé" || preuve base_superutilisateur_socket_seule KO ""
+  for r in web ingestion migration sauvegarde lecture; do
+    [ "$(essai fws-data "fws_$r" "$(cat "$SECRETS/base-pg-$r")")" = "1" ] \
+      && preuve "base_connexion_fws_$r" OK "depuis le réseau data, scram" || preuve "base_connexion_fws_$r" KO ""
+  done
+  [ "$(psqlb -At -c "select count(*) from pg_roles where (rolname in ('fws_proprietaire','fws_taches') and rolcanlogin) or (rolname like 'fws\\_%' and rolsuper)")" = "0" ] \
+    && preuve base_roles_sans_connexion OK "fws_proprietaire et fws_taches sans connexion ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""
+  [ "$(psqlb -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosecdef and n.nspname in ('public','analytique','auth_app','http_prive') and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%') or has_function_privilege('public', p.oid, 'execute'))")" = "0" ] \
+    && preuve base_fonctions_definer OK "SECURITY DEFINER : search_path fixé, aucune exécutable par PUBLIC" || preuve base_fonctions_definer KO ""
+  [ "$(psqlb -At -c 'select count(*) from cron.job where active')" = "0" ] \
+    && preuve base_aucune_tache_cron OK "aucune tâche pg_cron (DATA-4b)" || preuve base_aucune_tache_cron KO ""
+  local attendues faites commit
+  commit="$(cat "$OPS/COMMIT")"
+  attendues="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" packages/db/migrations/ packages/db/migrations-auth/ | grep -c '\.sql$')"
+  faites="$(psqlb -At -c 'select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth)')"
+  [ "$attendues" = "$faites" ] && preuve base_migrations OK "$faites migrations appliquées" || preuve base_migrations KO "$faites sur $attendues"
+  for r in dump wal base; do
+    systemctl is-active --quiet "fws-sauvegarde-$r.timer" && preuve "base_minuterie_$r" OK "active" || preuve "base_minuterie_$r" KO "inactive"
+    [ -s "$SECRETS/hc-$r" ] && preuve "base_battement_$r" OK "adresse Healthchecks installée" || preuve "base_battement_$r" KO "adresse Healthchecks absente (K4)"
+  done
+  r="$(find /srv/fidwastafid/sauvegardes -type f ! -name '*.age' ! -name '*.sha256' ! -name MANIFESTE | wc -l)"
+  [ "$r" = "0" ] && [ ! -e /run/fws-sauvegarde ] && [ ! -e /srv/fidwastafid/sauvegardes-travail ] \
+    && preuve base_aucun_clair OK "dépôt : archives age, empreintes et manifeste seulement ; aucun dossier de travail" \
+    || preuve base_aucun_clair KO "$r fichier(s) inattendu(s) ou dossier de travail présent"
+  for r in dump:420 base:11520; do
+    local n="${r%%:*}" age="${r#*:}"
+    [ -n "$(find "/srv/fidwastafid/sauvegardes/$n" -name '*.age' -mmin "-$age" 2>/dev/null)" ] \
+      && preuve "base_archive_$n" OK "archive de moins de $((age / 60)) h" || preuve "base_archive_$n" KO "aucune archive récente"
+  done
+  ( cd /srv/fidwastafid/sauvegardes && [ -s MANIFESTE ] && sha256sum -c --quiet MANIFESTE >/dev/null 2>&1 ) \
+    && preuve base_manifeste OK "$(wc -l < /srv/fidwastafid/sauvegardes/MANIFESTE) archive(s), empreintes conformes" || preuve base_manifeste KO "absent ou empreintes différentes"
+  local ts; ts="$(tailscale ip -4 2>/dev/null | head -n1)"
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "http://$ts:8445/MANIFESTE")" = "200" ] \
+    && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 -X PUT "http://$ts:8445/essai")" = "405" ] \
+    && preuve base_point_recuperation OK "8445 sur l'adresse Tailscale : lecture servie, écriture refusée" || preuve base_point_recuperation KO ""
+  [ -z "$(ss -tlnH 'sport = :8445' | awk '{print $4}' | grep -v "^$ts:")" ] \
+    && preuve base_point_tailscale_seul OK "8445 n'écoute que sur l'adresse Tailscale" || preuve base_point_tailscale_seul KO ""
+  /usr/local/sbin/fws-base etat
+}
+requetes_nas() {
+  docker logs --since 48h fws-caddy-1 2>&1 | grep '"http.log.access' \
+    | jq -Rr 'fromjson? | select(.request.host | endswith(":8445")) | [(.ts | floor | todate), .request.remote_ip, .request.method, .request.uri, (.status | tostring)] | join(" ")' \
+    | grep -v " $(tailscale ip -4 | head -n1) " | tail -n 40 | cut -c1-220
+}
+
 logs_site() {
   local c f
   echo "== fichiers de secrets du site (taille, lignes BEGIN/END, retours chariot ; contenu non affiché)"
@@ -379,6 +456,8 @@ case "${1:-}" in
   --audience) verifier_audience; find /srv/fidwastafid/audience -name '*.json' 2>/dev/null | sort | tail -n 7 | while read -r f; do jq -c '{jour,visites,pages_vues}' "$f"; done; exit "$ECHECS" ;;
   --sante-test) exec /usr/local/sbin/fws-sante --test ;;
   --base-test) base_test; exit "$ECHECS" ;;
+  --base) verifier_base; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
+  --base-nas) requetes_nas; exit 0 ;;
 esac
 verifier_acces
 verifier_sudo
@@ -388,6 +467,7 @@ verifier_docker
 verifier_systeme
 verifier_site
 verifier_recette
+verifier_base
 verifier_audience
 verifier_lynis
 echo "BILAN|échecs=$ECHECS"

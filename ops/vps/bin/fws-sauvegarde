@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# fws-sauvegarde — sauvegardes chiffrées de la base du serveur (DATA-4a, conception §9). Root.
+#   fws-sauvegarde dump        pg_dump cohérent, restauré dans une base jetable et contrôlé, puis chiffré
+#                              (avec /srv/fidwastafid/audience) — toutes les 6 h
+#   fws-sauvegarde wal         archives WAL en attente, regroupées et chiffrées — toutes les 15 min
+#   fws-sauvegarde base        sauvegarde de base + rejeu des WAL jusqu'à un point nommé, puis chiffrée — hebdomadaire
+#   fws-sauvegarde rotation [dossier]   7 jours sur le serveur (la dernière base et ses WAL sont gardés)
+#   fws-sauvegarde essai-echec démontre l'alerte d'échec (clé de chiffrement volontairement invalide)
+# Le clair n'existe que le temps du contrôle ; la clé privée n'est jamais sur le serveur.
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-base-commun
+FWS_JOURNAL=fws-sauvegarde
+[ "$(id -u)" -eq 0 ] || echec "à lancer en root"
+umask 027
+
+# chemins fixes : toutes les suppressions de ce script restent sous ces dossiers
+DEPOT=/srv/fidwastafid/sauvegardes
+WAL=/srv/fidwastafid/wal
+# hors du dépôt servi au NAS : rien de ce dossier n'est jamais téléchargeable
+JETABLE=/srv/fidwastafid/sauvegardes-travail
+TRAVAIL=/run/fws-sauvegarde
+CLE=$ETC/sauvegardes-age.pub
+AGE=/usr/local/bin/age
+RESTAURATION=fws-restauration
+ETAPE="${1:-}"
+
+battement() { # suffixe (vide ou /fail), message
+  local f="$SECRETS/hc-$ETAPE_HC" url
+  if [ ! -s "$f" ]; then journal "AVERTISSEMENT : battement hc-$ETAPE_HC non configuré (K4)"; return 0; fi
+  url="$(tr -d '\r\n' < "$f")"
+  [[ "$url" =~ ^https://hc-ping\.com/[A-Za-z0-9/_-]+$ ]] || { journal "AVERTISSEMENT : hc-$ETAPE_HC n'a pas la forme attendue"; return 0; }
+  printf 'url = "%s%s"\n' "$url" "$1" | curl -sS -o /dev/null -m 15 --retry 3 --data-raw "${2:-ok}" -K - \
+    || journal "AVERTISSEMENT : battement hc-$ETAPE_HC non envoyé"
+}
+
+nettoyer() {
+  docker rm -f "$RESTAURATION" >/dev/null 2>&1 || true
+  rm -rf /run/fws-sauvegarde /srv/fidwastafid/sauvegardes-travail
+  find /srv/fidwastafid/sauvegardes -name '*.tmp' -type f -delete 2>/dev/null || true
+}
+
+finir() {
+  local code=$?
+  trap - EXIT
+  nettoyer
+  if [ "$code" -ne 0 ]; then
+    journal "ECHEC de la sauvegarde ($ETAPE), dernière opération : ${OPERATION:-?}"
+    battement /fail "${OPERATION:-?}"
+    /usr/local/sbin/fws-alerte "❌ Sauvegarde du serveur en échec (${ETAPE}) : ${OPERATION:-?}" || journal "alerte Discord non envoyée"
+  fi
+  exit "$code"
+}
+
+preparer() {
+  OPERATION="préparation"
+  exec 9>/run/fws-sauvegarde.lock
+  flock -w 900 9 || { journal "une autre sauvegarde dure depuis plus de 15 minutes"; exit 1; }
+  trap finir EXIT
+  nettoyer
+  install -d -m 0750 -o root -g root "$DEPOT" "$DEPOT/dump" "$DEPOT/wal" "$DEPOT/base"
+  install -d -m 0700 -o 999 -g 999 "$TRAVAIL"
+  install -d -m 0700 -o root -g root "$JETABLE"
+  [ "$(docker inspect -f '{{.State.Running}}' "$CONTENEUR_PG" 2>/dev/null)" = "true" ] || { OPERATION="base arrêtée"; exit 1; }
+}
+
+# client PostgreSQL jetable sur le réseau data (rôle fws_sauvegarde) ; script lu sur l'entrée standard
+client() {
+  PGPASSWORD="$(cat "$SECRETS/base-pg-sauvegarde")" docker run --rm -i --network fws-data --user 999:999 \
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true --memory 512m --pids-limit 128 \
+    -v "$TRAVAIL:/travail" -e PGPASSWORD -e PGHOST=postgres -e PGUSER=fws_sauvegarde -e PGDATABASE="$BASE" \
+    --entrypoint bash "$(image_base)" -s
+}
+
+REQUETE_COMPTAGES="select format('select %L, count(*) from %I.%I', n.nspname || '.' || c.relname, n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname in ('public', 'analytique', 'auth_app') order by 1 \\gexec"
+
+psqlr() { docker exec -i -u postgres "$RESTAURATION" psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 "$@"; }
+
+jetable_demarrer() { # dossier de données, options postgres...
+  local donnees="$1"; shift
+  docker run -d --name "$RESTAURATION" --network none --memory 1g --cpus 1 --pids-limit 256 \
+    -e POSTGRES_HOST_AUTH_METHOD=trust -v "$donnees:/var/lib/postgresql/data" -v "$TRAVAIL:/travail:ro" -v "$JETABLE/wal:/walcopie:ro" \
+    "$(image_base)" postgres -c shared_preload_libraries=pg_cron -c cron.database_name="$BASE" -c cron.launch_active_jobs=off "$@" >/dev/null
+}
+
+controler_restauration() { # fichier de comptages attendus
+  psqlr -d "$BASE" <<<"$REQUETE_COMPTAGES" > "$JETABLE/comptages-restaures.tsv"
+  diff "$1" "$JETABLE/comptages-restaures.tsv" >/dev/null || { OPERATION="restauration : comptages différents"; return 1; }
+  docker exec -u postgres "$RESTAURATION" pg_amcheck --install-missing -d "$BASE" >/dev/null 2>&1 \
+    || { OPERATION="restauration : contrôle d'intégrité (pg_amcheck)"; return 1; }
+}
+
+# chiffre des fichiers en une archive age, avec son empreinte
+deposer() { # destination dossier fichiers...
+  local dest="$1" dossier="$2"; shift 2
+  OPERATION="chiffrement"
+  [ -s "$CLE" ] || { OPERATION="chiffrement : clé publique age absente"; return 1; }
+  tar -C "$dossier" -cf - "$@" | "$AGE" -R "$CLE" -o "$dest.tmp" || return 1
+  [ "$(head -c 21 "$dest.tmp")" = "age-encryption.org/v1" ] || { OPERATION="chiffrement : sortie inattendue"; return 1; }
+  mv -f "$dest.tmp" "$dest"
+  chmod 0640 "$dest"
+  printf '%s  %s\n' "$(sha256sum "$dest" | cut -d' ' -f1)" "${dest#"$DEPOT"/}" > "$dest.sha256"
+}
+
+manifeste() {
+  local tmp="$DEPOT/.MANIFESTE.tmp"
+  find "$DEPOT/dump" "$DEPOT/wal" "$DEPOT/base" -maxdepth 1 -name '*.age.sha256' -print0 2>/dev/null \
+    | sort -z | xargs -0 -r cat > "$tmp"
+  chmod 0640 "$tmp"; mv -f "$tmp" "$DEPOT/MANIFESTE"
+}
+
+horodatage() { date -u +%Y%m%dT%H%M%SZ; }
+
+faire_dump() {
+  local h; h="$(horodatage)"
+  OPERATION="pg_dump"
+  client <<CLIENT
+set -euo pipefail
+mkfifo /tmp/entree
+psql -X -q -At -F "\$(printf '\t')" -v ON_ERROR_STOP=1 < /tmp/entree > /tmp/sortie &
+pid=\$!
+exec 3>/tmp/entree
+# même instantané pour le dump et les comptages : ils doivent correspondre exactement
+echo 'begin transaction isolation level repeatable read read only;' >&3
+echo 'select pg_export_snapshot();' >&3
+for _ in \$(seq 100); do [ -s /tmp/sortie ] && break; sleep 0.1; done
+instantane="\$(head -n1 /tmp/sortie)"
+[ -n "\$instantane" ]
+pg_dump --snapshot="\$instantane" --format=custom --lock-wait-timeout=60000 -f /travail/base.dump
+printf '%s\n' $(printf '%q' "$REQUETE_COMPTAGES") >&3
+echo 'commit;' >&3
+exec 3>&-
+wait \$pid
+tail -n +2 /tmp/sortie > /travail/comptages.tsv
+pg_dumpall --roles-only --no-role-passwords -l "\$PGDATABASE" -f /travail/roles.sql
+CLIENT
+  [ -s "$TRAVAIL/comptages.tsv" ] || { OPERATION="pg_dump : comptages vides"; return 1; }
+  OPERATION="restauration du dump dans une base jetable"
+  install -d -m 0700 -o 999 -g 999 "$JETABLE/pg"; install -d -m 0755 "$JETABLE/wal"
+  jetable_demarrer "$JETABLE/pg"
+  local i
+  for i in {1..90}; do docker exec "$RESTAURATION" pg_isready -h 127.0.0.1 -q && break; sleep 1; done
+  grep -vE '^(CREATE|ALTER) ROLE postgres\b' "$TRAVAIL/roles.sql" | psqlr -d postgres >/dev/null
+  docker exec -u postgres "$RESTAURATION" createdb "$BASE"
+  docker exec -u postgres "$RESTAURATION" pg_restore -d "$BASE" --exit-on-error /travail/base.dump >/dev/null
+  controler_restauration "$TRAVAIL/comptages.tsv"
+  journal "dump restauré et contrôlé : $(wc -l < "$TRAVAIL/comptages.tsv") tables, $(awk -F'\t' '{s += $2} END {print s}' "$TRAVAIL/comptages.tsv") lignes"
+  docker rm -f "$RESTAURATION" >/dev/null
+  mkdir -p "$TRAVAIL/audience"
+  if [ -d "$RACINE/audience" ]; then cp -a "$RACINE/audience/." "$TRAVAIL/audience/"; fi
+  deposer "$DEPOT/dump/dump-$h.tar.age" "$TRAVAIL" base.dump roles.sql comptages.tsv audience
+  journal "déposé : dump/dump-$h.tar.age ($(stat -c %s "$DEPOT/dump/dump-$h.tar.age") octets)"
+}
+
+# segments complets seulement : archive_command renomme à la fin (les .tmp commencent par un point)
+wal_en_attente() { find "$WAL" -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort; }
+
+faire_wal() {
+  local h fichiers panne f; h="$(horodatage)"
+  OPERATION="contrôle de l'archivage"
+  panne="$(psqlb -At -c "select coalesce(last_failed_time > coalesce(last_archived_time, '-infinity'), false) from pg_stat_archiver")"
+  [ "$panne" = "f" ] || { OPERATION="archive_command en échec dans la base"; return 1; }
+  mapfile -t fichiers < <(wal_en_attente)
+  if [ "${#fichiers[@]}" -eq 0 ]; then journal "aucun segment WAL en attente"; return 0; fi
+  deposer "$DEPOT/wal/wal-$h.tar.age" "$WAL" "${fichiers[@]}"
+  # supprimés seulement après chiffrement réussi
+  for f in "${fichiers[@]}"; do rm -f "/srv/fidwastafid/wal/${f:?}"; done
+  journal "déposé : wal/wal-$h.tar.age (${#fichiers[@]} segment(s))"
+}
+
+faire_base() {
+  local h point segment i; h="$(horodatage)"
+  point="fws-controle-$h"
+  OPERATION="pg_basebackup"
+  client <<CLIENT
+set -euo pipefail
+pg_basebackup -D /travail/copie -Ft -z -X fetch --checkpoint=fast
+CLIENT
+  OPERATION="point de restauration"
+  segment="$(client <<CLIENT
+set -euo pipefail
+psql -X -q -At -v ON_ERROR_STOP=1 -c "select pg_walfile_name(pg_create_restore_point('$point'))"
+psql -X -q -At -v ON_ERROR_STOP=1 -c "select pg_switch_wal()" >/dev/null
+CLIENT
+)"
+  [[ "$segment" =~ ^[0-9A-F]{24}$ ]] || { OPERATION="point de restauration : segment inattendu"; return 1; }
+  for i in {1..90}; do [ -f "$WAL/$segment" ] && break; sleep 1; done
+  [ -f "$WAL/$segment" ] || { OPERATION="segment WAL non archivé"; return 1; }
+  # comptages de la base en service (aucune écriture attendue entre-temps : le rejeu s'arrête au point nommé)
+  client > "$JETABLE/comptages-attendus.tsv" <<CLIENT
+psql -X -q -At -F "\$(printf '\t')" -v ON_ERROR_STOP=1 <<'SQL'
+$REQUETE_COMPTAGES
+SQL
+CLIENT
+  OPERATION="restauration de la sauvegarde de base avec rejeu des WAL"
+  install -d -m 0700 -o 999 -g 999 "$JETABLE/pg"; install -d -m 0755 "$JETABLE/wal"
+  tar -xzf "$TRAVAIL/copie/base.tar.gz" -C "$JETABLE/pg"
+  find "$WAL" -maxdepth 1 -type f ! -name '.*' -exec cp {} "$JETABLE/wal/" \;
+  chmod -R a+rX "$JETABLE/wal"
+  printf "restore_command = 'cp /walcopie/%%f %%p'\nrecovery_target_name = '%s'\nrecovery_target_action = 'promote'\n" "$point" >> "$JETABLE/pg/postgresql.auto.conf"
+  touch "$JETABLE/pg/recovery.signal"
+  chown -R 999:999 "$JETABLE/pg"
+  jetable_demarrer "$JETABLE/pg" -c max_connections=60
+  for i in {1..120}; do
+    [ "$(psqlr -d postgres -c 'select pg_is_in_recovery()' 2>/dev/null)" = "f" ] && break
+    sleep 1
+  done
+  [ "$(psqlr -d postgres -c 'select pg_is_in_recovery()')" = "f" ] || { OPERATION="rejeu des WAL non terminé"; return 1; }
+  docker logs "$RESTAURATION" 2>&1 | grep -q "recovery stopping at restore point \"$point\"" || { OPERATION="point de restauration non atteint"; return 1; }
+  controler_restauration "$JETABLE/comptages-attendus.tsv"
+  journal "sauvegarde de base restaurée et contrôlée, WAL rejoués jusqu'au point $point"
+  docker rm -f "$RESTAURATION" >/dev/null
+  deposer "$DEPOT/base/base-$h.tar.age" "$TRAVAIL/copie" .
+  journal "déposé : base/base-$h.tar.age ($(stat -c %s "$DEPOT/base/base-$h.tar.age") octets)"
+}
+
+# âge lu dans le nom (AAAAMMJJTHHMMSSZ) ; la base la plus récente, les WAL qui la suivent et le dernier dump restent
+horo() { grep -oE '[0-9]{8}T[0-9]{6}Z' <<<"${1##*/}" || true; }
+retirer() { # archive (chemin contrôlé) et son empreinte
+  case "$1" in */base/base-*.age | */dump/dump-*.age | */wal/wal-*.age) rm -f "${1:?}" "${1:?}.sha256" ;; *) echec "rotation : chemin inattendu $1" ;; esac
+}
+rotation() { # dossier
+  local d="${1:?dossier}" limite derniere_base plus_vieille_base dernier_dump f h n=0
+  limite="$(date -u -d '7 days ago' +%Y%m%dT%H%M%SZ)"
+  derniere_base="$(find "$d/base" -maxdepth 1 -name 'base-*.age' 2>/dev/null | sort | tail -n 1)"
+  for f in "$d"/base/base-*.age; do
+    [ -e "$f" ] || continue
+    h="$(horo "$f")"
+    if [[ "$h" < "$limite" ]] && [ "$f" != "$derniere_base" ]; then retirer "$f"; n=$((n + 1)); fi
+  done
+  plus_vieille_base="$(horo "$(find "$d/base" -maxdepth 1 -name 'base-*.age' 2>/dev/null | sort | head -n 1)")"
+  dernier_dump="$(find "$d/dump" -maxdepth 1 -name 'dump-*.age' 2>/dev/null | sort | tail -n 1)"
+  for f in "$d"/dump/dump-*.age "$d"/wal/wal-*.age; do
+    [ -e "$f" ] || continue
+    h="$(horo "$f")"
+    [[ "$h" < "$limite" ]] || continue
+    case "$f" in */wal/*) [ -z "$plus_vieille_base" ] || [[ "$h" < "$plus_vieille_base" ]] || continue ;; esac
+    [ "$f" != "$dernier_dump" ] || continue
+    retirer "$f"; n=$((n + 1))
+  done
+  journal "rotation : $n archive(s) supprimée(s)"
+}
+
+case "$ETAPE" in
+  dump) ETAPE_HC=dump; preparer; faire_dump; OPERATION=rotation; rotation "$DEPOT"; manifeste ;;
+  wal) ETAPE_HC=wal; preparer; faire_wal; manifeste ;;
+  base) ETAPE_HC=base; preparer; faire_base; manifeste ;;
+  rotation) rotation "${2:-$DEPOT}"; [ -n "${2:-}" ] || manifeste; exit 0 ;;
+  essai-echec) ETAPE_HC=dump; preparer; CLE=/dev/null; faire_dump ;;
+  *) echo "usage : fws-sauvegarde dump|wal|base|rotation [dossier]|essai-echec" >&2; exit 2 ;;
+esac
+battement "" "$ETAPE"

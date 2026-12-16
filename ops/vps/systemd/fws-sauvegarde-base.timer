@@ -1,0 +1,10 @@
+[Unit]
+Description=Sauvegarde de la base du serveur (base)
+
+[Timer]
+OnCalendar=Sun *-*-* 04:15:00
+Persistent=true
+Unit=fws-sauvegarde@base.service
+
+[Install]
+WantedBy=timers.target

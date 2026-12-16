@@ -5,6 +5,8 @@
 #       (Authenticated Origin Pulls) : sans certificat client Cloudflare, la négociation TLS échoue.
 # 8443 : administration, sur l'adresse Tailscale seulement.
 # 8444 : recette (REC-1), sur l'adresse Tailscale seulement, même certificat interne ; web de la pile fws-recette.
+# 8445 : sauvegardes chiffrées (DATA-4a), lecture seule, sur l'adresse Tailscale seulement ; HTTP simple : le
+#        transport est chiffré et authentifié par Tailscale, les archives sont chiffrées avec age.
 {
 	admin off
 	auto_https disable_redirects
@@ -79,5 +81,19 @@ https://@@TAILSCALE_IP@@:8444, https://@@TAILSCALE_DNS@@:8444 {
 		reverse_proxy 172.30.10.10:3000 {
 			header_up X-Forwarded-For {remote_host}
 		}
+	}
+}
+
+# Récupération des sauvegardes par le NAS (DATA-4a). Chaque requête est journalisée.
+http://@@TAILSCALE_IP@@:8445, http://@@TAILSCALE_DNS@@:8445 {
+	bind @@TAILSCALE_IP@@
+	log
+	@ecriture not method GET HEAD
+	handle @ecriture {
+		respond 405
+	}
+	handle {
+		root * /sauvegardes
+		file_server
 	}
 }
