@@ -7,16 +7,23 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "tsx src/verify.ts"
+    "test": "tsx src/verify.ts",
+    "test:local": "tsx tests/modeLocal.ts"
   },
   "dependencies": {
     "@fidwastafid/db": "workspace:*",
     "@fidwastafid/schemas": "workspace:*",
-    "@supabase/supabase-js": "^2.112.2"
+    "@supabase/supabase-js": "^2.112.2",
+    "better-auth": "1.7.30"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsx": "^4.23.12",
     "typescript": "^5.6.3"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./comptes": "./src/comptes.ts",
+    "./mode": "./src/mode.ts"
   }
 }

@@ -1,6 +1,7 @@
 import { query } from "@fidwastafid/db";
 import { meSchema, type Me } from "@fidwastafid/schemas";
 import type { AuthUser } from "@fidwastafid/auth";
+import { modeAuth } from "@fidwastafid/auth/mode";
 import { fetchAuthUserEmail, SupabaseAdminUnavailableError } from "./supabaseAdmin.js";
 
 interface MeRow {
@@ -40,6 +41,13 @@ interface MeDealRow {
 export async function resolveMeEmail(
   userId: string
 ): Promise<{ email?: string; emailIndisponible: boolean }> {
+  if (modeAuth() === "local") {
+    const { lireEmail } = await import("@fidwastafid/auth/comptes");
+    const local = await lireEmail(userId);
+    if (local === null) throw new Error("Compte local introuvable pour un utilisateur présent en base.");
+    return { email: local, emailIndisponible: false };
+  }
+
   let email: string | null;
   try {
     email = await fetchAuthUserEmail(userId);

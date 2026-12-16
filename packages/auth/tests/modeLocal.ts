@@ -1,0 +1,102 @@
+/**
+ * Parcours complet en mode local contre un PostgreSQL jetable (DATABASE_URL), sans Supabase :
+ * migrations, inscription, refus avant confirmation, confirmation, connexion, session (cookie et Bearer),
+ * déconnexion, envoi refusé hors liste. L'envoi Resend est intercepté (aucun e-mail réel).
+ */
+import assert from "node:assert/strict";
+import { closePool, closePoolAuth, query } from "@fidwastafid/db";
+import { appliquerMigrationsAuth } from "../../db/src/migrateAuth.js";
+import { getMigrations } from "better-auth/db/migration";
+
+process.env.AUTH_MODE = "local";
+process.env.BETTER_AUTH_SECRET = "secret-de-test-".padEnd(44, "x");
+process.env.RESEND_API_KEY = "cle-de-test";
+process.env.NEXT_PUBLIC_SITE_URL = "https://site.test";
+process.env.AUTH_EMAILS_AUTORISES = "@resend.dev,membre@exemple.test";
+
+const envois: { to: string[]; subject: string; html: string }[] = [];
+let resendEnPanne = false;
+const fetchReel = globalThis.fetch;
+globalThis.fetch = (async (entree: string | URL | Request, init?: RequestInit) => {
+  const url = String(entree instanceof Request ? entree.url : entree);
+  if (url.startsWith("https://api.resend.com/")) {
+    if (resendEnPanne) return new Response("panne", { status: 500 });
+    envois.push(JSON.parse(String(init?.body)) as (typeof envois)[number]);
+    return Response.json({ id: "x" });
+  }
+  assert.fail(`appel sortant inattendu : ${url}`);
+  return fetchReel(entree, init);
+}) as typeof fetch;
+
+const { getCurrentUser, requireUser, requireAdmin, AuthError } = await import("../src/index.js");
+const comptes = await import("../src/comptes.js");
+const serveur = await import("../src/local/serveur.js");
+serveur.definirModelePourTests({ objet: "Objet de test", html: '<a href="{{ .ConfirmationURL }}">lien</a>' });
+
+const avecCookie = (jeton: string) => new Request("http://x.test", { headers: { cookie: `fid_session=${jeton}` } });
+const avecBearer = (jeton: string) => new Request("http://x.test", { headers: { authorization: `Bearer ${jeton}` } });
+const jetonDuDernierEnvoi = () => new URL(/href="([^"]+)"/.exec(envois.at(-1)!.html)![1]!).searchParams.get("token_hash")!;
+const demande = { email: "Membre@exemple.test", password: "mot-de-passe-1", pseudo: "Testeur" };
+
+async function main() {
+  // tables publiques minimales (copie de 0001_init.sql), la base Supabase n'étant pas rejouable ici
+  await query(`create table if not exists users (id uuid primary key, public_id text not null unique, pseudo text not null unique, created_at timestamptz not null default now())`);
+  await query(`create table if not exists admins (id uuid primary key references users(id), created_at timestamptz not null default now())`);
+
+  // garde : une base qui porte les marqueurs de Supabase est refusée, sans rien créer
+  await query("create schema auth; create table auth.users (id int)");
+  await assert.rejects(appliquerMigrationsAuth(), /marqueurs de Supabase/);
+  assert.equal((await query("select 1 from pg_namespace where nspname = 'auth_app'")).length, 0);
+  await query("drop schema auth cascade");
+  await appliquerMigrationsAuth();
+  await appliquerMigrationsAuth(); // rejouable
+  const ecarts = await getMigrations(serveur.options());
+  assert.deepEqual([ecarts.toBeCreated, ecarts.toBeAdded], [[], []], "le SQL couvre le schéma attendu par la bibliothèque");
+
+  assert.equal(await comptes.inscrire(demande), true);
+  assert.deepEqual(envois.at(-1)!.to, ["membre@exemple.test"]);
+  assert.equal((await query("select pseudo from users")).length, 1);
+  assert.equal(await comptes.connecter(demande.email, demande.password), null, "refus avant confirmation");
+
+  const nombre = envois.length;
+  assert.equal(await comptes.inscrire(demande), true, "réinscription d'un compte non confirmé");
+  assert.equal(envois.length, nombre + 1, "le lien est renvoyé");
+
+  assert.equal(await comptes.confirmer("jeton-faux"), null);
+  const session = await comptes.confirmer(jetonDuDernierEnvoi());
+  assert.ok(session, "la confirmation ouvre une session");
+  assert.equal((await getCurrentUser(avecCookie(session.token)))?.pseudo, "Testeur");
+  assert.equal(await comptes.connecter(demande.email, "mauvais-mot-de-passe"), null);
+  const connexion = await comptes.connecter(demande.email, demande.password);
+  assert.ok(connexion);
+  assert.equal(connexion.expiresIn, 3600);
+
+  const membre = await requireUser(avecBearer(connexion.token));
+  assert.equal(membre.pseudo, "Testeur");
+  assert.equal(membre.isAdmin, false);
+  assert.equal(await comptes.lireEmail(membre.id), "membre@exemple.test");
+  await assert.rejects(requireAdmin(avecCookie(connexion.token)), AuthError);
+  await query("insert into admins (id) values ($1)", [membre.id]);
+  assert.equal((await requireAdmin(avecCookie(connexion.token))).isAdmin, true);
+  assert.equal(await getCurrentUser(avecBearer("jeton-inconnu")), null);
+
+  await comptes.deconnecter(connexion.token);
+  assert.equal(await getCurrentUser(avecCookie(connexion.token)), null, "session révoquée");
+
+  const avant = envois.length;
+  assert.equal(await comptes.inscrire({ email: "autre@exemple.test", password: demande.password, pseudo: "Autre" }), false, "hors liste : refusé");
+  assert.equal(envois.length, avant);
+  resendEnPanne = true;
+  assert.equal(await comptes.inscrire({ email: "panne@resend.dev", password: demande.password, pseudo: "Panne" }), false, "échec d'envoi remonté");
+  resendEnPanne = false;
+  assert.equal(await comptes.inscrire({ email: "x@resend.dev", password: demande.password, pseudo: "Testeur" }), false, "pseudo déjà pris");
+
+  console.log("  ok  - parcours complet en mode local");
+}
+
+try {
+  await main();
+} finally {
+  await closePoolAuth();
+  await closePool();
+}

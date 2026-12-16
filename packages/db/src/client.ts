@@ -83,3 +83,26 @@ export async function closePool(): Promise<void> {
     pool = null;
   }
 }
+
+let poolAuth: Pool | null = null;
+
+/** Pool de l'authentification auto-hébergée (DATA-2a) : mêmes réglages, schéma de travail auth_app. */
+export function getPoolAuth(): Pool {
+  if (!poolAuth) {
+    poolAuth = new Pool({
+      connectionString: readDatabaseUrl(),
+      options: "-c search_path=auth_app",
+      max: 2,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
+    });
+  }
+  return poolAuth;
+}
+
+export async function closePoolAuth(): Promise<void> {
+  if (poolAuth) {
+    await poolAuth.end();
+    poolAuth = null;
+  }
+}
