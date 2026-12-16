@@ -6,7 +6,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { query, getPoolAuth, type PoolClient } from "@fidwastafid/db";
 import { serveurAuth, envois } from "./local/serveur.js";
-import { atteinte, cle, compter, courrielLimite, depasse, LIMITES, tracer } from "./local/limites.js";
+import { cle, courrielLimite, depasse, LIMITES, rendre, reserver, tracer } from "./local/limites.js";
 import { DUREE_SESSION_LOCALE } from "./mode.js";
 import { VALIDITE_REINITIALISATION } from "./local/modeles.js";
 
@@ -20,28 +20,45 @@ export type Connexion = ({ etat: "ok" } & SessionLocale) | { etat: "refus" | "no
 /** 5 échecs par 15 min, par IP et par adresse ; le cinquième échec annonce la limitation. */
 export async function connecter(email: string, password: string, ip: string): Promise<Connexion> {
   const cles = [cle("connexion", "ip", ip), cle("connexion", "adresse", email)];
+  // l'essai est compté avant la vérification du mot de passe, puis rendu s'il n'est pas un échec
+  const reservees: { nom: string; rang: number }[] = [];
+  const rendreTout = async () => {
+    for (const { nom } of reservees) await rendre(nom);
+  };
   for (const nom of cles) {
-    if (await atteinte(nom, LIMITES.connexion)) {
+    const rang = await reserver(nom, LIMITES.connexion);
+    if (rang === null) {
+      await rendre(nom);
+      await rendreTout();
       await tracer("connexion", nom);
       return { etat: "limite" };
     }
+    reservees.push({ nom, rang });
   }
+  let token: string;
   try {
-    const { token } = await serveurAuth().api.signInEmail({ body: { email, password } });
-    return { etat: "ok", token, expiresIn: DUREE_SESSION_LOCALE };
+    ({ token } = await serveurAuth().api.signInEmail({ body: { email, password } }));
   } catch (err) {
-    if (!estRefus(err)) throw err;
+    if (!estRefus(err)) {
+      await rendreTout();
+      throw err;
+    }
     // adresse non confirmée : Better Auth ne le dit qu'après avoir vérifié le mot de passe
-    if ((err as { body?: { code?: string } }).body?.code === "EMAIL_NOT_VERIFIED") return { etat: "non-confirme" };
+    if ((err as { body?: { code?: string } }).body?.code === "EMAIL_NOT_VERIFIED") {
+      await rendreTout();
+      return { etat: "non-confirme" };
+    }
     let limite = false;
-    for (const nom of cles) {
-      if ((await compter(nom, LIMITES.connexion)) >= LIMITES.connexion.max) {
+    for (const { nom, rang } of reservees) {
+      if (rang >= LIMITES.connexion.max) {
         await tracer("connexion", nom);
         limite = true;
       }
     }
     return { etat: limite ? "limite" : "refus" };
   }
+  await rendreTout();
+  return { etat: "ok", token, expiresIn: DUREE_SESSION_LOCALE };
 }
 
 async function compteExistant(email: string): Promise<{ emailVerified: boolean } | undefined> {

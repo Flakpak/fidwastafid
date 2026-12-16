@@ -355,6 +355,74 @@ async function refusDivers() {
   assert.equal(await essai("x@resend.dev", "X"), "ok", "le pseudo refusé n'a pas consommé l'envoi de la minute");
 }
 
+/** Vingt requêtes simultanées par limitation : jamais plus que la limite n'est acceptée (TOTP : voir plus haut). */
+async function rafales() {
+  mock.timers.tick(JOUR + MINUTE);
+  const vingt = <T>(f: (i: number) => Promise<T>) => Promise.all(Array.from({ length: 20 }, (_, i) => f(i)));
+  const nombre = <T>(liste: T[], valeur: T) => liste.filter((x) => x === valeur).length;
+  const inscription = (email: string, pseudo: string, ip: string) =>
+    comptes.inscrire({ email, password: "mot-de-passe-1", pseudo }, ip);
+
+  // inscription : 3 par heure et par IP
+  const ip = autreIp();
+  const parIp = await vingt((i) => inscription(`rafale${i}@resend.dev`, `Rafale${i}`, ip));
+  assert.equal(nombre(parIp, "ok"), 3, "inscriptions par IP");
+  assert.equal(nombre(parIp, "limite"), 17);
+
+  // envoi d'inscription : 1 par minute et par adresse, quelle que soit l'IP
+  const avantInscription = envois.length;
+  const parAdresse = await vingt((i) => inscription("salve@resend.dev", `Salve${i}`, autreIp()));
+  assert.equal(nombre(parAdresse, "limite"), 19, "envois d'inscription par adresse");
+  assert.ok(envois.length <= avantInscription + 1);
+
+  // renvoi de la confirmation : 1 par minute, puis 5 par jour
+  mock.timers.tick(JOUR + MINUTE);
+  const nonConfirme = "rafale0@resend.dev";
+  const avant = envois.length;
+  assert.equal(nombre(await vingt(() => comptes.renvoyerConfirmation(nonConfirme)), "ok"), 1, "renvoi par minute");
+  assert.equal(envois.length, avant + 1);
+  for (let i = 0; i < 3; i++) {
+    mock.timers.tick(61_000);
+    assert.equal(await comptes.renvoyerConfirmation(nonConfirme), "ok");
+  }
+  mock.timers.tick(61_000);
+  assert.equal(nombre(await vingt(() => comptes.renvoyerConfirmation(nonConfirme)), "ok"), 1, "5e envoi du jour");
+  mock.timers.tick(61_000);
+  assert.equal(nombre(await vingt(() => comptes.renvoyerConfirmation(nonConfirme)), "ok"), 0, "quota du jour atteint");
+
+  // mot de passe oublié : par adresse, puis par IP
+  mock.timers.tick(JOUR + MINUTE);
+  const oubliAdresse = await vingt(() => comptes.demanderReinitialisation("oubli@resend.dev", autreIp()));
+  assert.equal(nombre(oubliAdresse, "ok"), 1, "réinitialisation par adresse");
+  const ipOubli = autreIp();
+  const oubliIp = await vingt((i) => comptes.demanderReinitialisation(`oubli${i}@resend.dev`, ipOubli));
+  assert.equal(nombre(oubliIp, "ok"), 3, "réinitialisation par IP");
+
+  // connexion : 5 mots de passe vérifiés au plus, par adresse comme par IP
+  mock.timers.tick(JOUR + MINUTE);
+  const compte = "connexion@resend.dev";
+  assert.equal(await inscription(compte, "Connexion", autreIp()), "ok");
+  assert.ok(await comptes.confirmer(jetonDuDernierEnvoi()));
+  const verification = mock.method(serveur.serveurAuth().api, "signInEmail");
+  const essai = async (email: string, motDePasse: string, depuis: string) =>
+    (await comptes.connecter(email, motDePasse, depuis)).etat;
+  for (let i = 0; i < 8; i++) assert.equal(await essai(compte, "mot-de-passe-1", "198.51.100.200"), "ok", "un succès ne compte pas");
+  verification.mock.resetCalls();
+  const memeAdresse = await vingt(() => essai(compte, "faux-mot-de-passe", autreIp()));
+  assert.equal(verification.mock.callCount(), 5, "5 mots de passe vérifiés au plus par adresse, même en rafale");
+  assert.equal(nombre(memeAdresse, "refus"), 4);
+  assert.equal(nombre(memeAdresse, "limite"), 16);
+  const temoin = autreIp();
+  for (let i = 0; i < 6; i++) assert.equal(await essai(compte, "mot-de-passe-1", temoin), "limite", "adresse bloquée");
+  assert.equal(await essai("rien@resend.dev", "x", temoin), "refus", "les essais bloqués n'ont pas consommé le quota de l'IP");
+  verification.mock.resetCalls();
+  const ipConnexion = autreIp();
+  const memeIp = await vingt((i) => essai(`personne${i}@resend.dev`, "faux-mot-de-passe", ipConnexion));
+  assert.equal(verification.mock.callCount(), 5, "5 mots de passe vérifiés au plus par IP");
+  assert.equal(nombre(memeIp, "limite"), 16);
+  verification.mock.restore();
+}
+
 try {
   // horloge simulée pour tout le parcours : seule Date est remplacée
   mock.timers.enable({ apis: ["Date"], now: Date.now() });
@@ -370,6 +438,7 @@ try {
   await pseudoHtmlDeBoutEnBout();
   await suppression();
   await refusDivers();
+  await rafales();
   console.log("  ok  - parcours complet en mode local");
 } finally {
   mock.timers.reset();

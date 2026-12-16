@@ -37,13 +37,19 @@ export async function compter(nom: string, regle: Regle): Promise<number> {
   return rows[0]?.compte ?? 0;
 }
 
-/** Vrai si le maximum est déjà atteint, sans rien compter. */
-export async function atteinte(nom: string, regle: Regle): Promise<boolean> {
-  const rows = await query<{ compte: number }>(
-    "select compte from rate_limits where cle = $1 and fenetre_debut > $2",
-    [nom, new Date(Date.now() - regle.secondes * 1000)]
-  );
-  return (rows[0]?.compte ?? 0) >= regle.max;
+/**
+ * Réserve un essai AVANT de le vérifier, pour les limites qui ne comptent que les échecs (connexion, TOTP) :
+ * compteur incrémenté et lu en une seule opération, jamais lu puis incrémenté. Rang dans la fenêtre, ou null
+ * au-delà du maximum.
+ */
+export async function reserver(nom: string, regle: Regle): Promise<number | null> {
+  const rang = await compter(nom, regle);
+  return rang > regle.max ? null : rang;
+}
+
+/** Rend un essai réservé qui n'est pas un échec (succès, ou essai bloqué donc jamais vérifié). */
+export async function rendre(nom: string): Promise<void> {
+  await query("update rate_limits set compte = compte - 1 where cle = $1 and compte > 0", [nom]);
 }
 
 export async function remettreAZero(nom: string): Promise<void> {
