@@ -102,7 +102,16 @@ case "${1:-}" in
   --sauvegarde)
     # un seul mot d'une liste fermée : aucun chemin ne passe par ici
     case "${2:-}" in
-      dump|wal|base|rotation|essai-echec) journal "sauvegarde : $2"; exec /usr/local/sbin/fws-sauvegarde "$2" ;;
+      dump|wal|base|rotation|essai-echec)
+        journal "sauvegarde : $2"
+        # par l'unité systemd durcie, la même que celle des minuteries
+        unite="fws-sauvegarde@$2.service"
+        debut="$(date '+%Y-%m-%d %H:%M:%S')"
+        code=0; systemctl start "$unite" || code=$?
+        journalctl -u "$unite" --since "$debut" --no-pager -o cat | cut -c1-220
+        # l'essai d'échec ne doit pas rester signalé par le contrôle de santé
+        [ "$2" != "essai-echec" ] || systemctl reset-failed "$unite" 2>/dev/null || true
+        exit "$code" ;;
       *) echo "usage : fws-appliquer --sauvegarde dump|wal|base|rotation|essai-echec" >&2; exit 2 ;;
     esac ;;
 esac

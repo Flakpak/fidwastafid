@@ -410,6 +410,10 @@ verifier_base() {
   [ -z "$(ss -tlnH 'sport = :8445' | awk '{print $4}' | grep -v "^$ts:")" ] \
     && preuve base_point_tailscale_seul OK "8445 n'écoute que sur l'adresse Tailscale" || preuve base_point_tailscale_seul KO ""
   /usr/local/sbin/fws-base etat
+  for r in dump wal base; do
+    journalctl -u "fws-sauvegarde@$r.service" --since '-8 days' --no-pager -o cat 2>/dev/null \
+      | grep -E 'déposé|restaur|ECHEC|AVERTISSEMENT|aucun segment' | tail -n 3 | sed "s/^/BASE|journal $r|/" | cut -c1-200
+  done
 }
 requetes_nas() {
   docker logs --since 48h fws-caddy-1 2>&1 | grep '"http.log.access' \

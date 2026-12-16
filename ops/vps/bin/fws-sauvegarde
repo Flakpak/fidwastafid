@@ -10,6 +10,7 @@
 set -euo pipefail
 # shellcheck source=/dev/null
 . /usr/local/sbin/fws-base-commun
+# shellcheck disable=SC2034  # lu par journal() de fws-base-commun
 FWS_JOURNAL=fws-sauvegarde
 [ "$(id -u)" -eq 0 ] || echec "à lancer en root"
 umask 027
@@ -138,8 +139,7 @@ CLIENT
   OPERATION="restauration du dump dans une base jetable"
   install -d -m 0700 -o 999 -g 999 "$JETABLE/pg"; install -d -m 0755 "$JETABLE/wal"
   jetable_demarrer "$JETABLE/pg"
-  local i
-  for i in {1..90}; do docker exec "$RESTAURATION" pg_isready -h 127.0.0.1 -q && break; sleep 1; done
+  for _ in {1..90}; do docker exec "$RESTAURATION" pg_isready -h 127.0.0.1 -q && break; sleep 1; done
   grep -vE '^(CREATE|ALTER) ROLE postgres\b' "$TRAVAIL/roles.sql" | psqlr -d postgres >/dev/null
   docker exec -u postgres "$RESTAURATION" createdb "$BASE"
   docker exec -u postgres "$RESTAURATION" pg_restore -d "$BASE" --exit-on-error /travail/base.dump >/dev/null
@@ -169,7 +169,7 @@ faire_wal() {
 }
 
 faire_base() {
-  local h point segment i; h="$(horodatage)"
+  local h point segment traces; h="$(horodatage)"
   point="fws-controle-$h"
   OPERATION="pg_basebackup"
   client <<CLIENT
@@ -184,7 +184,7 @@ psql -X -q -At -v ON_ERROR_STOP=1 -c "select pg_switch_wal()" >/dev/null
 CLIENT
 )"
   [[ "$segment" =~ ^[0-9A-F]{24}$ ]] || { OPERATION="point de restauration : segment inattendu"; return 1; }
-  for i in {1..90}; do [ -f "$WAL/$segment" ] && break; sleep 1; done
+  for _ in {1..90}; do [ -f "$WAL/$segment" ] && break; sleep 1; done
   [ -f "$WAL/$segment" ] || { OPERATION="segment WAL non archivé"; return 1; }
   # comptages de la base en service (aucune écriture attendue entre-temps : le rejeu s'arrête au point nommé)
   client > "$JETABLE/comptages-attendus.tsv" <<CLIENT
@@ -201,12 +201,13 @@ CLIENT
   touch "$JETABLE/pg/recovery.signal"
   chown -R 999:999 "$JETABLE/pg"
   jetable_demarrer "$JETABLE/pg" -c max_connections=60
-  for i in {1..120}; do
+  for _ in {1..120}; do
     [ "$(psqlr -d postgres -c 'select pg_is_in_recovery()' 2>/dev/null)" = "f" ] && break
     sleep 1
   done
   [ "$(psqlr -d postgres -c 'select pg_is_in_recovery()')" = "f" ] || { OPERATION="rejeu des WAL non terminé"; return 1; }
-  docker logs "$RESTAURATION" 2>&1 | grep -q "recovery stopping at restore point \"$point\"" || { OPERATION="point de restauration non atteint"; return 1; }
+  traces="$(docker logs "$RESTAURATION" 2>&1)"
+  grep -q "recovery stopping at restore point \"$point\"" <<<"$traces" || { OPERATION="point de restauration non atteint"; return 1; }
   controler_restauration "$JETABLE/comptages-attendus.tsv"
   journal "sauvegarde de base restaurée et contrôlée, WAL rejoués jusqu'au point $point"
   docker rm -f "$RESTAURATION" >/dev/null

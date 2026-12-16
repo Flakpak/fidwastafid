@@ -2,6 +2,8 @@
 -- depuis des secrets générés sur le serveur.
 -- BYPASSRLS : les politiques RLS héritées visent des rôles Supabase ; les droits de la base autonome sont
 -- donnés table par table (base-droits.sql), comme en recette.
+set client_min_messages = warning;
+
 do $$
 declare
   r record;

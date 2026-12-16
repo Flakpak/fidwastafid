@@ -20,7 +20,7 @@ for t in dump wal base; do cmp "$tmp/serveur/$t/$t-$h.tar.age" "$tmp/nas/base-se
 grep -q 'GET /recu?fichier=dump/' "$tmp/http.log"
 grep -q 'GET /controle?p1=ferme&p2=ferme' "$tmp/http.log"
 # second passage : rien de neuf
-lancer "1" | grep -q 'OK : 0 nouvelle'
+sortie="$(lancer "1")"; grep -q 'OK : 0 nouvelle' <<<"$sortie"
 # un port interdit joignable fait échouer
 if lancer "8977"; then echo "KO : port ouvert non détecté"; exit 1; fi
 # empreinte fausse : refusée
