@@ -198,7 +198,7 @@ function Page(p: Entree) {
   return (
     <PageEvenement
       {...p}
-      liste={{ data: l.annonces, nextCursor: l.suite ? "curseur" : null, complement: l.complement, categories: l.categories, petitPrix: l.petitPrix }}
+      liste={{ data: l.annonces, nextCursor: l.suite ? "curseur" : null, complement: l.complement, categories: l.categories, petitPrix: l.petitPrix, total: l.total }}
     />
   );
 }
@@ -574,6 +574,36 @@ console.log("\nEV-PAGES — liste : complément jusqu'à 24, « Charger plus »"
   const h = renderToStaticMarkup(<Page {...pageProps(bf, editionBf)} annonces={trente} />);
   check("page : « Charger plus de deals » quand d'autres offres rattachées restent, sans complément", h.includes("Charger plus de deals") && !h.includes('id="bloc-autres"'));
   check("page : sans suite, pas de bouton « Charger plus »", !pages.bfEnCours.includes("Charger plus"));
+}
+
+// ─── Contrôle K1 : repère « promos en cours » et visuel par événement ───────
+console.log("\nEV-PAGES — compteur réel et visuel propre à chaque événement (amendement 55)");
+{
+  const lot = (n: number, categorie: Deal["categorie"] = "Maison") => Array.from({ length: n }, () => deal(50, 100, categorie));
+  const html = (ev: typeof bf, edition: PageEvenementProps["edition"], p: Partial<Entree> = {}, filtre?: string) =>
+    renderToStaticMarkup(<Page {...pageProps(ev, edition, filtre)} {...p} />);
+  const repere = (h: string) => Number(/>(\d+)<\/span><span[^>]*>promos en cours</.exec(h)?.[1]);
+  const sh = evenementParSlug("soldes-hiver")!;
+  check("compteur : 24 offres affichées, pas la limite de 12", repere(html(sh, null, { deals: lot(40) })) === 24);
+  check("compteur : suit le filtre actif", repere(html(sh, null, { deals: [...lot(5, "Mode"), ...lot(30)] }, "mode")) === 5);
+  check("compteur : toutes les rattachées, même au-delà de la première page", repere(html(ram, editionRam, { deals: lot(10), annonces: lot(30) })) === 30);
+  check("compteur : rattachées + complément", repere(html(ram, editionRam, { deals: lot(40), annonces: lot(5) })) === 24);
+  check("compteur Black Friday en édition : même nombre", html(bf, editionBf, { deals: lot(40) }).includes("24 promos · jusqu"));
+
+  const LUNE = 'd="M62 6a46';
+  const LANTERNE = "ev-balance";
+  const attendu: Record<string, "commerce" | "lunaire" | "neutre"> = {
+    "black-friday": "commerce", "soldes-hiver": "neutre", "soldes-ete": "neutre", ramadan: "lunaire", aid: "lunaire", rentree: "neutre",
+  };
+  check("visuel : les six événements sont couverts", HUBS_EVENEMENTS.map((e) => e.slug).sort().join() === Object.keys(attendu).sort().join());
+  for (const e of HUBS_EVENEMENTS) {
+    const h = html(e, null, { deals: lot(8) });
+    const bande = bandeau(h);
+    const lune = h.includes(LUNE);
+    const etoile = bande.includes(">★<");
+    check(`visuel ${e.slug} : ${attendu[e.slug]}`,
+      attendu[e.slug] === "lunaire" ? lune && h.includes(LANTERNE) && !etoile : !lune && !h.includes(LANTERNE) && etoile && bande.includes("anton") === (attendu[e.slug] === "commerce"));
+  }
 }
 
 console.log(`\n${pass} passés, ${fail} échoués`);

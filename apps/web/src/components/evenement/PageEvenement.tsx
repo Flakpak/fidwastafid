@@ -3,6 +3,7 @@ import type { Deal, VoteSens } from "@fidwastafid/schemas";
 import { TITRE_BLOC_ANNONCES, TITRE_BLOC_AUTRES, type EditionEvenement, type HubEvenement } from "../../../content/hubs.js";
 import {
   estBlackFriday,
+  estLunaire,
   hrefFiltre,
   ligneDefilante,
   lireFiltre,
@@ -47,6 +48,8 @@ export interface PageEvenementProps {
     complement: (Deal & { vuLe?: string | null })[];
     categories: CategorieFiltre[];
     petitPrix: boolean;
+    /** Offres de la page pour le filtre actif : repère « promos en cours ». */
+    total: number;
   };
   /** Titre principal ; par défaut le nom de l'événement. */
   titrePrincipal?: string;
@@ -146,6 +149,7 @@ export function PageEvenement(p: PageEvenementProps) {
           maillons={p.maillons}
           edition={p.edition}
           deals={tous}
+          nombre={p.liste.total}
           secondesRestantes={p.secondesRestantes}
           joursAvantDebut={p.joursAvantDebut}
           classeAnton={p.classeAnton}
@@ -157,11 +161,12 @@ export function PageEvenement(p: PageEvenementProps) {
           edition={p.edition}
           titrePrincipal={p.titrePrincipal}
           deals={tous}
+          nombre={p.liste.total}
           joursAvantAid={p.joursAvantAid}
           joursAvantDebut={p.joursAvantDebut}
         />
       )}
-      <BandeauRemises remises={remisesBandeau(annonces, autres)} commerce={bf} classeAnton={p.classeAnton} />
+      <BandeauRemises remises={remisesBandeau(annonces, autres)} commerce={bf} lunaire={estLunaire(p.evenement.slug)} classeAnton={p.classeAnton} />
 
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 pt-4 text-center">
         {p.edition?.darija && (

@@ -16,7 +16,13 @@ export const SLUG_BLACK_FRIDAY = "black-friday";
 /** Fêtes dont la date dépend de la lune : encadré « Dates du Ramadan et de l'Aïd ». */
 const SLUGS_LUNAIRES = new Set(["ramadan", "aid"]);
 
-/** Toute page événement hors Black Friday prend le décor « fête ». */
+/**
+ * Décor lunaire (croissant, lanterne) : fêtes religieuses seulement. Les autres
+ * événements sans visuel propre prennent le visuel neutre, étoile « ★ »
+ * (amendement 55) ; jamais le visuel d'un autre événement.
+ */
+export const estLunaire = (slug: string) => SLUGS_LUNAIRES.has(slug);
+/** Toute page événement hors Black Friday prend la mise en page « fête ». */
 export const estBlackFriday = (slug: string) => slug === SLUG_BLACK_FRIDAY;
 
 export const texteJ = (n: number) => `J-${n}`;

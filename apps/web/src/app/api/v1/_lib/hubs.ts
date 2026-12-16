@@ -201,6 +201,7 @@ export async function fetchListeEvenement(edition: boolean, filtreBrut: unknown,
     complement,
     categories: liste.categories,
     petitPrix: liste.petitPrix,
+    total: liste.total,
   };
 }
 

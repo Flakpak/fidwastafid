@@ -49,5 +49,6 @@ export function composerListe<T extends LigneListe>(
     dernier && page.length < restantes.length ? { filtre: cle, apres: dernier.publicId, remise: remisePct(dernier)! } : null;
   const manque = curseur ? 0 : Math.max(0, TAILLE_LISTE_EVENEMENT - rattachees.length);
   const complement = manque > 0 ? filtrerDeals(autres, filtre).slice(0, manque) : [];
-  return { annonces: page, complement, suite, categories, petitPrix };
+  // total : les offres de la page pour ce filtre (toutes les rattachées, plus le complément).
+  return { annonces: page, complement, suite, categories, petitPrix, total: rattachees.length + complement.length };
 }

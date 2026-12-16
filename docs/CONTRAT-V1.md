@@ -755,6 +755,12 @@ Complément du 16/12/2026 (contrôle visuel de Kamel, avant l'entrée en vigueur
 
 Amendement 54 — Pages événements à deux blocs (décembre 2026). Une page événement présente d'abord les offres que l'enseigne rattache elle-même à l'événement (page, rayon ou libellé de l'enseigne), puis, sous un titre distinct, les autres bons plans publiés pendant l'événement. Une offre que l'enseigne ne rattache pas à l'événement n'est jamais présentée comme en faisant partie. Une page événement couvre tous les rayons ; les filtres de catégorie du site s'y appliquent. Les dates d'une édition sont celles constatées chez les enseignes, jamais inventées. Une page événement dotée de textes validés reste indexable hors édition. La règle de remise des pages événements est celle de SEUIL-1.
 
+**Amendement du 16/12/2026 — visuel propre à chaque événement (cinquante-cinquième amendement
+conscient de la liste fermée).** Fait générateur : contrôle K1 du lot EV-PAGES (croissant de lune du
+Ramadan sur la page des soldes d'hiver).
+
+Amendement 55 — Chaque événement a un séparateur et des couleurs qui lui correspondent, ou le visuel neutre par défaut (étoile, comme Black Friday) s'il n'en a pas de propre ; jamais le visuel d'un autre événement. Visuels propres : Black Friday, et les fêtes religieuses (Ramadan, Aïd : lune et lanterne, quarante-et-unième amendement). Soldes d'hiver, soldes d'été et rentrée : visuel neutre.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
