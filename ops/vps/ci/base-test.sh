@@ -39,6 +39,11 @@ echo "== second démarrage : rien à rejouer"
 /usr/local/sbin/fws-base demarrer
 echo "== droits"
 bash ops/vps/ci/base-droits-essai.sh
+echo "== rotation des mots de passe"
+avant="$(sha256sum /etc/fidwastafid/secrets/base-pg-web /etc/fidwastafid/secrets/base-pg-sauvegarde)"
+/usr/local/sbin/fws-base rotation-mdp
+[ "$avant" != "$(sha256sum /etc/fidwastafid/secrets/base-pg-web /etc/fidwastafid/secrets/base-pg-sauvegarde)" ] || { echo "KO : mots de passe inchangés"; exit 1; }
+# les sauvegardes qui suivent se connectent avec le nouveau mot de passe de fws_sauvegarde
 echo "== sauvegardes"
 /usr/local/sbin/fws-base essai-donnees
 /usr/local/sbin/fws-sauvegarde dump

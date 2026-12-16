@@ -6,6 +6,7 @@
 #   fws-base comparer        compare le schéma à celui de la recette
 #   fws-base essai-donnees   crée des données d'essai (preuves des sauvegardes)
 #   fws-base essai-nettoyer  les supprime
+#   fws-base rotation-mdp    renouvelle les mots de passe des rôles applicatifs
 set -euo pipefail
 # shellcheck source=/dev/null
 . /usr/local/sbin/fws-base-commun
@@ -135,6 +136,14 @@ etat() {
   echo "BASE|disque|$(df -h / | awk 'NR==2 {print "utilisé " $3 " sur " $2 " (" $5 ")"}') ; données $(du -sh "$RACINE/postgres" | cut -f1), sauvegardes $(du -sh "$RACINE/sauvegardes" | cut -f1)"
 }
 
+# nouveaux mots de passe des rôles applicatifs : les fichiers sont recréés, puis posés dans la base
+rotation_mdp() {
+  local s
+  for s in web ingestion migration sauvegarde lecture; do rm -f "/etc/fidwastafid/secrets/base-pg-${s:?}"; done
+  demarrer
+  journal "mots de passe des rôles fws_web, fws_ingestion, fws_migration, fws_sauvegarde et fws_lecture renouvelés"
+}
+
 essai_donnees() {
   psqlb -f - <<'SQL'
 insert into enseignes (slug, nom) values ('essai-data4a', 'Essai DATA-4a') on conflict (slug) do nothing;
@@ -159,5 +168,6 @@ case "${1:-}" in
   'comparer') comparer ;;
   'essai-donnees') essai_donnees ;;
   'essai-nettoyer') essai_nettoyer ;;
-  *) echo "usage : fws-base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer" >&2; exit 2 ;;
+  'rotation-mdp') rotation_mdp ;;
+  *) echo "usage : fws-base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|rotation-mdp" >&2; exit 2 ;;
 esac
