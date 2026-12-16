@@ -24,7 +24,10 @@ assert.equal(classer([{ type: "adresse_produit" }, { type: "texte_accueil" }], n
 assert.equal(classer([{ type: "page_menu" }], "HTTP 403"), "inaccessible");
 assert.equal(dansDomaine("https://backend.carrefour.ma/x", "carrefour.ma"), true);
 assert.equal(dansDomaine("https://fauxcarrefour.ma/x", "carrefour.ma"), false);
-assert.equal(Object.keys(SOURCES).length, 17);
+assert.equal(Object.keys(SOURCES).length, 18);
+assert.equal(SOURCES.carrefour.accueil, "https://carrefour.ma/");
+assert.equal(SOURCES["ab-maroc"].delaiLong, true);
+assert.ok(SOURCES["bringo-casablanca"].pagesHtml.length > 15 && SOURCES["bringo-casablanca"].pagesHtml.every((u) => !u.includes("?")));
 
 const reponse = (corps, status = 200, headers = {}) => new Response(corps, { status, headers });
 const site = (pages) => async (url) => (url in pages ? pages[url]() : reponse("", 404));
@@ -48,6 +51,16 @@ assert.ok(r.preuves.some((p) => p.type === "page_sitemap" && p.evenement === "ra
 assert.deepEqual(r.hotes, ["essai.ma"]);
 assert.equal(r.refus_client.length, 0);
 assert.ok(r.requetes <= 40);
+
+const acceptes = [];
+await auditer("essai", { ...cfg, categories: [], produits: [] }, {
+  horloge: sansAttente,
+  envoyer: async (url, options) => {
+    if (url === "https://essai.ma/") acceptes.push(new Headers(options.headers).get("accept"));
+    return reponse("");
+  },
+});
+assert.deepEqual(acceptes, ["text/html,application/xhtml+xml"]);
 
 const bloque = await auditer("essai", cfg, {
   horloge: sansAttente,

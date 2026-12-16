@@ -41,6 +41,16 @@ export const dansDomaine = (url, domaine) => {
   return h === domaine || h.endsWith(`.${domaine}`);
 };
 
+export const DELAI_LONG_MS = 60_000;
+/** fetch avec connexion et réponse attendues 60 s ; en-têtes (User-Agent, signature) posés par le client. */
+async function envoyerLent(url, options = {}) {
+  await fetch("data:,"); // charge undici, qui publie alors son répartiteur global
+  const Agent = globalThis[Symbol.for("undici.globalDispatcher.1")].constructor;
+  const dispatcher = new Agent({ connect: { timeout: DELAI_LONG_MS, autoSelectFamilyAttemptTimeout: 10_000 } });
+  // robots.txt : le signal court du client est remplacé par le signal long.
+  return fetch(url, { ...options, dispatcher, signal: AbortSignal.timeout(DELAI_LONG_MS) });
+}
+
 export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_MS, cleSignature, horloge } = {}) {
   const debut = Date.now();
   const journal = [];
@@ -57,7 +67,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
   let inaccessible = null;
 
   const client = creerClient({
-    ...(envoyer ? { envoyer } : {}),
+    ...(envoyer ? { envoyer } : cfg.delaiLong ? { envoyer: envoyerLent } : {}),
     ...(horloge ? { horloge } : {}),
     cleSignature,
     delaiMinMs,
@@ -91,7 +101,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
   };
 
   /** GET par le client commun. null = non lue (écartée, budget, erreur). Bloque = source abandonnée. */
-  async function lire(url, accept = "text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8") {
+  async function lire(url, accept = "text/html,application/xhtml+xml") {
     if (inaccessible) return null;
     if (!dansDomaine(url, cfg.domaine)) {
       notes.push(`hors domaine, non demandée : ${url}`);
@@ -170,6 +180,9 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
       });
     $(".product-title, .product_name, .woocommerce-loop-product__title, .prod-tile [itemprop=name], h2.line-clamp-2, .product-name").each((_, el) => {
       preuve("titre_produit_html", $(el).text().replace(/\s+/g, " ").trim(), url, "titre de produit HTML");
+    });
+    $("[data-cnstrc-item-name]").each((_, el) => {
+      preuve("titre_produit_html", $(el).attr("data-cnstrc-item-name"), url, "titre de produit HTML (attribut)");
     });
     preuve("texte_accueil", $("h1, h2, h3").map((_, h) => $(h).text().replace(/\s+/g, " ").trim()).get().join(" | "), url, "titres HTML de la page");
     const suivante = $("link[rel=next]").attr("href") || $("a[rel=next]").first().attr("href");
