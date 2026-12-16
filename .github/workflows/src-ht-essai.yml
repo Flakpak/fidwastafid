@@ -1,39 +1,21 @@
-# Essai des sources high-tech depuis un runner GitHub (lot SRC-HT-1, phase 1).
-#
-# Rejoue la simulation de l'audit SRC-HT-0 (scripts/audit/src-ht-0.ts) depuis
-# l'infrastructure du pipeline : une source qui répond depuis un poste mais
-# bloque les runners (403, challenge Cloudflare, délai dépassé) n'est pas
-# activée. Aucune base, aucune insertion ; un seul secret, la clé de signature.
-#
-# Mêmes règles que l'audit : client commun du pipeline (robot déclaré, requêtes
-# signées Web Bot Auth, robots.txt lu avant toute requête), 40 requêtes au plus
-# par site, 1 requête toutes les 2 s au minimum.
-
+# TEMPORAIRE (lot EV-AUDIT) : remplace src-ht-essai sur la seule branche audit/ev-audit, car un
+# workflow_dispatch n'est lançable que si son fichier existe déjà sur main. Restauré avant la PR.
 name: src-ht-essai
 
 on:
   workflow_dispatch:
-    inputs:
-      sites:
-        description: "Sites à essayer (séparés par des espaces)"
-        default: "duga.ma ultrapc.ma marjanemall.ma biougnach.ma"
 
 permissions:
   contents: read
 
 concurrency:
-  group: src-ht-essai
+  group: ev-audit
   cancel-in-progress: false
 
-env:
-  # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
-  # client unique apps/pipeline/robots.mjs, jamais affichée.
-  WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
-
 jobs:
-  essai:
+  audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -43,39 +25,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      - name: Simulation par source
-        env:
-          SITES: ${{ inputs.sites }}
-          AUDIT_ETAT: ${{ runner.temp }}/audit
-        run: |
-          # shellcheck disable=SC2086
-          apps/pipeline/node_modules/.bin/tsx scripts/audit/src-ht-0.ts $SITES
+      - name: Essai sans réseau
+        run: node scripts/audit/ev-audit/test.mjs
 
-      - name: Statuts HTTP par site
-        if: always()
+      - name: Audit (lecture seule)
         env:
-          AUDIT_ETAT: ${{ runner.temp }}/audit
-        run: |
-          node -e '
-            const fs = require("fs");
-            const f = process.env.AUDIT_ETAT + "/journal.jsonl";
-            if (!fs.existsSync(f)) { console.log("aucune requête"); process.exit(0); }
-            const t = {};
-            for (const l of fs.readFileSync(f, "utf8").trim().split("\n")) {
-              const j = JSON.parse(l);
-              const k = j.site + " " + (j.statut ?? j.erreur);
-              t[k] = (t[k] ?? 0) + 1;
-            }
-            console.log(JSON.stringify(t, null, 1));
-          '
+          WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
+        run: node scripts/audit/ev-audit/audit.mjs "$RUNNER_TEMP/ev-audit"
 
-      - name: Résultats
+      - name: Résultats et journaux
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: src-ht-essai
-          path: |
-            ${{ runner.temp }}/audit/simulation
-            ${{ runner.temp }}/audit/journal.jsonl
-            ${{ runner.temp }}/audit/etat.json
-          retention-days: 14
+          name: ev-audit
+          path: ${{ runner.temp }}/ev-audit
+          retention-days: 90
