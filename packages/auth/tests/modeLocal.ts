@@ -267,8 +267,47 @@ async function administration() {
   for (let i = 0; i < 3; i++) assert.equal(await admin.validerCode(autre.token, "000000"), "refus");
   assert.equal(await admin.validerCode(autre.token, "000000"), "limite", "5e échec");
   assert.equal(await admin.validerCode(autre.token, active.codes[1]!), "limite");
+
+  // rafale simultanée : au plus 5 essais sont réellement vérifiés (un déclencheur compte les vérifications)
+  mock.timers.tick(15 * MINUTE + 1000);
+  await query(`create table verifications (n int);
+    create function noter_verification() returns trigger language plpgsql as $f$ begin insert into verifications values (1); return null; end $f$;
+    create trigger noter after update on auth_app.admin_code_secours for each statement execute function noter_verification()`);
+  const rafale = await Promise.all(Array.from({ length: 20 }, () => admin.validerCode(autre.token, "aaaaa-aaaaa")));
+  assert.equal((await query("select 1 from verifications")).length, 5, "5 codes vérifiés au plus, même en rafale");
+  assert.equal(rafale.filter((r) => r === "refus").length, 4);
+  assert.equal(rafale.filter((r) => r === "limite").length, 16);
+  assert.equal(await admin.validerCode(autre.token, active.codes[2]!), "limite", "code juste refusé une fois bloqué");
+  await query("drop trigger noter on auth_app.admin_code_secours; drop function noter_verification(); drop table verifications");
   await comptes.deconnecter(autre.token);
   assert.equal((await query("select 1 from auth_app.admin_session")).length, 1, "session admin supprimée avec la session");
+}
+
+/** RFC 6238, annexe B (SHA-1) : vecteurs à 8 chiffres ; un code à 6 chiffres en est les 6 derniers (RFC 4226 §5.3). */
+function vecteursRfc6238() {
+  const secret = Buffer.from("12345678901234567890");
+  const vecteurs: [number, string][] = [
+    [59, "94287082"],
+    [1111111109, "07081804"],
+    [1111111111, "14050471"],
+    [1234567890, "89005924"],
+    [2000000000, "69279037"],
+    [20000000000, "65353130"],
+  ];
+  for (const [instant, attendu] of vecteurs) {
+    assert.equal(totp.codeTotp(secret, Math.floor(instant / totp.PERIODE)), attendu.slice(-6), `RFC 6238, T=${instant}`);
+  }
+}
+
+/** Tolérance d'horloge : un pas de part et d'autre, jamais deux ; rien à partir du dernier pas utilisé. */
+function fenetreEtRejeu() {
+  const secret = Buffer.from("12345678901234567890");
+  const p = totp.pasCourant();
+  for (const d of [-1, 0, 1]) assert.equal(totp.verifierTotp(secret, totp.codeTotp(secret, p + d), null), p + d);
+  for (const d of [-2, 2]) assert.equal(totp.verifierTotp(secret, totp.codeTotp(secret, p + d), null), null);
+  assert.equal(totp.verifierTotp(secret, totp.codeTotp(secret, p), p), null, "pas déjà utilisé");
+  assert.equal(totp.verifierTotp(secret, totp.codeTotp(secret, p - 1), p), null, "pas antérieur au dernier utilisé");
+  for (const mauvais of ["", "12345", "1234567", "abcdef"]) assert.equal(totp.verifierTotp(secret, mauvais, null), null);
 }
 
 function modelesEchappes() {
@@ -320,6 +359,8 @@ try {
   // horloge simulée pour tout le parcours : seule Date est remplacée
   mock.timers.enable({ apis: ["Date"], now: Date.now() });
   await preparer();
+  vecteursRfc6238();
+  fenetreEtRejeu();
   modelesEchappes();
   await inscriptionEtConnexion();
   await sessionsGlissantes();

@@ -1,5 +1,5 @@
 /** TOTP (RFC 6238 : SHA-1, 6 chiffres, pas de 30 s), base32, chiffrement du secret et codes de secours. */
-import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, randomInt } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 export const PERIODE = 30;
@@ -33,10 +33,15 @@ export const pasCourant = (): number => Math.floor(Date.now() / 1000 / PERIODE);
 /** Pas accepté (courant, précédent ou suivant) et strictement postérieur au dernier utilisé ; sinon null. */
 export function verifierTotp(secret: Uint8Array, code: string, dernierPas: number | null): number | null {
   const courant = pasCourant();
+  const saisi = Buffer.from(code);
+  let accepte: number | null = null;
+  // les trois pas sont toujours calculés, et comparés en temps constant
   for (const pas of [courant - 1, courant, courant + 1]) {
-    if (codeTotp(secret, pas) === code && (dernierPas === null || pas > dernierPas)) return pas;
+    const attendu = Buffer.from(codeTotp(secret, pas));
+    const egal = saisi.length === attendu.length && timingSafeEqual(saisi, attendu);
+    if (egal && accepte === null && (dernierPas === null || pas > dernierPas)) accepte = pas;
   }
-  return null;
+  return accepte;
 }
 
 const cleChiffrement = (secretServeur: string) =>
