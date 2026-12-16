@@ -96,13 +96,13 @@ case "${1:-}" in
   --admin-totp-reinit) shift; exec /usr/local/sbin/fws-recette-admin --totp-reinit "$@" ;;
   --base)
     case "${2:-}" in
-      demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer) journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;
+      'demarrer'|'arreter'|'etat'|'comparer'|'essai-donnees'|'essai-nettoyer') journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;
       *) echo "usage : fws-appliquer --base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer" >&2; exit 2 ;;
     esac ;;
   --sauvegarde)
     # un seul mot d'une liste fermée : aucun chemin ne passe par ici
     case "${2:-}" in
-      dump|wal|base|rotation|essai-echec)
+      'dump'|'wal'|'base'|'rotation'|'essai-echec')
         journal "sauvegarde : $2"
         # par l'unité systemd durcie, la même que celle des minuteries
         unite="fws-sauvegarde@$2.service"

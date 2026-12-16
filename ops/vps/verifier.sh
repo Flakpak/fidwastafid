@@ -377,16 +377,19 @@ verifier_base() {
     [ "$(essai fws-data "fws_$r" "$(cat "$SECRETS/base-pg-$r")")" = "1" ] \
       && preuve "base_connexion_fws_$r" OK "depuis le réseau data, scram" || preuve "base_connexion_fws_$r" KO ""
   done
-  [ "$(psqlb -At -c "select count(*) from pg_roles where (rolname in ('fws_proprietaire','fws_taches') and rolcanlogin) or (rolname like 'fws\\_%' and rolsuper)")" = "0" ] \
+  local roles definer taches
+  roles=$(psqlb -At -c "select count(*) from pg_roles where (rolname in ('fws_proprietaire','fws_taches') and rolcanlogin) or (rolname like 'fws\\_%' and rolsuper)")
+  [ "$roles" = "0" ] \
     && preuve base_roles_sans_connexion OK "fws_proprietaire et fws_taches sans connexion ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""
-  [ "$(psqlb -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosecdef and n.nspname in ('public','analytique','auth_app','http_prive') and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%') or has_function_privilege('public', p.oid, 'execute'))")" = "0" ] \
+  definer=$(psqlb -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosecdef and n.nspname in ('public','analytique','auth_app','http_prive') and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%') or has_function_privilege('public', p.oid, 'execute'))")
+  [ "$definer" = "0" ] \
     && preuve base_fonctions_definer OK "SECURITY DEFINER : search_path fixé, aucune exécutable par PUBLIC" || preuve base_fonctions_definer KO ""
-  [ "$(psqlb -At -c 'select count(*) from cron.job where active')" = "0" ] \
-    && preuve base_aucune_tache_cron OK "aucune tâche pg_cron (DATA-4b)" || preuve base_aucune_tache_cron KO ""
+  taches=$(psqlb -At -c "select count(*) from cron.job where active")
+  [ "$taches" = "0" ] && preuve base_aucune_tache_cron OK "aucune tâche pg_cron (DATA-4b)" || preuve base_aucune_tache_cron KO ""
   local attendues faites commit
   commit="$(cat "$OPS/COMMIT")"
   attendues="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" packages/db/migrations/ packages/db/migrations-auth/ | grep -c '\.sql$')"
-  faites="$(psqlb -At -c 'select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth)')"
+  faites=$(psqlb -At -c "select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth)")
   [ "$attendues" = "$faites" ] && preuve base_migrations OK "$faites migrations appliquées" || preuve base_migrations KO "$faites sur $attendues"
   for r in dump wal base; do
     systemctl is-active --quiet "fws-sauvegarde-$r.timer" && preuve "base_minuterie_$r" OK "active" || preuve "base_minuterie_$r" KO "inactive"

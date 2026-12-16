@@ -41,7 +41,7 @@ migrations_rejouer() { # dossier table
   for f in $fichiers; do
     nom="${f##*/}"
     [[ "$nom" =~ ^[0-9]{4}_[a-z0-9_]+\.sql$ ]] || echec "nom de migration inattendu : $nom"
-    deja="$(psqlb -At -c "select count(*) from public.$2 where id = '$nom'")"
+    deja=$(psqlb -At -c "select count(*) from public.$2 where id = '$nom'")
     [ "$deja" = "0" ] || continue
     # seuls remplacements : les extensions http et pg_net, absentes d'une base autonome (ecarts-portabilite.md)
     { echo "set client_min_messages = warning; begin;"
@@ -67,7 +67,9 @@ demarrer() {
   dcb up -d --wait postgres >/dev/null || echec "la base ne démarre pas (docker logs $CONTENEUR_PG)"
 
   psqlb -f - < "$OPS/vps/etc/base-roles.sql" >/dev/null
-  if [ "$(psqlb -At -c "select to_regnamespace('http_prive') is null")" = "t" ]; then
+  local vierge
+  vierge=$(psqlb -At -c "select to_regnamespace('http_prive') is null")
+  if [ "$vierge" = "t" ]; then
     psqlb -f - < "$OPS/vps/etc/base-preparer.sql" >/dev/null || echec "préparation de la base en échec"
   fi
   migrations_rejouer packages/db/migrations schema_migrations
@@ -90,15 +92,16 @@ schema_exporter() { # conteneur exec...
     | grep -vE '^(--|SET |SELECT pg_catalog|\\(un)?restrict|$)'
 }
 
+dcr() { docker compose -f "$ETC/compose-recette.yml" --env-file "$ETAT/recette-images.env" "$@"; }
+
 comparer() {
   local tmp etait
   tmp="$(mktemp -d)"
   etait="$(docker inspect -f '{{.State.Running}}' fws-recette-postgres-1 2>/dev/null || echo false)"
-  local dcr=(docker compose -f "$ETC/compose-recette.yml" --env-file "$ETAT/recette-images.env")
-  [ "$etait" = "true" ] || "${dcr[@]}" up -d --wait postgres >/dev/null 2>&1 || echec "base de recette indisponible"
+  [ "$etait" = "true" ] || dcr up -d --wait postgres >/dev/null 2>&1 || echec "base de recette indisponible"
   schema_exporter pgb pg_dump -d "$BASE" > "$tmp/base.sql"
   schema_exporter docker exec -i fws-recette-postgres-1 sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec pg_dump -U postgres -d fidwastafid_recette "$@"' sh > "$tmp/recette.sql"
-  [ "$etait" = "true" ] || "${dcr[@]}" stop postgres >/dev/null 2>&1 || true
+  [ "$etait" = "true" ] || dcr stop postgres >/dev/null 2>&1 || true
   echo "SCHEMA|lignes base=$(wc -l < "$tmp/base.sql") recette=$(wc -l < "$tmp/recette.sql")"
   local t
   for t in TABLE VIEW FUNCTION INDEX POLICY TYPE; do
@@ -113,13 +116,20 @@ comparer() {
 }
 
 etat() {
+  local taille publiques auth connexions taches archivage
+  taille=$(psqlb -At -c "select pg_size_pretty(pg_database_size('$BASE'))")
+  publiques=$(psqlb -At -c "select count(*) from schema_migrations")
+  auth=$(psqlb -At -c "select count(*) from schema_migrations_auth")
+  connexions=$(psqlb -At -c "select count(*) from pg_stat_activity where datname = '$BASE'")
+  taches=$(psqlb -At -c "select count(*) from cron.job")
+  archivage=$(psqlb -At -c "select 'archivés=' || archived_count || ' échecs=' || failed_count from pg_stat_archiver")
   docker ps --filter "name=$CONTENEUR_PG" --format 'BASE|conteneur|{{.Status}}'
   echo "BASE|image|$(image_base)"
-  echo "BASE|taille|$(psqlb -At -c "select pg_size_pretty(pg_database_size('$BASE'))")"
-  echo "BASE|migrations|$(psqlb -At -c 'select count(*) from schema_migrations')+$(psqlb -At -c 'select count(*) from schema_migrations_auth')"
-  echo "BASE|connexions|$(psqlb -At -c "select count(*) from pg_stat_activity where datname = '$BASE'")"
-  echo "BASE|tâches pg_cron|$(psqlb -At -c 'select count(*) from cron.job')"
-  echo "BASE|archivage|$(psqlb -At -c "select 'archivés=' || archived_count || ' échecs=' || failed_count from pg_stat_archiver")"
+  echo "BASE|taille|$taille"
+  echo "BASE|migrations|$publiques+$auth"
+  echo "BASE|connexions|$connexions"
+  echo "BASE|tâches pg_cron|$taches"
+  echo "BASE|archivage|$archivage"
   docker stats --no-stream --format 'BASE|mémoire|{{.MemUsage}}' "$CONTENEUR_PG"
   echo "BASE|serveur mémoire|$(free -m | awk '/^Mem:/ {print "utilisée " $3 " Mo, disponible " $7 " Mo, totale " $2 " Mo"}')"
   echo "BASE|disque|$(df -h / | awk 'NR==2 {print "utilisé " $3 " sur " $2 " (" $5 ")"}') ; données $(du -sh "$RACINE/postgres" | cut -f1), sauvegardes $(du -sh "$RACINE/sauvegardes" | cut -f1)"
@@ -133,7 +143,9 @@ select 'essai' || translate(lpad(n::text, 5, '0'), '01', 'ab'), 'Essai DATA-4a '
   from generate_series(1, 200) n, enseignes e where e.slug = 'essai-data4a'
 on conflict (public_id) do nothing;
 SQL
-  journal "données d'essai : $(psqlb -At -c "select count(*) from deals where titre like 'Essai DATA-4a %'") deals"
+  local n
+  n=$(psqlb -At -c "select count(*) from deals where titre like 'Essai DATA-4a %'")
+  journal "données d'essai : $n deals"
 }
 essai_nettoyer() {
   psqlb -c "delete from deals where enseigne_id in (select id from enseignes where slug = 'essai-data4a'); delete from enseignes where slug = 'essai-data4a'"
@@ -141,11 +153,11 @@ essai_nettoyer() {
 }
 
 case "${1:-}" in
-  demarrer) demarrer ;;
-  arreter) dcb stop postgres; journal "base arrêtée (données conservées)" ;;
-  etat) etat ;;
-  comparer) comparer ;;
-  essai-donnees) essai_donnees ;;
-  essai-nettoyer) essai_nettoyer ;;
+  'demarrer') demarrer ;;
+  'arreter') dcb stop postgres; journal "base arrêtée (données conservées)" ;;
+  'etat') etat ;;
+  'comparer') comparer ;;
+  'essai-donnees') essai_donnees ;;
+  'essai-nettoyer') essai_nettoyer ;;
   *) echo "usage : fws-base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer" >&2; exit 2 ;;
 esac
