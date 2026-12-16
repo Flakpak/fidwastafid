@@ -36,7 +36,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 24 | 23/11/2026 | Publication automatique des deals scrapés | Pipeline | modifié par 28 et 33 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 25 | 23/11/2026 | Un produit, une fiche | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 26 | 23/11/2026 | Fusion des fiches en double | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 27 | 30/11/2026 | Pages événement | SEO | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 27 | 30/11/2026 | Pages événement | SEO | modifié par 54 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 28 | 30/11/2026 | Jour marocain à décalage fixe | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 29 | 01/12/2026 | Déclenchement à heure fixe (pg_cron) | Exploitation | modifié par 30 et 39 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 30 | 01/12/2026 | Appels HTTP sortants de la base | Exploitation | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
@@ -50,7 +50,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 38 | 02/12/2026 | Couche de consultation des données | Données | modifié par 40 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 39 | 03/12/2026 | Stabilisation des runs quotidiens et exceptions d'exclusion | Exploitation | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 40 | 03/12/2026 | Fiabilité des indicateurs | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 41 | 03/12/2026 | Refonte visuelle des pages événement | Site | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 41 | 03/12/2026 | Refonte visuelle des pages événement | Site | modifié par 54 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 42 | 05/12/2026 | Sources high-tech | Collecte | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 43 | 06/12/2026 | Images du pipeline | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 44 | 06/12/2026 | Seuil de remise, disjoncteur et journal des écartés | Pipeline | en vigueur (PR #268, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
@@ -63,6 +63,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 51 | 12/12/2026 | Sources retirées : contrôle quotidien, alerte au retour seulement | Collecte | en vigueur (PR #295, fusionnée le 12/12/2026, migration 0051) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 52 | 12/12/2026 | Crawl-delay et dix sources SRC-5 | Collecte | en vigueur (PR #299, migration 0052) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 53 | 15/12/2026 | Mesure d'audience sans cookie | Site | en vigueur (lot MESURE-1 ; texte validé par Kamel le 15/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 54 | 16/12/2026 | Pages événements à deux blocs | SEO | en vigueur à la fusion d'EV-PAGES | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 
