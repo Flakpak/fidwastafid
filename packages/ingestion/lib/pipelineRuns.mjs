@@ -73,6 +73,8 @@ export async function enregistrerRun(
     interrompu = null,
     vus = null,
     runId: runIdFourni,
+    // Mode API : un dépôt rejoué (même run, même source) ne crée pas de seconde ligne.
+    uneSeuleLigneParRunEtSource = false,
   }
 ) {
   // Mode API : identifiant du run fourni. Mode direct : GITHUB_RUN_ID.
@@ -80,7 +82,8 @@ export async function enregistrerRun(
   await client.query(
     `insert into pipeline_runs
        (source, run_id, cause, extraits, retenus, inseres, doublons, elements_lus, plafond_atteint, interrompu, vus)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [sourceCanonique(source), runId, cause, extraits, retenus, inseres, doublons, elementsLus, plafondAtteint, interrompu, vus]
+     select $1::text, $2::bigint, $3::text, $4::int, $5::int, $6::int, $7::int, $8::int, $9::boolean, $10::boolean, $11::int
+      where not ($12::boolean and exists (select 1 from pipeline_runs p where p.run_id = $2 and p.source = $1))`,
+    [sourceCanonique(source), runId, cause, extraits, retenus, inseres, doublons, elementsLus, plafondAtteint, interrompu, vus, uneSeuleLigneParRunEtSource]
   );
 }

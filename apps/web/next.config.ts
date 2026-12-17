@@ -21,7 +21,7 @@ const nextConfig: NextConfig = {
    * sans ça, webpack ne résout pas les imports internes en `./fichier.js`
    * vers les `.ts` correspondants et échoue avec "Module not found".
    */
-  transpilePackages: ["@fidwastafid/schemas", "@fidwastafid/db", "@fidwastafid/auth"],
+  transpilePackages: ["@fidwastafid/schemas", "@fidwastafid/db", "@fidwastafid/auth", "@fidwastafid/ingestion"],
 
   /**
    * transpilePackages seul ne suffit pas : packages/* importent en interne

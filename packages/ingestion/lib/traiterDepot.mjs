@@ -130,7 +130,7 @@ export function creerEffetsApi({ imagesActives = true } = {}) {
  *   journal?: (ligne: string) => void,
  * }} p
  */
-export async function traiterDepot(client, { source, runId, archive, trace, budget, effets, purgerEcartes = true, noter = () => {}, journal = console.log }) {
+export async function traiterDepot(client, { source, runId, archive, trace, budget, effets, purgerEcartes = true, uneSeuleLigneParRunEtSource = false, noter = () => {}, journal = console.log }) {
   const deals = archive;
   const imagesActivees = Boolean(effets?.image);
 
@@ -421,6 +421,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
   await enregistrerRun(client, {
     source,
     runId,
+    uneSeuleLigneParRunEtSource,
     cause,
     extraits,
     retenus,

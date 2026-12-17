@@ -40,7 +40,7 @@ function storageHeaders(extra: HeadersInit = {}): HeadersInit {
  * entrée utilisateur) : pas de garde SSRF ici. `x-upsert: true` : le deal
  * peut déjà avoir une image (remplacement, pas seulement création).
  */
-async function uploadDealImage(imageKey: string, buffer: Buffer): Promise<void> {
+export async function uploadDealImage(imageKey: string, buffer: Buffer): Promise<void> {
   const url = `${process.env.SUPABASE_URL}/storage/v1/object/deals-images/${imageKey}`;
   const response = await fetch(url, {
     method: "POST",

@@ -55,6 +55,7 @@ export function traiterDepot(
     budget: Budget | ((p: { actifs: number; enseigne: string }) => Budget);
     effets: Effets;
     purgerEcartes?: boolean;
+    uneSeuleLigneParRunEtSource?: boolean;
     noter?: (lignes: Record<string, string>) => void;
     journal?: (ligne: string) => void;
   }
@@ -97,3 +98,16 @@ export function enregistrerRun(client: Cl, run: Record<string, unknown>): Promis
 export function classifierCause(p: { retenus: number; inseres: number; partielCrawlDelay?: boolean }): string;
 export function sourceCanonique(source: string): string;
 export function enregistrerReleves(client: Cl, p: Record<string, unknown>): Promise<unknown>;
+
+export function creerClientIngestion(config: { base: string; jeton: string; cle: string; fetch?: typeof fetch; maintenantS?: () => number }): {
+  appeler(
+    methode: string,
+    chemin: string,
+    corps?: Buffer | string | object | null,
+    options?: { contentType?: string; entetes?: Record<string, string> }
+  ): Promise<{ status: number; json: any; texte: string }>;
+};
+export function signer(cle: string, p: { methode: string; chemin: string; horodatage: string; nonce: string; corps: Buffer }): string;
+export function sha256Hex(octets: Buffer | string): string;
+export function empreinteJeton(jeton: string): string;
+export const TOLERANCE_HORLOGE_S: number;
