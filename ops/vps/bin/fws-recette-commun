@@ -36,6 +36,27 @@ verrouiller() {
 # mot de passe aléatoire de 32 caractères (jamais affiché)
 mdp_aleatoire() { head -c 96 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9' | head -c 32; }
 
+# crée un secret hexadécimal de 64 caractères (clé de signature d'ingestion) s'il est absent
+secret_hex_creer() {
+  local f="$SECRETS/$1" tmp
+  [ -s "$f" ] && return 0
+  install -d -m 0700 -o root -g root "$SECRETS"
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$f"
+}
+# crée un jeton d'ingestion (43 caractères, alphabet URL) s'il est absent
+secret_jeton_creer() {
+  local f="$SECRETS/$1" tmp
+  [ -s "$f" ] && return 0
+  install -d -m 0700 -o root -g root "$SECRETS"
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  head -c 32 /dev/urandom | base64 -w0 | tr '+/' '-_' | tr -d '=' > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$f"
+}
+
 # crée le secret s'il est absent (root 0600) ; ne le recrée jamais
 secret_creer() {
   local f="$SECRETS/$1" tmp
@@ -89,9 +110,20 @@ attendre_sante_web() { # secondes
 
 # --- DATA-2a : authentification auto-hébergée de la recette (AUTH_MODE=local) ---
 
+# DATA-3b : l'API d'ingestion est ouverte (« on ») seulement si la base de recette porte ses tables ; sinon « off »
+recette_ingestion_active() {
+  local present
+  present="$(psqlsu -At -d fidwastafid_recette -c "select to_regclass('public.ingestion_depots') is not null" 2>/dev/null || true)"
+  [ "$present" = "t" ] && echo on || echo off
+}
+
 # écrit recette-env (root 0600) ; appelée au chargement et à chaque déploiement d'une branche
 recette_env_ecrire() {
-  local supabase_url tmp
+  local supabase_url tmp ingestion
+  secret_creer recette-pg-ingestion
+  secret_hex_creer recette-ingestion-cle
+  secret_jeton_creer recette-ingestion-jeton
+  ingestion="$(recette_ingestion_active)"
   supabase_url="$(grep -m1 '^SUPABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
   [ -n "$supabase_url" ] || echec "SUPABASE_URL absente de app-env (URL publique, nécessaire à la lecture des images)"
   # secret de Better Auth : 32 octets aléatoires, créé une seule fois, jamais affiché
@@ -113,6 +145,10 @@ recette_env_ecrire() {
     # liste fermée des destinataires : absente ou vide, aucun e-mail ne part
     echo "AUTH_EMAILS_AUTORISES=$(grep -vE '^[[:space:]]*(#|$)' "$SECRETS/recette-emails-autorises" 2>/dev/null | tr '\n' ',' || true)"
     if [ -s "$SECRETS/resend-api-key" ]; then echo "RESEND_API_KEY=$(cat "$SECRETS/resend-api-key")"; fi
+    # API d'ingestion (DATA-3b) : rôle dédié de la recette, clé de signature propre à la recette (jamais celle de la production)
+    echo "INGESTION_ACTIVE=$ingestion"
+    echo "INGESTION_DATABASE_URL=postgres://fws_ingestion_recette:$(cat "$SECRETS/recette-pg-ingestion")@postgres:5432/fidwastafid_recette"
+    echo "INGESTION_CLE_SIGNATURE=$(cat "$SECRETS/recette-ingestion-cle")"
   } > "$tmp"
   chmod 0600 "$tmp"; chown root:root "$tmp"
   mv -f "$tmp" "$SECRETS/recette-env"
@@ -137,4 +173,47 @@ appliquer_migrations_auth() { # commit
     journal "migration auth appliquée à la recette : $nom"
   done
   psqlsu -d fidwastafid_recette -c "grant usage on schema auth_app to fws_web_recette; grant select, insert, update, delete on all tables in schema auth_app to fws_web_recette" >/dev/null
+}
+
+# --- DATA-3b : API d'ingestion de la recette ---
+
+# applique à la base de recette les migrations du commit déployé que la base ne connaît pas encore (la copie de la
+# production n'a que celles de la production) ; rien si le commit n'en a pas. Même table de suivi que packages/db.
+appliquer_migrations_base() { # commit
+  local depot=$ETAT/depot.git fichiers f nom deja sql
+  fichiers="$(git -C "$depot" ls-tree --name-only "$1" packages/db/migrations/ 2>/dev/null | grep '\.sql$' | sort || true)"
+  [ -n "$fichiers" ] || return 0
+  for f in $fichiers; do
+    nom="${f##*/}"
+    [[ "$nom" =~ ^[0-9]{4}_[a-z0-9_]+\.sql$ ]] || echec "nom de migration inattendu : $nom"
+    sql="select count(*) from public.schema_migrations where id = '$nom'"
+    deja="$(psqlsu -At -d fidwastafid_recette -c "$sql")"
+    [ "$deja" = "0" ] || continue
+    { echo "begin; set local role fws_proprietaire_recette;"
+      git -C "$depot" show "$1:$f"
+      echo "insert into public.schema_migrations (id) values ('$nom'); commit;"
+    } | psqlsu -d fidwastafid_recette -f - >/dev/null || echec "migration en échec : $nom"
+    journal "migration appliquée à la recette : $nom"
+  done
+}
+
+# rôle d'ingestion de la recette, droits (mêmes que fws_ingestion), jeton de recette (empreinte seulement en base).
+# Rejouable à chaque chargement ou déploiement : ne casse rien, ne touche jamais la production.
+recette_ingestion_preparer() { # commit
+  appliquer_migrations_base "$1"
+  [ "$(psqlsu -At -d fidwastafid_recette -c "select to_regclass('public.ingestion_depots') is not null" 2>/dev/null || true)" = "t" ] \
+    || { journal "recette : tables d'ingestion absentes de ce commit, API d'ingestion fermée (off)"; return 0; }
+  secret_creer recette-pg-ingestion
+  secret_jeton_creer recette-ingestion-jeton
+  psqlsu -d postgres -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'fws_ingestion_recette') then create role fws_ingestion_recette login bypassrls connection limit 5; end if; end \$\$"
+  printf "alter role fws_ingestion_recette password '%s';\n" "$(cat "$SECRETS/recette-pg-ingestion")" | psqlsu -d postgres -f -
+  psqlsu -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-ingestion.sql" >/dev/null
+  local empreinte
+  empreinte="$(printf '%s' "$(cat "$SECRETS/recette-ingestion-jeton")" | sha256sum | cut -d' ' -f1)"
+  psqlsu -d fidwastafid_recette -v "empreinte=$empreinte" -f - >/dev/null <<'SQL'
+insert into public.ingestion_jetons (nom, empreinte) values ('recette', :'empreinte')
+on conflict (nom) do update set empreinte = excluded.empreinte, actif = true;
+SQL
+  unset empreinte
+  journal "recette : API d'ingestion préparée (rôle fws_ingestion_recette, jeton « recette », empreinte seulement en base)"
 }

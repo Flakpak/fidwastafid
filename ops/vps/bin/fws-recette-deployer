@@ -40,6 +40,8 @@ images_definir WEB_IMAGE "$IMAGE_WEB@$condensat"
 dcr up -d --wait postgres >/dev/null || echec "la base de recette ne démarre pas"
 recette_env_ecrire
 appliquer_migrations_auth "$commit"
+recette_ingestion_preparer "$commit"
+recette_env_ecrire
 dcr up -d --no-deps --force-recreate web >/dev/null
 
 if attendre_sante_web 90; then

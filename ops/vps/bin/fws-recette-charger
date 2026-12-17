@@ -31,7 +31,7 @@ horodatage="$(date -u +%Y%m%dT%H%M%SZ)"
 journal "chargement de la recette : début ($horodatage)"
 
 # --- 1. secrets de la recette (générés sur le serveur, root 0600, jamais affichés)
-for s in recette-pg-postgres recette-pg-web recette-pg-lecture recette-pg-migration recette-revalidate; do secret_creer "$s"; done
+for s in recette-pg-postgres recette-pg-web recette-pg-lecture recette-pg-migration recette-pg-ingestion recette-revalidate; do secret_creer "$s"; done
 url_prod="$(grep -m1 '^DATABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
 [ -n "$url_prod" ] || echec "DATABASE_URL absente de app-env"
 recette_env_ecrire
@@ -111,6 +111,9 @@ psqlsu -d fidwastafid_recette -c "analyze" >/dev/null
 # authentification locale (DATA-2a) : base recréée, donc migrations du commit déployé à rejouer
 commit_deploye="$(awk '{print $3}' "$ETAT/recette-deploiement" 2>/dev/null || true)"
 if [ -n "$commit_deploye" ]; then appliquer_migrations_auth "$commit_deploye"; fi
+# API d'ingestion (DATA-3b) : base recréée, donc migrations, rôle, droits et jeton de recette à refaire ; recette-env relue
+if [ -n "$commit_deploye" ]; then recette_ingestion_preparer "$commit_deploye"; fi
+recette_env_ecrire
 
 # --- 8. comptages recette contre production et recherche d'e-mails réels
 pgexec psql -X -At -F "$(printf '\t')" -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-comptages.sql" > "$RECETTE_ETAT/comptages-recette.tsv"
