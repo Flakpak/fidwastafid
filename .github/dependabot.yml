@@ -31,6 +31,32 @@ updates:
     cooldown:
       default-days: 2
 
+    # DEP-1 (17/12/2026) : deux groupes, mineures et correctifs seulement.
+    # L'ordre compte : « pipeline » est évalué en premier et prend ses paquets ;
+    # « site-et-outillage » prend tout le reste. Une PR du groupe pipeline ne se
+    # fusionne jamais la veille d'un contrôle de run.
+    groups:
+      pipeline:
+        patterns:
+          - "cheerio"
+          - "undici"
+          - "css-what"
+          - "sharp"
+          - "pg"
+          - "playwright"
+          - "entities"
+          - "robots-parser"
+          - "web-bot-auth"
+          - "tsx"
+          - "esbuild"
+          - "nanoid"
+          - "semver"
+        update-types: ["minor", "patch"]
+      site-et-outillage:
+        patterns:
+          - "*"
+        update-types: ["minor", "patch"]
+
     ignore:
       # Incident du 19/07/2026 : le PR Dependabot next-16.2.10 (major) casse le
       # build Vercel — Next 16 active Turbopack par défaut, incompatible avec
