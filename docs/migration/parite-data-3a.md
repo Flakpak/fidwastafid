@@ -40,3 +40,15 @@ Le workflow temporaire `data-3a-parite.yml` (sans secret de production ; trois s
 - Pages comparées recette / production : accueil 200 identique, enseigne 200 identique, `/concept` 200 identique, fiche d'un deal (redirection 308 vers l'adresse canonique) identique.
 - Interrupteur : sur la recette, `/api/v1/ingestion/runs/jour` répond 404 (`INGESTION_ACTIVE` absent).
 - NON FAIT : dépôt réel d'une source depuis le poste sur la recette. Il demande de relier la recette à l'API (variables `INGESTION_*` écrites par `fws-recette-commun`, migration 0053 et rôle `fws_ingestion` sur la base de recette), c'est-à-dire de modifier les scripts du serveur ; laissé à DATA-3b, avec la confirmation de Kamel. Les mêmes parcours (dépôt, rejeu, coupure, images, sécurité) sont prouvés par `apps/web/tests/ingestion.ts` contre PostgreSQL, en CI.
+
+## Corrections après relecture (même branche, même PR)
+Trois défauts reproduits par des essais rouges avant correction (`apps/web/tests/ingestion.ts`), puis verts :
+| Essai | Avant correction | Après |
+|---|---|---|
+| Échec au milieu d'un dépôt, puis rejeu | 3 lignes restaient écrites après l'échec ; `images_attendues` vide après le rejeu | 0 ligne après l'échec ; 3 deals insérés une fois, 2 images attendues |
+| Plafond de 100 par enseigne, échec puis rejeu | 130 insertions | 100 au plus |
+| Verrou occupé quelques secondes | dépôt resté « recu » pour toujours | se termine après la libération |
+
+Corrections : un dépôt tient dans une seule transaction (verrou de transaction attendu 5 minutes au plus, annulation complète en cas d'erreur, motif d'origine conservé) ; 1 200 requêtes par 10 minutes avec `Retry-After` ; titre de relevé sans limite propre ; ligne `limites-<source>` à 80 % des limites.
+
+Parité relancée sur le commit `994a2b5`, bases neuves : 0 ligne différente sur les 6 tables (A/B et A/C) ; rejeu des 18 dépôts du 17/12 : 202, 0 ligne modifiée. Plus gros dépôt (Biougnach, 1 914 068 octets) : 1 701 ms avant, 1 362 ms après ; les 52 dépôts : 46,2 s avant, 35,3 s après.
