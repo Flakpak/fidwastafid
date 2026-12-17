@@ -291,11 +291,16 @@ export async function conclureImageApi(publicId, webp, deposer) {
   } catch (err) {
     compter(bilan.echecs, MOTIF_ECHEC["upload storage"]);
     console.log(`  🖼️  ⚠️  [${publicId}] échec image (upload storage) : ${err.message}`);
-    return { statut: "echec", motif: MOTIF_ECHEC["upload storage"] };
+    return { statut: "echec", motif: MOTIF_ECHEC["upload storage"], erreur: err };
   }
   bilan.traitees++;
   console.log(`  🖼️  [${publicId}] image traitée (${webp.length} octets webp).`);
   return { statut: "ok" };
+}
+
+/** Coupe-circuit (mode « api ») : une image non envoyée, ni même téléchargée, compte comme un échec de stockage. */
+export function compterEchecStockage() {
+  compter(bilan.echecs, MOTIF_ECHEC["upload storage"]);
 }
 
 export async function traiterImage(deal, publicId, pool, { telecharger = telechargerImage, envoyerStockage = fetch } = {}) {

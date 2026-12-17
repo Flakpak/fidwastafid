@@ -8,13 +8,34 @@
 // ============================================================
 
 import { ligneResumeImages } from "@fidwastafid/ingestion/lib/rattrapageImage.mjs";
-import { bilanImages, conclureImageApi, preparerImage } from "../images.mjs";
-import { ErreurApi } from "./clientRobuste.mjs";
+import { bilanImages, compterEchecStockage, conclureImageApi, preparerImage } from "../images.mjs";
+import { ErreurApi, ErreurReseau } from "./clientRobuste.mjs";
 
 export const RACINE = "/api/v1/ingestion";
 export const SONDAGE_MS = 3_000;
 export const ATTENTE_DEPOT_MAX_MS = 10 * 60 * 1000;
 export const THROTTLE_FICHE_MS = 500;
+
+/** Pannes réseau consécutives après lesquelles les envois restants d'une source sont abandonnés. */
+export const PANNES_CONSECUTIVES_MAX = 3;
+
+/**
+ * Coupe-circuit d'une source. Une panne = ErreurReseau (coupure, délai, 502/503/504 persistants) ; un 429 dont l'attente
+ * est épuisée ouvre le circuit tout de suite ; un refus 4xx de l'API n'est pas une panne (ni comptée, ni remise à zéro) ;
+ * un envoi réussi remet le compteur à zéro.
+ */
+export function creerCoupeCircuit(max = PANNES_CONSECUTIVES_MAX) {
+  let pannes = 0;
+  return {
+    succes: () => void (pannes = 0),
+    /** @returns {boolean} vrai si le circuit est ouvert */
+    panne(err) {
+      if (err instanceof ErreurApi && err.status === 429) pannes = max;
+      else if (err instanceof ErreurReseau) pannes++;
+      return pannes >= max;
+    },
+  };
+}
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -73,12 +94,16 @@ export async function deposerSource(api, { run, source, archive, trace, imagesAc
 /**
  * Descriptions attendues : fiche produit chez l'enseigne (throttle de 500 ms comme en mode « base »), puis dépôt.
  * Jamais bloquant : une fiche sans description reste sans description. Un refus de l'API est compté et signalé.
- * @returns {Promise<{ obtenues: number, echouees: number, refusees: number }>}
+ * Coupe-circuit : après 3 pannes réseau de suite (ou un 429 à attente épuisée), les fiches restantes ne sont plus
+ * téléchargées chez l'enseigne ; elles sont comptées dans « interrompues ».
+ * @returns {Promise<{ obtenues: number, echouees: number, refusees: number, interrompues: number }>}
  */
 export async function traiterDescriptions(api, etat, { run, extraire, pause = attendre, maintenant = Date.now, journal = () => {} }) {
-  const bilan = { obtenues: 0, echouees: 0, refusees: 0 };
+  const bilan = { obtenues: 0, echouees: 0, refusees: 0, interrompues: 0 };
+  const coupe = creerCoupeCircuit();
+  const attendues = etat.descriptions_attendues ?? [];
   let dernier = 0;
-  for (const { public_id: publicId, lien } of etat.descriptions_attendues ?? []) {
+  for (const [i, { public_id: publicId, lien }] of attendues.entries()) {
     const attente = THROTTLE_FICHE_MS - (maintenant() - dernier);
     if (attente > 0) await pause(attente);
     dernier = maintenant();
@@ -90,9 +115,15 @@ export async function traiterDescriptions(api, etat, { run, extraire, pause = at
     try {
       await api.put(`${RACINE}/deals/${publicId}/description?run=${run}`, { description: texte });
       bilan.obtenues++;
+      coupe.succes();
     } catch (err) {
       bilan.refusees++;
       journal(`  📄 ⚠️  [${publicId}] description refusée par l'API : ${err.message}`);
+      if (coupe.panne(err)) {
+        bilan.interrompues = attendues.length - 1 - i;
+        journal(`  📄 ⛔ API injoignable : ${bilan.interrompues} description(s) restante(s) non envoyée(s), fiches non téléchargées.`);
+        break;
+      }
     }
   }
   return bilan;
@@ -101,20 +132,33 @@ export async function traiterDescriptions(api, etat, { run, extraire, pause = at
 /**
  * Images attendues : téléchargement, reconnaissance et réduction par le robot (images.mjs, comme en mode « base »),
  * puis dépôt du WebP. L'échec d'une image n'arrête pas les autres : il est compté (bilanImages).
- * @returns {Promise<{ rattrapees: number }>}
+ * Coupe-circuit : après 3 pannes réseau de suite (ou un 429 à attente épuisée), les images restantes ne sont plus
+ * téléchargées chez l'enseigne : comptées en échec de stockage, leur nombre est rendu dans « interrompues ».
+ * @returns {Promise<{ rattrapees: number, interrompues: number }>}
  */
 export async function traiterImages(api, etat, { run, telecharger, journal = () => {} }) {
   let rattrapees = 0;
-  for (const e of etat.images_attendues ?? []) {
+  let interrompues = 0;
+  const coupe = creerCoupeCircuit();
+  const attendues = etat.images_attendues ?? [];
+  for (const [i, e] of attendues.entries()) {
     const prete = await preparerImage({ photo_url: e.photo_url }, e.public_id, telecharger ? { telecharger } : {});
     if (prete.statut !== "pret") continue;
     const verdict = await conclureImageApi(e.public_id, prete.webp, (webp) =>
       api.put(`${RACINE}/deals/${e.public_id}/image?run=${run}`, webp, { contentType: "image/webp" })
     );
-    if (verdict.statut === "ok" && e.rattrapee) rattrapees++;
+    if (verdict.statut === "ok") {
+      coupe.succes();
+      if (e.rattrapee) rattrapees++;
+    } else if (verdict.erreur && coupe.panne(verdict.erreur)) {
+      interrompues = attendues.length - 1 - i;
+      for (let k = 0; k < interrompues; k++) compterEchecStockage();
+      journal(`🖼️  ⛔ API injoignable : ${interrompues} image(s) restante(s) non envoyée(s), ni téléchargées, comptées en échec de stockage.`);
+      break;
+    }
   }
-  journal(`🖼️  ${(etat.images_attendues ?? []).length} image(s) attendue(s) traitée(s).`);
-  return { rattrapees };
+  journal(`🖼️  ${attendues.length} image(s) attendue(s) traitée(s).`);
+  return { rattrapees, interrompues };
 }
 
 /**
@@ -122,7 +166,7 @@ export async function traiterImages(api, etat, { run, telecharger, journal = () 
  * lignes du résumé Discord dans l'ordre d'émission, ligne des images recalculée avec les vrais résultats.
  * @returns {{ resumeJson: string, bilan: object }}
  */
-export function resumerDepot(etat, { source, rattrapees, images = bilanImages(), noter, journal = () => {}, descriptions = null }) {
+export function resumerDepot(etat, { source, rattrapees, images = bilanImages(), noter, journal = () => {}, descriptions = null, interrompues = 0 }) {
   // resume_json : la chaîne écrite par le serveur (l'ordre des clés d'un JSONB n'est pas celui du mode « base »).
   const bilan = JSON.parse(etat.resume_json ?? JSON.stringify(etat.bilan));
   bilan.imagesRattrapees = rattrapees;
@@ -140,6 +184,10 @@ export function resumerDepot(etat, { source, rattrapees, images = bilanImages(),
   if (descriptions && descriptions.obtenues + descriptions.echouees > 0) {
     journal(`📄 Fiches produit : ${descriptions.obtenues} description(s) extraite(s) | ${descriptions.echouees} échec(s) (description restée null)`);
   }
+  const nonEnvoyees = interrompues + (descriptions?.interrompues ?? 0);
+  if (nonEnvoyees > 0) {
+    noter({ [`coupe-circuit-${source}`]: `⛔ ${source} : API d'ingestion injoignable, ${interrompues} image(s) et ${descriptions?.interrompues ?? 0} description(s) non envoyée(s) (images comptées en échec de stockage).` });
+  }
   if (descriptions && descriptions.refusees > 0) {
     noter({ [`descriptions-${source}`]: `⚠️ ${source} : ${descriptions.refusees} description(s) refusée(s) par l'API (voir le journal du run).` });
   }
@@ -156,7 +204,12 @@ export const lireAutres = async (api) => (await api.get(`${RACINE}/autres`)).jso
 export const lireEtatSourceRetiree = async (api, source) => (await api.get(`${RACINE}/sources-retirees/${encodeURIComponent(source)}`)).json.etat;
 export const ecrireEtatSourceRetiree = async (api, source, etat) => void (await api.put(`${RACINE}/sources-retirees/${encodeURIComponent(source)}`, { accessible: etat.accessible, detail: etat.detail ?? null }));
 export const enregistrerEchec = async (api, run, source, cause) => (await api.post(`${RACINE}/runs/${run}/echecs`, { source, cause })).json;
-export const lancerEtape = async (api, run, etape, corps = {}) => (await api.post(`${RACINE}/runs/${run}/etapes/${etape}`, corps)).json;
+/** Étape de base : rejouable, mais un rejeu après coupure est signalé (le bilan du second passage peut afficher 0). */
+export async function lancerEtape(api, run, etape, corps = {}, journal = console.log) {
+  const reponse = await api.post(`${RACINE}/runs/${run}/etapes/${etape}`, corps);
+  if (reponse.rejoue) journal(`⚠️  Étape ${etape} rejouée après une coupure : le premier passage a pu aboutir, le bilan ci-dessous peut afficher 0.`);
+  return reponse.json;
+}
 export async function lireSeries(api, limite) {
   const { sources, runs } = (await api.get(`${RACINE}/series?limite=${limite}`)).json;
   return { sources, runs };
@@ -178,4 +231,6 @@ export function allegerVerifications(verifications) {
     ...(verifieLe ? { verifieLe } : {}),
   }));
 }
-export const appliquerVerifications = async (api, verifications) => (await api.post(`${RACINE}/verifications`, { verifications: allegerVerifications(verifications) })).json;
+/** Non rejouable : le traitement n'est pas idempotent ; après une coupure, ErreurResultatInconnu (jamais de renvoi automatique). */
+export const appliquerVerifications = async (api, verifications) =>
+  (await api.post(`${RACINE}/verifications`, { verifications: allegerVerifications(verifications) }, { rejouable: false })).json;

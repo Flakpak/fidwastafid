@@ -79,8 +79,8 @@ async function executerApi() {
   }
   const etat = await deposerSource(api, { run, source, archive: deals, trace, imagesActives, journal: console.log });
   const descriptions = await traiterDescriptions(api, etat, { run, extraire: extraireDescription, journal: console.log });
-  const { rattrapees } = await traiterImages(api, etat, { run, journal: console.log });
-  resumerDepot(etat, { source, rattrapees, noter: noterResume, journal: console.log, descriptions });
+  const { rattrapees, interrompues } = await traiterImages(api, etat, { run, journal: console.log });
+  resumerDepot(etat, { source, rattrapees, noter: noterResume, journal: console.log, descriptions, interrompues });
 }
 
 let client = null;
