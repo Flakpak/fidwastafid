@@ -42,7 +42,7 @@ export function creerClientIngestion({ base, jeton, cle, fetch: envoyer = fetch,
     } catch {
       /* corps non JSON */
     }
-    return { status: reponse.status, json, texte };
+    return { status: reponse.status, json, texte, retryAfter: reponse.headers?.get?.("retry-after") ?? null };
   }
   return { appeler };
 }
