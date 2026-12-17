@@ -19,12 +19,12 @@
 .ar-zel{position:absolute;inset:-96px;width:calc(100% + 192px);height:calc(100% + 192px);animation:ar-derive 26s linear infinite}
 .ar-hero .ar-in{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;min-height:600px;padding-top:56px;padding-bottom:72px}
 .ar-hero h1{font-weight:800;font-size:84px;line-height:1.22;text-wrap:balance}
-.ar-hero h1 span{display:inline-block;animation:ar-monte .8s cubic-bezier(.2,.8,.2,1) both}
-.ar-hero h1 .ar-o{color:#f2c14e;animation-delay:.12s}
-.ar-hero h1 .ar-x{animation-delay:.24s}
-.ar-lead{font-size:20px;color:#dcebe4;max-width:34em;margin-top:20px;animation:ar-monte .8s .36s both}
-.ar-dj{font-size:22px;font-weight:700;margin-top:18px;color:#f2c14e;animation:ar-monte .8s .48s both}
-.ar-go{display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 28px;margin-top:30px;border-radius:14px;background:#f2c14e;color:#1a1815!important;font-weight:700;font-size:19px;text-decoration:none;animation:ar-monte .8s .6s both}
+.ar-hero h1 span{display:inline-block;animation:ar-monte .6s cubic-bezier(.2,.8,.2,1) both}
+.ar-hero h1 .ar-o{color:#f2c14e;animation-delay:.1s}
+.ar-hero h1 .ar-x{animation-delay:.2s}
+.ar-lead{font-size:20px;color:#dcebe4;max-width:34em;margin-top:20px;animation:ar-monte .6s .1s both}
+.ar-dj{font-size:22px;font-weight:700;margin-top:18px;color:#f2c14e;animation:ar-monte .6s .2s both}
+.ar-go{display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 28px;margin-top:30px;border-radius:14px;background:#f2c14e;color:#1a1815!important;font-weight:700;font-size:19px;text-decoration:none;animation:ar-monte .6s .3s both}
 .ar-go:hover{background:#ffd672}
 .ar-go svg{width:20px;animation:ar-hoche 1.8s ease-in-out infinite}
 .ar-stage{position:relative;height:460px}
@@ -63,7 +63,7 @@
 .ar-ev:hover>svg.ar-fleche{translate:-8px 0}
 .ar-flocon{position:absolute;border-radius:50%;background:#fff;opacity:.75;animation:ar-neige 9s linear infinite}
 .ar-ev-deco{position:absolute;inset:0;pointer-events:none}
-.ar-ev-deco .ar-grande-etoile{position:absolute;left:5%;top:50%;width:150px;height:150px;margin-top:-75px;opacity:.22}
+.ar-ev-deco .ar-grande-etoile{position:absolute;left:-56px;top:-56px;width:140px;height:140px;opacity:.22}
 .ar-ev-deco .ar-grande-etoile i{position:absolute;inset:22px;background:#f2c14e;animation:ar-tourne 18s linear infinite}
 .ar-ev-deco .ar-grande-etoile i+i{transform:rotate(45deg);animation-name:ar-tourne2}
 
@@ -109,7 +109,7 @@
 .ar-faq details p{padding:0 0 20px;font-size:18px;color:#5c554b}
 
 /* Mouvements */
-@keyframes ar-monte{from{opacity:0;transform:translateY(34px)}}
+@keyframes ar-monte{from{transform:translateY(34px)}}
 @keyframes ar-derive{to{transform:translate(96px,96px)}}
 @keyframes ar-flotte{50%{transform:translateY(-16px)}}
 @keyframes ar-tourne{to{transform:rotate(360deg)}}

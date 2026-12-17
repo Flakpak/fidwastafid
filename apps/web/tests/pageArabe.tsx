@@ -287,6 +287,17 @@ const COUPLES: [string, string, string][] = [
 for (const [nom, a, b] of COUPLES) check(`${nom} ≥ 4,5`, ratio(a, b) >= 4.5, ratio(a, b).toFixed(2));
 jour = "2026-12-17";
 
+
+console.log("animations d'entrée du haut de page (SEO-11)");
+const { readFileSync } = await import("node:fs");
+const css = readFileSync(new URL("../src/app/ar/ar.css", import.meta.url), "utf8");
+check("ar-monte : déplacement seul, aucune opacité", /@keyframes ar-monte\{from\{transform:translateY\(\d+px\)\}\}/.test(css));
+const delais = [...css.matchAll(/animation:ar-monte [.\d]+s (?:cubic-bezier\([^)]*\) |[.\d]+s )?both/g)].length;
+const retards = [...css.matchAll(/animation-delay:([.\d]+)s/g)].map((m) => Number(m[1]));
+const retardsCourts = [...css.matchAll(/animation:ar-monte [.\d]+s ([.\d]+)s both/g)].map((m) => Number(m[1]));
+check("délais d'entrée ≤ 0,3 s (titre, présentation, darija, bouton)", delais >= 4 && [...retards, ...retardsCourts].every((d) => d <= 0.3), JSON.stringify([...retards, ...retardsCourts]));
+check("grande étoile : dans l'angle, ni derrière la flèche ni derrière le texte", /\.ar-grande-etoile\{position:absolute;left:-56px;top:-56px/.test(css));
+
 console.log("hreflang réciproque (SEO-11) ; sitemap dans unit.ts");
 const langAccueil = metaAccueil.alternates?.languages as Record<string, string>;
 const langAr = metaAr.alternates?.languages as Record<string, string>;
