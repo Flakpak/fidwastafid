@@ -50,6 +50,7 @@ function Photo({ deal, chargement }: { deal: OffreAffichee; chargement: "lazy" |
       height={170}
       loading={chargement}
       decoding="async"
+      fetchPriority={chargement === "eager" ? "low" : undefined}
     />
   );
 }
