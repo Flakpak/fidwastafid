@@ -30,3 +30,13 @@ Rejeu des 18 dépôts du 17/12 par l'API : tous acceptés (202, dépôt existant
 
 ## Plus gros dépôt observé
 Biougnach, 1 914 068 octets de corps JSON (archive + trace), traité en 1,7 s ; le plus long : Monjouet, 1 453 190 octets en 2,8 s. Limites retenues : 4 Mio le dépôt, 2 Mio l'image.
+
+## Même essai sur un exécuteur GitHub
+Le workflow temporaire `data-3a-parite.yml` (sans secret de production ; trois services PostgreSQL ; artefacts des runs des 15, 16 et 17/12 téléchargés par `GITHUB_TOKEN`) a rendu : « PARITÉ : 0 ligne différente » (PR #383, commit `5cec2cb`). Le workflow est retiré au dernier commit du lot.
+
+## Recette sur le serveur (17/12/2026)
+- Branche `data-3a/api-ingestion` déployée sur la recette seulement (`fws-appliquer --recette-deployer`, commit `5cec2cb`, signature de l'image vérifiée, `/api/sante` au bon commit). Aucune migration appliquée à la production ; production non touchée.
+- `fws-verifier --recette` : 0 échec ; `fws-verifier --site` : sortie 0 ; recette : mémoire du conteneur web 83,5 Mio au repos.
+- Pages comparées recette / production : accueil 200 identique, enseigne 200 identique, `/concept` 200 identique, fiche d'un deal (redirection 308 vers l'adresse canonique) identique.
+- Interrupteur : sur la recette, `/api/v1/ingestion/runs/jour` répond 404 (`INGESTION_ACTIVE` absent).
+- NON FAIT : dépôt réel d'une source depuis le poste sur la recette. Il demande de relier la recette à l'API (variables `INGESTION_*` écrites par `fws-recette-commun`, migration 0053 et rôle `fws_ingestion` sur la base de recette), c'est-à-dire de modifier les scripts du serveur ; laissé à DATA-3b, avec la confirmation de Kamel. Les mêmes parcours (dépôt, rejeu, coupure, images, sécurité) sont prouvés par `apps/web/tests/ingestion.ts` contre PostgreSQL, en CI.
