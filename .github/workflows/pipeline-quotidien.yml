@@ -103,12 +103,22 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Mode d'accès aux données (lot DATA-3b, amendement 57) : variable de dépôt INGESTION_MODE, « base » si elle est
+  # absente. « base » : connexion directe (secrets Supabase). « api » : API d'ingestion signée. Les deux jeux de
+  # secrets ne sont JAMAIS donnés ensemble : en mode « api », DATABASE_URL, SUPABASE_URL et SUPABASE_SECRET_KEY sont
+  # vides ; en mode « base », les trois variables d'ingestion sont vides. Jamais de bascule automatique : un secret
+  # manquant est une erreur nommée (apps/pipeline/_lib/acces.mjs), pas un retour à l'autre mode.
+  # (a && b || '' : b est un secret non vide, l'expression rend donc b si a, sinon une chaîne vide.)
+  INGESTION_MODE: ${{ vars.INGESTION_MODE || 'base' }}
+  INGESTION_URL: ${{ (vars.INGESTION_MODE || 'base') == 'api' && vars.INGESTION_URL || '' }}
+  INGESTION_JETON: ${{ (vars.INGESTION_MODE || 'base') == 'api' && secrets.INGESTION_JETON || '' }}
+  INGESTION_CLE_SIGNATURE: ${{ (vars.INGESTION_MODE || 'base') == 'api' && secrets.INGESTION_CLE_SIGNATURE || '' }}
   # SUPABASE_DB_URL (secret GitHub) -> DATABASE_URL (nom attendu par
   # apps/pipeline, packages/db) : mapping explicite, les deux noms ne sont
   # pas censés coïncider.
-  DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
-  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-  SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+  DATABASE_URL: ${{ (vars.INGESTION_MODE || 'base') != 'api' && secrets.SUPABASE_DB_URL || '' }}
+  SUPABASE_URL: ${{ (vars.INGESTION_MODE || 'base') != 'api' && secrets.SUPABASE_URL || '' }}
+  SUPABASE_SECRET_KEY: ${{ (vars.INGESTION_MODE || 'base') != 'api' && secrets.SUPABASE_SECRET_KEY || '' }}
   # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
   # client unique apps/pipeline/robots.mjs, jamais affichée.
   WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
