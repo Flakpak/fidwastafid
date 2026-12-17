@@ -232,8 +232,9 @@ export function DealCard({
         </Link>
 
         {/* e. Pied de carte. */}
-        <div className="flex items-center justify-between gap-2 mt-auto pt-1">
-          <div className="flex items-center gap-3 text-xs font-bold">
+        {/* Sous sm, commentaires, partage (44 px) et bouton principal tiennent sur une ligne dès 360 px (espaces réduits) ; le passage à la ligne ne sert que dessous. Le bouton principal ne rétrécit jamais (jamais coupé). */}
+        <div className="flex flex-wrap items-center justify-between gap-x-1 sm:gap-x-2 gap-y-1 mt-auto pt-1">
+          <div className="flex items-center gap-0 sm:gap-3 text-xs font-bold">
             <Link href={`${dealHref}#commentaires`} className="flex items-center gap-1 text-ink-muted hover:text-ink">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true" className="w-3.5 h-3.5">
                 <path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z" />
@@ -247,12 +248,12 @@ export function DealCard({
               href={deal.lien}
               target="_blank"
               rel="noopener noreferrer"
-              className={buttonClasses({ variant: "primary", size: "sm", arabic: true })}
+              className={buttonClasses({ variant: "primary", size: "sm", arabic: true, className: "shrink-0 max-sm:px-2" })}
             >
               شوف الدييل ↗
             </a>
           ) : (
-            <Link href={dealHref} className={buttonClasses({ variant: "primary", size: "sm" })}>
+            <Link href={dealHref} className={buttonClasses({ variant: "primary", size: "sm", className: "shrink-0 max-sm:px-2" })}>
               Voir le deal
             </Link>
           )}
