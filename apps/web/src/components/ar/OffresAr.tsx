@@ -68,7 +68,7 @@ export function CarteOffreAr({ deal, chargement = "lazy" }: { deal: OffreAffiche
         <EtoileRemise pct={pct} />
       </Link>
       <div className="ar-cb">
-        <h3 dir="ltr" lang="fr">
+        <h3 dir="ltr" lang="fr" className="line-clamp-2">
           {titre}
         </h3>
         {deal.enseigneNom && (

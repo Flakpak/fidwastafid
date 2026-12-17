@@ -79,7 +79,7 @@
 .ar-vide{display:grid;place-items:center;color:#736b61}
 .ar-vide svg{width:44px;height:44px;opacity:.6}
 .ar-cb{display:flex;flex-direction:column;flex:1;padding:8px 16px 16px;text-align:right}
-.ar-cb h3{font-size:15px;line-height:1.4;font-weight:600;min-height:42px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ar-cb h3{font-size:15px;line-height:1.4;font-weight:600;min-height:2.8em;max-height:2.8em;overflow:hidden}
 .ar-en{font-size:13px;color:#5c554b}
 .ar-px{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:2px 10px;margin:8px 0 14px!important}
 .ar-px strong{font-size:25px;line-height:1.3;order:2}
