@@ -38,7 +38,11 @@ export async function etapePublierAuto(client) {
   }
 }
 
-/** expirer-auto-draft : deals auto_draft non revus depuis SEUIL_JOURS_AUTO_DRAFT jours. */
+/**
+ * expirer-auto-draft : deals auto_draft non revus depuis SEUIL_JOURS_AUTO_DRAFT jours. Le délai court depuis
+ * le dernier passage d'un scraper (`vu_le`) : une fiche réactivée a un created_at ancien et serait sinon
+ * ré-expirée dans le run même. Ne touche jamais un deal validé (publie), rejeté ou déjà expiré.
+ */
 export async function etapeExpirerAutoDraft(client) {
   // make_interval(days => $1) plutôt qu'une chaîne SQL interpolée. supprime_le IS NULL (lot 1) :
   // un auto_draft soft-supprimé ne change pas de statut pendant qu'il est invisible.
