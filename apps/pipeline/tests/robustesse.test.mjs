@@ -31,7 +31,7 @@ const sansJournal = () => {};
 /** Faux client de collecte : une réponse (ou erreur) par appel PUT, dans l'ordre. */
 function fauxApi(suite) {
   const appels = [];
-  const repondre = async (methode, chemin, corps) => {
+  const repondre = async (methode, chemin) => {
     appels.push({ methode, chemin });
     const r = suite[Math.min(appels.length - 1, suite.length - 1)];
     if (r instanceof Error) throw r;

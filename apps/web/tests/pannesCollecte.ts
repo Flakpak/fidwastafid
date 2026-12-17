@@ -81,7 +81,6 @@ let nRequetes = 0;
 const vues: Requete[] = [];
 let backend: ChildProcess | null = null;
 let portBackend = 0;
-let relaisEnService = true;
 
 async function demarrerBackend() {
   const port = 20000 + Math.floor(Math.random() * 20000);
@@ -157,7 +156,6 @@ const relais = http.createServer(async (req, res) => {
 });
 await new Promise<void>((ok) => relais.listen(0, "127.0.0.1", ok));
 const portRelais = (relais.address() as { port: number }).port;
-void relaisEnService;
 
 // ───────── exécution d'un script ─────────
 type Sortie = { code: number; sortie: string; ms: number };
