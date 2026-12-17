@@ -1,7 +1,8 @@
 // ============================================================
 // FIDWASTAFID — Plafond d'insertion et disjoncteur (lot SRC-2, CONTRAT-V1 §3,
-// trente-troisième amendement ; seuils du quarante-quatrième amendement, lot
-// SEUIL-1 : disjoncteur à 3 000 publiés actifs, information Discord à 2 500)
+// trente-troisième amendement ; seuils du cinquante-sixième amendement, lot
+// DISJ-1 : disjoncteur à 20 000 publiés actifs, information Discord à 15 000,
+// alerte d'anomalie au-delà de 1 500 insertions dans un run)
 //
 // Une enseigne peut avoir plusieurs sources (Carrefour : bringo.ma et
 // carrefour.ma), insérées par des processus distincts : les compteurs du run
@@ -13,9 +14,15 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const PLAFOND_ENSEIGNE = 100;
-export const DISJONCTEUR = 3000;
+export const DISJONCTEUR = 20000;
 /** Information Discord (remplace la pré-alerte à 1 200) : l'insertion continue. */
-export const SEUIL_INFORMATION = 2500;
+export const SEUIL_INFORMATION = 15000;
+/** Alerte (sans arrêt) quand un run insère plus de deals que ce seuil, toutes sources. */
+export const SEUIL_ANOMALIE = 1500;
+
+/** Ligne du rapport Discord du run, ou null. Ne bloque jamais une insertion. */
+export const ligneAnomalie = (total) =>
+  total > SEUIL_ANOMALIE ? `⚠️ Anomalie : ${total} deals insérés par ce run (seuil d'alerte 1 500).` : null;
 
 const remise = (d) => {
   const promo = Number(d.prix_promo);

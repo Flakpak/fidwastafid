@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { creerBudget, DISJONCTEUR, parRemise, PLAFOND_ENSEIGNE, SEUIL_INFORMATION } from "../_lib/plafondInsertion.mjs";
+import { creerBudget, DISJONCTEUR, ligneAnomalie, parRemise, PLAFOND_ENSEIGNE, SEUIL_ANOMALIE, SEUIL_INFORMATION } from "../_lib/plafondInsertion.mjs";
 import { lireResume, messageResume, noterResume } from "../_lib/resumeRun.mjs";
 import { HEURES_VAGUES, vaguesAVenir } from "../_lib/vagues.mjs";
 import { messageReportees, PLAFOND_VERIFICATIONS } from "../_lib/verifierDisparus.mjs";
@@ -33,18 +33,30 @@ check("sous le plafond : rien à signaler", Object.keys(creerBudget({ enseigne: 
 
 console.log("Disjoncteur");
 const coupe = creerBudget({ enseigne: "x", actifs: DISJONCTEUR });
-check("3 000 actifs → aucune insertion, alerte (44ᵉ amendement)", DISJONCTEUR === 3000 && !coupe.prendre() && "disjoncteur" in coupe.lignes("x") && coupe.bilan.reportesDisjoncteur === 1);
-const presque = creerBudget({ enseigne: "x", actifs: 2999 });
-check("2 999 actifs → une seule insertion", prendre(presque, 10) === 1);
-check("les insertions du run comptent, d'un processus à l'autre", prendre(creerBudget({ enseigne: "y", actifs: 2890, dossier }), 100) === 5);
-check("2 500 actifs → information, insertion permise", (() => {
+check("20 000 actifs → aucune insertion, alerte (56ᵉ amendement)", DISJONCTEUR === 20000 && !coupe.prendre() && "disjoncteur" in coupe.lignes("x") && coupe.bilan.reportesDisjoncteur === 1);
+const presque = creerBudget({ enseigne: "x", actifs: 19999 });
+check("19 999 actifs → une seule insertion", prendre(presque, 10) === 1);
+check("les insertions du run comptent, d'un processus à l'autre", prendre(creerBudget({ enseigne: "y", actifs: 19890, dossier }), 100) === 5);
+check("15 000 actifs → information, insertion permise", (() => {
   const b = creerBudget({ enseigne: "x", actifs: SEUIL_INFORMATION });
-  return SEUIL_INFORMATION === 2500 && "information" in b.lignes("x") && b.prendre();
+  return SEUIL_INFORMATION === 15000 && "information" in b.lignes("x") && b.prendre();
 })());
-check("2 499 actifs → pas d'information", !("information" in creerBudget({ enseigne: "x", actifs: 2499 }).lignes("x")));
-check("1 500 actifs (ancien disjoncteur) → insertion permise, rien à signaler", (() => {
-  const b = creerBudget({ enseigne: "x", actifs: 1500 });
+check("14 999 actifs → pas d'information", !("information" in creerBudget({ enseigne: "x", actifs: 14999 }).lignes("x")));
+check("3 000 actifs (ancien disjoncteur) → insertion permise, rien à signaler", (() => {
+  const b = creerBudget({ enseigne: "x", actifs: 3000 });
   return b.prendre() && Object.keys(b.lignes("x")).length === 0;
+})());
+
+console.log("Alerte d'anomalie (56ᵉ amendement)");
+check("1 500 insertions → pas d'alerte", SEUIL_ANOMALIE === 1500 && ligneAnomalie(1500) === null);
+check("1 501 insertions → alerte, texte exact", ligneAnomalie(1501) === "⚠️ Anomalie : 1501 deals insérés par ce run (seuil d'alerte 1 500).");
+check("aucune insertion bloquée au-delà de 1 500 (15 enseignes × 100 = 1 500, puis 1 600)", (() => {
+  let ok = true;
+  for (let i = 0; i < 16; i++) {
+    const b = creerBudget({ enseigne: `e${i}`, actifs: 0, dossier });
+    for (let k = 0; k < 100; k++) ok = b.prendre() && ok;
+  }
+  return ok;
 })());
 
 console.log("Résumé Discord");
