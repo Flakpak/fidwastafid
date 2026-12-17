@@ -89,7 +89,7 @@ export async function deposerSource({ params, corps }: Appel<{ run: string }>) {
   const v = lireJson(corps, depotSchema);
   if (!v.ok) return v.reponse;
   const accueil = await deposer(
-    { source: v.data.source, run, archive: v.data.archive, trace: v.data.trace, imagesActives: v.data.images_actives },
+    { source: v.data.source, run, archive: v.data.archive, trace: v.data.trace, imagesActives: v.data.images_actives, octets: corps.length },
     sha256Hex(corps)
   );
   if ("conflit" in accueil) return apiError("CONFLICT", "Un dépôt différent existe déjà pour ce run et cette source.");

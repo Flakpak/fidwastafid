@@ -56,6 +56,7 @@ export function traiterDepot(
     effets: Effets;
     purgerEcartes?: boolean;
     uneSeuleLigneParRunEtSource?: boolean;
+    erreursBloquantes?: boolean;
     noter?: (lignes: Record<string, string>) => void;
     journal?: (ligne: string) => void;
   }

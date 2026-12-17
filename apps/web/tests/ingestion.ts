@@ -9,7 +9,7 @@ import sharp from "sharp";
 import { creerClientIngestion, empreinteJeton, signer, sha256Hex } from "@fidwastafid/ingestion";
 import { closePool, getPool } from "@fidwastafid/db";
 import { fermerPoolIngestion } from "../src/app/api/v1/_lib/ingestion/config.js";
-import { attendreFile } from "../src/app/api/v1/_lib/ingestion/depots.js";
+import { alerteLimites, attendreFile } from "../src/app/api/v1/_lib/ingestion/depots.js";
 import { demarrerServeur } from "./ingestionServeur.js";
 import { installerStockageSimule } from "./stockageSimule.js";
 
@@ -89,7 +89,7 @@ const refus401 = async (libelle: string, f: () => Promise<{ status: number; text
   check(`${libelle} → 401`, r.status === 401, r);
 };
 const brut = (m: string, chemin: string, entetes: Record<string, string>, corps?: Buffer) =>
-  fetch(new URL(base).origin + racine + chemin, { method: m, headers: entetes, ...(corps ? { body: new Uint8Array(corps) } : {}) }).then(async (r) => ({ status: r.status, texte: await r.text() }));
+  fetch(new URL(base).origin + racine + chemin, { method: m, headers: entetes, ...(corps ? { body: new Uint8Array(corps) } : {}) }).then(async (r) => ({ status: r.status, texte: await r.text(), retryAfter: r.headers.get("retry-after") }));
 const en = (chemin: string, m = "GET", corps = Buffer.alloc(0), surcharge: { jeton?: string; cle?: string; horo?: number; nonce?: string; cheminSigne?: string; corpsSigne?: Buffer } = {}) => {
   const horodatage = String(surcharge.horo ?? Math.floor(Date.now() / 1000));
   const nonce = surcharge.nonce ?? randomBytes(18).toString("base64url");
@@ -172,6 +172,124 @@ await attendreFile();
 const echec = await appeler("GET", `/depots/${inconnue.json?.id}`);
 check("enseigne inconnue → echoue, motif nommé", echec.json?.etat === "echoue" && /inconnue/.test(echec.json?.motif ?? ""), echec.json);
 
+console.log("\natomicité d'un dépôt, plafond, verrou occupé (corrections après relecture)");
+const CLE_VERROU = 7_301_001;
+const lienLot = (n: number) => `https://www.bringo.ma/fr_MA/casablanca/products/${n}`;
+function fabriquer(debut: number, nombre: number, avecPhoto: number) {
+  const archiveX = Array.from({ length: nombre }, (_, i) => {
+    const n = debut + i;
+    return {
+      titre: `Produit lot ${n}`,
+      prix_promo: 50 + (n % 7),
+      prix_normal: 100 + (n % 7),
+      categorie: "Maison",
+      photo_url: i < avecPhoto ? `https://exemple.test/lot${n}.jpg` : null,
+      lien: lienLot(n),
+      enseigne: "Ingtest",
+      date_fin: null,
+      disponible: true,
+    };
+  });
+  const traceX = {
+    lus: nombre,
+    plafondAtteint: false,
+    interrompu: false,
+    enseigne: "Ingtest",
+    releves: archiveX.map((d) => ({ titre: d.titre, prix: d.prix_promo, prixNormal: d.prix_normal, lien: d.lien, principal: true, disponible: true })),
+  };
+  return { archiveX, traceX };
+}
+const compter = async (debut: number, nombre: number) =>
+  (await pool.query("select count(*)::int as n from deals where lien = any($1::text[])", [Array.from({ length: nombre }, (_, i) => lienLot(debut + i))])).rows[0].n as number;
+const attendreEtat = async (id: string, etats: string[], delaiMs: number) => {
+  const fin = Date.now() + delaiMs;
+  for (;;) {
+    const e = await appeler("GET", `/depots/${id}`);
+    if (etats.includes(e.json?.etat) || Date.now() > fin) return e.json;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+};
+await pool.query(`create or replace function ing_echec_essai() returns trigger language plpgsql as $f$ begin raise exception 'echec provoque par l essai'; end $f$`);
+const declencheur = (actif: boolean) =>
+  actif
+    ? pool.query("create trigger ing_echec_essai before insert on pipeline_runs for each row when (new.source like 'ingtest-echec%') execute function ing_echec_essai()")
+    : pool.query("drop trigger if exists ing_echec_essai on pipeline_runs");
+
+// 1. Échec au milieu d'un dépôt (erreur de base après l'insertion de 3 deals dont 2 avec photo), puis rejeu du même corps.
+{
+  const RUN_E = RUN + 10;
+  const { archiveX, traceX } = fabriquer(5000, 3, 2);
+  const corps = { source: "ingtest-echec", archive: archiveX, trace: traceX, images_actives: true };
+  await declencheur(true);
+  const dep1 = await appeler("POST", `/runs/${RUN_E}/depots`, corps);
+  const e1 = await attendreEtat(dep1.json?.id, ["echoue", "termine"], 30_000);
+  check("échec en cours de dépôt : état echoue avec le motif d'origine", e1?.etat === "echoue" && /echec provoque par l essai/.test(e1?.motif ?? ""), e1);
+  check("après l'échec : aucune ligne écrite (annulation complète)", (await compter(5000, 3)) === 0, await compter(5000, 3));
+  await declencheur(false);
+  const rejeuE = await appeler("POST", `/runs/${RUN_E}/depots`, corps);
+  const e2 = await attendreEtat(dep1.json?.id, ["termine", "echoue"], 30_000);
+  check("rejeu après échec : relancé et terminé", rejeuE.json?.statut === "relance" && e2?.etat === "termine", { rejeu: rejeuE.json, etat: e2?.etat, motif: e2?.motif });
+  check("après le rejeu : les 3 deals insérés une seule fois", (await compter(5000, 3)) === 3, await compter(5000, 3));
+  check("après le rejeu : images_attendues contient les 2 deals avec photo", e2?.images_attendues?.length === 2, e2?.images_attendues);
+}
+
+// 1 bis. Un titre de relevé de plus de 500 caractères ne fait plus refuser la source (même règle que lireTrace).
+{
+  const { archiveX, traceX } = fabriquer(5100, 2, 0);
+  const longue = { ...traceX, releves: [...traceX.releves, { titre: "T".repeat(800), prix: 10, lien: lienLot(5199), principal: false }] };
+  const dep = await appeler("POST", `/runs/${RUN + 13}/depots`, { source: "ingtest-long", archive: archiveX, trace: longue, images_actives: false });
+  check("titre de relevé de 800 caractères : dépôt accepté (202)", dep.status === 202, dep);
+  await attendreEtat(dep.json?.id, ["termine", "echoue"], 30_000);
+}
+
+// 1 ter. Alerte à 80 % des limites.
+{
+  const a = alerteLimites("x", { archive: 2600, releves: 10, octets: 100 });
+  const b = alerteLimites("x", { archive: 10, releves: 10, octets: Math.ceil(0.81 * 4 * 1024 * 1024) });
+  const c = alerteLimites("x", { archive: 2590, releves: 6000, octets: 3_000_000 });
+  check("alerte : archive à 80 % (2 600 sur 3 238) signalée", !!a && /archive 2600/.test(a), a);
+  check("alerte : corps à plus de 80 % de 4 Mio signalé", !!b && /corps/.test(b), b);
+  check("alerte : en dessous de 80 % partout, aucune ligne", c === null, c);
+}
+
+// 2. Plafond de 100 par enseigne et par run : échec puis rejeu, jamais plus de 100 insertions.
+{
+  const RUN_P = RUN + 11;
+  const { archiveX, traceX } = fabriquer(6000, 130, 0);
+  const corps = { source: "ingtest-echec-plafond", archive: archiveX, trace: traceX, images_actives: false };
+  await declencheur(true);
+  const dep1 = await appeler("POST", `/runs/${RUN_P}/depots`, corps);
+  const e1 = await attendreEtat(dep1.json?.id, ["echoue", "termine"], 60_000);
+  check("plafond : échec provoqué après les insertions", e1?.etat === "echoue", e1);
+  await declencheur(false);
+  await appeler("POST", `/runs/${RUN_P}/depots`, corps);
+  const e2 = await attendreEtat(dep1.json?.id, ["termine", "echoue"], 60_000);
+  const total = await compter(6000, 130);
+  check("plafond : rejeu terminé", e2?.etat === "termine", { etat: e2?.etat, motif: e2?.motif });
+  check("plafond : 100 insertions au plus pour l'enseigne, échec et rejeu compris", total <= 100 && total > 0, total);
+}
+
+// 3. Verrou occupé : un autre client tient le verrou quelques secondes, puis le libère : le dépôt attend puis se termine.
+{
+  const RUN_V = RUN + 12;
+  const { archiveX, traceX } = fabriquer(7000, 3, 0);
+  const autre = await pool.connect();
+  await autre.query("select pg_advisory_lock($1)", [CLE_VERROU]);
+  const dep = await appeler("POST", `/runs/${RUN_V}/depots`, { source: "ingtest-verrou", archive: archiveX, trace: traceX, images_actives: false });
+  await new Promise((r) => setTimeout(r, 3000));
+  const pendant = await appeler("GET", `/depots/${dep.json?.id}`);
+  check("verrou occupé : le dépôt n'est ni terminé ni échoué pendant l'attente", ["recu", "en_cours"].includes(pendant.json?.etat), pendant.json?.etat);
+  // Un dépôt dont la transaction est en cours n'est jamais marqué interrompu, même après 20 minutes affichées.
+  await pool.query("update ingestion_depots set debut = now() - interval '20 minutes' where public_id = $1", [dep.json?.id]);
+  const toujours = await appeler("GET", `/depots/${dep.json?.id}`);
+  check("transaction en cours : jamais marqué echoue par la détection des interrompus", toujours.json?.etat === "en_cours", toujours.json?.etat);
+  await autre.query("select pg_advisory_unlock($1)", [CLE_VERROU]);
+  autre.release();
+  const apres = await attendreEtat(dep.json?.id, ["termine", "echoue"], 15_000);
+  check("verrou libéré : le dépôt se termine sans nouvel appel", apres?.etat === "termine", { etat: apres?.etat, motif: apres?.motif });
+  check("verrou libéré : les 3 deals sont insérés", (await compter(7000, 3)) === 3, await compter(7000, 3));
+}
+
 console.log("\nétapes, échecs, lectures");
 check("publier-auto sans activation explicite → 400", (await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, {})).status === 400);
 check("publier-auto avec auto_publication=on → 200", (await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, { auto_publication: "on" })).status === 200);
@@ -189,9 +307,11 @@ check("candidats de vérification lisibles", (await appeler("GET", "/verificatio
 check("décisions de vérification : corps vide → 400", (await appeler("POST", "/verifications", {})).status === 400);
 
 console.log("\nlimitation par jeton");
-await pool.query("insert into ingestion_nonces (nonce, jeton_id) select 'limite-' || g || repeat('x', 12), (select id from ingestion_jetons where nom = 'essai') from generate_series(1, 700) g");
+await pool.query("insert into ingestion_nonces (nonce, jeton_id) select 'limite-' || g || repeat('x', 12), (select id from ingestion_jetons where nom = 'essai') from generate_series(1, 1300) g");
 const limite = await appeler("GET", "/runs/jour");
-check("au-delà de 600 requêtes par 10 minutes → 429 RATE_LIMITED", limite.status === 429 && limite.json?.error?.code === "RATE_LIMITED", limite);
+const limiteBrute = await en("/runs/jour");
+check("au-delà de 1 200 requêtes par 10 minutes → 429 RATE_LIMITED", limite.status === 429 && limite.json?.error?.code === "RATE_LIMITED", limite);
+check("429 : en-tête Retry-After (secondes, entre 1 et 600)", limiteBrute.status === 429 && Number(limiteBrute.retryAfter) >= 1 && Number(limiteBrute.retryAfter) <= 600, limiteBrute);
 await pool.query("delete from ingestion_nonces where nonce like 'limite-%'");
 
 console.log("\ninterrupteur");

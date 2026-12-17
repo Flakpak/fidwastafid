@@ -1,12 +1,14 @@
 import { randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import { creerBudget, creerEffetsApi, traiterDepot, type BilanDepot, type Trace } from "@fidwastafid/ingestion";
-import { DELAI_INTERROMPU_MINUTES, poolIngestion } from "./config.js";
+import { ATTENTE_VERROU_MS, DELAI_INTERROMPU_MINUTES, LIMITES, MAX_ELEMENTS, poolIngestion, SEUIL_ALERTE_LIMITE } from "./config.js";
 
 /**
  * Dépôts : une source entière d'un run, traitée de façon ASYNCHRONE (Cloudflare coupe à 100 s).
  * POST répond 202 avec l'identifiant ; l'état se lit par GET /depots/{id}.
- * Un seul dépôt traité à la fois (verrou consultatif PostgreSQL), dans l'ordre d'arrivée.
+ * Un seul dépôt traité à la fois, dans l'ordre d'arrivée : tout le traitement d'un dépôt tient dans UNE transaction
+ * (verrou consultatif de transaction, compteurs du run, insertions, bilan, état « termine »). Une erreur annule
+ * tout : aucune ligne n'est écrite, le dépôt passe à « echoue » avec son motif, et le rejeu repart de zéro.
  * Le corps n'est jamais stocké : il vit en mémoire jusqu'au traitement ; un dépôt interrompu
  * (redémarrage) passe à « echoue » et se rejoue en redéposant le même corps.
  */
@@ -16,7 +18,20 @@ const CLE_VERROU = 7_301_001; // verrou consultatif : un traitement de dépôt �
 const ALPHABET = "23456789abcdefghijkmnpqrstuvwxyz";
 const idPublic = () => "dep" + Array.from({ length: 16 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 
-export type Charge = { source: string; run: number; archive: Record<string, unknown>[]; trace: Trace; imagesActives: boolean };
+export type Charge = { source: string; run: number; archive: Record<string, unknown>[]; trace: Trace; imagesActives: boolean; octets: number };
+
+/** Dépôts dont la transaction est en cours dans ce processus : jamais marqués « interrompus ». */
+const enTraitement = new Set<string>();
+
+/** Ligne de résumé quand un dépôt dépasse 80 % d'une limite (éléments ou octets) : signalée avant d'être atteinte. */
+export function alerteLimites(source: string, c: { archive: number; releves: number; octets: number }): string | null {
+  const parts: string[] = [];
+  const pct = (v: number, max: number) => Math.round((100 * v) / max);
+  if (c.archive > SEUIL_ALERTE_LIMITE * MAX_ELEMENTS.archive) parts.push(`archive ${c.archive} / ${MAX_ELEMENTS.archive} éléments (${pct(c.archive, MAX_ELEMENTS.archive)} %)`);
+  if (c.releves > SEUIL_ALERTE_LIMITE * MAX_ELEMENTS.releves) parts.push(`relevés ${c.releves} / ${MAX_ELEMENTS.releves} (${pct(c.releves, MAX_ELEMENTS.releves)} %)`);
+  if (c.octets > SEUIL_ALERTE_LIMITE * LIMITES.depot) parts.push(`corps ${c.octets} / ${LIMITES.depot} octets (${pct(c.octets, LIMITES.depot)} %)`);
+  return parts.length ? `⚠️ Dépôt ${source} proche d'une limite de l'API : ${parts.join(" ; ")}. Relever la limite avant qu'elle ne refuse la source.` : null;
+}
 
 /** File en mémoire, dans l'ordre d'arrivée. */
 const file = new Map<string, Charge>();
@@ -53,8 +68,9 @@ export async function marquerInterrompus(): Promise<number> {
     `update ingestion_depots
         set etat = 'echoue', fin = now(), motif = 'interrompu : ' || etat || ' depuis plus de ' || $1::int || ' minutes (redémarrage probable), à rejouer'
       where etat in ('recu', 'en_cours')
-        and coalesce(debut, cree_le) < now() - make_interval(mins => $1)`,
-    [DELAI_INTERROMPU_MINUTES]
+        and coalesce(debut, cree_le) < now() - make_interval(mins => $1)
+        and not (public_id = any($2::text[]))`, // jamais un dépôt dont la transaction est encore en cours ici
+    [DELAI_INTERROMPU_MINUTES, [...enTraitement]]
   );
   return r.rowCount ?? 0;
 }
@@ -114,32 +130,23 @@ export async function attendreFile(delaiMs = 120_000): Promise<void> {
 async function traiterFile(): Promise<void> {
   if (enCours) return;
   enCours = true;
-  const pool = poolIngestion();
-  const verrou = await pool.connect();
   try {
-    const { rows } = await verrou.query<{ ok: boolean }>("select pg_try_advisory_lock($1) as ok", [CLE_VERROU]);
-    if (!rows[0]?.ok) return; // un autre processus traite : il videra la file
-    try {
-      for (;;) {
-        const prochain = [...file.keys()][0];
-        if (!prochain) break;
-        const charge = file.get(prochain) as Charge;
-        file.delete(prochain);
-        await traiterUn(prochain, charge);
-      }
-    } finally {
-      await verrou.query("select pg_advisory_unlock($1)", [CLE_VERROU]);
+    for (;;) {
+      const prochain = [...file.keys()][0];
+      if (!prochain) break;
+      const charge = file.get(prochain) as Charge;
+      file.delete(prochain);
+      await traiterUn(prochain, charge);
     }
   } finally {
-    verrou.release();
     enCours = false;
   }
-  if (file.size > 0) declencher(); // un dépôt est arrivé pendant la libération du verrou
+  if (file.size > 0) declencher(); // un dépôt est arrivé pendant la fin de la boucle
 }
 
 /** Budget du run cumulé : places déjà prises par les dépôts terminés du même run (par enseigne et au total). */
-async function compteursDuRun(run: number): Promise<{ total: number; enseignes: Record<string, number> }> {
-  const { rows } = await poolIngestion().query<{ enseigne: string; pris: number }>(
+async function compteursDuRun(client: PoolClient, run: number): Promise<{ total: number; enseignes: Record<string, number> }> {
+  const { rows } = await client.query<{ enseigne: string; pris: number }>(
     `select bilan->'budget'->>'enseigne' as enseigne, sum((bilan->'budget'->>'pris')::int)::int as pris
        from ingestion_depots where run = $1 and etat = 'termine' and bilan ? 'budget' group by 1`,
     [run]
@@ -155,14 +162,27 @@ async function compteursDuRun(run: number): Promise<{ total: number; enseignes: 
 
 async function traiterUn(publicId: string, charge: Charge): Promise<void> {
   const pool = poolIngestion();
+  // « en_cours » est validé AVANT la transaction : l'état reste visible pendant le traitement.
   const pris = await pool.query("update ingestion_depots set etat = 'en_cours', debut = now() where public_id = $1 and etat = 'recu'", [publicId]);
   if (pris.rowCount === 0) return;
+  enTraitement.add(publicId);
   let client: PoolClient | null = null;
   try {
     client = await pool.connect();
+    await client.query("begin");
+    // Attente du verrou bornée à 5 minutes (lock_timeout) ; délai par défaut rétabli une fois le verrou obtenu.
+    await client.query(`set local lock_timeout = ${Math.round(ATTENTE_VERROU_MS)}`);
+    try {
+      await client.query("select pg_advisory_xact_lock($1)", [CLE_VERROU]);
+    } catch (err) {
+      if ((err as { code?: string }).code === "55P03") throw new Error(`verrou de traitement occupé depuis plus de ${Math.round(ATTENTE_VERROU_MS / 60000)} minutes : dépôt à rejouer`);
+      throw err;
+    }
+    await client.query("set local lock_timeout = default");
+
     const effets = creerEffetsApi({ imagesActives: charge.imagesActives });
     const lignes: Record<string, string> = {};
-    const compteurs = await compteursDuRun(charge.run);
+    const compteurs = await compteursDuRun(client, charge.run);
     const resultat = await traiterDepot(client, {
       source: charge.source,
       runId: charge.run,
@@ -172,9 +192,12 @@ async function traiterUn(publicId: string, charge: Charge): Promise<void> {
       effets,
       uneSeuleLigneParRunEtSource: true,
       purgerEcartes: false, // aucun DELETE pour ce rôle : purge à 30 jours reprise par DATA-4b
+      erreursBloquantes: true, // en transaction, une erreur SQL fait échouer tout le dépôt avec son motif d'origine
       noter: (l) => Object.assign(lignes, l),
       journal: () => {},
     });
+    const alerte = alerteLimites(charge.source, { archive: charge.archive.length, releves: charge.trace.releves.length, octets: charge.octets });
+    if (alerte) lignes[`limites-${charge.source}`] = alerte;
     const stocke: ResultatStocke = {
       resume: resultat.bilan,
       lignes_resume: lignes,
@@ -183,12 +206,21 @@ async function traiterUn(publicId: string, charge: Charge): Promise<void> {
       budget: { enseigne: resultat.enseigne, pris: resultat.budgetPris },
       images_actives: charge.imagesActives,
     };
-    await pool.query("update ingestion_depots set etat = 'termine', fin = now(), bilan = $2::jsonb, motif = null where public_id = $1", [publicId, JSON.stringify(stocke)]);
+    // Garde : si le dépôt a été marqué autrement entre-temps, rien n'est validé (jamais « echoue » et validé à la fois).
+    const fini = await client.query(
+      "update ingestion_depots set etat = 'termine', fin = now(), bilan = $2::jsonb, motif = null where public_id = $1 and etat = 'en_cours'",
+      [publicId, JSON.stringify(stocke)]
+    );
+    if (fini.rowCount !== 1) throw new Error("état du dépôt modifié pendant le traitement : annulé");
+    await client.query("commit");
   } catch (err) {
     const motif = (err instanceof Error ? err.message : String(err)).slice(0, 500);
     console.error(`[ingestion] dépôt ${publicId} (${charge.source}) en échec : ${motif}`);
-    await pool.query("update ingestion_depots set etat = 'echoue', fin = now(), motif = $2 where public_id = $1", [publicId, motif]);
+    if (client) await client.query("rollback").catch(() => {});
+    // État « echoue » dans une requête à part, une fois la transaction annulée.
+    await pool.query("update ingestion_depots set etat = 'echoue', fin = now(), motif = $2 where public_id = $1 and etat = 'en_cours'", [publicId, motif]);
   } finally {
+    enTraitement.delete(publicId);
     client?.release();
   }
 }

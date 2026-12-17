@@ -32,8 +32,13 @@ export const LIMITES = {
 /** Nombre maximal d'éléments : le double du maximum observé sur les runs des 15, 16 et 17/12 (1 619 deals, 3 783 relevés). */
 export const MAX_ELEMENTS = { archive: 3238, releves: 7566 } as const;
 
-export const REQUETES_PAR_FENETRE = 600;
+/** 1 200 requêtes par 10 minutes et par jeton : jusqu'à 100 images par source, plus les lectures d'état. */
+export const REQUETES_PAR_FENETRE = 1200;
 export const FENETRE_MINUTES = 10;
+/** Au-delà de cette part d'une limite (éléments, octets), une ligne du résumé le signale avant que la limite ne soit atteinte. */
+export const SEUIL_ALERTE_LIMITE = 0.8;
+/** Attente du verrou de traitement d'un dépôt : au-delà, le dépôt échoue (motif nommé) et se rejoue. */
+export const ATTENTE_VERROU_MS = 5 * 60 * 1000;
 /** Dépôt « recu » ou « en_cours » depuis plus de 15 minutes : considéré interrompu. */
 export const DELAI_INTERROMPU_MINUTES = 15;
 

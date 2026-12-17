@@ -101,14 +101,21 @@ export async function authentifier(request: Request, max: number, maintenantS = 
   const insere = await pool.query("insert into ingestion_nonces (nonce, jeton_id) values ($1, $2) on conflict (nonce) do nothing", [nonce, trouve.id]);
   if (insere.rowCount === 0) refuser401("nonce déjà utilisé (rejeu)");
 
-  // 6. Limitation : 600 requêtes par 10 minutes et par jeton (chaque appel authentifié laisse un nonce).
+  // 6. Limitation : 1 200 requêtes par 10 minutes et par jeton (chaque appel authentifié laisse un nonce).
   const { rows: compte } = await pool.query<{ n: number }>(
     "select count(*)::int as n from ingestion_nonces where jeton_id = $1 and recu_le > now() - make_interval(mins => $2)",
     [trouve.id, FENETRE_MINUTES]
   );
   if ((compte[0]?.n ?? 0) > REQUETES_PAR_FENETRE) {
     console.warn(`[ingestion] jeton ${trouve.nom} : limite de ${REQUETES_PAR_FENETRE} requêtes par ${FENETRE_MINUTES} minutes dépassée`);
-    throw new Refus(apiError("RATE_LIMITED", "Trop de requêtes."), "limitation");
+    // Retry-After : secondes avant que le plus ancien nonce compté ne sorte de la fenêtre.
+    const { rows: ancien } = await pool.query<{ s: number }>(
+      "select greatest(1, ceil(extract(epoch from (min(recu_le) + make_interval(mins => $2) - now()))))::int as s from ingestion_nonces where jeton_id = $1 and recu_le > now() - make_interval(mins => $2)",
+      [trouve.id, FENETRE_MINUTES]
+    );
+    const reponse = apiError("RATE_LIMITED", "Trop de requêtes.");
+    reponse.headers.set("Retry-After", String(ancien[0]?.s ?? FENETRE_MINUTES * 60));
+    throw new Refus(reponse, "limitation");
   }
   await pool.query("update ingestion_jetons set dernier_usage = now() where id = $1", [trouve.id]);
 

@@ -130,7 +130,7 @@ export function creerEffetsApi({ imagesActives = true } = {}) {
  *   journal?: (ligne: string) => void,
  * }} p
  */
-export async function traiterDepot(client, { source, runId, archive, trace, budget, effets, purgerEcartes = true, uneSeuleLigneParRunEtSource = false, noter = () => {}, journal = console.log }) {
+export async function traiterDepot(client, { source, runId, archive, trace, budget, effets, purgerEcartes = true, uneSeuleLigneParRunEtSource = false, erreursBloquantes = false, noter = () => {}, journal = console.log }) {
   const deals = archive;
   const imagesActivees = Boolean(effets?.image);
 
@@ -185,6 +185,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
   try {
     prixReleves = await enregistrerReleves(client, { source, enseigneId: enseigneTrace, releves: trace.releves });
   } catch (err) {
+    if (erreursBloquantes) throw err; // mode API : une erreur SQL rend la transaction inutilisable, le dépôt échoue avec son motif d'origine
     noter({ [`releves-${source}`]: `⚠️ Relevés de prix ${source} non écrits : ${err.message}`.slice(0, 300) });
   }
   journal("📉 Règle de remise : 44ᵉ amendement (evaluerRemise, remise.mjs, règle unique).");
@@ -198,6 +199,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
   try {
     prixAilleurs = await chargerPrixAilleurs(client, { enseigneId: enseigneTrace, cles: dealsEnCours.flatMap(clesDe) });
   } catch (err) {
+    if (erreursBloquantes) throw err;
     noter({ [`prix-gonfle-${source}`]: `⚠️ Contrôle du prix barré (${source}) sauté : ${err.message}`.slice(0, 300) });
   }
 
@@ -384,6 +386,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
       const alerte = await ecrireQualite(client, { runId, source, bilan: prixReleves.bilan });
       if (alerte) noter({ [`mediane-${source}`]: alerte });
     } catch (err) {
+      if (erreursBloquantes) throw err;
       noter({ [`qualite-${source}`]: `⚠️ Qualité des relevés ${source} non écrite : ${err.message}`.slice(0, 300) });
     }
   }
@@ -413,6 +416,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
       journal(`🗑️  Journal des écartés : ${ecriture.ecrits} écrit(s), ${ecriture.purges} ligne(s) de plus de 30 jours purgée(s).`);
     }
   } catch (err) {
+    if (erreursBloquantes) throw err;
     noter({ [`ecartes-echec-${source}`]: `⚠️ Journal des écartés (${source}) non écrit : ${err.message}`.slice(0, 300) });
   }
   noter({ [`ecartes-${source}`]: ligneResumeEcartes(source, ecartesNouveaux) });

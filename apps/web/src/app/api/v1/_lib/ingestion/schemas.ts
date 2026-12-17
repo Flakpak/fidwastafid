@@ -12,7 +12,8 @@ export const traceSchema = z.object({
   plafondAtteint: z.boolean(),
   interrompu: z.boolean(),
   enseigne: z.string().min(1).max(100),
-  releves: z.array(z.object({ titre: z.string().max(500), prix: z.number().finite() }).passthrough()).max(MAX_ELEMENTS.releves),
+  // Même règle que lireTrace du pipeline : titre présent (texte), prix fini ; aucune limite de longueur propre à l'API.
+  releves: z.array(z.object({ titre: z.string(), prix: z.number().finite() }).passthrough()).max(MAX_ELEMENTS.releves),
   partielCrawlDelay: z.boolean().optional(),
   crawlDelayS: z.number().finite().nullable().optional(),
 });
