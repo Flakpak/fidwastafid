@@ -7,8 +7,6 @@ import { evenementEnVue } from "./calendrier.js";
 import { evenementParSlug } from "./hubs.js";
 
 export const CHEMIN_AR = "/ar";
-/** Nombre d'offres du bloc « أفضل العروض دابا ». */
-export const NOMBRE_OFFRES_AR = 12;
 
 /** Fenêtre de repli : soldes d'hiver, du 15 décembre au 31 janvier (MM-JJ, bornes comprises). */
 export function dansFenetreSoldesHiver(jour: string): boolean {
@@ -44,3 +42,17 @@ export function evenementAr(jour: string): EvenementAr | null {
 
 /** Alternates hreflang réciproques de / et de /ar. */
 export const LANGUES_ALTERNATES = { "fr-MA": "/", "ar-MA": CHEMIN_AR, "x-default": "/" } as const;
+
+export type VisuelEvenementAr = "hiver" | "lunaire" | "commerce" | "neutre";
+
+/**
+ * Visuel du bandeau événement de /ar (amendements 55 et 60) : neige pour les soldes d'hiver,
+ * lune et lanterne pour le Ramadan et les deux Aïd, vert et étoile pour Black Friday, étoile
+ * neutre pour les autres. Jamais le visuel d'un autre événement.
+ */
+export function visuelEvenementAr(slug: string): VisuelEvenementAr {
+  if (slug === "soldes-hiver") return "hiver";
+  if (slug === "ramadan" || slug === "aid") return "lunaire";
+  if (slug === "black-friday") return "commerce";
+  return "neutre";
+}

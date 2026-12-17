@@ -34,13 +34,15 @@ function deal(prixPromo: number): Deal & { vuLe: string } {
     vuLe: "2026-12-01T10:00:00.000Z",
   };
 }
-const SELECTION = Array.from({ length: 30 }, (_, i) => deal(20 + i));
+const RAYONS = ["Électroménager", "High-Tech", "Mode", "Beauté", "Maison", "Bricolage & Jardin"] as const;
+const SELECTION = Array.from({ length: 30 }, (_, i) => ({ ...deal(20 + i), categorie: RAYONS[i % RAYONS.length]! }));
 const ANNONCE = SELECTION[3]!; // aussi dans la sélection : ne doit pas être répétée
 let jour = "2026-12-17";
 let annonces: Deal[] = [];
 let utilisateur: { id: string } | null = null;
 let votes: Record<string, string> = {};
 let appelsVotes = 0;
+let appelsUtilisateur = 0;
 
 const simuler = (chemin: string, exports: Record<string, unknown>) =>
   mock.module(new URL(chemin, import.meta.url).href, { namedExports: exports });
@@ -52,14 +54,11 @@ simuler("../src/components/SiteHeader.tsx", { SiteHeader: () => null });
 simuler("../src/components/SiteFooter.tsx", { SiteFooter: () => null });
 simuler("../src/components/JsonLd.tsx", { JsonLd: () => null });
 simuler("../src/app/polices.ts", { CLASSE_ANTON: "anton" });
-simuler("../src/lib/currentUser.ts", { resolveCurrentUser: async () => utilisateur });
-// Carte simulée : expose le lien et l'état de vote reçu (monVote).
-simuler("../src/components/DealCard.tsx", {
-  DealCard: ({ deal, monVote }: { deal: Deal; monVote?: string | null }) => (
-    <a href={`/deal/x-${deal.publicId}`} data-vote={monVote === undefined ? "undefined" : String(monVote)}>
-      {deal.titre}
-    </a>
-  ),
+simuler("../src/lib/currentUser.ts", {
+  resolveCurrentUser: async () => {
+    appelsUtilisateur++;
+    return utilisateur;
+  },
 });
 simuler("../src/lib/feedServeur.ts", {
   fetchFeed: async () => ({ data: SELECTION.slice(0, 3), nextCursor: null }),
@@ -71,9 +70,9 @@ simuler("../src/app/api/v1/_lib/hubs.ts", {
   categoriesIndexables: async () => hubs.map((hub) => ({ hub, nombre: 10, derniereMaj: "2026-12-01T00:00:00.000Z" })),
   compterCategories: async () => [{ categorie: "Électroménager", nombre: 10, derniereMaj: "2026-12-01T00:00:00.000Z" }],
   compterEnseignes: async () => [{ slug: "biougnach", nombre: 10, derniereMaj: null }],
-  fetchDealsEvenement: async (limite: number) => {
-    return SELECTION.slice(0, limite);
-  },
+  fetchDealsEvenement: async (limite: number) => SELECTION.slice(0, limite),
+  // Choix des 12 offres (src/lib/selectionAr.ts, testé à part) : la sélection moins les offres exclues.
+  fetchDealsAr: async (exclus: string) => SELECTION.filter((d) => !exclus.split(",").includes(d.publicId)).slice(0, 12),
   fetchDealsAnnonces: async () => annonces,
   fetchListeEvenement: async () => null,
   jourDeLaPage: async () => ({ jour, maintenant: Date.parse(`${jour}T12:00:00Z`) }),
@@ -94,7 +93,7 @@ const { default: PageArabe, metadata: metaAr } = await import("../src/app/ar/pag
 const { generateMetadata: metaCategorie } = await import("../src/app/categorie/[slug]/page.js");
 const { generateMetadata: metaEnseigne } = await import("../src/app/enseigne/[slug]/page.js");
 const { HUBS_CATEGORIES, HUBS_EVENEMENTS } = await import("../content/hubs.js");
-const { evenementAr } = await import("../src/lib/ar.js");
+const { evenementAr, visuelEvenementAr } = await import("../src/lib/ar.js");
 const ROUTEUR = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 const p = <T,>(v: T) => Promise.resolve(v);
 async function rendre(page: Promise<ReactElement>): Promise<string> {
@@ -178,7 +177,6 @@ jour = "2026-12-17";
 annonces = [];
 const html = await rendre(PageArabe({ searchParams: p({}) }));
 const textes = [
-  "عروض اليوم في المغرب",
   "فيدوستافيد موقع مغربي مجاني يجمع عروض وتخفيضات المتاجر في المغرب في مكان واحد. كل عرض يبين الثمن الحالي والثمن الأصلي الذي يعلنه المتجر ونسبة التخفيض.",
   "شوف الثمن، قارن، ومن بعد شري من عند المتجر.",
   "هل يبيع فيدوستافيد المنتجات؟",
@@ -191,64 +189,102 @@ const textes = [
   "نعم، مجاني بالكامل.",
 ];
 for (const t of textes) check(`texte présent : ${t.slice(0, 32)}…`, html.includes(t));
-check("H1 exact", /<h1[^>]*>عروض اليوم في المغرب<\/h1>/.test(html));
+const texteBrut = (h: string) => h.replace(/<[^>]*>/g, "").replace(/&#x27;/g, "'");
+check("H1 exact (texte)", texteBrut(/<h1[\s\S]*?<\/h1>/.exec(html)?.[0] ?? "") === "عروض اليوم في المغرب");
+check("H1 : « اليوم » en jaune", /<span class="ar-o">اليوم<\/span>/.test(html));
+const niveaux = [...html.matchAll(/<h([1-6])[\s>]/g)].map((m) => Number(m[1]));
+check("titres : h1, h2, h3 sans saut", niveaux[0] === 1 && niveaux.filter((n) => n === 1).length === 1 && niveaux.every((n, i) => i === 0 || n <= niveaux[i - 1]! + 1), niveaux.join(""));
+check("titres : 4 h2 puis 12 cartes en h3", niveaux.filter((n) => n === 2).length === 4 && niveaux.filter((n) => n === 3).length === 12, niveaux.join(""));
 const h2 = [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
 check("H2 dans l'ordre", JSON.stringify(h2) === JSON.stringify(["عروض المناسبة", "أفضل العروض دابا", "العروض حسب القسم", "أسئلة شائعة"]), JSON.stringify(h2));
 check("contenu principal lang=ar dir=rtl", /<main[^>]*lang="ar"[^>]*dir="rtl"|<main[^>]*dir="rtl"[^>]*lang="ar"/.test(html));
 check("aucune donnée structurée FAQ", !html.includes("FAQPage") && !html.includes("application/ld+json"));
+check("aucun attribut style (CSP)", !/\sstyle=/.test(html));
+check("aucun script en ligne", !/<script/.test(html));
+check("questions : details/summary natifs, la première ouverte, sans JavaScript", (html.match(/<details/g) ?? []).length === 4 && /<details open=""/.test(html) && (html.match(/<details open/g) ?? []).length === 1);
 
 const sections = html.split(/<h2/).slice(1);
 const bloc = (i: number) => sections[i] ?? "";
-check("bloc 1 : lien vers la page de l'événement", /href="\/bons-plans\/soldes-hiver"[^>]*>تخفيضات الشتاء \(الصولد\)</.test(bloc(0)));
+check("bloc 1 : bandeau cliquable entier vers la page de l'événement", /<a [^>]*class="ar-ev ev ar-ev--hiver"[^>]*href="\/bons-plans\/soldes-hiver"|<a [^>]*href="\/bons-plans\/soldes-hiver"[^>]*class="ar-ev ev ar-ev--hiver"/.test(bloc(0)) && /<strong>تخفيضات الشتاء \(الصولد\)<\/strong>/.test(bloc(0)));
 check("bloc 1 : aucune offre (annonces vides, jamais d'offre ordinaire)", !bloc(0).includes("/deal/"));
 const idsBloc2 = [...bloc(1).matchAll(/href="\/deal\/[^"]*(ar\d{8})"/g)].map((m) => m[1]!);
 check("bloc 2 : 12 offres distinctes", new Set(idsBloc2).size === 12, String(new Set(idsBloc2).size));
-check("bloc 2 : chaque carte dans lang=fr dir=ltr", (bloc(1).match(/lang="fr" dir="ltr"/g) ?? []).length === 12);
+check("bloc 2 : cartes verticales (article ar-carte), titre en lang=fr dir=ltr", (bloc(1).match(/<article class="ar-carte"/g) ?? []).length === 12 && (bloc(1).match(/<h3 dir="ltr" lang="fr"/g) ?? []).length === 12);
+check("bloc 2 : étoile de remise, prix barré, bouton", bloc(1).includes('class="ar-etoile"') && bloc(1).includes("<s>") && bloc(1).includes("ar-btn"));
 check("bloc 3 : libellés arabes liés aux catégories", bloc(2).includes('href="/categorie/electromenager"') && bloc(2).includes(LIGNES.electromenager!) && bloc(2).includes(LIGNES.maison!));
 check("bloc 3 : catégorie sans ligne absente", !bloc(2).includes("enfants-jouets"));
+check("bloc 3 : première tuile sur deux colonnes", /<li class="ar-w2"><a [^>]*href="\/categorie\/electromenager"/.test(bloc(2)));
+const scene = /class="ar-stage"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+check("haut de page : trois offres flottantes, aria-hidden, sans lien ni bouton", (html.match(/class="ar-fl ar-f[123]"/g) ?? []).length === 3 && scene.includes('aria-hidden="true"') && !/<a |<button/.test(scene));
+check("bandeau jaune : aria-hidden, 6 offres autres que les flottantes", /class="ar-mq" aria-hidden="true"/.test(html) && (html.match(/class="ar-mi"/g) ?? []).length === 12);
 
-console.log("état des votes (seizième amendement)");
-await (async () => {
-  const etat = (h: string, id: string) => new RegExp(`href="/deal/x-${id}"[^>]*data-vote="([^"]*)"|data-vote="([^"]*)"[^>]*href="/deal/x-${id}"`).exec(h)?.slice(1).find(Boolean);
-  jour = "2026-12-17";
-  annonces = [];
-  utilisateur = null;
-  votes = {};
-  appelsVotes = 0;
-  const anon = await rendre(PageArabe({ searchParams: p({}) }));
-  check("anonyme : monVote reste undefined", etat(anon, SELECTION[0]!.publicId) === "undefined");
-  check("anonyme : fetchMesVotes non appelé", appelsVotes === 0);
-  utilisateur = { id: "u1" };
-  votes = { [SELECTION[0]!.publicId]: "chaud" };
-  const connecte = await rendre(PageArabe({ searchParams: p({}) }));
-  check("connecté : offre votée chaud → « chaud »", etat(connecte, SELECTION[0]!.publicId) === "chaud", String(etat(connecte, SELECTION[0]!.publicId)));
-  check("connecté : offre non votée → null", etat(connecte, SELECTION[1]!.publicId) === "null", String(etat(connecte, SELECTION[1]!.publicId)));
-  jour = "2026-11-15";
-  annonces = [ANNONCE];
-  votes = { [ANNONCE.publicId]: "chaud" };
-  const ed = await rendre(PageArabe({ searchParams: p({}) }));
-  check("connecté : offre annoncée du bloc 1 → « chaud »", etat(ed, ANNONCE.publicId) === "chaud", String(etat(ed, ANNONCE.publicId)));
-  utilisateur = null;
-  annonces = [];
-  votes = {};
-  jour = "2026-12-17";
-})();
+console.log("aucun vote sur /ar (amendement 60)");
+utilisateur = { id: "u1" };
+votes = { [SELECTION[0]!.publicId]: "chaud" };
+appelsVotes = 0;
+appelsUtilisateur = 0;
+const connecte = await rendre(PageArabe({ searchParams: p({}) }));
+check("aucun bouton de vote ni de partage (aucun <button>)", !connecte.includes("<button"));
+check("fetchMesVotes jamais appelé", appelsVotes === 0);
+check("resolveCurrentUser jamais appelé par la page", appelsUtilisateur === 0);
+utilisateur = null;
+votes = {};
 
 console.log("événement en édition : seules les offres annoncées (SEO-11)");
 jour = "2026-11-15";
 annonces = [ANNONCE];
 const htmlEd = await rendre(PageArabe({ searchParams: p({}) }));
 const sEd = htmlEd.split(/<h2/).slice(1);
-check("bloc 1 : lien Black Friday", /href="\/bons-plans\/black-friday"[^>]*>عروض بلاك فرايدي</.test(sEd[0]!));
-check("bloc 1 : offre annoncée seule", (sEd[0]!.match(/href="\/deal\//g) ?? []).length >= 1 && sEd[0]!.includes(ANNONCE.publicId));
+check("bloc 1 : lien Black Friday", /href="\/bons-plans\/black-friday"/.test(sEd[0]!) && /<strong>عروض بلاك فرايدي<\/strong>/.test(sEd[0]!));
+check("bloc 1 : offre annoncée seule", new Set([...sEd[0]!.matchAll(/href="\/deal\/[^"]*(ar\d{8})"/g)].map((m) => m[1])).size === 1 && sEd[0]!.includes(ANNONCE.publicId));
 check("bloc 2 : l'offre annoncée n'est pas répétée", !sEd[1]!.includes(ANNONCE.publicId));
 check("bloc 2 : toujours 12 offres", new Set([...sEd[1]!.matchAll(/href="\/deal\/[^"]*(ar\d{8})"/g)].map((m) => m[1])).size === 12);
 annonces = [];
 const htmlEd0 = await rendre(PageArabe({ searchParams: p({}) }));
-check("édition sans offre annoncée : lien seul, aucune offre ordinaire", !htmlEd0.split(/<h2/)[1]!.includes("/deal/"));
-jour = "2027-06-15";
-const htmlHors = await rendre(PageArabe({ searchParams: p({}) }));
-check("hors événement : bloc masqué", !htmlHors.includes("عروض المناسبة"));
+check("édition sans offre annoncée : bandeau seul, aucune offre ordinaire", !htmlEd0.split(/<h2/)[1]!.includes("/deal/"));
+
+console.log("visuel de l'événement par date (amendements 55 et 60)");
+const VISUELS: [string, string | null][] = [
+  ["2026-12-17", "ar-ev--hiver"],
+  ["2027-01-20", "ar-ev--lunaire"],
+  ["2027-05-10", "ar-ev--lunaire"],
+  ["2027-06-15", null],
+  ["2027-11-10", "ar-ev--commerce"],
+];
+for (const [date, classe] of VISUELS) {
+  jour = date;
+  const h = await rendre(PageArabe({ searchParams: p({}) }));
+  const present = h.includes("عروض المناسبة");
+  check(`${date} : ${classe ?? "bloc masqué"}`, classe === null ? !present : present && h.includes(`class="ar-ev ev ${classe}"`));
+  if (classe === "ar-ev--lunaire") check(`${date} : lune et lanterne présentes, en aria-hidden`, /viewBox="0 0 100 100"/.test(h) && /viewBox="0 0 34 84"/.test(h));
+  if (classe === "ar-ev--hiver") check(`${date} : neige (26 flocons par classe)`, (h.match(/class="ar-flocon ar-flocon-\d+"/g) ?? []).length === 26);
+}
+check("soldes d'été, rentrée et autres : étoile neutre", visuelEvenementAr("soldes-ete") === "neutre" && visuelEvenementAr("rentree") === "neutre" && visuelEvenementAr("autre") === "neutre");
+check("Black Friday : vert et étoile", visuelEvenementAr("black-friday") === "commerce");
+check("Ramadan et Aïd : lune et lanterne", visuelEvenementAr("ramadan") === "lunaire" && visuelEvenementAr("aid") === "lunaire");
+jour = "2026-12-17";
+
+console.log("contraste AA des couples de couleurs de la charte (amendement 60)");
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+};
+const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+const COUPLES: [string, string, string][] = [
+  ["blanc sur vert argan (titre, haut de page)", "#ffffff", "#1f4d41"],
+  ["présentation #dcebe4 sur vert argan", "#dcebe4", "#1f4d41"],
+  ["jaune sur vert argan (ligne darija, « اليوم »)", "#f2c14e", "#1f4d41"],
+  ["encre sur jaune (bouton, bandeau)", "#1a1815", "#f2c14e"],
+  ["blanc sur bleu nuit (événement)", "#ffffff", "#17384a"],
+  ["blanc sur vert (bouton, Black Friday)", "#ffffff", "#2f6b57"],
+  ["blanc sur terre cuite (neutre, étoile)", "#ffffff", "#ad4527"],
+  ["encre sur vert clair (tuile)", "#1a1815", "#dcebe4"],
+  ["gris enseigne sur blanc", "#5c554b", "#ffffff"],
+  ["gris prix barré sur blanc", "#736b61", "#ffffff"],
+  ["gris réponses sur fond de page", "#5c554b", "#f4f1ec"],
+  ["encre sur fond de page", "#1a1815", "#f4f1ec"],
+];
+for (const [nom, a, b] of COUPLES) check(`${nom} ≥ 4,5`, ratio(a, b) >= 4.5, ratio(a, b).toFixed(2));
 jour = "2026-12-17";
 
 console.log("hreflang réciproque (SEO-11) ; sitemap dans unit.ts");

@@ -232,7 +232,8 @@ export function DealCard({
         </Link>
 
         {/* e. Pied de carte. */}
-        <div className="flex items-center justify-between gap-2 mt-auto pt-1">
+        {/* Sous sm, la ligne peut passer à la ligne et le bouton principal ne rétrécit jamais (jamais coupé). */}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mt-auto pt-1">
           <div className="flex items-center gap-3 text-xs font-bold">
             <Link href={`${dealHref}#commentaires`} className="flex items-center gap-1 text-ink-muted hover:text-ink">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true" className="w-3.5 h-3.5">
@@ -247,12 +248,12 @@ export function DealCard({
               href={deal.lien}
               target="_blank"
               rel="noopener noreferrer"
-              className={buttonClasses({ variant: "primary", size: "sm", arabic: true })}
+              className={buttonClasses({ variant: "primary", size: "sm", arabic: true, className: "shrink-0" })}
             >
               شوف الدييل ↗
             </a>
           ) : (
-            <Link href={dealHref} className={buttonClasses({ variant: "primary", size: "sm" })}>
+            <Link href={dealHref} className={buttonClasses({ variant: "primary", size: "sm", className: "shrink-0" })}>
               Voir le deal
             </Link>
           )}

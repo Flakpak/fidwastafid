@@ -8,6 +8,12 @@ interface ShareButtonProps {
   prixPromo: number;
   prixNormal?: number;
   dealHref: string;
+  /**
+   * Libellé « Partager » / « Copié » visible à toutes les largeurs (fiche deal). Par défaut,
+   * sur les cartes de liste, il n'est visible qu'à partir de sm : en dessous, l'icône seule
+   * (libellé lu par les lecteurs d'écran) libère la ligne du bas pour le bouton principal.
+   */
+  libelleToujoursVisible?: boolean;
 }
 
 /**
@@ -15,7 +21,7 @@ interface ShareButtonProps {
  * absente (toujours une action proposée, jamais masqué). Composant client
  * minimal et isolé, réutilisé sur la carte du feed ET la page deal.
  */
-export function ShareButton({ titre, prixPromo, prixNormal, dealHref }: ShareButtonProps) {
+export function ShareButton({ titre, prixPromo, prixNormal, dealHref, libelleToujoursVisible = false }: ShareButtonProps) {
   const [canShare, setCanShare] = useState(false);
   const [copie, setCopie] = useState(false);
 
@@ -42,18 +48,22 @@ export function ShareButton({ titre, prixPromo, prixNormal, dealHref }: ShareBut
     setTimeout(() => setCopie(false), 2000);
   }
 
+  // Sous sm, sur une carte de liste : zone tactile de 44 px, libellé en sr-only.
+  const classeLibelle = libelleToujoursVisible ? "" : "sr-only sm:not-sr-only";
   return (
     <button
       type="button"
       onClick={(e) => void partager(e)}
-      className="flex items-center gap-1 text-ink-muted hover:text-ink"
+      className={`flex items-center gap-1 text-ink-muted hover:text-ink ${
+        libelleToujoursVisible ? "" : "max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center"
+      }`}
     >
       {copie ? (
         <>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true" className="h-3.5 w-3.5">
             <path d="M20 6 9 17l-5-5" />
           </svg>
-          Copié
+          <span className={classeLibelle}>Copié</span>
         </>
       ) : (
         <>
@@ -62,7 +72,7 @@ export function ShareButton({ titre, prixPromo, prixNormal, dealHref }: ShareBut
             <path d="M12 3v13" />
             <path d="m8 7 4-4 4 4" />
           </svg>
-          Partager
+          <span className={classeLibelle}>Partager</span>
         </>
       )}
     </button>
