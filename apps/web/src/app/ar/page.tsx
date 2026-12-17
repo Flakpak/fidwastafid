@@ -2,6 +2,8 @@ import { OG_IMAGES_DEFAUT } from "../../lib/ogDefaut.js";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "../../components/SiteHeader.js";
+import { resolveCurrentUser } from "../../lib/currentUser.js";
+import { fetchMesVotes } from "../api/v1/_lib/votes.js";
 import { SiteFooter } from "../../components/SiteFooter.js";
 import { DealCard } from "../../components/DealCard.js";
 import {
@@ -55,6 +57,14 @@ export default async function PageArabe({ searchParams }: PageParams) {
   ]);
   const dejaVus = new Set(annonces.map((d) => d.publicId));
   const meilleures = selection.filter((d) => !dejaVus.has(d.publicId)).slice(0, NOMBRE_OFFRES_AR);
+  // État voté persistant (seizième amendement) : mêmes appels que la page événement.
+  const utilisateurCourant = await resolveCurrentUser();
+  const mesVotes = utilisateurCourant
+    ? await fetchMesVotes(
+        utilisateurCourant.id,
+        [...annonces, ...meilleures].map((d) => d.publicId)
+      )
+    : {};
   const rayons = indexables.filter((c) => c.hub.darija !== null);
 
   return (
@@ -79,7 +89,12 @@ export default async function PageArabe({ searchParams }: PageParams) {
               <div className="flex flex-col gap-3">
                 {annonces.map((deal) => (
                   <div key={deal.publicId} lang="fr" dir="ltr" className="font-sans text-base leading-normal">
-                    <DealCard deal={deal} variant="evenement" vuLe={deal.vuLe} />
+                    <DealCard
+                      deal={deal}
+                      monVote={utilisateurCourant ? (mesVotes[deal.publicId] ?? null) : undefined}
+                      variant="evenement"
+                      vuLe={deal.vuLe}
+                    />
                   </div>
                 ))}
               </div>
@@ -93,7 +108,12 @@ export default async function PageArabe({ searchParams }: PageParams) {
             <div className="flex flex-col gap-3">
               {meilleures.map((deal) => (
                 <div key={deal.publicId} lang="fr" dir="ltr" className="font-sans text-base leading-normal">
-                  <DealCard deal={deal} variant="evenement" vuLe={deal.vuLe} />
+                  <DealCard
+                      deal={deal}
+                      monVote={utilisateurCourant ? (mesVotes[deal.publicId] ?? null) : undefined}
+                      variant="evenement"
+                      vuLe={deal.vuLe}
+                    />
                 </div>
               ))}
             </div>

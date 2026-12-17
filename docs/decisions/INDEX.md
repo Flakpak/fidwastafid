@@ -31,7 +31,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 19 | 15/08/2026 | Diffusion en masse | Diffusion | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 20 | 15/08/2026 | « Tout sélectionner » généralisé | Admin | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 21 | 15/08/2026 | Partage WhatsApp manuel | Diffusion | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
-| 22 | 22/11/2026 | Pages hub SEO et taxonomie v3 | SEO | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 22 | 22/11/2026 | Pages hub SEO et taxonomie v3 | SEO | modifié par 59 (page `/ar`) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 23 | 23/11/2026 | Fraîcheur des deals | Pipeline | en partie remplacé par 31 (règles d'expiration) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 24 | 23/11/2026 | Publication automatique des deals scrapés | Pipeline | modifié par 28 et 33 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 25 | 23/11/2026 | Un produit, une fiche | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |

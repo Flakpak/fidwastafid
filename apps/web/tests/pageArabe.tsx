@@ -38,6 +38,9 @@ const SELECTION = Array.from({ length: 30 }, (_, i) => deal(20 + i));
 const ANNONCE = SELECTION[3]!; // aussi dans la sélection : ne doit pas être répétée
 let jour = "2026-12-17";
 let annonces: Deal[] = [];
+let utilisateur: { id: string } | null = null;
+let votes: Record<string, string> = {};
+let appelsVotes = 0;
 
 const simuler = (chemin: string, exports: Record<string, unknown>) =>
   mock.module(new URL(chemin, import.meta.url).href, { namedExports: exports });
@@ -49,7 +52,15 @@ simuler("../src/components/SiteHeader.tsx", { SiteHeader: () => null });
 simuler("../src/components/SiteFooter.tsx", { SiteFooter: () => null });
 simuler("../src/components/JsonLd.tsx", { JsonLd: () => null });
 simuler("../src/app/polices.ts", { CLASSE_ANTON: "anton" });
-simuler("../src/lib/currentUser.ts", { resolveCurrentUser: async () => null });
+simuler("../src/lib/currentUser.ts", { resolveCurrentUser: async () => utilisateur });
+// Carte simulée : expose le lien et l'état de vote reçu (monVote).
+simuler("../src/components/DealCard.tsx", {
+  DealCard: ({ deal, monVote }: { deal: Deal; monVote?: string | null }) => (
+    <a href={`/deal/x-${deal.publicId}`} data-vote={monVote === undefined ? "undefined" : String(monVote)}>
+      {deal.titre}
+    </a>
+  ),
+});
 simuler("../src/lib/feedServeur.ts", {
   fetchFeed: async () => ({ data: SELECTION.slice(0, 3), nextCursor: null }),
   fetchTotal: async () => 3,
@@ -67,7 +78,12 @@ simuler("../src/app/api/v1/_lib/hubs.ts", {
   fetchListeEvenement: async () => null,
   jourDeLaPage: async () => ({ jour, maintenant: Date.parse(`${jour}T12:00:00Z`) }),
 });
-simuler("../src/app/api/v1/_lib/votes.ts", { fetchMesVotes: async () => ({}) });
+simuler("../src/app/api/v1/_lib/votes.ts", {
+  fetchMesVotes: async (_id: string, ids: string[]) => {
+    appelsVotes++;
+    return Object.fromEntries(ids.filter((i) => votes[i]).map((i) => [i, votes[i]]));
+  },
+});
 simuler("../src/app/api/v1/deals/route.ts", { GET: async () => Response.json({ data: [] }) });
 simuler("../src/app/api/v1/enseignes/route.ts", {
   GET: async () => Response.json({ data: [{ slug: "biougnach", nom: "Biougnach" }] }),
@@ -190,6 +206,33 @@ check("bloc 2 : 12 offres distinctes", new Set(idsBloc2).size === 12, String(new
 check("bloc 2 : chaque carte dans lang=fr dir=ltr", (bloc(1).match(/lang="fr" dir="ltr"/g) ?? []).length === 12);
 check("bloc 3 : libellés arabes liés aux catégories", bloc(2).includes('href="/categorie/electromenager"') && bloc(2).includes(LIGNES.electromenager!) && bloc(2).includes(LIGNES.maison!));
 check("bloc 3 : catégorie sans ligne absente", !bloc(2).includes("enfants-jouets"));
+
+console.log("état des votes (seizième amendement)");
+await (async () => {
+  const etat = (h: string, id: string) => new RegExp(`href="/deal/x-${id}"[^>]*data-vote="([^"]*)"|data-vote="([^"]*)"[^>]*href="/deal/x-${id}"`).exec(h)?.slice(1).find(Boolean);
+  jour = "2026-12-17";
+  annonces = [];
+  utilisateur = null;
+  votes = {};
+  appelsVotes = 0;
+  const anon = await rendre(PageArabe({ searchParams: p({}) }));
+  check("anonyme : monVote reste undefined", etat(anon, SELECTION[0]!.publicId) === "undefined");
+  check("anonyme : fetchMesVotes non appelé", appelsVotes === 0);
+  utilisateur = { id: "u1" };
+  votes = { [SELECTION[0]!.publicId]: "chaud" };
+  const connecte = await rendre(PageArabe({ searchParams: p({}) }));
+  check("connecté : offre votée chaud → « chaud »", etat(connecte, SELECTION[0]!.publicId) === "chaud", String(etat(connecte, SELECTION[0]!.publicId)));
+  check("connecté : offre non votée → null", etat(connecte, SELECTION[1]!.publicId) === "null", String(etat(connecte, SELECTION[1]!.publicId)));
+  jour = "2026-11-15";
+  annonces = [ANNONCE];
+  votes = { [ANNONCE.publicId]: "chaud" };
+  const ed = await rendre(PageArabe({ searchParams: p({}) }));
+  check("connecté : offre annoncée du bloc 1 → « chaud »", etat(ed, ANNONCE.publicId) === "chaud", String(etat(ed, ANNONCE.publicId)));
+  utilisateur = null;
+  annonces = [];
+  votes = {};
+  jour = "2026-12-17";
+})();
 
 console.log("événement en édition : seules les offres annoncées (SEO-11)");
 jour = "2026-11-15";
