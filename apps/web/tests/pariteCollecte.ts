@@ -38,6 +38,11 @@ const JOURS = env("PARITE_JOURS", "j15,j16,j17").split(",");
 const MODES = env("PARITE_MODES", "A,B,C").split(",");
 const ACCEL = Number(env("PARITE_ACCEL", "1"));
 const T0 = Date.now();
+// Même horloge accélérée que les processus enfants (preload.mjs) : le serveur d'ingestion du harnais vérifie l'horodatage des signatures.
+if (ACCEL > 1) {
+  const reel = Date.now.bind(Date);
+  Date.now = () => T0 + (reel() - T0) * ACCEL;
+}
 const JOURNAL = env("PARITE_JOURNAL", path.join(tmpdir(), "parite-collecte.log"));
 const PRELOAD = pathToFileURL(path.join(import.meta.dirname, "pariteCollecte/preload.mjs")).href;
 const SOURCES_SECRETS = ["SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_PUBLISHABLE_KEY", "DISCORD_WEBHOOK_URL", "DISCORD_ALERTE_WEBHOOK", "DATABASE_URL", "TSX_TSCONFIG_PATH", "INGESTION_MODE", "INGESTION_URL", "INGESTION_JETON", "INGESTION_CLE_SIGNATURE", "WEB_BOT_AUTH_PRIVATE_KEY"];
