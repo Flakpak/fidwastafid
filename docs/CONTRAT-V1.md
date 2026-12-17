@@ -768,6 +768,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 59 — Page en arabe.** La page `/ar`, jusqu'ici réservée, est ouverte : une page unique en arabe qui présente le site, l'événement du moment, les meilleures promotions, les rayons et des questions fréquentes. Elle est indexable, figure au sitemap et est reliée à l'accueil comme sa version en arabe. Les titres des offres restent dans la langue de l'enseigne. Aucune offre n'y est présentée comme liée à un événement si l'enseigne ne l'annonce pas. Toute autre page en arabe demande un nouvel amendement.
 
+**Amendement 60 — Charte de la page en arabe.** La page `/ar` a sa propre mise en page : fond vert argan, motif zellige et étoile à huit branches, jaune, terre cuite et bleu nuit en aplat, polices Alexandria et IBM Plex Sans Arabic, animations coupées pour les visiteurs qui les refusent. Le séparateur et les couleurs de l'événement suivent l'amendement 55 ; les soldes d'hiver y ont un visuel de neige. Les cartes d'offres de cette page sont verticales, sans boutons de vote. La charte du §8 reste inchangée sur toutes les autres pages.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
