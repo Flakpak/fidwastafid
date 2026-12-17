@@ -6,6 +6,7 @@ import { SITE_URL } from "./siteUrl.js";
 import { estActifSeo } from "../app/api/v1/_lib/deals.js";
 import { HUBS_EVENEMENTS } from "../../content/hubs.js";
 import { CHEMIN_CALENDRIER } from "./calendrier.js";
+import { CHEMIN_AR } from "./ar.js";
 import { etatEvenement, estCategorieIndexable } from "./hubs.js";
 import {
   aujourdhuiMaroc,
@@ -169,7 +170,7 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
   }
 
   return [
-    { loc: SITE_URL, lastmod: iso(accueil[0]?.derniere_maj), changefreq: "hourly", priority: "1" },
+    ...entreesAccueil(iso(accueil[0]?.derniere_maj)),
     ...indexables.map((c) => ({
       loc: abs(`/categorie/${c.hub.slug}`),
       lastmod: iso(c.derniereMaj),
@@ -190,6 +191,17 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
     { loc: abs("/concept"), changefreq: "monthly", priority: "0.3" },
     { loc: abs("/confidentialite"), changefreq: "yearly", priority: "0.2" },
     { loc: abs("/contact"), changefreq: "yearly", priority: "0.2" },
+  ];
+}
+
+/**
+ * Accueil et sa version en arabe (amendement 59) : même lastmod réel, celui du
+ * plus récent deal publié. Pure, testée.
+ */
+export function entreesAccueil(lastmod: string | undefined): UrlEntry[] {
+  return [
+    { loc: SITE_URL, lastmod, changefreq: "hourly", priority: "1" },
+    { loc: abs(CHEMIN_AR), lastmod, changefreq: "daily", priority: "0.8" },
   ];
 }
 

@@ -49,8 +49,15 @@ export function canonicalCategorie(hub: HubCategorie): string {
   return `/categorie/${hub.slug}`;
 }
 
+/** Titres SEO (title et og:title, sans suffixe ajouté) : accueil, catégories, enseignes (lot SEO-10). */
+export const TITRE_ACCUEIL = "Promos et prix au Maroc aujourd'hui | Fidwastafid";
+
 export function titreCategorie(hub: HubCategorie): string {
-  return `Promo ${nomMinuscule(hub)} au Maroc : bons plans du jour`;
+  return `Promos ${nomMinuscule(hub)} au Maroc : prix du jour`;
+}
+
+export function titreEnseigne(nom: string): string {
+  return `Promos ${nom} Maroc : prix et remises du jour`;
 }
 
 export function descriptionCategorie(hub: HubCategorie, nombre: number): string {

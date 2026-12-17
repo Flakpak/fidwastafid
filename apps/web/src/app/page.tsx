@@ -7,7 +7,8 @@ import { Feed } from "./Feed.js";
 import { lireFiltresUrl } from "../lib/filtresFeed.js";
 import { resolveCurrentUser } from "../lib/currentUser.js";
 import { fetchFeed, fetchTotal, versSearchParams } from "../lib/feedServeur.js";
-import { evenementParSlug, etatEvenement, LIMITE_DEALS_EVENEMENT_EN_COURS } from "../lib/hubs.js";
+import { evenementParSlug, etatEvenement, LIMITE_DEALS_EVENEMENT_EN_COURS, TITRE_ACCUEIL } from "../lib/hubs.js";
+import { LANGUES_ALTERNATES } from "../lib/ar.js";
 import { HeroAccueil } from "../components/HeroAccueil.js";
 import { evenementEnVue, jours, texteCarte } from "../lib/calendrier.js";
 import { estBlackFriday, remisesDistinctes, secondesRestantes, vignettesBande } from "../lib/evenementVisuel.js";
@@ -21,12 +22,13 @@ const DESCRIPTION = "Les meilleurs bons plans et promotions au Maroc, votés par
 export const metadata: Metadata = {
   // absolute : contourne le template "%s — Fidwastafid" du layout, ce
   // titre porte déjà le nom du site.
-  title: { absolute: "Fidwastafid — Bons plans au Maroc" },
+  title: { absolute: TITRE_ACCUEIL },
   description: DESCRIPTION,
   // Une vue filtrée reste une vue de l'accueil : canonique unique, jamais
   // une page indexable par combinaison de filtres.
-  alternates: { canonical: "/" },
-  openGraph: { title: "Fidwastafid — Bons plans au Maroc", description: DESCRIPTION, url: "/" },
+  // hreflang réciproque avec /ar (amendement 59).
+  alternates: { canonical: "/", languages: LANGUES_ALTERNATES },
+  openGraph: { title: TITRE_ACCUEIL, description: DESCRIPTION, url: "/" },
 };
 
 /**

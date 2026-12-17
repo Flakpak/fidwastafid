@@ -13,6 +13,12 @@ const attendu = [
   "/bons-plans Calendrier des promos",
 ];
 const ok = JSON.stringify(liens) === JSON.stringify(attendu);
+const htmlAr = renderToStaticMarkup(await SiteFooter({ langue: "ar" }));
+const lienAr = /<a[^>]*href="\/ar"[^>]*lang="ar"[^>]*>العربية<\/a>/.test(html) || /<a[^>]*lang="ar"[^>]*href="\/ar"[^>]*>العربية<\/a>/.test(html);
+const retourFr = /<a[^>]*href="\/"[^>]*>Français<\/a>/.test(htmlAr) && !htmlAr.includes("العربية</a>");
+console.log(`${lienAr ? "  ok  -" : "FAIL  -"} pied de page : lien « العربية » vers /ar, lang="ar"`);
+console.log(`${retourFr ? "  ok  -" : "FAIL  -"} pied de page de /ar : « Français » vers /, plus de lien « العربية »`);
 console.log(`${ok ? "  ok  -" : "FAIL  -"} pied de page : « Soldes d'hiver » entre « Black Friday » et « Calendrier des promos »`);
-console.log(`\n${ok ? 1 : 0} passés, ${ok ? 0 : 1} échoués`);
-if (!ok) process.exit(1);
+const tout = ok && lienAr && retourFr;
+console.log(`\n${tout ? "tous passés" : "échec"}`);
+if (!tout) process.exit(1);

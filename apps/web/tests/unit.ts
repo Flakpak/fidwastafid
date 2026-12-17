@@ -1,10 +1,10 @@
-import { hubParSlug, hubParCategorie, robotsCategorie, robotsEnseigne, noteEdition, estCategorieIndexable, titreCategorie, descriptionCategorie, evenementParSlug, etatEvenement, anneeEdition, anneeProchaineEdition, textesEvenement, breadcrumbJsonLd } from "../src/lib/hubs.js";
+import { hubParSlug, hubParCategorie, robotsCategorie, robotsEnseigne, noteEdition, estCategorieIndexable, titreCategorie, titreEnseigne, TITRE_ACCUEIL, descriptionCategorie, evenementParSlug, etatEvenement, anneeEdition, anneeProchaineEdition, textesEvenement, breadcrumbJsonLd } from "../src/lib/hubs.js";
 import { ageVuLe, formatPrix } from "../src/lib/format.js";
 import { HUBS_CATEGORIES, HUBS_EVENEMENTS } from "../content/hubs.js";
 import { readFileSync } from "node:fs";
 import { BOM, cellule, formaterValeur, ligneCsv, ligneEntetes, type ColonneExport } from "../src/lib/exportCsv.js";
 import { CAS_CONTENU_EXCLU, CATEGORIE_SLUGS, contenuExclu, termeExclu } from "@fidwastafid/schemas";
-import { indexXml, plusRecent } from "../src/lib/sitemap.js";
+import { indexXml, plusRecent, entreesAccueil, urlsetXml } from "../src/lib/sitemap.js";
 import { isPrivateOrReservedIp, assertPublicUrl, SsrfGuardError } from "../src/app/api/v1/_lib/ssrf.js";
 import { extractImageUrl } from "../src/app/api/v1/_lib/ogImage.js";
 import { sniffImageMime } from "../src/app/api/v1/_lib/dealImage.js";
@@ -1353,7 +1353,15 @@ function checkHubs() {
   check("0 deal actif → noindex", estCategorieIndexable(0) === false);
 
   const hubElec = hubParSlug("electromenager")!;
-  check("title catégorie imposé", titreCategorie(hubElec) === "Promo électroménager au Maroc : bons plans du jour");
+  check("title catégorie imposé (SEO-10)", titreCategorie(hubElec) === "Promos électroménager au Maroc : prix du jour");
+  check("title enseigne imposé (SEO-10)", titreEnseigne("Biougnach") === "Promos Biougnach Maroc : prix et remises du jour");
+  check("title accueil imposé (SEO-10)", TITRE_ACCUEIL === "Promos et prix au Maroc aujourd'hui | Fidwastafid");
+  {
+    const entrees = entreesAccueil("2026-12-16T10:00:00.000Z");
+    const xml = urlsetXml(entrees);
+    check("sitemap-hubs : /ar présent (amendement 59)", xml.includes("<loc>https://fidwastafid.com/ar</loc>"));
+    check("sitemap-hubs : /ar a le même lastmod que l'accueil", entrees[0]!.lastmod === "2026-12-16T10:00:00.000Z" && entrees[1]!.lastmod === entrees[0]!.lastmod);
+  }
   check(
     "meta description catégorie",
     descriptionCategorie(hubElec, 54) ===
