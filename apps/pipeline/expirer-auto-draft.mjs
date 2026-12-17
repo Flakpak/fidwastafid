@@ -16,31 +16,30 @@
 // Prérequis : variable d'env DATABASE_URL (connection string Postgres).
 // ============================================================
 
-import pg from "pg";
 import { etapeExpirerAutoDraft } from "@fidwastafid/ingestion/lib/etapes.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { lancerEtape, runDepuis } from "./_lib/collecteApi.mjs";
 
-if (!process.env.DATABASE_URL) {
-  console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
-  process.exit(1);
-}
+const acces = demarrer();
+acces.exigerBase();
 
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
-  // Supabase exige SSL ; un Postgres local sur VPS n'en aura pas forcément.
-  ssl: process.env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-});
-
+let client = null;
 try {
-  await client.connect();
-  console.log("🔌 Connecté à la base.");
-
-  // Requête partagée avec l'API : packages/ingestion/lib/etapes.mjs.
-  const { expires, seuilJours: SEUIL_JOURS_AUTO_DRAFT } = await etapeExpirerAutoDraft(client);
+  let resultat;
+  if (acces.mode === "api") {
+    resultat = await lancerEtape(acces.api(), runDepuis(process.env.GITHUB_RUN_ID), "expirer-auto-draft");
+  } else {
+    client = await acces.ouvrirBase();
+    console.log("🔌 Connecté à la base.");
+    // Requête partagée avec l'API : packages/ingestion/lib/etapes.mjs.
+    resultat = await etapeExpirerAutoDraft(client);
+  }
+  const { expires, seuilJours: SEUIL_JOURS_AUTO_DRAFT } = resultat;
 
   console.log(`✅ ${expires} deal(s) auto_draft expiré(s) (plus de ${SEUIL_JOURS_AUTO_DRAFT} jours).`);
 } catch (err) {
   console.error("❌ Échec :", err.message);
   process.exit(1);
 } finally {
-  await client.end();
+  await client?.end();
 }

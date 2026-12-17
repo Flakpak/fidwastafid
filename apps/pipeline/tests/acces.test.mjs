@@ -82,8 +82,25 @@ console.log("mode base : comportement d'avant");
   const acces = creerAcces({ INGESTION_MODE: "base" });
   check("mode base", acces.mode === "base");
   check("l'API est refusée en mode base", (await leve(() => acces.api())) instanceof ErreurConfiguration);
-  const e = await leve(() => acces.ouvrirBase());
-  check("DATABASE_URL absent : erreur", e instanceof ErreurConfiguration && /DATABASE_URL/.test(e.message));
+  // DATABASE_URL absent : même message et même sortie 1 qu'avant DATA-3b.
+  const sortie = process.exit;
+  const erreur = console.error;
+  let code = null;
+  let texte = "";
+  process.exit = (c) => {
+    code = c;
+    throw new Error("sortie");
+  };
+  console.error = (m) => void (texte += m);
+  try {
+    acces.exigerBase();
+  } catch {
+    /* sortie simulée */
+  } finally {
+    process.exit = sortie;
+    console.error = erreur;
+  }
+  check("DATABASE_URL absent : « Erreur : variable d'environnement DATABASE_URL manquante. » et sortie 1", code === 1 && texte === "Erreur : variable d'environnement DATABASE_URL manquante.");
 }
 
 /** Faux émetteur : suite de réponses ou d'erreurs ; garde les requêtes. */

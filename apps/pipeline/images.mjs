@@ -252,17 +252,13 @@ export async function obtenirImage(photoUrl, { telecharger = telechargerImage, j
  * - { statut: "ignore" } : pas de photo_url, ou stockage non configuré.
  * `options` (tests) : telecharger, envoyerStockage.
  */
-export async function traiterImage(deal, publicId, pool, { telecharger = telechargerImage, envoyerStockage = fetch } = {}) {
-  if (!deal.photo_url) return { statut: "ignore" };
-
-  if (!storageDisponible()) {
-    // Garde de dernier recours : le garde principal (avertissement one-shot
-    // en début de run) vit dans insert-deals.mjs et évite normalement
-    // d'arriver jusqu'ici. On n'insiste pas, on abandonne proprement.
-    console.log(`  🖼️  [${publicId}] image ignorée (variables storage manquantes)`);
-    return { statut: "ignore" };
-  }
-
+/**
+ * Première moitié du traitement, commune aux deux modes (lot DATA-3b) : téléchargement (originale d'abord, vignette
+ * en repli), reconnaissance par les premiers octets, réduction en WebP. Compte les refus, les petites images et
+ * les échecs de ces trois étapes dans le même bilan que traiterImage.
+ * @returns {Promise<{ statut: "pret", webp: Buffer } | { statut: "refus" | "echec", motif: string }>}
+ */
+export async function preparerImage(deal, publicId, { telecharger = telechargerImage } = {}) {
   let etape = "téléchargement";
   try {
     const { octets: original, verdict } = await obtenirImage(deal.photo_url, {
@@ -279,9 +275,46 @@ export async function traiterImage(deal, publicId, pool, { telecharger = telecha
     if (verdict.petite) bilan.petites++;
 
     etape = "traitement sharp";
-    const webp = await traiterAvecSharp(original);
+    return { statut: "pret", webp: await traiterAvecSharp(original) };
+  } catch (err) {
+    const motif = MOTIF_ECHEC[etape] ?? "image_echec";
+    compter(bilan.echecs, motif);
+    console.log(`  🖼️  ⚠️  [${publicId}] échec image (${etape}) : ${err.message}`);
+    return { statut: "echec", motif };
+  }
+}
 
-    etape = "upload storage";
+/** Seconde moitié côté API (lot DATA-3b) : l'image est déposée sur le serveur ; compte comme traitée ou en échec de stockage. */
+export async function conclureImageApi(publicId, webp, deposer) {
+  try {
+    await deposer(webp);
+  } catch (err) {
+    compter(bilan.echecs, MOTIF_ECHEC["upload storage"]);
+    console.log(`  🖼️  ⚠️  [${publicId}] échec image (upload storage) : ${err.message}`);
+    return { statut: "echec", motif: MOTIF_ECHEC["upload storage"] };
+  }
+  bilan.traitees++;
+  console.log(`  🖼️  [${publicId}] image traitée (${webp.length} octets webp).`);
+  return { statut: "ok" };
+}
+
+export async function traiterImage(deal, publicId, pool, { telecharger = telechargerImage, envoyerStockage = fetch } = {}) {
+  if (!deal.photo_url) return { statut: "ignore" };
+
+  if (!storageDisponible()) {
+    // Garde de dernier recours : le garde principal (avertissement one-shot
+    // en début de run) vit dans insert-deals.mjs et évite normalement
+    // d'arriver jusqu'ici. On n'insiste pas, on abandonne proprement.
+    console.log(`  🖼️  [${publicId}] image ignorée (variables storage manquantes)`);
+    return { statut: "ignore" };
+  }
+
+  const prete = await preparerImage(deal, publicId, { telecharger });
+  if (prete.statut !== "pret") return prete;
+  const { webp } = prete;
+
+  let etape = "upload storage";
+  try {
     await uploaderVersStorage(publicId, webp, envoyerStockage);
 
     etape = "mise à jour image_key";

@@ -97,12 +97,12 @@ export function creerAcces(env = process.env, options = {}) {
         process.exit(1);
       }
     };
+    // Connexion directe, comme avant DATA-3b (aucun contrôle propre : celui des scripts reste dans exigerBase).
     acces.ouvrirBase = async () => {
-      if (!env.DATABASE_URL) throw new ErreurConfiguration("variable d'environnement DATABASE_URL manquante.");
       const client = new pg.Client({
         connectionString: env.DATABASE_URL,
         // Supabase exige SSL ; un Postgres local sur VPS n'en aura pas forcément.
-        ssl: env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
+        ssl: env.DATABASE_URL?.includes("supabase.co") ? { rejectUnauthorized: false } : false,
       });
       await client.connect();
       return client;

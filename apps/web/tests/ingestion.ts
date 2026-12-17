@@ -129,6 +129,15 @@ check("dépôt terminé", etat.json?.etat === "termine", etat.json);
 check("bilan : 3 insérés", etat.json?.bilan?.inseres === 3, etat.json?.bilan);
 check("images attendues : 1", etat.json?.images_attendues?.length === 1);
 check("descriptions attendues : 3 (liens Bringo)", etat.json?.descriptions_attendues?.length === 3);
+// DATA-3b : le résumé garde l'ordre d'émission, la place de la ligne des images est réservée, RESUME_JSON garde l'ordre des clés.
+const ordre: [string, string | null][] = etat.json?.lignes_resume_ordre ?? [];
+check("lignes du résumé : liste ordonnée de couples [clé, texte]", Array.isArray(ordre) && ordre.length > 0 && ordre.every((l) => Array.isArray(l) && l.length === 2));
+const posImages = ordre.findIndex(([cle]) => cle.startsWith("images-"));
+const posEcartes = ordre.findIndex(([cle]) => cle.startsWith("ecartes-") && !cle.startsWith("ecartes-echec") && !cle.startsWith("ecartes-absente"));
+check("ligne des images : place réservée (texte null) avant les écartés", posImages >= 0 && ordre[posImages]?.[1] === null && posImages < posEcartes, ordre.map((l) => l[0]));
+check("lignes_resume (texte seul) : sans la place réservée", !(etat.json?.lignes_resume ?? []).includes(null));
+const ordreCles = Object.keys(JSON.parse(etat.json?.resume_json ?? "{}"));
+check("resume_json : chaîne JSON, clés dans l'ordre d'émission du pipeline (source en tête, images en fin)", ordreCles[0] === "source" && ordreCles.at(-1) === "imagesEchecs" && ordreCles.indexOf("extraits") < ordreCles.indexOf("inseres"), ordreCles);
 const avant = (await pool.query("select count(*)::int as n from deals where enseigne_id = (select id from enseignes where slug = 'ingtest')")).rows[0].n;
 const rejeu = await appeler("POST", `/runs/${RUN}/depots`, corpsDepot);
 check("même corps → même dépôt", rejeu.status === 202 && rejeu.json?.id === idDepot, rejeu.json);
@@ -292,7 +301,9 @@ const declencheur = (actif: boolean) =>
 
 console.log("\nétapes, échecs, lectures");
 check("publier-auto sans activation explicite → 400", (await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, {})).status === 400);
-check("publier-auto avec auto_publication=on → 200", (await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, { auto_publication: "on" })).status === 200);
+const publierAuto = await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, { auto_publication: "on" });
+check("publier-auto avec auto_publication=on → 200", publierAuto.status === 200);
+check("publier-auto : décisions par vague rendues (par_vague)", typeof publierAuto.json?.par_vague === "object" && Object.values<number>(publierAuto.json?.par_vague ?? {}).reduce((n, v) => n + v, 0) === publierAuto.json?.programmes, publierAuto.json);
 check("expirer-publies → 200", (await appeler("POST", `/runs/${RUN}/etapes/expirer-publies`, {})).status === 200);
 check("expirer-auto-draft → 200", (await appeler("POST", `/runs/${RUN}/etapes/expirer-auto-draft`, {})).status === 200);
 check("étape inconnue → 404", (await appeler("POST", `/runs/${RUN}/etapes/supprimer-tout`, {})).status === 404);

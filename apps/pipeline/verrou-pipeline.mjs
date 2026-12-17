@@ -9,19 +9,22 @@
 // Env : DATABASE_URL, SOURCES_ATTENDUES (liste du workflow), FORCER,
 // GITHUB_RUN_ID, GITHUB_OUTPUT.
 
-import pg from "pg";
 import { lireLignesDuJour, SQL_LIGNES_DU_JOUR } from "@fidwastafid/ingestion/lib/lectures.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { lireLignesDuJour as lireLignesApi } from "./_lib/collecteApi.mjs";
 import { decisionEnPanne, deciderPipeline, ecrireSortie } from "../../.github/scripts/verrou-quotidien.mjs";
 
 // Requête partagée avec l'API (GET /runs/jour) : packages/ingestion/lib/lectures.mjs.
 export { SQL_LIGNES_DU_JOUR };
 
+// Mode inconnu ou secrets d'ingestion absents : arrêt immédiat, message clair (jamais une décision « en panne »).
+const acces = demarrer();
+
 async function lireLignes() {
-  const client = new pg.Client({
-    connectionString: process.env.DATABASE_URL,
-    ssl: process.env.DATABASE_URL?.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-  });
-  await client.connect();
+  // Mode « api » : API injoignable = même décision qu'une base injoignable (decisionEnPanne). Attente 429 bornée
+  // à 1 minute : ce job a 10 minutes au total.
+  if (acces.mode === "api") return lireLignesApi(acces.api({ attente429Max: 60_000 }));
+  const client = await acces.ouvrirBase();
   try {
     return await lireLignesDuJour(client);
   } finally {

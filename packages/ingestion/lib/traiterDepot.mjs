@@ -8,7 +8,7 @@
 // d'environnement et n'appelle jamais process.exit : tout lui est fourni.
 //
 // Effets (ce qui sort de la base) :
-//   effets.image(photoUrl, publicId)   → verdict { statut, motif? }
+//   effets.image(photoUrl, publicId, { rattrapee? }) → verdict { statut, motif? }
 //   effets.description(lien, publicId) → { texte } (obtenue) ou { differee: true }
 //   effets.bilanImages()               → { traitees, petites, refus, echecs }
 // Mode direct : exécutés immédiatement (téléchargement chez l'enseigne, stockage).
@@ -108,8 +108,9 @@ export function creerEffetsApi({ imagesActives = true } = {}) {
     bilanImages: () => ({ traitees: 0, petites: 0, refus: {}, echecs: {} }),
   };
   if (imagesActives) {
-    effets.image = async (photoUrl, publicId) => {
-      images.set(publicId, { public_id: publicId, photo_url: photoUrl });
+    effets.image = async (photoUrl, publicId, options) => {
+      // `rattrapee` : image d'un brouillon revu (rattrapage, lot BIOU-1) ; la collecte la compte comme telle.
+      images.set(publicId, { public_id: publicId, photo_url: photoUrl, ...(options?.rattrapee ? { rattrapee: true } : {}) });
       return { statut: "attendue" };
     };
   }
@@ -273,7 +274,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
       if (aRattraper) {
         if (!budgetRun.prendre()) continue;
         const verdict = await rattraperImage(client, aRattraper, d.photo_url, {
-          traiter: (deal, publicId) => effets.image(deal.photo_url, publicId),
+          traiter: (deal, publicId) => effets.image(deal.photo_url, publicId, { rattrapee: true }),
         });
         if (verdict.statut === "ok") rattrapees++;
       }
@@ -403,7 +404,9 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
   const images = effets?.bilanImages ? effets.bilanImages() : { traitees: 0, petites: 0, refus: {}, echecs: {} };
   journal(`🖼️  Images : ${images.traitees} traitée(s) dont ${rattrapees} rattrapée(s), ${images.petites} petite(s) | refus ${JSON.stringify(images.refus)} | échecs ${JSON.stringify(images.echecs)}`);
   const ligneImages = ligneResumeImages(source, rattrapees, images);
+  // Mode API : la ligne dépend des résultats que seule la collecte connaît ; sa place dans l'ordre est réservée (null).
   if (ligneImages) noter({ [`images-${source}`]: ligneImages });
+  else if (effets?.images) noter({ [`images-${source}`]: null });
   let ecartesNouveaux = ecartes.lignes;
   try {
     ecartesNouveaux = await retirerDejaEnBase(client, ecartes.lignes, { enseigneId: enseigneTrace, fiches, empreintesInserees });
