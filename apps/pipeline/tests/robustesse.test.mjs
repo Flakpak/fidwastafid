@@ -171,6 +171,15 @@ console.log("étapes de base : rejeu signalé");
   const incidents = { domaines: new Set(), urlsRefusees: [], suspendus: 0, nonSignes: 0 };
   const gros = Array.from({ length: 60 }, (_, i) => ({ source: "source-" + i, statut: "ok", detail: "détail assez long pour remplir le message " + "x".repeat(20), inseres: i }));
   const petit = gros.slice(0, 2);
+  // Balayage de la longueur des lignes : la coupure du message tombe forcément près de la limite pour l'une d'elles.
+  let tousIdentiques = true;
+  for (let pad = 0; pad < 40; pad++) {
+    const s = gros.map((x) => ({ ...x, detail: x.detail + "y".repeat(pad) }));
+    const a = messageFinRun({ jour: "j", run: "r", sources: s, incidents });
+    const b = messageFinRun({ jour: "j", run: "r", sources: s, incidents, mode: "api" }).split("\n").filter((l) => l !== "mode : api").join("\n");
+    if (a !== b) tousIdentiques = false;
+  }
+  check("40 longueurs de lignes : le message avec « mode » est toujours celui sans « mode », ligne mise à part", tousIdentiques);
   for (const [nom, sources] of [["plein", gros], ["court", petit]]) {
     const sans = messageFinRun({ jour: "2026-12-15", run: "https://x/1", sources, incidents });
     const avec = messageFinRun({ jour: "2026-12-15", run: "https://x/1", sources, incidents, mode: "api" });
