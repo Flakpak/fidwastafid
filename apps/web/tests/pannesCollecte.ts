@@ -296,7 +296,7 @@ const tous: Record<string, () => Promise<Resultat>> = {
   async "coupure-pendant-les-images"() {
     await preparer();
     let images = 0;
-    regle = (r) => (/\/deals\/[^/]+\/image$/.test(r.chemin) && ++images > 2 ? { t: "coupe-avant" } : { t: "passe" });
+    regle = (r) => (/\/deals\/[^/]+\/image(\?|$)/.test(r.chemin) && ++images > 2 ? { t: "coupe-avant" } : { t: "passe" });
     const s = await deposerTout(FICHIERS, RUN);
     const e = ecarts(reference, await empreintes(), ["deals"]);
     const nDeals = Number((await sql("select count(*)::int as n from deals"))[0].n);
@@ -322,11 +322,12 @@ const tous: Record<string, () => Promise<Resultat>> = {
     const s = await deposerTout(FICHIERS, RUN);
     const echoue = nonNuls(s);
     const autres = ecarts(reference, await empreintes());
+    const ecritSource = (await sql("select 1 from pipeline_runs where source = $1", [cible])).length;
     const lignesAutres = (await sql("select count(*)::int as n from deals"))[0].n as number;
     regle = () => ({ t: "passe" });
     const reprise = await lancer("insert-deals.mjs", [FICHIERS[0]!], commun(RUN, FICHIERS));
     const e = ecarts(reference, await empreintes());
-    return { scenario: "503-repetes", constats: [constat("seule la source touchée échoue, avec une erreur nommée", echoue.length === 1 && echoue[0] === cible && /503/.test(s[cible]!.sortie), JSON.stringify(exits(s))), constat("les autres sources ont été déposées", lignesAutres > 0 && total(autres) > 0, `${lignesAutres} deals`), constat("aucune perte silencieuse : la source échouée n'a rien écrit", !(await sql("select 1 from pipeline_runs where source = $1", [cible])).length), constat("rejeu de la source : code 0", reprise.code === 0, String(reprise.code)), constat("après rejeu, tables identiques à la référence (aucun doublon)", total(e) === 0, JSON.stringify(e))] };
+    return { scenario: "503-repetes", constats: [constat("seule la source touchée échoue, avec une erreur nommée", echoue.length === 1 && echoue[0] === cible && /503/.test(s[cible]!.sortie), JSON.stringify(exits(s))), constat("les autres sources ont été déposées", lignesAutres > 0 && total(autres) > 0, `${lignesAutres} deals`), constat("aucune perte silencieuse : la source échouée n'a rien écrit", ecritSource === 0), constat("rejeu de la source : code 0", reprise.code === 0, String(reprise.code)), constat("après rejeu, tables identiques à la référence (aucun doublon)", total(e) === 0, JSON.stringify(e))] };
   },
 
   async "depot-echoue-puis-ok"() {
