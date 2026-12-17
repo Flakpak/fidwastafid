@@ -21,7 +21,7 @@ function check(label, condition, detail) {
   }
 }
 const racine = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const lire = (...p) => readFileSync(join(racine, ...p), "utf8").replace(/^﻿/, "").replace(/\r\n/g, "\n");
+const lire = (...p) => readFileSync(join(racine, ...p), "utf8").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
 const noms = (texte, re) => [...new Set([...texte.matchAll(re)].map((m) => m[1]))].sort();
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
