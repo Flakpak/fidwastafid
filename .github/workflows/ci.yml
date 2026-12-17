@@ -15,9 +15,12 @@
 #                         sert juste à vérifier que le Dockerfile reste
 #                         buildable).
 #   - integration      : tests d'intégration (soumission/validation/vote)
-#                         contre un Postgres jetable + un vrai JWT du projet
-#                         Supabase de dev. Touche aux secrets Supabase de
-#                         dev (pas la prod).
+#                         contre un Postgres jetable + un vrai JWT obtenu par la
+#                         connexion du compte de test auprès du projet Supabase
+#                         désigné par les secrets SUPABASE_* (il n'existe pas de
+#                         projet « dev » distinct). Le stockage d'images est simulé
+#                         en mémoire (DATA-3a) : plus aucune écriture dans le bucket
+#                         deals-images ; un appel de stockage non servi fait échouer.
 #   - migrations-check : lecture seule (CONTRAT-V1 §7) — compare
 #                         packages/db/migrations/ à schema_migrations de la
 #                         prod (aswbu), dans les deux sens. N'applique
@@ -54,13 +57,14 @@ on:
   # `schedule` ne se déclenche QUE sur la branche par défaut (main) : ce
   # déclencheur reste donc inerte tant que ce correctif n'est pas fusionné.
   #
-  # Innocuité vérifiée avant ajout (aucune action destructive sur la dev) :
+  # Innocuité vérifiée avant ajout, corrigée par DATA-3a :
   #   - `integration` tourne contre un Postgres JETABLE (service container,
   #     DATABASE_URL=localhost) détruit à la fin du run — rien à nettoyer ;
-  #   - la seule écriture externe est l'upload d'image de test vers le bucket
-  #     `deals-images`, sur une clé DÉTERMINISTE (deals/itgd2a9qa2.webp, cf.
-  #     DEAL_PUBLIC_ID dans tests/integration.ts) et en `x-upsert` : chaque run
-  #     réécrit le même objet, aucune accumulation ;
+  #   - le stockage d'images est SIMULÉ en mémoire (tests/stockageSimule.ts) :
+  #     aucune écriture dans le bucket `deals-images`. (Avant DATA-3a, ce texte
+  #     annonçait un unique objet à clé fixe réécrit à chaque run, ce que ne
+  #     garantissait rien : les objets de 44 octets non rattachés à un deal sont
+  #     comptés, sans suppression, dans le rapport du lot.)
   #   - côté Supabase Auth, le scénario se limite à une connexion et à la
   #     lecture de l'e-mail ; `DELETE /api/v1/me` n'est délibérément pas testé
   #     automatiquement (cf. fin de tests/integration.ts) ;

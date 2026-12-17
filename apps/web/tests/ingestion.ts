@@ -11,6 +11,7 @@ import { closePool, getPool } from "@fidwastafid/db";
 import { fermerPoolIngestion } from "../src/app/api/v1/_lib/ingestion/config.js";
 import { attendreFile } from "../src/app/api/v1/_lib/ingestion/depots.js";
 import { demarrerServeur } from "./ingestionServeur.js";
+import { installerStockageSimule } from "./stockageSimule.js";
 
 let ok = 0;
 let ko = 0;
@@ -30,21 +31,18 @@ const JETON = randomBytes(32).toString("base64url");
 process.env.INGESTION_ACTIVE = "on";
 process.env.INGESTION_DATABASE_URL = process.env.DATABASE_URL;
 process.env.INGESTION_CLE_SIGNATURE = CLE;
-
-// Stockage simulé : tout appel vers SUPABASE_URL est servi en mémoire ; tout autre appel sortant fait échouer l'essai.
 process.env.SUPABASE_URL = "https://stockage-simule.test";
 process.env.SUPABASE_SECRET_KEY = "sb_secret_essai";
-const stockage = new Map<string, number>();
-const fetchReel = globalThis.fetch;
+
+// Stockage simulé en mémoire (tests/stockageSimule.ts) ; tout appel réseau réel autre que vers le serveur d'essai échoue.
+const stockageSimule = installerStockageSimule(process.env.SUPABASE_URL);
+const fetchStockage = globalThis.fetch;
 globalThis.fetch = (async (entree: RequestInfo | URL, init?: RequestInit) => {
   const url = String(entree instanceof Request ? entree.url : entree);
-  if (url.startsWith("https://stockage-simule.test/")) {
-    stockage.set(url, (init?.body as Uint8Array | undefined)?.length ?? 0);
-    return new Response("{}", { status: 200 });
-  }
-  if (url.startsWith("http://127.0.0.1")) return fetchReel(entree, init);
+  if (url.startsWith("http://127.0.0.1") || url.startsWith(process.env.SUPABASE_URL as string)) return fetchStockage(entree, init);
   throw new Error(`appel réseau réel interdit pendant l'essai : ${url}`);
 }) as typeof fetch;
+const stockage = stockageSimule.objets;
 
 const pool = getPool();
 // Rejouable sur la même base : on repart de zéro (propriétaire, base jetable).
@@ -154,7 +152,7 @@ const poseImage = await appeler("PUT", `/deals/${pid}/image?run=${RUN}`, webp, {
 check("image WebP attendue → 200", poseImage.status === 200, poseImage);
 const d1 = (await pool.query("select image_key, image_source from deals where public_id = $1", [pid])).rows[0];
 check("image_key et image_source écrits", d1.image_key === `deals/${pid}.webp` && d1.image_source === photo, d1);
-check("un seul objet envoyé au stockage simulé", stockage.size === 1, [...stockage.keys()]);
+check("un seul objet envoyé au stockage simulé", stockage.size === 1 && stockageSimule.nonServis.length === 0, [...stockage.keys()]);
 check("description trop longue (1001) → 400", (await appeler("PUT", `/deals/${premier}/description?run=${RUN}`, { description: "x".repeat(1001) })).status === 400);
 check("description attendue → 200", (await appeler("PUT", `/deals/${premier}/description?run=${RUN}`, { description: "Une description de la fiche." })).status === 200);
 check("description écrite", (await pool.query("select description from deals where public_id = $1", [premier])).rows[0].description === "Une description de la fiche.");
