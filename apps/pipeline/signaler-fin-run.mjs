@@ -12,6 +12,7 @@
 
 import pg from "pg";
 import { analyserIncidents, etapesAvalEnEchec, evaluerSources, lireSourcesAttendues, messageFinRun } from "./_lib/messageFinRun.mjs";
+import { ligneAnomalie } from "./_lib/plafondInsertion.mjs";
 import { lireResume } from "./_lib/resumeRun.mjs";
 import { envoyerAlerte } from "./_lib/verifierDisparus.mjs";
 import { lireIncidents } from "./robots.mjs";
@@ -54,6 +55,10 @@ if (!DATABASE_URL || !RUN_ID) {
     await client.end().catch(() => {});
   }
 }
+
+// Amendement 56 : alerte d'anomalie, sans arrêt (total des insertions de toutes les sources du run).
+const anomalie = ligneAnomalie(lignes.reduce((n, l) => n + (Number(l.inseres) || 0), 0));
+if (anomalie) notes.push(anomalie);
 
 const incidents = analyserIncidents(lireIncidents(RUNNER_TEMP));
 const sources = evaluerSources({ attendues, lignes, etapes, incidents });

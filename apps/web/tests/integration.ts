@@ -4009,7 +4009,7 @@ async function main() {
             !deux.discord.includes("reporté") && deux.discord.includes("test-plafond : écartés : 0")
         );
 
-        // Information à 2 500 puis disjoncteur à 3 000 publiés actifs (quarante-quatrième
+        // Information à 15 000 puis disjoncteur à 20 000 publiés actifs (cinquante-sixième
         // amendement), supprimés à la fin.
         await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1)", [SLUG]);
         const actifsAvant = (await query<{ n: number }>(
@@ -4022,11 +4022,11 @@ async function main() {
                from generate_series($2::int, $3::int) i`,
             [SLUG, de, a]
           );
-        await publier(1, 2500 - actifsAvant);
+        await publier(1, 15000 - actifsAvant);
         const info = lancer("information");
-        check("2 500 actifs : information Discord, insertion permise", info.discord.includes("Information : 2") && !info.discord.includes("Disjoncteur") && (info.resume.inseres ?? 0) > 0);
+        check("15 000 actifs : information Discord, insertion permise", info.discord.includes("Information : 15") && !info.discord.includes("Disjoncteur") && (info.resume.inseres ?? 0) > 0);
         await query("delete from deals where enseigne_id = (select id from enseignes where slug = $1) and statut <> 'publie'", [SLUG]);
-        await publier(2501 - actifsAvant, 3000 - actifsAvant);
+        await publier(15001 - actifsAvant, 20000 - actifsAvant);
         const coupe = lancer("coupe");
         check("disjoncteur : aucune insertion", coupe.resume.inseres === 0 && coupe.resume.reportesDisjoncteur === 130);
         check("disjoncteur : alerte Discord", coupe.discord.includes("Disjoncteur"));
