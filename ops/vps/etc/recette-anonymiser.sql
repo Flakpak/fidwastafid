@@ -6,12 +6,12 @@ begin;
 truncate table public.admins, public.journal_audit, public.rate_limits, public.declenchements restart identity;
 
 -- API d'ingestion (DATA-3b) : jetons (empreintes), nonces et dépôts de la production ne passent jamais en recette
-do $
+do $$
 begin
   if to_regclass('public.ingestion_jetons') is not null then
     truncate table public.ingestion_nonces, public.ingestion_depots, public.ingestion_jetons restart identity;
   end if;
-end $;
+end $$;
 
 -- Pseudos : membre-<n> ; couleur d'avatar conservée
 update public.users u
