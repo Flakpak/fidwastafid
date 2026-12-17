@@ -53,7 +53,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 41 | 03/12/2026 | Refonte visuelle des pages événement | Site | modifié par 54, 55 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 42 | 05/12/2026 | Sources high-tech | Collecte | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 43 | 06/12/2026 | Images du pipeline | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 44 | 06/12/2026 | Seuil de remise, disjoncteur et journal des écartés | Pipeline | en vigueur (PR #268, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 44 | 06/12/2026 | Seuil de remise, disjoncteur et journal des écartés | Pipeline | en partie remplacé par 56 (PR #268, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 45 | 06/12/2026 | Robot signé (Web Bot Auth) et délai minimal d'une seconde par site | Collecte | en vigueur (PR #271, fusionnée le 08/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 46 | 07/12/2026 | Fiches de deals expirés et doublons | Site | en vigueur (PR #280, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 47 | 07/12/2026 | Sauvegarde externe et surveillance des tâches | Exploitation | en vigueur (PR #286, fusionnée le 08/12/2026, migration 0049) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
@@ -65,6 +65,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 53 | 15/12/2026 | Mesure d'audience sans cookie | Site | en vigueur (lot MESURE-1 ; texte validé par Kamel le 15/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 54 | 16/12/2026 | Pages événements à deux blocs | SEO | en vigueur (PR #361, fusionnée le 16/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 55 | 16/12/2026 | Visuel propre à chaque événement | Site | en vigueur (PR #361, fusionnée le 16/12/2026 ; validé par Kamel le 16/12) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 56 | 17/12/2026 | Disjoncteur relevé à 20 000 | Pipeline | en vigueur (lot DISJ-1) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 

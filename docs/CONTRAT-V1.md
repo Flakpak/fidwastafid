@@ -444,8 +444,8 @@ amendement conscient de la liste fermée).** Fait générateur : lot SRC-2. Modi
 - **Plafonds supprimés** : 30 publications par source et par jour, et tout plafond justifié par la
   modération manuelle. Tout deal inséré qui satisfait les règles de publication automatique est publié
   dans la journée.
-- **Disjoncteur** : au-delà de 1 500 deals publiés actifs (programmés compris), plus aucune insertion
-  ni réactivation, et alerte Discord. Pré-alerte à 1 200.
+- **Disjoncteur** : voir l'amendement du 17/12/2026 (56ᵉ amendement) pour les seuils en vigueur ; au-delà du seuil, plus aucune insertion
+  ni réactivation, et alerte Discord.
 - **Vagues** : statut `programme` et `publication_prevue` ; publication à 08:00, 12:00, 17:00 et
   21:00 UTC (heure marocaine) par pg_cron (`public.publier_vague()`). Deals répartis à tour de rôle
   entre enseignes, par remise décroissante dans chaque enseigne. Date de publication affichée = heure
@@ -760,6 +760,11 @@ conscient de la liste fermée).** Fait générateur : contrôle K1 du lot EV-PAG
 Ramadan sur la page des soldes d'hiver).
 
 Amendement 55 — Chaque événement a un séparateur et des couleurs qui lui correspondent, ou le visuel neutre par défaut (étoile, comme Black Friday) s'il n'en a pas de propre ; jamais le visuel d'un autre événement. Visuels propres : Black Friday, et les fêtes religieuses (Ramadan, Aïd : lune et lanterne, quarante-et-unième amendement). Soldes d'hiver, soldes d'été et rentrée : visuel neutre.
+
+**Amendement du 17/12/2026 — disjoncteur relevé à 20 000 (cinquante-sixième amendement conscient de la liste fermée).**
+Fait générateur : lot DISJ-1. Le 17/12/2026 au matin, 2 982 deals étaient publiés et 13 programmés ; les insertions par run avaient été de 733 (14/12), 332 (15/12), 37 (16/12) et 8 (17/12) pour plus de 4 000 deals retenus, et le disjoncteur à 3 000 avait quasiment arrêté les nouveautés sur le site.
+
+Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (programmés compris), avec une information Discord à 15 000. Il sert à arrêter une anomalie, non à limiter le catalogue : la limite de 3 000 avait été fixée en attendant la mesure de la consommation Vercel, qui ne sert plus le site depuis le 15/12/2026. Le plafond de 100 nouveaux deals par enseigne et par run est maintenu. Un run qui insère plus de 1 500 deals déclenche une alerte Discord, sans arrêt. Après la bascule des données sur le serveur, le disjoncteur sera remplacé par une surveillance de l'espace disque et de la taille de la base.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
