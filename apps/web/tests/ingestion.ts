@@ -142,11 +142,11 @@ const invalide = await appeler("POST", `/runs/${RUN + 1}/depots`, { source: "ing
 check("corps invalide → 400 VALIDATION_ERROR", invalide.status === 400 && invalide.json?.error?.code === "VALIDATION_ERROR", invalide);
 
 console.log("\nimages et descriptions — stockage simulé");
-const { public_id: pid, photo_url: photo } = etat.json.images_attendues[0];
+const { public_id: pid, photo_url: photo } = (etat.json as Record<string, any>).images_attendues[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
 const webp = await sharp({ create: { width: 300, height: 200, channels: 3, background: "#c33" } }).webp().toBuffer();
 const png = await sharp({ create: { width: 30, height: 20, channels: 3, background: "#33c" } }).png().toBuffer();
 check("image non WebP (PNG) → 400", (await appeler("PUT", `/deals/${pid}/image?run=${RUN}`, png, { contentType: "image/png" })).status === 400);
-const premier = etat.json.descriptions_attendues[0].public_id as string;
+const premier = (etat.json as Record<string, any>).descriptions_attendues[0].public_id as string; // eslint-disable-line @typescript-eslint/no-explicit-any
 const nonAttendu = (await pool.query("select public_id from deals where enseigne_id = (select id from enseignes where slug='ingtest') and public_id <> $1 and public_id not in (select e->>'public_id' from ingestion_depots d, jsonb_array_elements(d.bilan->'images_attendues') e) limit 1", [pid])).rows[0].public_id;
 check("deal non attendu pour l'image → 403", (await appeler("PUT", `/deals/${nonAttendu}/image?run=${RUN}`, webp, { contentType: "image/webp" })).status === 403);
 check("run absent de l'URL → 400", (await appeler("PUT", `/deals/${pid}/image`, webp, { contentType: "image/webp" })).status === 400);

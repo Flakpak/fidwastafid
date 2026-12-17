@@ -99,13 +99,17 @@ export function classifierCause(p: { retenus: number; inseres: number; partielCr
 export function sourceCanonique(source: string): string;
 export function enregistrerReleves(client: Cl, p: Record<string, unknown>): Promise<unknown>;
 
+// Réponse JSON de l'API : lue champ par champ par les essais, la forme exacte dépend de la route.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type JsonReponse = Record<string, any>;
+
 export function creerClientIngestion(config: { base: string; jeton: string; cle: string; fetch?: typeof fetch; maintenantS?: () => number }): {
   appeler(
     methode: string,
     chemin: string,
     corps?: Buffer | string | object | null,
     options?: { contentType?: string; entetes?: Record<string, string> }
-  ): Promise<{ status: number; json: any; texte: string }>;
+  ): Promise<{ status: number; json: JsonReponse | null; texte: string }>;
 };
 export function signer(cle: string, p: { methode: string; chemin: string; horodatage: string; nonce: string; corps: Buffer }): string;
 export function sha256Hex(octets: Buffer | string): string;
