@@ -9,13 +9,12 @@
 #   -Mode production   première mise en place : base dérivée (port 5432), clé de signature, jeton (empreinte),
 #                      secrets GitHub INGESTION_JETON et INGESTION_CLE_SIGNATURE, variable GitHub INGESTION_URL.
 #                      Ne bascule rien : INGESTION_MODE reste « base » ; -Activer ouvre aussi les routes (INGESTION_ACTIVE=on).
-#   -Mode recette      nouveau jeton « -NomJeton » enregistré (empreinte) dans la base de RECETTE seulement ; la clé de
-#                      signature de la recette est générée sur le serveur et n'en sort jamais. Aucun secret GitHub.
+#   (la recette génère ses propres secrets sur le serveur, fws-recette-charger : aucun mode ici)
 #   -Mode rotation     nouvelle clé de signature : serveur (la courante devient la précédente, les deux sont acceptées)
 #                      puis GitHub. -Fin retire ensuite la clé précédente (à faire après un run réussi avec la nouvelle).
 #   -Essai             ne contacte ni le serveur ni GitHub : génère en mémoire, contrôle les formats, liste les étapes.
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('production', 'recette', 'rotation')][string]$Mode,
+  [Parameter(Mandatory = $true)][ValidateSet('production', 'rotation')][string]$Mode,
   [switch]$Essai,
   [switch]$Activer,
   [switch]$Fin,
@@ -81,12 +80,6 @@ try {
       Send-GitHub 'INGESTION_CLE_SIGNATURE' $cle
       Send-Etape 'variable GitHub INGESTION_URL' $UrlIngestion $Gh @('variable', 'set', 'INGESTION_URL', '--repo', $Depot)
       Write-Host "INGESTION_MODE n'est pas modifiée (reste « base ») : la BASCULE de la collecte est une décision séparée."
-    }
-    'recette' {
-      $jeton = New-Jeton
-      if ($jeton -notmatch '^[A-Za-z0-9_-]{43}$') { Stop-Ingestion 'format du jeton inattendu' }
-      Send-Serveur "serveur : jeton « $NomJeton » dans la base de recette (empreinte seulement)" "--ingestion jeton recette $NomJeton" (Get-Empreinte $jeton)
-      Write-Host "Le jeton en clair n'est ni affiché ni conservé : seule son empreinte est en base."
     }
     'rotation' {
       if ($Fin) {
