@@ -766,6 +766,8 @@ Fait générateur : lot DISJ-1. Le 17/12/2026 au matin, 2 982 deals étaient pub
 
 Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (programmés compris), avec une information Discord à 15 000. Il sert à arrêter une anomalie, non à limiter le catalogue : la limite de 3 000 avait été fixée en attendant la mesure de la consommation Vercel, qui ne sert plus le site depuis le 15/12/2026. Le plafond de 100 nouveaux deals par enseigne et par run est maintenu. Un run qui insère plus de 1 500 deals déclenche une alerte Discord, sans arrêt. Après la bascule des données sur le serveur, le disjoncteur sera remplacé par une surveillance de l'espace disque et de la taille de la base.
 
+**Amendement 59 — Page en arabe.** La page `/ar`, jusqu'ici réservée, est ouverte : une page unique en arabe qui présente le site, l'événement du moment, les meilleures promotions, les rayons et des questions fréquentes. Elle est indexable, figure au sitemap et est reliée à l'accueil comme sa version en arabe. Les titres des offres restent dans la langue de l'enseigne. Aucune offre n'y est présentée comme liée à un événement si l'enseigne ne l'annonce pas. Toute autre page en arabe demande un nouvel amendement.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
