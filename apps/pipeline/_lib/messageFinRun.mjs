@@ -201,8 +201,9 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
       });
 
   // Blocs dans l'ordre de priorité, chacun coupé ligne par ligne si nécessaire.
-  // Mode d'accès aux données (DATA-3b) : « mode : base » ou « mode : api », après le lien du run.
-  const fixes = [entete, run, ...(mode ? [`mode : ${mode}`] : []), ...bilan].filter(Boolean);
+  // Le contenu est celui d'avant DATA-3b ; la ligne « mode : base|api » (DATA-3b) s'y ajoute, après le lien du run, SEULEMENT
+  // si elle tient sous la limite sans faire sortir une autre ligne : un message plein est identique dans les deux modes.
+  const fixes = [entete, run, ...bilan].filter(Boolean);
   const blocs = [
     { titre: null, lignes: aval.length ? [`Étapes aval en échec : ${aval.join(", ")}`] : [] },
     { titre: "Sources en échec ou dégradées :", lignes: lignesSources(["echec", "degrade"]) },
@@ -231,5 +232,10 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
     }
   }
   if (omises > 0) sortie.push(`… et ${omises} autres`);
+  if (mode) {
+    const ligneMode = `mode : ${mode}`;
+    const position = [entete, run].filter(Boolean).length;
+    if (sortie.join("\n").length + 1 + ligneMode.length <= limite) sortie.splice(position, 0, ligneMode);
+  }
   return sortie.join("\n").slice(0, limite);
 }

@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { creerAcces } from "../_lib/acces.mjs";
 import { ErreurApi, ErreurReseau, ErreurResultatInconnu } from "../_lib/clientRobuste.mjs";
 import { appliquerVerifications, lancerEtape, resumerDepot, traiterDescriptions, traiterImages } from "../_lib/collecteApi.mjs";
+import { messageFinRun } from "../_lib/messageFinRun.mjs";
 import { bilanImages, reinitialiserBilanImages } from "../images.mjs";
 
 let pass = 0;
@@ -163,6 +164,21 @@ console.log("étapes de base : rejeu signalé");
   const j2 = [];
   await lancerEtape(c503.api, 12, "publier-auto", {}, (m) => j2.push(m));
   check("rejeu après un 503 (avant tout traitement) : pas d'alerte", j2.length === 0);
+}
+
+// Message Discord : la ligne « mode » s'ajoute sans jamais déplacer une autre ligne (message plein identique dans les deux modes).
+{
+  const incidents = { domaines: new Set(), urlsRefusees: [], suspendus: 0, nonSignes: 0 };
+  const gros = Array.from({ length: 60 }, (_, i) => ({ source: "source-" + i, statut: "ok", detail: "détail assez long pour remplir le message " + "x".repeat(20), inseres: i }));
+  const petit = gros.slice(0, 2);
+  for (const [nom, sources] of [["plein", gros], ["court", petit]]) {
+    const sans = messageFinRun({ jour: "2026-12-15", run: "https://x/1", sources, incidents });
+    const avec = messageFinRun({ jour: "2026-12-15", run: "https://x/1", sources, incidents, mode: "api" });
+    const sansLigneMode = avec.split("\n").filter((l) => l !== "mode : api").join("\n");
+    check("message " + nom + " : identique au mode sans ligne « mode » hors cette ligne", sansLigneMode === sans);
+    check("message " + nom + " : sous la limite de Discord", avec.length <= 2000);
+    check("message " + nom + " : la ligne « mode » n'apparaît que s'il y a de la place", nom === "court" ? avec.includes("mode : api") : sans.length + 13 > 2000 ? !avec.includes("mode : api") : true);
+  }
 }
 
 console.log(`\n${pass} ok, ${fail} échec(s)`);
