@@ -62,8 +62,8 @@ lire_valeur() { # motif
 # requête SQL sur la base visée ; variables psql passées par -v (jamais interpolées dans le SQL)
 sql_cible() { # cible nom empreinte  (SQL sur l'entrée standard)
   case "$1" in
-    recette) psqlsu -d fidwastafid_recette -v "nom=$2" -v "empreinte=$3" -f - ;;
-    production)
+    'recette') psqlsu -d fidwastafid_recette -v "nom=$2" -v "empreinte=$3" -f - ;;
+    'production')
       local url
       url="$(app_env_lire DATABASE_URL)"
       [ -n "$url" ] || echec "DATABASE_URL absente de app-env"
@@ -77,18 +77,19 @@ sql_cible() { # cible nom empreinte  (SQL sur l'entrée standard)
 
 cmd="${1:-}"
 case "$cmd" in
-  base-derivee)
+  'base-derivee')
     url="$(app_env_lire DATABASE_URL)"
     [ -n "$url" ] || echec "DATABASE_URL absente de app-env"
     # port 5432 imposé (jamais 6543) ; le reste de la connexion est conservé tel quel
     derivee="$(sed -E 's#^(postgres(ql)?://[^/@]+@[^/:?]+):[0-9]+(/|$|\?)#\1:5432\3#' <<<"$url")"
-    [[ "$derivee" =~ ^postgres(ql)?://[A-Za-z0-9_.%-]+:[^@/[:space:]]+@[A-Za-z0-9.-]+:5432/[A-Za-z0-9_]+(\?[A-Za-z0-9=\&_.-]+)?$ ]] \
+    motif='^postgres(ql)?://[A-Za-z0-9_.%-]+:[^@/[:space:]]+@[A-Za-z0-9.-]+:5432/[A-Za-z0-9_]+(\?[A-Za-z0-9=&_.-]+)?$'
+    [[ "$derivee" =~ $motif ]] \
       || echec "connexion dérivée au format inattendu (rien n'est écrit)"
     app_env_definir INGESTION_DATABASE_URL "$derivee"
     unset url derivee
     journal "INGESTION_DATABASE_URL dérivée de la connexion existante, port 5432 (valeur non journalisée)"
     recreer_web ;;
-  jeton)
+  'jeton')
     cible="${2:-}"; nom="${3:-}"
     [[ "$nom" =~ ^[a-z0-9-]{2,40}$ ]] || echec "nom de jeton invalide"
     empreinte="$(lire_valeur '^[0-9a-f]{64}$')"
@@ -97,14 +98,14 @@ insert into public.ingestion_jetons (nom, empreinte) values (:'nom', :'empreinte
 on conflict (nom) do update set empreinte = excluded.empreinte, actif = true;
 SQL
     journal "jeton d'ingestion « $nom » enregistré ($cible) : empreinte seulement" ;;
-  revoquer)
+  'revoquer')
     cible="${2:-}"; nom="${3:-}"
     [[ "$nom" =~ ^[a-z0-9-]{2,40}$ ]] || echec "nom de jeton invalide"
     sql_cible "$cible" "$nom" "" <<'SQL'
 update public.ingestion_jetons set actif = false where nom = :'nom';
 SQL
     journal "jeton d'ingestion « $nom » révoqué ($cible)" ;;
-  rotation)
+  'rotation')
     nouvelle="$(lire_valeur '^[0-9a-f]{64}$')"
     courante="$(app_env_lire INGESTION_CLE_SIGNATURE)"
     [ -n "$courante" ] || echec "aucune clé courante : utiliser fws-appliquer --variable INGESTION_CLE_SIGNATURE pour la première"
@@ -113,11 +114,11 @@ SQL
     unset nouvelle courante
     journal "rotation de la clé de signature : la clé courante devient la précédente (valeurs non journalisées)"
     recreer_web ;;
-  rotation-fin)
+  'rotation-fin')
     app_env_retirer INGESTION_CLE_SIGNATURE_PRECEDENTE
     journal "clé de signature précédente retirée"
     recreer_web ;;
-  etat)
+  'etat')
     echo "variables INGESTION_* de app-env (noms seulement) :"
     { grep -oE '^INGESTION_[A-Z_]+' "$APP_ENV" || true; } | sort | sed 's/^/  /'
     echo "interrupteur : $(app_env_lire INGESTION_ACTIVE)" ;;

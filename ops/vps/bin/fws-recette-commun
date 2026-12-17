@@ -112,8 +112,9 @@ attendre_sante_web() { # secondes
 
 # DATA-3b : l'API d'ingestion est ouverte (« on ») seulement si la base de recette porte ses tables ; sinon « off »
 recette_ingestion_active() {
-  local present
-  present="$(psqlsu -At -d fidwastafid_recette -c "select to_regclass('public.ingestion_depots') is not null" 2>/dev/null || true)"
+  local present requete
+  requete="select to_regclass('public.ingestion_depots') is not null"
+  present="$(psqlsu -At -d fidwastafid_recette -c "$requete" 2>/dev/null || true)"
   [ "$present" = "t" ] && echo on || echo off
 }
 
@@ -201,7 +202,7 @@ appliquer_migrations_base() { # commit
 # Rejouable à chaque chargement ou déploiement : ne casse rien, ne touche jamais la production.
 recette_ingestion_preparer() { # commit
   appliquer_migrations_base "$1"
-  [ "$(psqlsu -At -d fidwastafid_recette -c "select to_regclass('public.ingestion_depots') is not null" 2>/dev/null || true)" = "t" ] \
+  [ "$(recette_ingestion_active)" = "on" ] \
     || { journal "recette : tables d'ingestion absentes de ce commit, API d'ingestion fermée (off)"; return 0; }
   secret_creer recette-pg-ingestion
   secret_jeton_creer recette-ingestion-jeton
