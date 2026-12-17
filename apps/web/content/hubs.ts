@@ -24,7 +24,7 @@ export const HUBS_CATEGORIES: readonly HubCategorie[] = [
     h1: "Promos maison au Maroc",
     intro:
       "Vaisselle, rangement, linge, produits d'entretien : les réductions repérées chez les enseignes au Maroc, triées par remise. Chaque offre affiche le prix d'origine indiqué par l'enseigne.",
-    darija: "هميزات الدار: الماعن، الترتيب والتنظيف بأرخص ثمن",
+    darija: "عروض الدار فالمغرب: الأواني (الماعن)، الديكور والزرابي",
   },
   {
     slug: "electromenager",
@@ -32,7 +32,7 @@ export const HUBS_CATEGORIES: readonly HubCategorie[] = [
     h1: "Promos électroménager au Maroc",
     intro:
       "Machine à laver, réfrigérateur, four, robot de cuisine, chauffage : les promotions électroménager en cours au Maroc, avec le prix d'origine et la remise.",
-    darija: "ماكينة الصابون، التلاجة، الفران… التخفيضات ديال هاد السيمانة",
+    darija: "عروض الثلاجة (التلاجة) والغسالة (ماكينة الصابون) والفران فالمغرب",
   },
   {
     slug: "mode",
@@ -40,7 +40,7 @@ export const HUBS_CATEGORIES: readonly HubCategorie[] = [
     h1: "Promos mode au Maroc",
     intro:
       "Vêtements, chaussures et accessoires en promotion chez les enseignes présentes au Maroc. La date de fin est indiquée quand l'enseigne la communique.",
-    darija: "الحوايج والصبابط بالتخفيض",
+    darija: "عروض الملابس (الحوايج) والأحذية (الصبابط) فالمغرب",
   },
   {
     slug: "sport",
@@ -48,7 +48,7 @@ export const HUBS_CATEGORIES: readonly HubCategorie[] = [
     h1: "Promos sport au Maroc",
     intro:
       "Fitness, camping, natation, vélo d'appartement : les bons plans sport repérés au Maroc, de la plus forte à la plus faible remise.",
-    darija: "هميزات الرياضة والتخييم",
+    darija: "عروض الرياضة والتخييم فالمغرب",
   },
   {
     slug: "high-tech",
@@ -56,7 +56,7 @@ export const HUBS_CATEGORIES: readonly HubCategorie[] = [
     h1: "Promos high-tech au Maroc",
     intro:
       "Téléviseurs, écouteurs, enceintes et accessoires en promotion au Maroc. Un même produit revient souvent à des prix différents d'une enseigne à l'autre : comparez avant d'acheter.",
-    darija: "التلفزة والسماعات بأرخص ثمن",
+    darija: "عروض التلفاز (التلفزة) والسماعات فالمغرب",
   },
   {
     slug: "beaute",
@@ -64,7 +64,7 @@ export const HUBS_CATEGORIES: readonly HubCategorie[] = [
     h1: "Promos beauté au Maroc",
     intro:
       "Soins du visage, protection solaire, parfums et hygiène : les réductions beauté et parapharmacie disponibles au Maroc.",
-    darija: "تخفيضات ديال العناية والماكياج",
+    darija: "عروض الكريم والعطر (الريحة) والمكياج فالمغرب",
   },
   {
     slug: "fournitures-scolaires",
@@ -72,14 +72,14 @@ export const HUBS_CATEGORIES: readonly HubCategorie[] = [
     h1: "Fournitures scolaires en promo au Maroc",
     intro:
       "Crayons, trousses, cahiers et petit matériel de bureau en promotion au Maroc, utiles toute l'année et indispensables à la rentrée.",
-    darija: "الأدوات المدرسية بأرخص ثمن",
+    darija: "عروض الأدوات المدرسية فالمغرب",
   },
   {
     slug: "bricolage-jardin",
     categorie: "Bricolage & Jardin",
     h1: "Promos bricolage et jardin au Maroc",
     intro: "Outillage, compresseurs, barbecue et équipement de jardin : les promotions bricolage repérées au Maroc.",
-    darija: "هميزات البريكولاج والجردة",
+    darija: "عروض البريكولاج والجردة فالمغرب",
   },
   {
     slug: "enfants-jouets",
@@ -220,7 +220,7 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
         fin: "2026-11-30",
         jourJ: "2026-11-27",
         messagePeuDeDeals: "Les offres arrivent au fil du mois : revenez avant le 27 novembre.",
-        darija: "بلاك فرايدي فالمغرب: الهميزات الحقيقية ديال نونبر",
+        darija: "بلاك فرايدي فالمغرب: عروض نونبر",
       },
     ],
     faq: null,

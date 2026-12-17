@@ -10,9 +10,8 @@ import { DealCard } from "../../../components/DealCard.js";
 import { resolveCurrentUser } from "../../../lib/currentUser.js";
 import { fetchMesVotes } from "../../api/v1/_lib/votes.js";
 import { compterEnseignes } from "../../api/v1/_lib/hubs.js";
-import { breadcrumbJsonLd, robotsEnseigne } from "../../../lib/hubs.js";
+import { breadcrumbJsonLd, robotsEnseigne, titreEnseigne } from "../../../lib/hubs.js";
 import { JsonLd } from "../../../components/JsonLd.js";
-import { avecSuffixe } from "../../../lib/titre.js";
 import { DUREE_FICHE, NonMisEnCache, TAGS, enCache } from "../../../lib/cacheDonnees.js";
 
 /** SSR par requête — mêmes raisons que le feed (voir app/page.tsx). */
@@ -65,12 +64,12 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const comptes = await compterEnseignes();
   const nombre = comptes.find((c) => c.slug === enseigne.slug)?.nombre ?? 0;
 
-  const titre = `Promos ${enseigne.nom} Maroc : les bons plans du moment`;
+  const titre = titreEnseigne(enseigne.nom);
   const description = `Les promos ${enseigne.nom} du moment au Maroc : ${nombre} bons plans repérés chez l'enseigne, mis à jour chaque jour.`;
   const canonical = `/enseigne/${enseigne.slug}`;
 
   return {
-    title: { absolute: avecSuffixe(titre) },
+    title: { absolute: titre },
     description,
     alternates: { canonical },
     ...robotsEnseigne(nombre),

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Brand } from "./Brand.js";
 import { CHEMIN_CALENDRIER, NOM_CALENDRIER } from "../lib/calendrier.js";
 import { categoriesIndexables } from "../app/api/v1/_lib/hubs.js";
+import { LIBELLE_LIEN_AR, LIBELLE_LIEN_FR } from "../../content/ar.js";
+import { CHEMIN_AR } from "../lib/ar.js";
 
 /** Chrome minimal — CONTRAT-V1 §8. Exception consciente (espace membre,
  *  amendement 16/07/2026) : les liens vers /confidentialite et /contact sont
@@ -19,7 +21,7 @@ import { categoriesIndexables } from "../app/api/v1/_lib/hubs.js";
  *  d'architecture d'information, pas un swap de tokens. Le footer reste
  *  volontairement minimal.
  */
-export async function SiteFooter() {
+export async function SiteFooter({ langue = "fr" }: { langue?: "fr" | "ar" } = {}) {
   // Lot SEO-3 (vingt-deuxième amendement) : les routes catégorie et
   // événement existent désormais — la réserve ci-dessus (« pointeraient vers
   // des routes inexistantes ») ne vaut plus pour elles. Seules les
@@ -78,6 +80,17 @@ export async function SiteFooter() {
         <Link href="/contact" className="hover:text-ink">
           Contact
         </Link>
+        <span aria-hidden="true">·</span>
+        {/* Page en arabe (amendement 59) : sur /ar, le lien est remplacé par le retour au français. */}
+        {langue === "ar" ? (
+          <Link href="/" lang="fr" hrefLang="fr-MA" className="hover:text-ink">
+            {LIBELLE_LIEN_FR}
+          </Link>
+        ) : (
+          <Link href={CHEMIN_AR} lang="ar" hrefLang="ar-MA" className="hover:text-ink">
+            {LIBELLE_LIEN_AR}
+          </Link>
+        )}
       </div>
     </footer>
   );
