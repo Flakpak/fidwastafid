@@ -214,6 +214,12 @@ première étape du décommissionnement, et la moins risquée (aucun consommateu
 >
 > Retirer une règle `ignore` est une ligne de YAML ; ce qui coûte, c'est la
 > montée elle-même. Ne pas confondre les deux au moment de la revue.
+>
+> **Déclencheur n° 1 atteint pour zod (17/12/2026, DEP-1).** L'avis
+> GHSA-mrhx-c7xc-m3w5 (épuisement mémoire sur des collections volumineuses)
+> n'est corrigé qu'en zod 4.6.6 : aucune version 3 corrigée. Alerte laissée
+> ouverte, non masquée. Chantier rattaché à DATA-3, avec
+> `@asteasolutions/zod-to-openapi` 9 (même lot, voir plus bas).
 
 *Tri du jour : les correctifs de sécurité et les montées à rayon d'impact nul
 sont passés (next 15.5.21, sharp 0.35.3, lot sûr #30). Restent quatre chantiers

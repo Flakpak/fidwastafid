@@ -1,1 +1,10 @@
 ops/** text eol=lf
+# DEP-1 : fins de ligne LF forcées pour le code, sinon garde-fou-robot (fabriqueRelative) échoue à tort sous Windows (CRLF).
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sql text eol=lf
