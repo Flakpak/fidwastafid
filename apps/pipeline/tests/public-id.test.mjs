@@ -44,10 +44,10 @@ function extraire(fichier, nomConstante) {
 console.log("public_id — la réplique du pipeline suit sa source");
 
 const source = extraire("packages/schemas/src/common.ts", "PUBLIC_ID_ALPHABET");
-const replique = extraire("apps/pipeline/insert-deals.mjs", "PUBLIC_ID_ALPHABET");
+const replique = extraire("packages/ingestion/lib/traiterDepot.mjs", "PUBLIC_ID_ALPHABET");
 
 check("alphabet lu dans packages/schemas", typeof source.alphabet === "string" && source.alphabet.length > 0);
-check("alphabet lu dans insert-deals.mjs", typeof replique.alphabet === "string" && replique.alphabet.length > 0);
+check("alphabet lu dans traiterDepot.mjs (module partagé, DATA-3a)", typeof replique.alphabet === "string" && replique.alphabet.length > 0);
 check(`alphabets identiques (${source.alphabet})`, source.alphabet === replique.alphabet);
 check(`longueurs identiques (${source.longueur})`, source.longueur === replique.longueur);
 check("l'alphabet exclut bien 0, 1, l et o", !/[01lo]/.test(source.alphabet ?? "01lo"));

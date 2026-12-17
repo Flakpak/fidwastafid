@@ -44,6 +44,8 @@ for t in deals_protection produits releves_prix releves_prix_mensuels pipeline_r
 for t in deals produits releves_prix pipeline_runs runs_qualite; do i "public.$t" SIU; done
 i public.pipeline_ecartes SI; i public.journal_audit SI
 for t in enseignes memoire_curation deals_protection; do i "public.$t" S; done
+# DATA-3a : API d'ingestion (aucun DELETE nulle part pour ce rôle)
+i public.sources_retirees_etat SIU; i public.ingestion_depots SIU; i public.ingestion_nonces SI; i public.verifications_liens SI; i public.ingestion_jetons SU
 
 # toutes les relations des trois schémas, avec une colonne modifiable
 mapfile -t RELATIONS < <(psqlb -At -F ' ' <<'SQL'
@@ -98,6 +100,12 @@ permis fws_ingestion "$DEAL; insert into produits (enseigne_id, lien_canonique, 
 permis fws_taches "select public.publier_vague()"
 permis fws_taches "select * from public.retention_releves()"
 permis fws_taches "select analytique.travaux_quotidiens()"
+permis fws_taches "select public.purger_ingestion_nonces()"
+interdit fws_ingestion "select public.purger_ingestion_nonces()"
+interdit fws_web "select public.purger_ingestion_nonces()"
+interdit fws_ingestion "delete from public.pipeline_ecartes where false"
+interdit fws_ingestion "delete from public.ingestion_depots where false"
+interdit fws_ingestion "select * from public.users"
 interdit fws_web "select public.publier_vague()"
 interdit fws_web "create table public.essai (x int)"
 interdit fws_ingestion "select public.publier_vague()"

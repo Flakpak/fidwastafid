@@ -40,7 +40,8 @@ const WEBP_QUALITE = 80;
  * Plus petit côté sous lequel une image retenue est comptée comme petite.
  * Information seulement, jamais un refus (quarante-troisième amendement).
  */
-export const SEUIL_PETITE_PX = 200;
+import { SEUIL_PETITE_PX as SEUIL } from "@fidwastafid/ingestion/lib/rattrapageImage.mjs";
+export const SEUIL_PETITE_PX = SEUIL;
 
 /** Refus nommés (quarante-troisième amendement). */
 export const REFUS = {
