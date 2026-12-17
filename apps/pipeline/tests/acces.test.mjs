@@ -59,6 +59,11 @@ console.log("configuration du mode api");
   }
   check("adresse http hors machine locale refusée", (await leve(() => configApi({ ...ENV_API, INGESTION_URL: "http://exemple.test" }))) instanceof ErreurConfiguration);
   check("adresse http locale admise", configApi({ ...ENV_API, INGESTION_URL: "http://127.0.0.1:8080/" }).base === "http://127.0.0.1:8080");
+  for (const [nom, url] of [["un chemin", "https://fidwastafid.com/api/v1/ingestion"], ["un chemin court", "https://fidwastafid.com/api"], ["des paramètres", "https://fidwastafid.com/?a=1"], ["un fragment", "https://fidwastafid.com/#x"]]) {
+    const e = await leve(() => configApi({ ...ENV_API, INGESTION_URL: url }));
+    check("adresse avec " + nom + " refusée avant toute collecte, origine seule attendue", e instanceof ErreurConfiguration && /origine/.test(e.message), e?.message);
+  }
+  check("origine seule admise, avec ou sans barre oblique finale", configApi({ ...ENV_API, INGESTION_URL: "https://fidwastafid.com" }).base === "https://fidwastafid.com" && configApi({ ...ENV_API, INGESTION_URL: "https://fidwastafid.com/" }).base === "https://fidwastafid.com");
   check("adresse invalide refusée", (await leve(() => configApi({ ...ENV_API, INGESTION_URL: "pas une adresse" }))) instanceof ErreurConfiguration);
   check("mode inconnu : creerAcces lève avant tout", (await leve(() => creerAcces({ INGESTION_MODE: "x", DATABASE_URL: "postgres://a" }))) instanceof ErreurConfiguration);
 }

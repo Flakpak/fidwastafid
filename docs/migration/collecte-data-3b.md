@@ -56,7 +56,7 @@ Code essayé : commit `6f5812a` (parité), `b7b43c2` puis `3b23842` (pannes : se
 | sorties du verrou, messages Discord (5) | | identiques | identiques |
 | RESUME_JSON (52 dépôts) | | **2 diffèrent** | identiques |
 
-Écart connu, non corrigé : pour les archives du 16 et du 17/12 de la source « excellence », le compteur `imagesRefus.image_format_inconnu` vaut 4 en mode « base » et 3 en mode « api ». En mode « base », une fiche déjà vue dans le run dont l'image a été refusée est retentée dans le même run (deuxième téléchargement, deuxième refus compté) ; en mode « api » l'image n'est attendue qu'une fois par dépôt. Les données finales sont identiques ; seul le compteur et une requête de plus chez l'enseigne changent. Décision de Kamel attendue : accepter l'écart, ou ne plus retenter dans le même run en mode « base ».
+Écart connu, non corrigé : pour les archives du 16 et du 17/12 de la source « excellence », le compteur `imagesRefus.image_format_inconnu` vaut 4 en mode « base » et 3 en mode « api ». En mode « base », une fiche déjà vue dans le run dont l'image a été refusée est retentée dans le même run (deuxième téléchargement, deuxième refus compté) ; en mode « api » l'image n'est attendue qu'une fois par dépôt. Les données finales sont identiques ; seul le compteur et une requête de plus chez l'enseigne changent. Écart accepté le 17/12/2026 : données identiques, une requête de moins chez l'enseigne.
 
 Écart corrigé pendant l'essai : la ligne « mode : base|api » du message de fin de run décalait une autre ligne quand le message était plein. Elle ne s'ajoute plus que s'il reste de la place (un message plein est donc identique dans les deux modes, sans la ligne « mode »).
 
@@ -100,7 +100,7 @@ Tests du pipeline, test:db, test:ingestion, typecheck : verts. lint : 0 erreur (
 | 4 | Serveur | `INGESTION_ACTIVE` | `off` d'abord ; `on` seulement une fois 1 à 3 posés (`-Activer`) ; `fws-verifier --site` doit alors prouver 401 sans signature |
 | 5 | GitHub (secret) | `INGESTION_JETON` | même valeur que celle dont l'empreinte est en base |
 | 6 | GitHub (secret) | `INGESTION_CLE_SIGNATURE` | même valeur qu'au point 2 |
-| 7 | GitHub (variable) | `INGESTION_URL` | `https://fidwastafid.com/api/v1/ingestion` |
+| 7 | GitHub (variable) | `INGESTION_URL` | `https://fidwastafid.com` : l'origine seule, sans chemin (la collecte ajoute elle-même `/api/v1/ingestion` ; une adresse avec chemin, paramètres ou fragment est refusée avant toute collecte, comme par `ingestion-secrets.ps1`) |
 | 8 | GitHub (variable) | `INGESTION_MODE` | **en dernier** : `api` ; tant que la variable est absente ou vaut `base`, la collecte écrit comme avant |
 
 ### Bascule et retour arrière

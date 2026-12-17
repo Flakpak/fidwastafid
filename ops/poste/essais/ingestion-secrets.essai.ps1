@@ -25,6 +25,7 @@ Chk "INGESTION_ACTIVE=off par défaut" ($l[3][1] -match 'INGESTION_ACTIVE' -and 
 Chk "aucun secret en argument" (-not (($l | % { $_[1] }) -join ' ' | Select-String -SimpleMatch $ghj) -and -not (($l | % { $_[1] }) -join ' ' | Select-String -SimpleMatch $cle))
 Chk "sortie : ni jeton, ni clé, ni écho" (($out -notmatch [regex]::Escape($ghj)) -and ($out -notmatch [regex]::Escape($cle)) -and ($out -notmatch 'SECRET-ECHO'))
 Chk "INGESTION_MODE non modifiée" (-not (($l | % { $_[1] }) -match 'INGESTION_MODE'))
+Chk "adresse envoyée à GitHub : l'origine seule (INGESTION_URL), sans chemin" ($l[6][1] -match 'INGESTION_URL' -and $l[6][2] -eq 'https://fidwastafid.com')
 Remove-Item $env:FK_LOG; powershell @a -Mode production -Activer 2>&1 | Out-Null
 Chk "-Activer : INGESTION_ACTIVE=on" ((Get-Content $env:FK_LOG | ? { $_ -match 'INGESTION_ACTIVE' }) -match "`ton$")
 Remove-Item $env:FK_LOG; $env:FK_ECHEC = 'INGESTION_CLE_SIGNATURE'
@@ -38,6 +39,11 @@ Chk "rotation : ssh --ingestion rotation puis gh INGESTION_CLE_SIGNATURE, même 
 Remove-Item $env:FK_LOG; powershell @a -Mode rotation -Fin 2>&1 | Out-Null
 Chk "rotation -Fin : rotation-fin seul" ((Get-Content $env:FK_LOG).Count -eq 1 -and (Get-Content $env:FK_LOG) -match 'rotation-fin')
 Chk "mode recette refusé" ((powershell @a -Mode recette 2>&1 | Out-String) -match 'recette')
+foreach ($u in 'https://fidwastafid.com/api/v1/ingestion', 'https://fidwastafid.com/api', 'https://fidwastafid.com/?a=1', 'https://fidwastafid.com/#x') {
+  Remove-Item $env:FK_LOG -ErrorAction SilentlyContinue
+  $o = powershell @a -Mode production -UrlIngestion $u 2>&1 | Out-String
+  Chk "adresse avec chemin, paramètres ou fragment refusée, rien envoyé : $u" ($o -match 'origine' -and -not (Test-Path $env:FK_LOG))
+}
 $res
 Remove-Item -Recurse -Force $S
 if ($res -match '^FAIL') { exit 1 }

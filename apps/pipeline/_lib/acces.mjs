@@ -49,7 +49,11 @@ export function configApi(env = process.env) {
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
     throw new ErreurConfiguration("mode « api » : INGESTION_URL doit être en https (http seulement vers la machine locale).");
   }
-  return { base: url.origin + url.pathname.replace(/\/+$/, ""), jeton: env.INGESTION_JETON, cle: env.INGESTION_CLE_SIGNATURE };
+  // Origine seule : la collecte ajoute elle-même /api/v1/ingestion ; un chemin ici donnerait des appels en 404.
+  if (url.pathname.replace(/\/+$/, "") !== "" || url.search !== "" || url.hash !== "" || /[?#]/.test(env.INGESTION_URL)) {
+    throw new ErreurConfiguration("mode « api » : INGESTION_URL doit être l'origine seule (https://hôte, sans chemin, paramètres ni fragment) : la collecte ajoute déjà /api/v1/ingestion.");
+  }
+  return { base: url.origin, jeton: env.INGESTION_JETON, cle: env.INGESTION_CLE_SIGNATURE };
 }
 
 /** Images : en mode « base », comme avant (stockage configuré) ; en mode « api », le stockage est celui du serveur, sauf INGESTION_IMAGES=off (recette sans stockage). */

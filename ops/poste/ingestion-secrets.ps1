@@ -19,7 +19,7 @@ param(
   [switch]$Activer,
   [switch]$Fin,
   [ValidatePattern('^[a-z0-9-]{2,40}$')][string]$NomJeton = 'collecte',
-  [string]$UrlIngestion = 'https://fidwastafid.com/api/v1/ingestion',
+  [string]$UrlIngestion = 'https://fidwastafid.com',
   [string]$Depot = 'Flakpak/fidwastafid',
   [string]$Serveur = 'fws-app',
   # remplacés seulement pour les essais du script
@@ -36,7 +36,7 @@ function Stop-Ingestion([string]$Message) { throw $Message }
 
 if ($Fin -and $Mode -ne 'rotation') { Stop-Ingestion "-Fin ne s'utilise qu'avec -Mode rotation" }
 if ($Activer -and $Mode -ne 'production') { Stop-Ingestion "-Activer ne s'utilise qu'avec -Mode production" }
-if ($UrlIngestion -notmatch '^https://[A-Za-z0-9.-]+(:[0-9]{2,5})?/[A-Za-z0-9/_.-]*$') { Stop-Ingestion "UrlIngestion au format inattendu" }
+if ($UrlIngestion -notmatch '^https://[A-Za-z0-9.-]+(:[0-9]{2,5})?/?$') { Stop-Ingestion "UrlIngestion : origine seule attendue (https://hôte, sans chemin, paramètres ni fragment : la collecte ajoute déjà /api/v1/ingestion)" }
 
 $aleatoire = [Security.Cryptography.RandomNumberGenerator]::Create()
 function New-Octets([int]$N) { $b = New-Object byte[] $N; $aleatoire.GetBytes($b); , $b }
