@@ -24,7 +24,7 @@ export function routeIngestion<P = Record<string, never>>(
   max: number,
   handler: (appel: Appel<P>) => Promise<NextResponse>
 ) {
-  return async (request: Request, contexte?: Contexte<P>): Promise<NextResponse> => {
+  return async (request: Request, contexte: Contexte<P>): Promise<NextResponse> => {
     if (!ingestionActive()) return apiError("NOT_FOUND", "Introuvable.");
     if (!ingestionConfigOk()) {
       console.error("[ingestion] INGESTION_DATABASE_URL ou INGESTION_CLE_SIGNATURE absent alors que INGESTION_ACTIVE vaut « on »");
@@ -32,7 +32,7 @@ export function routeIngestion<P = Record<string, never>>(
     }
     try {
       const { appelant, corps } = await authentifier(request, max);
-      const params = (contexte ? await contexte.params : {}) as P;
+      const params = await contexte.params;
       return await handler({ request, params, appelant, corps });
     } catch (err) {
       if (err instanceof Refus) return err.reponse;
@@ -40,6 +40,15 @@ export function routeIngestion<P = Record<string, never>>(
       return NextResponse.json({ error: { code: "INTERNAL", message: "Erreur interne." } }, { status: 500 });
     }
   };
+}
+
+/**
+ * Route sans paramètre de chemin : Next exige alors un gestionnaire à un seul argument (RouteContext absent du type).
+ */
+export function routeIngestionSimple(max: number, handler: (appel: Appel<Record<string, never>>) => Promise<NextResponse>) {
+  const route = routeIngestion<Record<string, never>>(max, handler);
+  const aucun: Contexte<Record<string, never>> = { params: Promise.resolve({}) };
+  return async (request: Request): Promise<NextResponse> => route(request, aucun);
 }
 
 /** Corps JSON validé par zod : 400 VALIDATION_ERROR avec le détail par champ. */

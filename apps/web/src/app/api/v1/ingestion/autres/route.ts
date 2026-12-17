@@ -1,8 +1,8 @@
 import { LIMITES } from "../../_lib/ingestion/config.js";
 import { autres } from "../../_lib/ingestion/handlers.js";
-import { routeIngestion } from "../../_lib/ingestion/routeur.js";
+import { routeIngestionSimple } from "../../_lib/ingestion/routeur.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export const GET = routeIngestion(LIMITES.petit, autres);
+export const GET = routeIngestionSimple(LIMITES.petit, autres);
