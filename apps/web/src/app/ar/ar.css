@@ -7,7 +7,7 @@
  */
 .ar-page{font-family:var(--ar-police-texte),"IBM Plex Sans Arabic",sans-serif;color:#1a1815;background:#f4f1ec;line-height:1.7;overflow:hidden}
 .ar-page *{box-sizing:border-box}
-.ar-page h1,.ar-page h2,.ar-page h3,.ar-page p{margin:0}
+:where(.ar-page) :where(h1,h2,h3,p){margin:0}
 .ar-page h1,.ar-page h2,.ar-mi,.ar-etoile b,.ar-px strong,.ar-fl>b,.ar-ev strong{font-family:var(--ar-police-titre),"Alexandria",sans-serif}
 .ar-in{max-width:1180px;margin:0 auto;padding:0 20px}
 .ar-page a{color:inherit}
