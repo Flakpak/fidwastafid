@@ -17,7 +17,8 @@
 
 import { appendFileSync } from "node:fs";
 import pg from "pg";
-import { appliquerPublicationAuto, resumerParSource, VERSION_REGLES } from "./_lib/publicationAuto.mjs";
+import { VERSION_REGLES } from "./_lib/publicationAuto.mjs";
+import { etapePublierAuto } from "@fidwastafid/ingestion/lib/etapes.mjs";
 
 const interrupteur = process.env.AUTO_PUBLICATION;
 if (interrupteur !== "on") {
@@ -46,11 +47,7 @@ function libelleMotifs(motifs) {
 let exitCode = 0;
 try {
   await client.connect();
-  await client.query("begin");
-  const decisions = await appliquerPublicationAuto(client);
-  await client.query("commit");
-
-  const resume = resumerParSource(decisions);
+  const { decisions, resume } = await etapePublierAuto(client);
   const programmes = decisions.filter((d) => d.programme);
   const parVague = {};
   for (const d of programmes) parVague[d.vague] = (parVague[d.vague] ?? 0) + 1;
@@ -69,7 +66,6 @@ try {
     );
   }
 } catch (err) {
-  await client.query("rollback").catch(() => {});
   console.error("❌ Échec :", err.message);
   exitCode = 1;
 } finally {

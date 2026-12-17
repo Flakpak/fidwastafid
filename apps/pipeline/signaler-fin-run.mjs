@@ -11,6 +11,7 @@
 // ============================================================
 
 import pg from "pg";
+import { lireBilanRun } from "@fidwastafid/ingestion/lib/lectures.mjs";
 import { analyserIncidents, etapesAvalEnEchec, evaluerSources, lireSourcesAttendues, messageFinRun } from "./_lib/messageFinRun.mjs";
 import { ligneAnomalie } from "./_lib/plafondInsertion.mjs";
 import { lireResume } from "./_lib/resumeRun.mjs";
@@ -45,10 +46,7 @@ if (!DATABASE_URL || !RUN_ID) {
   });
   try {
     await client.connect();
-    ({ rows: lignes } = await client.query(
-      "select source, cause, extraits, retenus, inseres, doublons, interrompu from pipeline_runs where run_id = $1 order by id",
-      [Number(RUN_ID)]
-    ));
+    lignes = await lireBilanRun(client, RUN_ID);
   } catch (err) {
     notes.push(`⚠️ pipeline_runs illisible : ${err.message}`);
   } finally {

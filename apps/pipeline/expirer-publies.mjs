@@ -23,7 +23,7 @@
 // ============================================================
 
 import pg from "pg";
-import { expirerPublies } from "./_lib/expirerPublies.mjs";
+import { etapeExpirerPublies } from "@fidwastafid/ingestion/lib/etapes.mjs";
 
 if (!process.env.DATABASE_URL) {
   console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
@@ -41,18 +41,12 @@ try {
   await client.connect();
   console.log("🔌 Connecté à la base.");
 
-  await client.query("begin");
-  // now()::text : la valeur reste celle de Postgres, transmise telle quelle,
-  // sans passer par un objet Date Node.
-  const { rows } = await client.query("select now()::text as instant, public.jour_maroc()::text as jour");
-  const { instant, jour } = rows[0];
-  const expires = await expirerPublies(client, instant, jour);
-  await client.query("commit");
+  // Transaction, now()::text et UPDATE : packages/ingestion/lib/etapes.mjs (partagé avec l'API).
+  const { instant, jour, expires } = await etapeExpirerPublies(client);
 
   console.log(`✅ ${expires.length} deal(s) publié(s) expiré(s) (instant de référence ${instant}, jour marocain ${jour}).`);
   for (const publicId of expires) console.log(`   - ${publicId}`);
 } catch (err) {
-  await client.query("rollback").catch(() => {});
   console.error("❌ Échec :", err.message);
   exitCode = 1;
 } finally {

@@ -41,7 +41,7 @@ function check(label, condition) {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(__dirname, "..", "..", "..", "packages", "db", "migrations");
-const SCRIPT_PATH = path.join(__dirname, "..", "expirer-auto-draft.mjs");
+const SCRIPT_PATH = path.join(__dirname, "..", "..", "..", "packages", "ingestion", "lib", "etapes.mjs");
 
 /** Colonnes d'une `create table <table> (...)` — une colonne par ligne,
  *  séparateur ",\n" (comma immédiatement suivi d'un retour à la ligne :
