@@ -66,6 +66,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 54 | 16/12/2026 | Pages événements à deux blocs | SEO | en vigueur (PR #361, fusionnée le 16/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 55 | 16/12/2026 | Visuel propre à chaque événement | Site | en vigueur (PR #361, fusionnée le 16/12/2026 ; validé par Kamel le 16/12) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 56 | 17/12/2026 | Disjoncteur relevé à 20 000 | Pipeline | en vigueur (lot DISJ-1) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 57 | 17/12/2026 | API d'ingestion | Pipeline | en préparation (lot DATA-3a, non fusionné ; texte validé par Kamel mot pour mot) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 

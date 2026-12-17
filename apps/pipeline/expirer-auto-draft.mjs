@@ -16,45 +16,30 @@
 // Prérequis : variable d'env DATABASE_URL (connection string Postgres).
 // ============================================================
 
-import pg from "pg";
-import { SEUIL_JOURS_AUTO_DRAFT } from "./expiration.mjs";
+import { etapeExpirerAutoDraft } from "@fidwastafid/ingestion/lib/etapes.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { lancerEtape, runDepuis } from "./_lib/collecteApi.mjs";
 
-if (!process.env.DATABASE_URL) {
-  console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
-  process.exit(1);
-}
+const acces = demarrer();
+acces.exigerBase();
 
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
-  // Supabase exige SSL ; un Postgres local sur VPS n'en aura pas forcément.
-  ssl: process.env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-});
-
+let client = null;
 try {
-  await client.connect();
-  console.log("🔌 Connecté à la base.");
+  let resultat;
+  if (acces.mode === "api") {
+    resultat = await lancerEtape(acces.api(), runDepuis(process.env.GITHUB_RUN_ID), "expirer-auto-draft");
+  } else {
+    client = await acces.ouvrirBase();
+    console.log("🔌 Connecté à la base.");
+    // Requête partagée avec l'API : packages/ingestion/lib/etapes.mjs.
+    resultat = await etapeExpirerAutoDraft(client);
+  }
+  const { expires, seuilJours: SEUIL_JOURS_AUTO_DRAFT } = resultat;
 
-  // make_interval(days => $1) plutôt qu'une chaîne SQL interpolée : même
-  // résultat, sans jamais concaténer de valeur dans le texte de la requête.
-  // supprime_le IS NULL (lot 1) : un auto_draft soft-supprimé ne doit pas
-  // changer de statut pendant qu'il est invisible — sinon une restauration
-  // ultérieure le rendrait 'expire' au lieu de son vrai statut d'origine
-  // 'auto_draft', et la garantie « la restauration renvoie au statut
-  // d'origine » (POST .../restaurer) cesserait d'être vraie pour ce cas.
-  const { rows } = await client.query(
-    `update deals
-       set statut = 'expire', motif_expiration = 'brouillon_ancien', updated_at = now()
-     where statut = 'auto_draft'
-       and supprime_le is null
-       and vu_le < now() - make_interval(days => $1)
-     returning public_id`,
-    [SEUIL_JOURS_AUTO_DRAFT]
-  );
-
-  console.log(`✅ ${rows.length} deal(s) auto_draft expiré(s) (plus de ${SEUIL_JOURS_AUTO_DRAFT} jours).`);
+  console.log(`✅ ${expires} deal(s) auto_draft expiré(s) (plus de ${SEUIL_JOURS_AUTO_DRAFT} jours).`);
 } catch (err) {
   console.error("❌ Échec :", err.message);
   process.exit(1);
 } finally {
-  await client.end();
+  await client?.end();
 }

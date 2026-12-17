@@ -10,12 +10,14 @@
 // Base illisible : le message part quand même, avec la mention de l'erreur.
 // ============================================================
 
-import pg from "pg";
+import { lireBilanRun } from "@fidwastafid/ingestion/lib/lectures.mjs";
 import { analyserIncidents, etapesAvalEnEchec, evaluerSources, lireSourcesAttendues, messageFinRun } from "./_lib/messageFinRun.mjs";
 import { ligneAnomalie } from "./_lib/plafondInsertion.mjs";
 import { lireResume } from "./_lib/resumeRun.mjs";
 import { envoyerAlerte } from "./_lib/verifierDisparus.mjs";
 import { lireIncidents } from "./robots.mjs";
+import { creerAcces, ErreurConfiguration } from "./_lib/acces.mjs";
+import { lireBilanRun as lireBilanApi } from "./_lib/collecteApi.mjs";
 
 const { RUNNER_TEMP, RUN_ID, RUN_URL, DISCORD_ALERTE_WEBHOOK, DATABASE_URL, SOURCES_ATTENDUES, STEPS_JSON } = process.env;
 if (!RUNNER_TEMP) {
@@ -25,6 +27,15 @@ if (!RUNNER_TEMP) {
 
 const attendues = lireSourcesAttendues(SOURCES_ATTENDUES);
 const notes = [];
+
+// Le message de fin de run part toujours : une configuration d'accès invalide est signalée dedans, pas par un arrêt.
+let acces = null;
+try {
+  acces = creerAcces();
+} catch (err) {
+  if (!(err instanceof ErreurConfiguration)) throw err;
+  notes.push(`⚠️ accès aux données : ${err.message}`);
+}
 
 let etapes = {};
 try {
@@ -36,23 +47,25 @@ try {
 if (etapes.sources_retirees?.outcome === "failure") notes.push("⚠️ contrôle quotidien des sources retirées en échec (voir le journal du run)");
 
 let lignes = [];
-if (!DATABASE_URL || !RUN_ID) {
-  notes.push("⚠️ pipeline_runs non lu : DATABASE_URL ou RUN_ID absent.");
-} else {
-  const client = new pg.Client({
-    connectionString: DATABASE_URL,
-    ssl: DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-  });
+if (!acces) {
+  // configuration invalide : déjà signalée ci-dessus
+} else if (acces.mode === "api" ? !RUN_ID : !DATABASE_URL || !RUN_ID) {
+  notes.push(acces.mode === "api" ? "⚠️ pipeline_runs non lu : RUN_ID absent." : "⚠️ pipeline_runs non lu : DATABASE_URL ou RUN_ID absent.");
+} else if (acces.mode === "api") {
   try {
-    await client.connect();
-    ({ rows: lignes } = await client.query(
-      "select source, cause, extraits, retenus, inseres, doublons, interrompu from pipeline_runs where run_id = $1 order by id",
-      [Number(RUN_ID)]
-    ));
+    lignes = await lireBilanApi(acces.api(), Number(RUN_ID));
+  } catch (err) {
+    notes.push(`⚠️ pipeline_runs illisible : ${err.message}`);
+  }
+} else {
+  let client = null;
+  try {
+    client = await acces.ouvrirBase();
+    lignes = await lireBilanRun(client, RUN_ID);
   } catch (err) {
     notes.push(`⚠️ pipeline_runs illisible : ${err.message}`);
   } finally {
-    await client.end().catch(() => {});
+    await client?.end().catch(() => {});
   }
 }
 
@@ -70,6 +83,7 @@ const message = messageFinRun({
   incidents,
   aval: etapesAvalEnEchec(etapes),
   resume: [...notes, ...Object.values(lireResume(RUNNER_TEMP))],
+  mode: acces?.mode ?? "configuration invalide",
 });
 console.log(message);
 try {

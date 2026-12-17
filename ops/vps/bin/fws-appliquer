@@ -10,6 +10,8 @@
 #   fws-appliquer --recette-arreter              arrête la recette (la production n'est pas touchée)
 #   fws-appliquer --recette-admin <email>        ajoute un compte de la recette à sa table admins (DATA-2b)
 #   fws-appliquer --admin-totp-reinit <email> recette   secours : réinitialise le TOTP d'un admin (DATA-2b)
+#   fws-appliquer --ingestion <base-derivee|jeton|revoquer|rotation|rotation-fin|etat> ...
+#                                           secrets et jetons de l'API d'ingestion (DATA-3b) : voir fws-ingestion
 #   fws-appliquer --base <demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider>
 #                                           base de production (DATA-4a, DATA-4r)
 #   fws-appliquer --base-restaurer <production|recette|essai> [--remplacer] [--instant AAAA-MM-JJTHH:MM:SSZ]
@@ -98,6 +100,11 @@ case "${1:-}" in
   --recette-arreter) shift; exec /usr/local/sbin/fws-recette-arreter "$@" ;;
   --recette-admin) shift; exec /usr/local/sbin/fws-recette-admin "$@" ;;
   --admin-totp-reinit) shift; exec /usr/local/sbin/fws-recette-admin --totp-reinit "$@" ;;
+  --ingestion)
+    case "${2:-}" in
+      'base-derivee'|'jeton'|'revoquer'|'rotation'|'rotation-fin'|'etat') journal "ingestion : $2"; shift; exec /usr/local/sbin/fws-ingestion "$@" ;;
+      *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat" >&2; exit 2 ;;
+    esac ;;
   --base)
     case "${2:-}" in
       'demarrer'|'arreter'|'etat'|'comparer'|'essai-donnees'|'essai-nettoyer'|'essai-instant'|'rotation-mdp'|'vider') journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;

@@ -23,6 +23,15 @@
 	}
 }
 
+# Limite de corps de requête (DATA-3a) : 12 Mo sur tout le site. Pour /api/v1/ingestion/* seulement, la limite est
+# plus basse : le double du plus gros dépôt observé (archive + trace de Biougnach, 1,98 Mo, runs des 15, 16 et
+# 17/12/2026), soit 4 Mo (l'image d'un deal est limitée à 2 Mo par l'application). Fichier préparé, non appliqué.
+(limite_corps) {
+	request_body {
+		max_size 12MB
+	}
+}
+
 (tls_origine) {
 	tls /certs/origine.pem /certs/origine.key {
 		client_auth {
@@ -58,6 +67,17 @@ fidwastafid.com {
 		respond 404
 	}
 
+	import limite_corps
+
+	# API d'ingestion : limite de corps propre (4 Mo), avant toute lecture par l'application
+	@ingestion path /api/v1/ingestion /api/v1/ingestion/*
+	handle @ingestion {
+		request_body {
+			max_size 4MB
+		}
+		import proxy_web
+	}
+
 	handle {
 		import proxy_web
 	}
@@ -66,6 +86,7 @@ fidwastafid.com {
 https://@@TAILSCALE_IP@@:8443 {
 	bind @@TAILSCALE_IP@@
 	tls internal
+	import limite_corps
 	handle {
 		reverse_proxy 127.0.0.1:3000 {
 			header_up X-Forwarded-For {remote_host}
@@ -77,6 +98,19 @@ https://@@TAILSCALE_IP@@:8443 {
 https://@@TAILSCALE_IP@@:8444, https://@@TAILSCALE_DNS@@:8444 {
 	bind @@TAILSCALE_IP@@
 	tls internal
+	import limite_corps
+
+	# Recette : mêmes routes d'ingestion, même limite de corps que sur 443
+	@ingestion path /api/v1/ingestion /api/v1/ingestion/*
+	handle @ingestion {
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy 172.30.10.10:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
 	handle {
 		reverse_proxy 172.30.10.10:3000 {
 			header_up X-Forwarded-For {remote_host}

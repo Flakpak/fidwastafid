@@ -14,6 +14,7 @@ COPY packages/schemas/package.json packages/schemas/package.json
 COPY packages/db/package.json packages/db/package.json
 COPY packages/auth/package.json packages/auth/package.json
 COPY packages/robot/package.json packages/robot/package.json
+COPY packages/ingestion/package.json packages/ingestion/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --frozen-lockfile
 

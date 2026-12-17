@@ -54,6 +54,9 @@ importers:
 
   apps/pipeline:
     dependencies:
+      '@fidwastafid/ingestion':
+        specifier: workspace:*
+        version: link:../../packages/ingestion
       '@fidwastafid/robot':
         specifier: workspace:*
         version: link:../../packages/robot
@@ -100,6 +103,9 @@ importers:
       '@fidwastafid/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@fidwastafid/ingestion':
+        specifier: workspace:*
+        version: link:../../packages/ingestion
       '@fidwastafid/robot':
         specifier: workspace:*
         version: link:../../packages/robot
@@ -112,6 +118,9 @@ importers:
       next:
         specifier: ^15.5.29
         version: 15.5.29(@babel/core@7.29.7)(@types/node@22.20.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      pg:
+        specifier: ^8.22.0
+        version: 8.22.0
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -137,6 +146,9 @@ importers:
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.1
+      '@types/pg':
+        specifier: ^8.20.4
+        version: 8.20.4
       '@types/qrcode':
         specifier: 1.5.5
         version: 1.5.5
@@ -202,6 +214,15 @@ importers:
       typescript:
         specifier: ^5.6.3
         version: 5.9.3
+
+  packages/ingestion:
+    dependencies:
+      '@fidwastafid/schemas':
+        specifier: workspace:*
+        version: link:../schemas
+      entities:
+        specifier: ^6.0.1
+        version: 6.0.1
 
   packages/robot:
     dependencies:

@@ -57,15 +57,8 @@ export function decider(precedent, courant) {
 export const messageRetour = (source, detail = "") =>
   `🔔 fidwastafid — Source retirée de nouveau accessible : ${source} — à réexaminer${detail ? ` (${detail})` : ""}`;
 
-/** Enregistre l'état du jour ; `change_le` ne bouge que si l'état change. */
-export const SQL_ENREGISTRER_ETAT = `
-  insert into public.sources_retirees_etat (source, accessible, change_le, verifie_le, detail)
-  values ($1, $2, now(), now(), $3)
-  on conflict (source) do update set
-    accessible = excluded.accessible,
-    change_le = case when public.sources_retirees_etat.accessible is distinct from excluded.accessible then now() else public.sources_retirees_etat.change_le end,
-    verifie_le = now(),
-    detail = excluded.detail`;
+// Requête partagée avec l'API (PUT /sources-retirees/{source}) : packages/ingestion/lib/lectures.mjs.
+export { SQL_ENREGISTRER_ETAT } from "@fidwastafid/ingestion/lib/lectures.mjs";
 
 /**
  * Contrôle d'une source : état du jour, décision, message éventuel, état mémorisé.
