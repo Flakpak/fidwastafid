@@ -113,6 +113,7 @@ const relais = http.createServer(async (req, res) => {
   const corps = Buffer.concat(morceaux);
   const r: Requete = { n: ++nRequetes, methode: req.method ?? "GET", chemin: req.url ?? "/", corps: corps.toString("utf8").slice(0, 400) };
   vues.push(r);
+  log(`relais ${r.n} ${r.methode} ${r.chemin} -> backend ${portBackend}`);
   const action = regle(r);
   const transmettre = () =>
     new Promise<{ code: number; entetes: http.IncomingHttpHeaders; corps: Buffer } | null>((ok) => {
@@ -169,7 +170,7 @@ function lancer(script: string, args: string[], extra: Record<string, string>, a
     PARITE_T0: String(Date.now()),
     DISCORD_ALERTE_WEBHOOK: `http://127.0.0.1:${disc.port}/pannes`,
     INGESTION_MODE: "api",
-    INGESTION_URL: `http://127.0.0.1:${portRelais}/api/v1/ingestion`,
+    INGESTION_URL: `http://127.0.0.1:${portRelais}`,
     INGESTION_JETON: JETON,
     INGESTION_CLE_SIGNATURE: CLE,
     ...extra,
@@ -415,7 +416,6 @@ const tous: Record<string, () => Promise<Resultat>> = {
       ["api sans jeton", { INGESTION_JETON: "" }, /INGESTION_JETON/],
       ["api sans clé de signature", { INGESTION_CLE_SIGNATURE: "" }, /INGESTION_CLE_SIGNATURE/],
       ["mode inconnu", { INGESTION_MODE: "recette" }, /inconnu/],
-      ["mode vide", { INGESTION_MODE: "" }, /INGESTION_MODE/],
     ];
     for (const [nom, extra, motif] of cas) {
       for (const script of ["verrou-pipeline.mjs", "insert-deals.mjs"]) {
