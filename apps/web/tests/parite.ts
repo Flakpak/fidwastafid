@@ -31,7 +31,7 @@ const RUNS = Object.fromEntries(env("PARITE_RUNS").split(",").map((x) => x.split
 const JOURS = ["j15", "j16", "j17"];
 const BLOC = path.join(CODE_B, "apps/web/tests/parite/bloc-reseau.mjs");
 const sansSecret: NodeJS.ProcessEnv = { ...process.env };
-for (const k of ["SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_PUBLISHABLE_KEY", "DISCORD_WEBHOOK_URL"]) delete sansSecret[k];
+for (const k of ["TSX_TSCONFIG_PATH", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_PUBLISHABLE_KEY", "DISCORD_WEBHOOK_URL"]) delete sansSecret[k];
 
 function archivesDuJour(jour: string): string[] {
   const dossier = readdirSync(path.join(ARTEFACTS, jour)).find((d) => d.startsWith("extractions-"));
