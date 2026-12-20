@@ -38,9 +38,9 @@ for k in "${!ATTENDU[@]}"; do [ -f "$k" ] || { echo "KO   $k : dans la liste mai
 for exe in $(grep -h '^ExecStart=' ./*.service | sed 's/^ExecStart=-\{0,1\}//' | cut -d' ' -f1 | sort -u); do
   [ -e "$exe" ] || { sudo install -D -m 0755 /dev/null "$exe"; }
 done
-if sortie="$(systemd-analyze verify ./*.service ./*.timer 2>&1)"; then
-  [ -z "$sortie" ] && echo "ok   systemd-analyze verify : aucune remarque" || { echo "$sortie"; echo "KO   systemd-analyze verify : remarques"; echec=1; }
-else
-  echo "$sortie"; echo "KO   systemd-analyze verify en échec"; echec=1
-fi
+# les remarques sur les unités du système du runner (xfs_scrub, walinuxagent…) ne nous concernent pas : seules celles des fws-* comptent
+code=0; sortie="$(systemd-analyze verify ./*.service ./*.timer 2>&1)" || code=$?
+propres="$(grep -E 'fws-' <<<"$sortie" || true)"
+if [ -n "$propres" ]; then echo "$propres"; echo "KO   systemd-analyze verify : remarques sur nos unités"; echec=1
+else echo "ok   systemd-analyze verify : aucune remarque sur les unités fws-* (code $code, remarques du système du runner ignorées)"; fi
 [ "$echec" -eq 0 ] && echo "UNITES|essai réussi" || { echo "UNITES|échec" >&2; exit 1; }
