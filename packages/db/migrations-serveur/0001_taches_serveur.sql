@@ -49,7 +49,7 @@ begin
      limit 1;
 
     if not found then
-      v_detail := 'aucun déclenchement pg_cron aujourd''hui';
+      v_detail := 'aucun déclenchement par le serveur aujourd''hui';
     elsif v_ligne.status_code is distinct from 204 then
       v_detail := coalesce(
         'code HTTP ' || v_ligne.status_code::text || ' au lieu de 204',
