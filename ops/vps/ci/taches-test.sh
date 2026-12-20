@@ -116,5 +116,7 @@ sql "select public.desactiver_taches_internes()" >/dev/null
 /usr/local/sbin/fws-base demarrer >/dev/null
 [ "$(sql "select count(*) from cron.job")" = "0" ] || ko "tâches pg_cron restantes après désactivation"
 ok "6 tâches planifiées à l'activation, conservées au redémarrage, retirées à la désactivation"
+sql "delete from public.declenchements" >/dev/null
+sql "delete from cron.job_run_details" >/dev/null
 rm -rf /var/lib/fidwastafid/taches /etc/fidwastafid/espace.conf "$SECRETS/github-dispatch" "$SECRETS/discord-alerte"
 echo "TACHES|essai complet réussi"
