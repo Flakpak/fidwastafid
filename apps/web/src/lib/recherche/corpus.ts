@@ -51,6 +51,7 @@ let anciens = new Map<string, Ancien>();
 let enCours: Promise<Corpus> | null = null;
 let duree = CORPUS_DUREE_MS;
 let limite = CORPUS_MAX_OFFRES;
+let tailleLot = CORPUS_LOT;
 let relectures = 0;
 
 /** Pour les tests et les mesures. */
@@ -62,6 +63,9 @@ export function perimerCorpus(): void {
 }
 export function reglerDureeCorpus(ms: number): void {
   duree = ms;
+}
+export function reglerLotCorpus(n: number): void {
+  tailleLot = n;
 }
 export function reglerLimiteCorpus(n: number): void {
   limite = n;
@@ -107,12 +111,13 @@ async function relire(): Promise<Corpus> {
 
   for (;;) {
     const lot = await query<LigneDeal>(
-      `select id::text as id, titre, categorie, enseigne_id::text as enseigne_id
-       from deals
-       where statut = 'publie' and supprime_le is null and id > $1::bigint
-       order by id
+      // `d.id` (et non `id`) : sans l'alias, ORDER BY prendrait la colonne de sortie, qui est du texte.
+      `select d.id::text as id, d.titre, d.categorie, d.enseigne_id::text as enseigne_id
+       from deals d
+       where d.statut = 'publie' and d.supprime_le is null and d.id > $1::bigint
+       order by d.id
        limit $2`,
-      [apres, CORPUS_LOT]
+      [apres, tailleLot]
     );
     if (lot.length === 0) break;
     for (const d of lot) {
@@ -144,7 +149,7 @@ async function relire(): Promise<Corpus> {
       else rayons.set(d.categorie, [position]);
     }
     apres = (lot[lot.length - 1] as LigneDeal).id;
-    if (lot.length < CORPUS_LOT) break;
+    if (lot.length < tailleLot) break;
     await rendreLaMain();
   }
 

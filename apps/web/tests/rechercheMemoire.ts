@@ -8,7 +8,15 @@ import { GET as getListe } from "../src/app/api/v1/deals/route.js";
 import { GET as getCompte } from "../src/app/api/v1/deals/compte/route.js";
 import { ANNEXE_EQUIVALENTS } from "../src/lib/recherche/equivalents.js";
 import { indexParDefaut, lireEquivalents } from "../src/lib/recherche/equivalentsIndex.js";
-import { etatCorpus, oublierCorpus, perimerCorpus, reglerDureeCorpus, reglerLimiteCorpus } from "../src/lib/recherche/corpus.js";
+import {
+  corpusCourant,
+  etatCorpus,
+  oublierCorpus,
+  perimerCorpus,
+  reglerDureeCorpus,
+  reglerLimiteCorpus,
+  reglerLotCorpus,
+} from "../src/lib/recherche/corpus.js";
 import { resoudreRecherche } from "../src/lib/recherche/resolution.js";
 import { conditionRecherche, JOINTURE_RECHERCHE } from "../src/lib/recherche/sql.js";
 import type { Niveau } from "../src/lib/recherche/plan.js";
@@ -102,7 +110,20 @@ async function main(): Promise<void> {
     }
     check(`mémoire = SQL pour ${cles.length} mots déclencheurs aux niveaux a et b (${comparaisons} comparaisons, ${ecarts} écarts)`, ecarts === 0);
 
+    // ---- 1b. lecture par lots : aucune offre perdue ni lue deux fois ------------
+    // (défaut trouvé à 20 000 offres : un ORDER BY sur la colonne de sortie, texte, sautait des offres)
+    reglerLotCorpus(7);
+    oublierCorpus();
+    await corpusCourant();
+    const attendues = Number((await query<{ n: string }>("select count(*) as n from deals where statut = 'publie' and supprime_le is null"))[0]!.n);
+    check(`lots de 7 : le corpus contient les ${attendues} offres publiées (${etatCorpus().offres})`, etatCorpus().offres === attendues);
+    const c7 = await corpusCourant();
+    check("lots de 7 : identifiants dans l'ordre croissant, sans doublon", c7.ids.every((x, k) => k === 0 || BigInt(x) > BigInt(c7.ids[k - 1] as string)));
+    reglerLotCorpus(1_000);
+    oublierCorpus();
+
     // ---- 2. nouvelle offre trouvée après la relecture ---------------------------
+    await corpusCourant(); // corpus chargé AVANT l'insertion
     const nouvelle = await inserer("Zorglub quantique unique", ENS[0][0], "Autre");
     check("avant la relecture, la nouvelle offre n'est pas encore dans le corpus", !(await resultat("zorglub")).ids.includes(nouvelle));
     perimerCorpus();
