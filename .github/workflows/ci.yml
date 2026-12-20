@@ -154,9 +154,13 @@ jobs:
           context: .
           file: apps/web/Dockerfile
           push: false
+          load: true
           tags: fidwastafid-web:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Démarrage réel du site (STOCKAGE_IMAGES inconnu refusé ; /api/sante décrit la configuration)
+        run: bash ops/vps/ci/web-demarrage-test.sh fidwastafid-web:ci
 
   integration:
     runs-on: ubuntu-latest
