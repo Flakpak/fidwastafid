@@ -28,11 +28,11 @@ ok "aucune tâche pg_cron avant activation"
 echo "== refus avant activation"
 rm -rf /var/lib/fidwastafid/taches
 for t in pipeline controle resume purges espace; do
-  if /usr/local/sbin/fws-taches "$t" 2>"$tmp/refus"; then ko "$t accepté avant activation"; fi
+  if /usr/local/sbin/fws-taches "$t" >"$tmp/refus" 2>&1; then ko "$t accepté avant activation"; fi
   grep -q "non activées" "$tmp/refus" || ko "$t : message de refus inattendu"
 done
 ok "5 tâches refusées avant activation"
-if /usr/local/sbin/fws-taches activer 2>"$tmp/refus"; then ko "activer sans --supabase-desactive accepté"; fi
+if /usr/local/sbin/fws-taches activer >"$tmp/refus" 2>&1; then ko "activer sans --supabase-desactive accepté"; fi
 grep -q "deux planificateurs" "$tmp/refus" || ko "refus d'activation : message inattendu"
 ok "activation refusée sans confirmation de la désactivation de pg_cron Supabase"
 
