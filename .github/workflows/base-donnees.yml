@@ -6,10 +6,10 @@ name: base-donnees
 on:
   pull_request:
     branches: [main]
-    paths: ['ops/**', 'packages/db/migrations*/**', '.github/workflows/base-donnees.yml']
+    paths: ['ops/**', 'docs/migration/bascule-ordre.md', 'packages/db/migrations*/**', '.github/workflows/base-donnees.yml']
   push:
     branches: [main]
-    paths: ['ops/**', 'packages/db/migrations*/**', '.github/workflows/base-donnees.yml']
+    paths: ['ops/**', 'docs/migration/bascule-ordre.md', 'packages/db/migrations*/**', '.github/workflows/base-donnees.yml']
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ permissions:
 jobs:
   base:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:

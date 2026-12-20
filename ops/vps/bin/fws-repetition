@@ -1,0 +1,386 @@
+#!/usr/bin/env bash
+# fws-repetition — répétition COMPLÈTE de la bascule sur la RECETTE (REPET-1). Root, lancée par fws-appliquer --repetition (sans argument).
+# Enchaîne, sur la recette, les étapes de docs/migration/bascule-ordre.md (A1, A2, 1 à 14), chronomètre chacune, s'arrête au PREMIER
+# échec et écrit un rapport (étape, durée mesurée, durée estimée, résultat). Elle termine par le retour arrière
+# (fws-appliquer --bascule supabase --cible recette), chronométré aussi, puis remet la recette dans son état normal.
+#
+# Jamais touchés : la production (conteneurs, réseau, dossier d'images, app-env, maintenance publique, tâches planifiées du serveur),
+# les minuteries systemd, le pipeline, INGESTION_MODE, Discord. Supabase : LECTURE SEULE (la liste des tâches pg_cron est lue et
+# notée, rien n'est désactivé ; l'export lit la production Supabase comme le fait déjà fws-recette-charger).
+# Rien d'interactif. Le compte administrateur (étape 10) est une action de Kamel : ignoré et signalé.
+# Les étapes qui ne peuvent pas viser la recette sont SUBSTITUÉES ou IGNORÉES ; le rapport le dit pour chacune.
+# Le garde-fou de fws-bascule (--cible recette) est exécuté AVANT toute action : une désignation de la production = refus (code 4).
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-recette-commun
+[ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --repetition)"
+umask 077
+
+BASCULE=/usr/local/sbin/fws-bascule
+IMAGES=/usr/local/sbin/fws-images
+RENV="$SECRETS/recette-env"
+TEMOIN="$RECETTE_ETAT/maintenance"
+ETAT_BASC="$RECETTE_ETAT/bascule"
+DOSSIER_IMAGES=/srv/fidwastafid-recette/images
+SANTE="http://$WEB_RECETTE_IP:3000/api/sante"
+SITE="http://$WEB_RECETTE_IP:3000"
+RAPPORTS="$RECETTE_ETAT/repetition"
+BASE_R=fidwastafid_recette
+HOTE_AVANT=172.30.11.10
+if [ "${CI:-}" = "true" ]; then   # essais CI seulement : chemins et commandes remplaçables, jamais en production
+  TEMOIN="${FWS_BASCULE_MAINTENANCE:-$TEMOIN}"; ETAT_BASC="${FWS_BASCULE_ETAT:-$ETAT_BASC}"; SANTE="${FWS_SANTE_URL:-$SANTE}"
+  SITE="${FWS_REPETITION_SITE:-$SITE}"; RAPPORTS="${FWS_REPETITION_RAPPORT:-$RAPPORTS}"
+  DOSSIER_IMAGES="${FWS_BASCULE_IMAGES_DOSSIER:-$DOSSIER_IMAGES}"
+fi
+
+bascule() { "$BASCULE" "$@" --cible recette; }
+
+# ── 0. GARDE-FOU : avant toute action, la cible recette ne doit désigner rien de la production ─────────────────────────────
+code_garde=0
+"$BASCULE" etat --cible recette >/dev/null 2>"${TMPDIR:-/tmp}/.repetition-garde.$$" || code_garde=$?
+if [ "$code_garde" -eq 4 ]; then
+  cat "${TMPDIR:-/tmp}/.repetition-garde.$$" >&2; rm -f "${TMPDIR:-/tmp}/.repetition-garde.$$"
+  echo "REPETITION|refusée|une désignation de la production a été détectée : aucune action n'a été faite" >&2
+  exit 4
+fi
+rm -f "${TMPDIR:-/tmp}/.repetition-garde.$$"
+
+exec 6>/run/fws-repetition.lock
+flock -n 6 || echec "une répétition est déjà en cours"
+
+HORODATAGE="$(date -u +%Y%m%dT%H%M%SZ)"
+DOSSIER="$RAPPORTS/$HORODATAGE"
+install -d -m 0700 -o root -g root "$DOSSIER"
+TRAV="$DOSSIER"
+RAPPORT="$DOSSIER/rapport.md"
+ORIGINE="$DOSSIER/recette-env.origine"
+NORMAL="$DOSSIER/recette-env.normal"
+
+# ── outils ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+note() { printf '%s|%s\n' "$1" "$2" > "$TRAV/statut"; }   # statut de l'étape en cours : OK (défaut), IGNORÉ, SUBSTITUÉ
+web_recreer() {
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_BASCULE_WEB_RECREER:-}" ]; then "$FWS_BASCULE_WEB_RECREER"; return; fi
+  dcr up -d --no-deps --force-recreate web >/dev/null 2>&1
+}
+attendre_sante() { # attend /api/sante ok (90 s au plus)
+  local _
+  for _ in {1..30}; do
+    if curl -fsS --max-time 5 "$SANTE" 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then return 0; fi
+    sleep "${FWS_BASCULE_ATTENTE:-3}"
+  done
+  return 1
+}
+env_installer() { # fichier source → recette-env (root 0600, atomique)
+  local tmp
+  tmp="$(umask 077; mktemp -p "$(dirname "$RENV")" .tmp.XXXXXX)"
+  cat "$1" > "$tmp"; chmod 0600 "$tmp"; chown root:root "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$RENV"
+}
+variable_recette() { # nom valeur : ajoute ou remplace UNE variable de recette-env, recrée le web de la recette
+  local tmp
+  tmp="$(umask 077; mktemp -p "$(dirname "$RENV")" .tmp.XXXXXX)"
+  { { grep -v "^$1=" "$RENV" || true; } | sed -e '$a\'; printf '%s=%s\n' "$1" "$2"; } > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$RENV"
+  web_recreer || return 1
+  attendre_sante || return 1
+}
+etat_avant_ecrire() { # recette-env dans l'état « avant » : base jointe par 172.30.11.10 (= « Supabase » de la répétition), images sans disque, ingestion coupée
+  local tmp
+  tmp="$(umask 077; mktemp -p "$(dirname "$RENV")" .tmp.XXXXXX)"
+  {
+    { grep -vE '^(DATABASE_URL|INGESTION_DATABASE_URL|STOCKAGE_IMAGES|STOCKAGE_IMAGES_DOSSIER|INGESTION_ACTIVE)=' "$RENV" || true; } | sed -e '$a\'
+    printf 'DATABASE_URL=postgres://fws_web_recette:%s@%s:5432/%s\n' "$(cat "$SECRETS/recette-pg-web")" "$HOTE_AVANT" "$BASE_R"
+    printf 'INGESTION_DATABASE_URL=postgres://fws_ingestion_recette:%s@%s:5432/%s\n' "$(cat "$SECRETS/recette-pg-ingestion")" "$HOTE_AVANT" "$BASE_R"
+    printf 'INGESTION_ACTIVE=off\n'
+  } > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$RENV"
+  web_recreer || return 1
+  attendre_sante || return 1
+}
+nonces() { psqlsu -At -d "$BASE_R" -c 'select count(*) from public.ingestion_nonces'; }
+
+# ── étapes ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+e_prerequis() { # A1
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" = healthy ] || { echo "la base de recette n'est pas en bonne santé"; return 1; }
+  [ -s "$RENV" ] || { echo "recette-env absent : recette non chargée (fws-appliquer --recette-charger)"; return 1; }
+  [ -n "$(images_lire WEB_IMAGE)" ] || { echo "aucune image web de recette déployée (fws-appliquer --recette-deployer <branche>)"; return 1; }
+  attendre_sante || { echo "/api/sante de la recette ne répond pas"; return 1; }
+  local s manque=""
+  for s in recette-pg-web recette-pg-ingestion recette-ingestion-cle recette-ingestion-jeton github-dispatch discord-alerte resend-api-key; do
+    [ -s "$SECRETS/$s" ] || manque="$manque $s"
+  done
+  [ -z "$manque" ] || { echo "secrets absents :$manque"; return 1; }
+  echo "secrets présents (existence seulement, valeurs jamais lues) : recette-pg-*, recette-ingestion-*, github-dispatch, discord-alerte, resend-api-key"
+  if [ -x /usr/local/sbin/fws-verifier ]; then
+    /usr/local/sbin/fws-verifier --recette > "$TRAV/verifier.out" 2>&1 || { tail -n 8 "$TRAV/verifier.out"; echo "fws-verifier --recette : au moins un échec"; return 1; }
+    grep '^BILAN' "$TRAV/verifier.out" || true
+  else
+    note SUBSTITUÉ "fws-verifier absent (CI) : contrôles de présence seulement"
+  fi
+  # copie de l'état de départ de la recette, pour la remettre à la fin (root 0600)
+  install -m 0600 "$RENV" "$ORIGINE"
+  rm -rf "$ETAT_BASC"
+}
+images_etape() { # copie depuis le stockage Supabase (si la clé de lecture de la recette est posée), puis vérification sur disque
+  local man
+  if [ -s "$SECRETS/recette-supabase-cle" ]; then
+    "$IMAGES" copier recette --cles supabase > "$TRAV/images.out" 2>&1 || { tail -n 12 "$TRAV/images.out"; return 1; }
+    grep -E '^IMAGES\|(attendues|copiées|déjà présentes|manquantes|échecs|durée)\|' "$TRAV/images.out" || true
+  else
+    note IGNORÉ "copie non rejouée : clé de lecture du stockage Supabase de la recette (recette-supabase-cle) non posée ; vérification du disque seule"
+  fi
+  man="$("$IMAGES" copier recette --cles serveur --verifier 2>/dev/null | awk -F'|' '$2 == "manquantes" {print $3}' | cut -d' ' -f1)"
+  echo "IMAGES|manquantes sur le disque de la recette|${man:-inconnu}"
+  [ "${man:-x}" = "0" ] || return 1
+}
+e_gel() { # 1
+  : > "$TEMOIN"
+  variable_recette INGESTION_ACTIVE off || return 1
+  [ -e "$TEMOIN" ] || return 1
+  note SUBSTITUÉ "gel de la recette : témoin de maintenance de la recette ; fws-maintenance (site public de la production) n'est PAS appelé"
+  echo "témoin de maintenance de la recette posé ; INGESTION_ACTIVE=off ; /api/sante conforme"
+}
+e_cron() { # 2 : LECTURE de la liste des tâches pg_cron de Supabase, rien n'est désactivé
+  local liste="$DOSSIER/taches-pg-cron-supabase.psv" url n
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_REPETITION_CRON_CMD:-}" ]; then
+    "$FWS_REPETITION_CRON_CMD" > "$liste" || return 1
+  else
+    # seule lecture de la connexion Supabase (DATABASE_URL de app-env), en TRANSACTION EN LECTURE SEULE, client jetable
+    url="$(grep -m1 '^DATABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
+    [ -n "$url" ] || { echo "DATABASE_URL de la production absente : liste des tâches illisible"; return 1; }
+    DATABASE_URL="$url" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
+      --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
+      -e DATABASE_URL --entrypoint sh "$(images_lire PG_IMAGE)" \
+      -c 'exec psql "$DATABASE_URL" -X -q -At -F "|" -v ON_ERROR_STOP=1 -c "set default_transaction_read_only = on" -c "select jobid, jobname, schedule, active, command from cron.job order by jobid"' \
+      > "$liste" || { unset url; echo "lecture des tâches pg_cron de Supabase en échec"; return 1; }
+    unset url
+  fi
+  chmod 0600 "$liste"
+  n="$(wc -l < "$liste")"
+  echo "TACHES|pg_cron de Supabase lues et notées|$n tâche(s), $(awk -F'|' '$4 == "t"' "$liste" | wc -l) active(s) (liste complète : $liste, root 0600)"
+  awk -F'|' '{printf "TACHES|%s|%s|active=%s\n", $2, $3, $4}' "$liste"
+  note SUBSTITUÉ "lecture seule : aucune tâche pg_cron de Supabase n'est désactivée ; rien n'est écrit chez Supabase"
+}
+e_export_restauration() { # 3 + 4
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_REPETITION_RESTAURER:-}" ]; then
+    "$FWS_REPETITION_RESTAURER" || return 1
+    note SUBSTITUÉ "CI : export simulé, restauration par fws-base-restaurer recette --remplacer"
+  else
+    # fws-recette-charger = export de la production Supabase (pg_dump, lecture seule) + restauration dans la base de RECETTE
+    /usr/local/sbin/fws-recette-charger > "$TRAV/charger.out" 2>&1 || { tail -n 15 "$TRAV/charger.out"; return 1; }
+    grep -E '^(COMPTAGE\|écarts|ERREURS_RESTAURATION\|total|CRON)' "$TRAV/charger.out" || true
+    local ecarts
+    ecarts="$(sed -n 's/^COMPTAGE|écarts=\([0-9]*\).*/\1/p' "$TRAV/charger.out" | tail -n 1)"
+    [ "${ecarts:-x}" = "0" ] || { echo "comptages recette ≠ production : écarts=${ecarts:-inconnus}"; return 1; }
+    note SUBSTITUÉ "étapes 3 et 4 réunies : fws-recette-charger (export de Supabase en lecture seule, restauration dans la base de recette, anonymisée)"
+  fi
+  [ -s "$RENV" ] || return 1
+  install -m 0600 "$RENV" "$NORMAL"           # état normal de la recette après le rechargement
+  etat_avant_ecrire || return 1                # puis l'état « avant bascule » propre à la répétition
+  echo "recette remise dans l'état « avant bascule » (base jointe par $HOTE_AVANT, images sans disque, ingestion coupée)"
+}
+e_jeton() { # 6
+  local emp
+  emp="$(printf '%s' "$(cat "$SECRETS/recette-ingestion-jeton")" | sha256sum | cut -d' ' -f1)"
+  psqlsu -d "$BASE_R" -v "empreinte=$emp" -f - >/dev/null <<'SQL' || return 1
+insert into public.ingestion_jetons (nom, empreinte) values ('recette', :'empreinte')
+on conflict (nom) do update set empreinte = excluded.empreinte, actif = true;
+SQL
+  unset emp
+  grep -q '^INGESTION_CLE_SIGNATURE=.' "$RENV" || { echo "clé de signature absente de recette-env"; return 1; }
+  echo "jeton d'ingestion actif dans la base de recette (empreinte seulement) ; clé de signature présente dans recette-env"
+}
+e_sauvegarde() { # 7
+  local t n1 n2
+  t="$(mktemp -d /dev/shm/fws-repetition.XXXXXX)"
+  chmod 0700 "$t"
+  pgexec pg_dump -U postgres --format=custom -n public -n analytique -n auth_app -d "$BASE_R" > "$t/recette.dump" || { rm -rf "$t"; echo "pg_dump de la base de recette en échec"; return 1; }
+  psqlsu -d postgres -c "drop database if exists fidwastafid_repetition_essai with (force)" >/dev/null || { rm -rf "$t"; return 1; }
+  psqlsu -d postgres -c "create database fidwastafid_repetition_essai template template0" >/dev/null || { rm -rf "$t"; return 1; }
+  if ! pgexec pg_restore -U postgres -d fidwastafid_repetition_essai --no-owner --no-privileges --exit-on-error < "$t/recette.dump" >/dev/null 2>"$t/restauration.err"; then
+    head -n 5 "$t/restauration.err"; psqlsu -d postgres -c "drop database if exists fidwastafid_repetition_essai with (force)" >/dev/null || true
+    rm -rf "$t"; echo "restauration d'essai en échec"; return 1
+  fi
+  n1="$(psqlsu -At -d "$BASE_R" -c 'select count(*) from public.deals')"
+  n2="$(psqlsu -At -d fidwastafid_repetition_essai -c 'select count(*) from public.deals')"
+  psqlsu -d postgres -c "drop database if exists fidwastafid_repetition_essai with (force)" >/dev/null || true
+  rm -rf "$t"
+  [ "$n1" = "$n2" ] || { echo "deals : $n1 dans la base, $n2 dans la restauration d'essai"; return 1; }
+  echo "sauvegarde de la base de recette restaurée en base jetable : $n2 deals identiques ; base jetable supprimée"
+  note SUBSTITUÉ "la sauvegarde est celle de la base de RECETTE (pg_dump), restaurée dans une base jetable ; le workflow GitHub db-backup n'est PAS désactivé (action GitHub hors serveur) ; fws-sauvegarde dump (production) n'est pas appelé"
+}
+e_preparer() { bascule preparer > "$TRAV/preparer.out" 2>&1 || { grep -E '\|ko\|' "$TRAV/preparer.out" || tail -n 5 "$TRAV/preparer.out"; return 1; }; grep -E 'BASCULE\|(résultat|migrations-serveur)\|' "$TRAV/preparer.out" || true; }
+e_serveur() { bascule serveur > "$TRAV/serveur.out" 2>&1 || { tail -n 8 "$TRAV/serveur.out"; return 1; }; grep -E '^BASCULE\|(base de production|STOCKAGE_IMAGES|AUTH_MODE|/api/sante)' "$TRAV/serveur.out" || true; }
+e_admin() { # 10
+  note IGNORÉ "compte administrateur avec double authentification : action de Kamel, non rejouée (aucun compte n'est créé)"
+  echo "non rejouée"
+}
+e_signe() { # 11
+  local avant apres code cle jeton
+  variable_recette INGESTION_ACTIVE on || return 1
+  curl -fsS --max-time 5 "$SANTE" | jq -e '.ingestion == "ok"' >/dev/null || { echo "/api/sante : ingestion non « ok »"; variable_recette INGESTION_ACTIVE off || true; return 1; }
+  avant="$(nonces)" || return 1
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_REPETITION_APPEL_SIGNE:-}" ]; then
+    code="$("$FWS_REPETITION_APPEL_SIGNE")" || code=erreur
+    note SUBSTITUÉ "CI : écriture du rôle d'ingestion de la recette (adresse de recette-env) à la place de l'appel HTTP signé"
+  else
+    # GET signé sur /runs/jour, exécuté DANS le conteneur web de la recette ; la clé et le jeton passent par l'entrée standard
+    local js
+    read -r -d '' js <<'JS' || true
+const c = require("node:crypto"), [cle, jeton] = require("node:fs").readFileSync(0, "utf8").split("\n");
+const chemin = "/api/v1/ingestion/runs/jour", h = String(Math.floor(Date.now() / 1000)), n = c.randomBytes(18).toString("base64url");
+const corps = c.createHash("sha256").update(Buffer.alloc(0)).digest("hex");
+const s = c.createHmac("sha256", cle).update(["GET", chemin, h, n, corps].join("\n")).digest("hex");
+fetch("http://127.0.0.1:3000" + chemin, { headers: { Authorization: "Bearer " + jeton, "X-FWS-Horodatage": h, "X-FWS-Nonce": n, "X-FWS-Signature": s } })
+  .then((r) => console.log(r.status)).catch(() => console.log("erreur"));
+JS
+    cle="$(cat "$SECRETS/recette-ingestion-cle")"; jeton="$(cat "$SECRETS/recette-ingestion-jeton")"
+    code="$(printf '%s\n%s\n' "$cle" "$jeton" | docker exec -i fws-recette-web-1 node -e "$js")" || code=erreur
+    unset cle jeton
+  fi
+  apres="$(nonces)" || return 1
+  variable_recette INGESTION_ACTIVE off || return 1
+  [ "$code" = "200" ] || { echo "appel signé : HTTP $code au lieu de 200"; return 1; }
+  [ "$apres" -gt "$avant" ] || { echo "aucune ligne écrite dans la base de recette (nonces $avant → $apres)"; return 1; }
+  if grep -E '^(DATABASE_URL|INGESTION_DATABASE_URL)=.*supabase\.(co|com)' "$RENV" >/dev/null; then echo "une adresse Supabase est dans recette-env"; return 1; fi
+  echo "appel signé : HTTP ${code} ; ligne écrite dans la base de recette (nonces $avant → $apres) ; aucune adresse Supabase dans recette-env"
+}
+e_taches() { # 12 : lecture seule, rien n'est activé
+  local n
+  n="$(psqlsu -At -d "$BASE_R" -c 'select count(*) from cron.job where active')" || return 1
+  echo "TACHES|pg_cron de la recette|$n tâche(s) active(s) (anonymisation : désactivées)"
+  note SUBSTITUÉ "fws-taches activer n'est PAS appelé : minuteries et tâches internes appartiennent au serveur de production (déclencheraient le pipeline) ; lecture de la base de recette seulement"
+}
+e_parcours() { # 13
+  local ligne id slug u code echecs=0 requete
+  requete="select d.public_id, e.slug from public.deals d join public.enseignes e on e.id = d.enseigne_id where d.statut = 'publie' and d.supprime_le is null and length(d.image_key) > 0 order by d.id limit 1"
+  ligne="$(psqlsu -At -F'|' -d "$BASE_R" -c "$requete")" || return 1
+  [ -n "$ligne" ] || { echo "aucun deal publié avec une image dans la base de recette"; return 1; }
+  id="${ligne%%|*}"; slug="${ligne#*|}"
+  for u in "/" "/ar" "/deal/x-$id" "/enseigne/$slug" "/img/deals/$id"; do
+    code="$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 30 "$SITE$u" 2>/dev/null || echo 000)"
+    echo "PARCOURS|${u/$id/<deal>}|HTTP $code"
+    [ "$code" = "200" ] || echecs=$((echecs + 1))
+  done
+  [ -s "$DOSSIER_IMAGES/${id:0:2}/$id.webp" ] && echo "PARCOURS|photo sur le disque de la recette|présente" || { echo "PARCOURS|photo sur le disque de la recette|ABSENTE"; echecs=$((echecs + 1)); }
+  [ "$echecs" -eq 0 ] || return 1
+}
+e_rouvrir() { # 14
+  bascule rouvrir > "$TRAV/rouvrir.out" 2>&1 || { tail -n 6 "$TRAV/rouvrir.out"; return 1; }
+  [ ! -e "$TEMOIN" ] || { echo "témoin de maintenance de la recette encore présent"; return 1; }
+  variable_recette INGESTION_ACTIVE on || return 1
+  curl -fsS --max-time 5 "$SANTE" | jq -e '.ok == true' >/dev/null || return 1
+  # une écriture de contrôle après la réouverture : le retour arrière doit alors être REFUSÉ (supprimée à la remise en état)
+  psqlsu -d "$BASE_R" -c "insert into public.pipeline_runs (source, run_id, cause) values ('repetition', $(date +%s), 'ok')" >/dev/null || return 1
+  echo "recette rouverte (point de non-retour de la répétition) ; INGESTION_ACTIVE=on ; /api/sante conforme ; une écriture de contrôle posée"
+}
+e_retour() { # retour arrière
+  local code=0
+  bascule supabase > "$TRAV/retour.out" 2>&1 || code=$?
+  if [ "$code" -eq 3 ]; then
+    echo "retour refusé comme prévu après la réouverture : $(grep -m1 'REFUSÉ' "$TRAV/retour.out" || echo refus)"
+    bascule supabase --perte-des-ecritures-du-serveur > "$TRAV/retour2.out" 2>&1 || { tail -n 6 "$TRAV/retour2.out"; return 1; }
+    echo "retour accompli avec --perte-des-ecritures-du-serveur (recette seulement : la perte est sans conséquence)"
+  elif [ "$code" -ne 0 ]; then
+    tail -n 6 "$TRAV/retour.out"; return 1
+  else
+    echo "retour accompli sans option (aucune écriture depuis la réouverture)"
+  fi
+  [ -s "$ETAT_BASC/app-env-precedent" ] || return 1
+  grep -E '^BASCULE\|(base de production|STOCKAGE_IMAGES|/api/sante)' "$TRAV/retour.out" "$TRAV/retour2.out" 2>/dev/null | sed 's/^[^:]*://' || true
+}
+e_remise() { # remise en état normal (propre à la répétition)
+  [ -s "$NORMAL" ] || { echo "état normal de la recette introuvable : $NORMAL"; return 1; }
+  env_installer "$NORMAL"
+  web_recreer || return 1
+  attendre_sante || return 1
+  rm -f "$TEMOIN"
+  rm -rf "$ETAT_BASC"
+  psqlsu -d "$BASE_R" -c "delete from public.pipeline_runs where source = 'repetition'" >/dev/null || return 1
+  echo "recette remise dans son état normal (recette-env d'avant la répétition, copie dans $NORMAL)"
+}
+
+# ── exécution chronométrée, arrêt au premier échec ──────────────────────────────────────────────────────────────────────
+# id | libellé | durée estimée en secondes (docs/migration/bascule-ordre.md ; vide = pas d'estimation) | fonction
+ETAPES=(
+  "A1|Prérequis||e_prerequis"
+  "A2|Copie préparatoire des images|360|images_etape"
+  "1|Geler : maintenance et ingestion coupée|300|e_gel"
+  "2|Tâches pg_cron de Supabase (lecture)|300|e_cron"
+  "3-4|Export de Supabase et restauration dans la base de la recette|1800|e_export_restauration"
+  "5|Rattrapage et vérification des images|60|images_etape"
+  "6|Jeton d'ingestion dans la nouvelle base|300|e_jeton"
+  "7|Sauvegarde restaurée en base jetable|900|e_sauvegarde"
+  "8|fws-bascule preparer|120|e_preparer"
+  "9|fws-bascule serveur|300|e_serveur"
+  "10|Compte administrateur|600|e_admin"
+  "11|Essai signé sur l'API d'ingestion|600|e_signe"
+  "12|Tâches planifiées (lecture)|300|e_taches"
+  "13|Parcours de contrôle|600|e_parcours"
+  "14|Réouverture|300|e_rouvrir"
+  "R1|Retour arrière (--bascule supabase)||e_retour"
+  "R2|Remise de la recette en état normal||e_remise"
+)
+RES=()
+ECHEC_ID=""
+fmt() { # millisecondes → « 1 min 05,3 s »
+  local ms="$1" mn sec dix
+  mn=$(( ms / 60000 )); sec=$(( ms % 60000 )); dix=$(( sec % 1000 )); sec=$(( sec / 1000 )); dix=$(( dix / 100 ))
+  printf '%d min %02d,%d s' "$mn" "$sec" "$dix"
+}
+journal "répétition de la bascule sur la recette : début ($HORODATAGE), rapport $RAPPORT"
+for e in "${ETAPES[@]}"; do
+  IFS='|' read -r id lib est fn <<<"$e"
+  [ -z "$ECHEC_ID" ] || { RES+=("$id|$lib|—|${est:-}|NON JOUÉE|arrêt à l'étape $ECHEC_ID"); continue; }
+  rm -f "$TRAV/statut"
+  debut="${EPOCHREALTIME/./}"
+  code=0
+  ( "$fn" ) > "$TRAV/etape-$id-$fn.log" 2>&1 || code=$?
+  fin="${EPOCHREALTIME/./}"
+  ms=$(( fin - debut ))
+  ms=$(( ms / 1000 ))
+  statut=OK; motif=""
+  if [ -s "$TRAV/statut" ]; then IFS='|' read -r statut motif < "$TRAV/statut"; fi
+  detail="$(head -n 6 "$TRAV/etape-$id-$fn.log" | cut -c1-220 | tr '\n' ';' | tr '|' '/')"
+  if [ "$code" -ne 0 ]; then statut="ÉCHEC"; ECHEC_ID="$id"; fi
+  echo "REPETITION|$id|$lib|$(fmt "$ms")|${est:+$((est / 60)) min}|$statut|${motif:-$detail}"
+  RES+=("$id|$lib|$ms|${est:-}|$statut|${motif:-$detail}")
+done
+
+# ── rapport ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+{
+  echo "# Répétition de la bascule sur la recette — $HORODATAGE"
+  echo
+  echo "| Étape | Libellé | Durée mesurée | Durée estimée (bascule-ordre.md) | Écart | Résultat |"
+  echo "|---|---|---|---|---|---|"
+  total=0; total_est=0
+  for r in "${RES[@]}"; do
+    IFS='|' read -r id lib ms est statut det <<<"$r"
+    ecart="—"; estt="—"; mesure="—"
+    if [ "$ms" != "—" ]; then mesure="$(fmt "$ms")"; total=$((total + ms)); fi
+    if [ -n "$est" ]; then
+      estt="$((est / 60)) min"
+      if [ "$ms" != "—" ]; then ecart="$(( (ms / 1000) - est )) s"; total_est=$((total_est + est)); fi
+    fi
+    echo "| $id | $lib | $mesure | $estt | $ecart | $statut |"
+  done
+  echo
+  echo "Total mesuré : $(fmt "$total") ; total estimé des mêmes étapes : $((total_est / 60)) min."
+  echo
+  echo "## Détails (étape, résultat, ce qui a été fait ou remplacé)"
+  for r in "${RES[@]}"; do
+    IFS='|' read -r id lib ms est statut det <<<"$r"
+    echo "- **$id** ($statut) : $det"
+  done
+  if [ -n "$ECHEC_ID" ]; then
+    echo
+    echo "## Arrêt au premier échec : étape $ECHEC_ID"
+    echo "L'état de la recette n'a pas été remis automatiquement. Lire : fws-appliquer --bascule etat --cible recette ; retour : fws-appliquer --bascule supabase --cible recette ; copie de l'état normal : $NORMAL"
+  fi
+} > "$RAPPORT"
+chmod 0600 "$RAPPORT"
+echo "REPETITION|rapport|$RAPPORT"
+if [ -n "$ECHEC_ID" ]; then journal "répétition en ÉCHEC à l'étape $ECHEC_ID"; exit 1; fi
+journal "répétition terminée sans échec"

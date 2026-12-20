@@ -41,14 +41,33 @@ CMD="${1:-}"
 dossier_cible() { # production|recette
   case "$1" in
     'production') echo "$RACINE_IMAGES/images" ;;
-    'recette') echo "${FWS_IMAGES_RECETTE:-/srv/fidwastafid-recette/images}" ;;
+    'recette')
+      # REPET-1 : la recette n'écrit jamais dans le dossier d'images de la production
+      case "${FWS_IMAGES_RECETTE:-/srv/fidwastafid-recette/images}" in
+        '/srv/fidwastafid/'*|"$RACINE_IMAGES/images"|"$RACINE_IMAGES/images/"*) echec "cible recette : dossier d'images de la production refusé" ;;
+      esac
+      echo "${FWS_IMAGES_RECETTE:-/srv/fidwastafid-recette/images}" ;;
     *) echec "cible inconnue : $1 (production ou recette)" ;;
   esac
 }
 
 APP_ENV_IMAGES="${FWS_APP_ENV:-/etc/fidwastafid/secrets/app-env}"
-supabase_url() { grep -m1 '^SUPABASE_URL=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'; }
-supabase_cle() { grep -m1 '^SUPABASE_SECRET_KEY=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'; }
+# REPET-1 : pour la cible « recette », ni app-env ni aucun secret de la production n'est lu. L'adresse vient de recette-env ;
+# la clé de LECTURE du stockage Supabase vient d'un secret propre à la recette (recette-supabase-cle), posé par Kamel.
+RECETTE_ENV_IMAGES="${FWS_RECETTE_ENV:-/etc/fidwastafid/secrets/recette-env}"
+CLE_RECETTE_IMAGES="${FWS_CLE_RECETTE:-/etc/fidwastafid/secrets/recette-supabase-cle}"
+CIBLE_COPIE=production
+supabase_url() {
+  if [ "$CIBLE_COPIE" = recette ]; then grep -m1 '^SUPABASE_URL=' "$RECETTE_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'; return; fi
+  grep -m1 '^SUPABASE_URL=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'
+}
+supabase_cle() {
+  if [ "$CIBLE_COPIE" = recette ]; then
+    [ -s "$CLE_RECETTE_IMAGES" ] || return 0
+    head -n1 "$CLE_RECETTE_IMAGES" | tr -d '\r\n'; return
+  fi
+  grep -m1 '^SUPABASE_SECRET_KEY=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'
+}
 ligne_ca() { if [ "${CI:-}" = "true" ] && [ -n "${FWS_CA_ESSAI:-}" ]; then printf 'cacert = "%s"\n' "$FWS_CA_ESSAI"; fi; }
 
 # clés référencées par un deal, lues en LECTURE SEULE dans la production actuelle (API REST de Supabase, requêtes GET)
@@ -101,6 +120,7 @@ copier() {
     *) echec "choisir explicitement la source des clés : --cles supabase (production actuelle, lecture seule) ou --cles serveur (base du serveur)" ;;
   esac
   dest="$(dossier_cible "$cible")"
+  CIBLE_COPIE="$cible"
   rapport="$ETAT_IMAGES/$cible"
   install -d -m 0750 "$rapport"
   install -d -m 0750 -o "$UID_WEB" -g "$UID_WEB" "$dest"
@@ -111,7 +131,11 @@ copier() {
   if [ -z "$verifier" ]; then
     url="${FWS_SUPABASE_URL:-$(supabase_url)}"; cle="${FWS_SUPABASE_CLE:-$(supabase_cle)}"
     [[ "$url" =~ ^https:// ]] || echec "SUPABASE_URL absente ou sans https"
-    [ -n "$cle" ] || echec "SUPABASE_SECRET_KEY absente d'app-env"
+    if [ "$cible" = recette ]; then
+      [ -n "$cle" ] || echec "recette-supabase-cle absente : la clé de lecture du stockage Supabase de la recette n'est pas posée"
+    else
+      [ -n "$cle" ] || echec "SUPABASE_SECRET_KEY absente d'app-env"
+    fi
   fi
   if [ "$cles_src" = "supabase" ]; then
     [ -n "$url" ] || { url="${FWS_SUPABASE_URL:-$(supabase_url)}"; cle="${FWS_SUPABASE_CLE:-$(supabase_cle)}"; }

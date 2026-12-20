@@ -13,9 +13,35 @@
 #                                       l'option qui nomme la perte
 # Le site doit être en maintenance (fws-maintenance on) pour « serveur » : aucune écriture ne passe pendant le changement.
 # Aucune valeur secrète n'est affichée, journalisée ni passée en argument.
+#
+# CIBLE « recette » (REPET-1) : chaque commande ci-dessus accepte « --cible recette » (« production » reste le défaut et son
+# comportement ne change pas). La recette a sa base (fws-recette-postgres-1, fidwastafid_recette), son conteneur web, son dossier
+# d'images, ses secrets (recette-env, recette-pg-*). Elle n'a pas de Supabase : son état « avant » est représenté par la même base
+# jointe par l'adresse 172.30.11.10 (« supabase » pour la répétition), son état « après » par le nom « postgres ». /api/sante
+# répond « autre » dans les deux cas (adresses hors du réseau de production) : l'état est donc lu aussi dans recette-env.
+# GARDE-FOU : avec la cible recette, refus (code 4) AVANT toute action si une désignation est celle de la production
+# (conteneur, réseau, dossier d'images, fichier compose, secrets, fichier d'état, témoin de maintenance, adresse du site).
+usage() { echo "usage : fws-appliquer --bascule etat|preparer|serveur|rouvrir|supabase [--perte-des-ecritures-du-serveur] [--cible recette]" >&2; exit 2; }
+CMD="${1:-}"
+[ "$#" -eq 0 ] || shift
+CIBLE=production
+ARGS=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    '--cible') [ "$#" -ge 2 ] || usage; CIBLE="$2"; shift 2 ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
+done
+case "$CIBLE" in 'production'|'recette') ;; *) usage ;; esac
 set -euo pipefail
-# shellcheck source=/dev/null
-. /usr/local/sbin/fws-base-commun
+if [ "$CIBLE" = recette ]; then
+  # shellcheck source=/dev/null
+  . /usr/local/sbin/fws-recette-commun
+  BASE=fidwastafid_recette
+else
+  # shellcheck source=/dev/null
+  . /usr/local/sbin/fws-base-commun
+fi
 # shellcheck disable=SC2034  # lu par journal() de fws-base-commun
 FWS_JOURNAL=fws-bascule
 [ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --bascule ...)"
@@ -26,14 +52,62 @@ ETAT_BASCULE="$ETAT/bascule"
 SANTE=http://127.0.0.1:3000/api/sante
 TEMOIN_MAINTENANCE=/etc/fidwastafid/maintenance/actif
 HOTE_BASE=172.30.21.10
+HOTE_AVANT=""                       # adresse qui représente « Supabase » dans la recette seulement
+BS_SERVEUR=serveur; BS_SUPABASE=supabase   # valeurs de base_utilisee attendues dans /api/sante (« autre » dans la recette)
+CONTENEUR_WEB=fws-web-1
+RESEAU_WEB=fws-data
+COMPOSE_WEB=/etc/fidwastafid/compose.yml
+DOSSIER_IMAGES=/srv/fidwastafid/images
+SECRET_WEB=base-pg-web; SECRET_ING=base-pg-ingestion
+ROLE_WEB=fws_web; ROLE_ING=fws_ingestion
+if [ "$CIBLE" = recette ]; then
+  APP_ENV="$SECRETS/recette-env"; ETAT_BASCULE="$RECETTE_ETAT/bascule"; SANTE="http://$WEB_RECETTE_IP:3000/api/sante"
+  TEMOIN_MAINTENANCE="$RECETTE_ETAT/maintenance"; HOTE_BASE=postgres; HOTE_AVANT=172.30.11.10
+  BS_SERVEUR=autre; BS_SUPABASE=autre
+  CONTENEUR_WEB=fws-recette-web-1; RESEAU_WEB=fws-recette_data; COMPOSE_WEB="$RECETTE_COMPOSE"
+  DOSSIER_IMAGES=/srv/fidwastafid-recette/images
+  SECRET_WEB=recette-pg-web; SECRET_ING=recette-pg-ingestion
+  ROLE_WEB=fws_web_recette; ROLE_ING=fws_ingestion_recette
+  # superutilisateur de la base de RECETTE : le conteneur et la base sont ceux de la recette, jamais ceux de la production
+  psqlb() { psqlsu -d "$BASE" "$@"; }
+fi
 if [ "${CI:-}" = "true" ]; then   # essais CI seulement : chemins et commandes remplaçables, jamais en production
   APP_ENV="${FWS_APP_ENV:-$APP_ENV}"; ETAT_BASCULE="${FWS_BASCULE_ETAT:-$ETAT_BASCULE}"; SANTE="${FWS_SANTE_URL:-$SANTE}"
   TEMOIN_MAINTENANCE="${FWS_BASCULE_MAINTENANCE:-$TEMOIN_MAINTENANCE}"; SECRETS="${FWS_BASCULE_SECRETS:-$SECRETS}"
+  CONTENEUR_PG="${FWS_BASCULE_CONTENEUR:-$CONTENEUR_PG}"; CONTENEUR_WEB="${FWS_BASCULE_CONTENEUR_WEB:-$CONTENEUR_WEB}"
+  RESEAU_WEB="${FWS_BASCULE_RESEAU:-$RESEAU_WEB}"; COMPOSE_WEB="${FWS_BASCULE_COMPOSE:-$COMPOSE_WEB}"
+  DOSSIER_IMAGES="${FWS_BASCULE_IMAGES_DOSSIER:-$DOSSIER_IMAGES}"
 fi
 PRECEDENT="$ETAT_BASCULE/app-env-precedent"
 REFERENCE="$ETAT_BASCULE/ecritures-reference"
 ETAT_FICHIER="$ETAT_BASCULE/etat"
-CMD="${1:-}"
+
+# GARDE-FOU de la cible recette : rien de ce qui est désigné ne doit être à la production. Refus avant toute action.
+garde_recette() {
+  [ "$CIBLE" = recette ] || return 0
+  local d motif=""
+  for d in "$CONTENEUR_PG" "$CONTENEUR_WEB"; do
+    case "$d" in 'fws-base-postgres-1'|'fws-web-1') motif="conteneur de la production : $d" ;; esac
+  done
+  [ "$RESEAU_WEB" != "fws-data" ] || motif="réseau de la production : $RESEAU_WEB"
+  [ "$COMPOSE_WEB" != "/etc/fidwastafid/compose.yml" ] || motif="fichier compose de la production : $COMPOSE_WEB"
+  for d in "$DOSSIER_IMAGES" "$ETAT_BASCULE" "$TEMOIN_MAINTENANCE"; do
+    case "$d" in /srv/fidwastafid/*|/var/lib/fidwastafid/bascule|/var/lib/fidwastafid/bascule/*|/etc/fidwastafid/maintenance/*) motif="dossier ou fichier de la production : $d" ;; esac
+  done
+  case "$SANTE" in http://127.0.0.1:3000/*|http://localhost:3000/*) motif="adresse du site de production : $SANTE" ;; esac
+  for d in "$APP_ENV" "$PRECEDENT" "$SECRETS/$SECRET_WEB" "$SECRETS/$SECRET_ING"; do
+    case "$d" in
+      "$SECRETS"/recette-*|/etc/fidwastafid/secrets/recette-*|"$ETAT_BASCULE"/*) ;;
+      "$SECRETS"/*|/etc/fidwastafid/secrets/*) motif="secret de la production : ${d##*/}" ;;
+    esac
+  done
+  [ "$BASE" = "fidwastafid_recette" ] || motif="base de la production : $BASE"
+  if [ -n "$motif" ]; then
+    echo "REFUSÉ (cible recette) : $motif. Rien n'a été fait." >&2
+    exit 4
+  fi
+}
+garde_recette
 
 app_env_lire() { grep -m1 "^$1=" "$APP_ENV" 2>/dev/null | cut -d= -f2- || true; }
 valeur_ou() { local v; v="$(app_env_lire "$1")"; echo "${v:-$2}"; }
@@ -42,6 +116,7 @@ valeur_ou() { local v; v="$(app_env_lire "$1")"; echo "${v:-$2}"; }
 nature_url() {
   local hote
   hote="$(sed -nE 's#^postgres(ql)?://[^@]+@([^:/?]+).*#\2#p' <<<"$1")"
+  if [ -n "$HOTE_AVANT" ] && [ "$hote" = "$HOTE_AVANT" ]; then echo supabase; return; fi   # recette : l'état « avant » de la répétition
   case "$hote" in
     "$HOTE_BASE") echo serveur ;;
     *.supabase.co|*.supabase.com) echo supabase ;;
@@ -51,6 +126,7 @@ nature_url() {
 
 web_recreer() {
   if [ "${CI:-}" = "true" ] && [ -n "${FWS_BASCULE_WEB_RECREER:-}" ]; then "$FWS_BASCULE_WEB_RECREER"; return; fi
+  if [ "$CIBLE" = recette ]; then dcr up -d --no-deps --force-recreate web >/dev/null 2>&1; return; fi
   docker compose -f /etc/fidwastafid/compose.yml --env-file /var/lib/fidwastafid/image.env up -d --force-recreate web >/dev/null 2>&1
 }
 
@@ -103,26 +179,34 @@ preparer() {
   verif donnees-importees "$([ "${n:-0}" -gt 0 ] && echo ok || echo ko)" "$n deal(s) dans la base du serveur"
   m="$(psqlb -At -c "$SQL_MIGRATIONS" 2>/dev/null || echo 0)"
   verif migrations "$([ "${m:-0}" -gt 0 ] && echo ok || echo ko)" "$m migration(s) appliquée(s)"
-  verif migrations-serveur "$([ "$(psqlb -At -c "$SQL_MIGRATIONS_SERVEUR" 2>/dev/null || echo 0)" -gt 0 ] && echo ok || echo ko)" "migrations du serveur appliquées"
+  if [ "$CIBLE" = recette ]; then
+    # les migrations du serveur (tâches pg_cron internes, rôles du serveur) ne sont appliquées qu'à la base de production : non rejouables ici
+    verif migrations-serveur ok "recette : non applicable (migrations propres à la base de production)"
+  else
+    verif migrations-serveur "$([ "$(psqlb -At -c "$SQL_MIGRATIONS_SERVEUR" 2>/dev/null || echo 0)" -gt 0 ] && echo ok || echo ko)" "migrations du serveur appliquées"
+  fi
   jetons="$(psqlb -At -c "$SQL_JETONS" 2>/dev/null || echo 0)"
   verif jeton-ingestion "$([ "${jetons:-0}" -gt 0 ] && echo ok || echo ko)" "$jetons jeton(s) d'ingestion actif(s) dans la base du serveur"
   verif cle-signature "$([ -n "$(app_env_lire INGESTION_CLE_SIGNATURE)" ] && echo ok || echo ko)" "INGESTION_CLE_SIGNATURE présente dans app-env"
   local s
-  for s in base-pg-web base-pg-ingestion resend-api-key; do
+  local -a requis=("$SECRET_WEB" "$SECRET_ING")
+  # recette : la clé d'envoi des e-mails est facultative (recette-env ne la reprend que si elle existe)
+  [ "$CIBLE" = recette ] || requis+=(resend-api-key)
+  for s in "${requis[@]}"; do
     verif "secret-$s" "$([ -s "$SECRETS/$s" ] && echo ok || echo ko)" "secret $s présent"
   done
-  verif role-web "$(PGPASSWORD="$(cat "$SECRETS/base-pg-web" 2>/dev/null)" docker exec -i -e PGPASSWORD "$CONTENEUR_PG" psql -X -q -At -U fws_web -d "$BASE" -c 'select 1' >/dev/null 2>&1 && echo ok || echo ko)" "connexion de fws_web"
-  verif role-ingestion "$(PGPASSWORD="$(cat "$SECRETS/base-pg-ingestion" 2>/dev/null)" docker exec -i -e PGPASSWORD "$CONTENEUR_PG" psql -X -q -At -U fws_ingestion -d "$BASE" -c 'select 1' >/dev/null 2>&1 && echo ok || echo ko)" "connexion de fws_ingestion"
+  verif role-web "$(PGPASSWORD="$(cat "$SECRETS/$SECRET_WEB" 2>/dev/null)" docker exec -i -e PGPASSWORD "$CONTENEUR_PG" psql -X -q -At -U "$ROLE_WEB" -d "$BASE" -c 'select 1' >/dev/null 2>&1 && echo ok || echo ko)" "connexion de $ROLE_WEB"
+  verif role-ingestion "$(PGPASSWORD="$(cat "$SECRETS/$SECRET_ING" 2>/dev/null)" docker exec -i -e PGPASSWORD "$CONTENEUR_PG" psql -X -q -At -U "$ROLE_ING" -d "$BASE" -c 'select 1' >/dev/null 2>&1 && echo ok || echo ko)" "connexion de $ROLE_ING"
   verif maintenance "$([ -e "$TEMOIN_MAINTENANCE" ] && echo ok || echo ko)" "site en maintenance (fws-maintenance on)"
   ing="$(app_env_lire INGESTION_ACTIVE)"
   verif ingestion-coupee "$([ "$ing" = off ] || [ -z "$ing" ] && echo ok || echo ko)" "INGESTION_ACTIVE=off pendant le gel"
   if [ "${CI:-}" = "true" ] && [ -n "${FWS_BASCULE_IMAGES_CMD:-}" ]; then
     manquantes="$("$FWS_BASCULE_IMAGES_CMD")"
   else
-    manquantes="$(/usr/local/sbin/fws-images copier production --cles serveur --verifier 2>/dev/null | awk -F'|' '$2 == "manquantes" {print $3}' | cut -d' ' -f1)"
+    manquantes="$(/usr/local/sbin/fws-images copier "$CIBLE" --cles serveur --verifier 2>/dev/null | awk -F'|' '$2 == "manquantes" {print $3}' | cut -d' ' -f1)"
   fi
   verif images "$([ "${manquantes:-x}" = "0" ] && echo ok || echo ko)" "images référencées absentes du disque : ${manquantes:-inconnu}"
-  verif reseau-web "$([ "${CI:-}" = "true" ] || docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' fws-web-1 2>/dev/null | grep -qw fws-data && echo ok || echo ko)" "conteneur web relié au réseau fws-data"
+  verif reseau-web "$([ "${CI:-}" = "true" ] || docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$CONTENEUR_WEB" 2>/dev/null | grep -qw "$RESEAU_WEB" && echo ok || echo ko)" "conteneur web relié au réseau $RESEAU_WEB"
   verif etat-actuel "$([ "$(nature_url "$(app_env_lire DATABASE_URL)")" = supabase ] && echo ok || echo ko)" "production actuellement sur Supabase (DATABASE_URL)"
   if [ "$KO" -eq 0 ]; then echo "BASCULE|résultat|ok|tout est prêt : rien n'a été écrit"; return 0; fi
   echo "BASCULE|résultat|ko|au moins un contrôle en échec : rien n'a été écrit"; return 1
@@ -150,13 +234,14 @@ retour_automatique() {
   journal "RETOUR AUTOMATIQUE : app-env précédent réinstallé"
   app_env_ecrire "$PRECEDENT"
   web_recreer || true
-  if sante_attendue supabase "$(valeur_ou AUTH_MODE supabase)" "$(valeur_ou STOCKAGE_IMAGES supabase)"; then
+  # recette : aucune alerte Discord (le salon est celui de la production)
+  if sante_attendue "$BS_SUPABASE" "$(valeur_ou AUTH_MODE supabase)" "$(valeur_ou STOCKAGE_IMAGES supabase)"; then
     journal "retour automatique réussi : le site est revenu à l'état précédent"
     rm -f "$ETAT_FICHIER"
-    [ "${CI:-}" = "true" ] || /usr/local/sbin/fws-alerte "⚠️ Bascule en échec : retour automatique à l'état précédent réussi." || true
+    [ "${CI:-}" = "true" ] || [ "$CIBLE" = recette ] || /usr/local/sbin/fws-alerte "⚠️ Bascule en échec : retour automatique à l'état précédent réussi." || true
   else
     journal "ECHEC du retour automatique : état précédent conservé dans $PRECEDENT (DEX, bascule)"
-    [ "${CI:-}" = "true" ] || /usr/local/sbin/fws-alerte "❌ Bascule en échec ET retour automatique en échec : intervention requise." || true
+    [ "${CI:-}" = "true" ] || [ "$CIBLE" = recette ] || /usr/local/sbin/fws-alerte "❌ Bascule en échec ET retour automatique en échec : intervention requise." || true
   fi
 }
 
@@ -169,13 +254,22 @@ serveur() {
   install -m 0600 "$APP_ENV" "$PRECEDENT"
   date -u +%Y-%m-%dT%H:%M:%SZ > "$ETAT_BASCULE/precedent-date"
   # secret de Better Auth : créé une fois, jamais affiché
-  if [ ! -s "$SECRETS/auth-better-secret" ]; then
+  if [ "$CIBLE" = production ] && [ ! -s "$SECRETS/auth-better-secret" ]; then
     local tmp
     tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
     head -c 32 /dev/urandom | base64 -w0 > "$tmp"; chmod 0600 "$tmp"; mv -f "$tmp" "$SECRETS/auth-better-secret"
   fi
   local nouveau
   nouveau="$(umask 077; mktemp -p "$(dirname "$APP_ENV")" .tmp.XXXXXX)"
+  if [ "$CIBLE" = recette ]; then
+    # recette : l'authentification (AUTH_MODE=local, secret, e-mails) est déjà celle de recette-env ; seuls changent la base et les images
+    {
+      grep -vE '^(DATABASE_URL|INGESTION_DATABASE_URL|STOCKAGE_IMAGES|STOCKAGE_IMAGES_DOSSIER)=' "$APP_ENV" | sed -e '$a\' || true
+      printf 'DATABASE_URL=postgres://%s:%s@%s:5432/%s\n' "$ROLE_WEB" "$(cat "$SECRETS/$SECRET_WEB")" "$HOTE_BASE" "$BASE"
+      printf 'INGESTION_DATABASE_URL=postgres://%s:%s@%s:5432/%s\n' "$ROLE_ING" "$(cat "$SECRETS/$SECRET_ING")" "$HOTE_BASE" "$BASE"
+      printf 'STOCKAGE_IMAGES=disque\nSTOCKAGE_IMAGES_DOSSIER=/images\n'
+    } > "$nouveau"
+  else
   {
     grep -vE '^(DATABASE_URL|INGESTION_DATABASE_URL|AUTH_MODE|BETTER_AUTH_SECRET|RESEND_API_KEY|STOCKAGE_IMAGES|STOCKAGE_IMAGES_DOSSIER)=' "$APP_ENV" | sed -e '$a\' || true
     printf 'DATABASE_URL=postgres://fws_web:%s@%s:5432/%s\n' "$(cat "$SECRETS/base-pg-web")" "$HOTE_BASE" "$BASE"
@@ -183,9 +277,10 @@ serveur() {
     printf 'AUTH_MODE=local\nBETTER_AUTH_SECRET=%s\nRESEND_API_KEY=%s\n' "$(cat "$SECRETS/auth-better-secret")" "$(cat "$SECRETS/resend-api-key")"
     printf 'STOCKAGE_IMAGES=disque\n'
   } > "$nouveau"
+  fi
   app_env_ecrire "$nouveau"; rm -f "$nouveau"
   journal "app-env réécrit pour la base du serveur (valeurs non journalisées)"
-  if ! web_recreer || ! sante_attendue serveur local disque; then
+  if ! web_recreer || ! sante_attendue "$BS_SERVEUR" local disque; then
     journal "ECHEC : le site ne répond pas comme attendu après la bascule"
     retour_automatique
     exit 1
@@ -198,7 +293,7 @@ serveur() {
 
 rouvrir() {
   [ "$(cat "$ETAT_FICHIER" 2>/dev/null)" = "serveur-gele" ] || echec "la réouverture suit la bascule (état « serveur-gele » attendu, trouvé « $(cat "$ETAT_FICHIER" 2>/dev/null || echo aucun) »)"
-  sante_attendue serveur local disque || echec "/api/sante ne décrit pas l'état attendu : réouverture refusée"
+  sante_attendue "$BS_SERVEUR" local disque || echec "/api/sante ne décrit pas l'état attendu : réouverture refusée"
   ecritures > "$REFERENCE"
   echo serveur-ouvert > "$ETAT_FICHIER"
   rm -f "$TEMOIN_MAINTENANCE"
@@ -224,7 +319,7 @@ supabase() {
   fi
   install -m 0600 "$APP_ENV" "$ETAT_BASCULE/app-env-serveur"   # conservé pour l'audit, root 0600
   app_env_ecrire "$PRECEDENT"
-  if ! web_recreer || ! sante_attendue supabase "$(valeur_ou AUTH_MODE supabase)" "$(valeur_ou STOCKAGE_IMAGES supabase)"; then
+  if ! web_recreer || ! sante_attendue "$BS_SUPABASE" "$(valeur_ou AUTH_MODE supabase)" "$(valeur_ou STOCKAGE_IMAGES supabase)"; then
     app_env_ecrire "$ETAT_BASCULE/app-env-serveur"; web_recreer || true
     echec "le site ne répond pas comme attendu après le retour à Supabase : état du serveur remis"
   fi
@@ -238,6 +333,6 @@ case "$CMD" in
   'preparer') preparer ;;
   'serveur') serveur ;;
   'rouvrir') rouvrir ;;
-  'supabase') supabase "${2:-}" ;;
-  *) echo "usage : fws-appliquer --bascule etat|preparer|serveur|rouvrir|supabase [--perte-des-ecritures-du-serveur]" >&2; exit 2 ;;
+  'supabase') supabase "${ARGS[0]:-}" ;;
+  *) usage ;;
 esac
