@@ -77,6 +77,10 @@ touch "$faux/base/base-$vieux.tar.age" "$faux/base/base-$moyen.tar.age" "$faux/w
 reste="$(cd "$faux" && find . -type f | sort | tr '\n' ' ')"
 attendu="./base/base-$moyen.tar.age ./dump/dump-$neuf.tar.age ./wal/wal-$moyen.tar.age "
 [ "$reste" = "$attendu" ] || { echo "KO rotation : $reste (attendu $attendu)"; exit 1; }
+echo "== tâches du serveur (DATA-4b)"
+bash ops/vps/ci/taches-test.sh
+echo "== images sur disque (DATA-4b)"
+bash ops/vps/ci/images-test.sh "$tmp/cle-essai.txt"
 echo "== restauration (DATA-4r)"
 bash ops/vps/ci/restaurer-test.sh "$tmp/cle-essai.txt"
 rm -rf "${tmp:?}"

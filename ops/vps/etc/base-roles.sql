@@ -9,11 +9,15 @@ declare
   r record;
 begin
   for r in select * from (values
-    ('fws_proprietaire', 'nologin'),
+    -- BYPASSRLS (attribut non hérité par fws_migration) : les fonctions SECURITY DEFINER lisent cron.job et cron.job_run_details,
+    -- dont la politique RLS ne montre que les tâches de l'utilisateur courant (parité avec Supabase, propriétaire postgres)
+    ('fws_proprietaire', 'nologin bypassrls'),
     ('fws_migration', 'login connection limit 3'),
     ('fws_web', 'login bypassrls connection limit 20'),
     ('fws_ingestion', 'login bypassrls connection limit 5'),
     ('fws_taches', 'nologin'),
+    -- DATA-4b : tâches du serveur (fws-taches), connexion locale au conteneur de la base, EXECUTE seulement
+    ('fws_planif', 'login connection limit 3'),
     ('fws_sauvegarde', 'login bypassrls replication connection limit 5'),
     ('fws_lecture', 'login bypassrls connection limit 5'),
     -- rôles référencés par les migrations et leurs politiques RLS : sans connexion

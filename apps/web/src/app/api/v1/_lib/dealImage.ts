@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { sniffImageMime } from "@fidwastafid/schemas";
+import { creerStockage } from "@fidwastafid/ingestion/lib/stockageImages.mjs";
 
 /**
  * Traitement + stockage d'image de deal — commun aux deux voies
@@ -27,32 +28,13 @@ export class ImageProcessingError extends Error {}
  */
 export { sniffImageMime };
 
-function storageHeaders(extra: HeadersInit = {}): HeadersInit {
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!secretKey) throw new Error("SUPABASE_SECRET_KEY manquant.");
-  return { apikey: secretKey, ...extra };
-}
-
 /**
- * Upload vers Supabase Storage — même approche fetch nu que
- * apps/web/src/app/img/deals/[publicId]/route.ts (CONTRAT-V1 §6). URL
- * construite depuis SUPABASE_URL (variable d'env serveur, jamais une
- * entrée utilisateur) : pas de garde SSRF ici. `x-upsert: true` : le deal
- * peut déjà avoir une image (remplacement, pas seulement création).
+ * Écriture d'une image — DATA-4b : tout passe par le module de stockage (@fidwastafid/ingestion, lib/stockageImages.mjs),
+ * moteur choisi par STOCKAGE_IMAGES (« supabase » par défaut, comportement historique inchangé ; « disque » sur le serveur).
+ * Remplacer un objet existant est la règle (x-upsert côté Supabase, renommage atomique sur disque).
  */
 export async function uploadDealImage(imageKey: string, buffer: Buffer): Promise<void> {
-  const url = `${process.env.SUPABASE_URL}/storage/v1/object/deals-images/${imageKey}`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: storageHeaders({ "Content-Type": "image/webp", "x-upsert": "true" }),
-    // `Buffer` (sous-classe de Uint8Array à paramètre générique) ne matche
-    // pas structurellement BodyInit selon les types lib.dom — vue plate en
-    // Uint8Array, acceptée par fetch() aussi bien à l'exécution qu'aux types.
-    body: new Uint8Array(buffer),
-  });
-  if (!response.ok) {
-    throw new Error(`Upload Supabase Storage échoué (HTTP ${response.status}).`);
-  }
+  await creerStockage().ecrire(imageKey, buffer);
 }
 
 /**

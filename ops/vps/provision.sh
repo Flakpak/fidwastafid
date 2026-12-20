@@ -78,7 +78,7 @@ socle_scripts() {
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
     fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin \
-    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion; do
+    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -276,6 +276,13 @@ socle_supervision() {
   journal "historique d'audience quotidien (MESURE-1)"
   installer 0644 "systemd/fws-audience.service" "/etc/systemd/system/fws-audience.service"
   installer 0644 "systemd/fws-audience.timer" "/etc/systemd/system/fws-audience.timer"
+  journal "tâches du serveur (DATA-4b) : unités installées, JAMAIS activées ici (fws-taches activer)"
+  installer 0644 "systemd/fws-taches@.service" "/etc/systemd/system/fws-taches@.service"
+  for u in pipeline controle resume purges espace; do
+    installer 0644 "systemd/fws-taches-$u.timer" "/etc/systemd/system/fws-taches-$u.timer"
+  done
+  installer 0644 "systemd/fws-images-sauvegarde.service" "/etc/systemd/system/fws-images-sauvegarde.service"
+  installer 0644 "systemd/fws-images-sauvegarde.timer" "/etc/systemd/system/fws-images-sauvegarde.timer"
   systemctl daemon-reload
   systemctl enable --now fws-sante.timer fws-derive.timer fws-cloudflare.timer fws-audience.timer fws-redemarrage.timer
 }
@@ -352,6 +359,8 @@ site_fichiers() {
   install -d -m 0755 -o root -g root "$ETC/maintenance"
   install -d -m 0750 -o root -g root "$ETAT/deployer-home" "$ETAT/deployer-home/.docker"
   install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid/cache/web
+  # DATA-4b : images de deals sur disque (propriété de l'utilisateur du conteneur web)
+  install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid/images
   installer 0644 etc/compose-fws.yml "$ETC/compose.yml"
   installer 0644 etc/cloudflare-aop-ca.pem "$ETC/cloudflare-aop-ca.pem"
   local ip4 dns tmp

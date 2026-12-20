@@ -95,6 +95,8 @@ services:
         ipv4_address: 172.30.11.20
     volumes:
       - /srv/fidwastafid-recette/cache/web:/app/apps/web/.next/cache
+      # DATA-4b : images de deals sur disque (STOCKAGE_IMAGES=disque dans recette-env)
+      - /srv/fidwastafid-recette/images:/images
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

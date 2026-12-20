@@ -1,0 +1,11 @@
+[Unit]
+Description=Tâches du serveur : Résumé hebdomadaire (Discord) (DATA-4b, inactive tant que fws-taches activer n a pas été lancé)
+
+[Timer]
+OnCalendar=Mon *-*-* 07:17:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-taches@resume.service
+
+[Install]
+WantedBy=timers.target

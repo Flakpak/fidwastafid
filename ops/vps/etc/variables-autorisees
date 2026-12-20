@@ -9,3 +9,5 @@ INGESTION_DATABASE_URL|^postgres(ql)?://[A-Za-z0-9_.%-]+:[^@/[:space:]]+@[A-Za-z
 # Clés de signature HMAC : 64 caractères hexadécimaux. La précédente n'existe que pendant une rotation.
 INGESTION_CLE_SIGNATURE|^[0-9a-f]{64}$
 INGESTION_CLE_SIGNATURE_PRECEDENTE|^[0-9a-f]{64}$
+# DATA-4b : moteur de stockage des images de deals (« supabase » par défaut, « disque » à la BASCULE). Valeur inconnue : le site refuse de démarrer.
+STOCKAGE_IMAGES|^(supabase|disque)$

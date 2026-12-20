@@ -1,0 +1,11 @@
+[Unit]
+Description=Tâches du serveur : Purges des nonces et du journal des écartés (DATA-4b, inactive tant que fws-taches activer n a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* *:17:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-taches@purges.service
+
+[Install]
+WantedBy=timers.target

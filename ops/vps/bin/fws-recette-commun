@@ -150,6 +150,8 @@ recette_env_ecrire() {
     echo "INGESTION_ACTIVE=$ingestion"
     echo "INGESTION_DATABASE_URL=postgres://fws_ingestion_recette:$(cat "$SECRETS/recette-pg-ingestion")@postgres:5432/fidwastafid_recette"
     echo "INGESTION_CLE_SIGNATURE=$(cat "$SECRETS/recette-ingestion-cle")"
+    # DATA-4b : moteur des images de la recette (« disque » une fois le dossier copié par fws-images ; absent = « supabase »)
+    if [ -f "$ETAT/recette-stockage-images" ] && [ "$(cat "$ETAT/recette-stockage-images")" = "disque" ]; then echo "STOCKAGE_IMAGES=disque"; echo "STOCKAGE_IMAGES_DOSSIER=/images"; fi
   } > "$tmp"
   chmod 0600 "$tmp"; chown root:root "$tmp"
   mv -f "$tmp" "$SECRETS/recette-env"

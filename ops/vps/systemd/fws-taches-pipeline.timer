@@ -1,0 +1,11 @@
+[Unit]
+Description=Tâches du serveur : Déclenchement du pipeline quotidien (DATA-4b, inactive tant que fws-taches activer n a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* 05:07:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-taches@pipeline.service
+
+[Install]
+WantedBy=timers.target

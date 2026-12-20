@@ -103,7 +103,7 @@ deposer() { # destination dossier fichiers...
 
 manifeste() {
   local tmp="$DEPOT/.MANIFESTE.tmp"
-  find "$DEPOT/dump" "$DEPOT/wal" "$DEPOT/base" -maxdepth 1 -name '*.age.sha256' -print0 2>/dev/null \
+  find "$DEPOT/dump" "$DEPOT/wal" "$DEPOT/base" "$DEPOT/images" -maxdepth 1 -name '*.age.sha256' -print0 2>/dev/null \
     | sort -z | xargs -0 -r cat > "$tmp"
   chmod 0640 "$tmp"; mv -f "$tmp" "$DEPOT/MANIFESTE"
 }

@@ -48,71 +48,26 @@
 
 import pg from "pg";
 import { UTILISATEUR_SYSTEME_ID } from "./_lib/utilisateurSysteme.mjs";
+import { creerStockage } from "@fidwastafid/ingestion/lib/stockageImages.mjs";
 
 /** 90 jours après supprime_le — cf. justification en tête de fichier. */
 export const DELAI_JOURS_PURGE_IMAGES = 90;
 
 export { UTILISATEUR_SYSTEME_ID };
 
-const BUCKET = "deals-images";
-
-function storageAuthHeaders() {
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!secretKey) throw new Error("SUPABASE_SECRET_KEY manquant.");
-  return { apikey: secretKey };
-}
-
+// DATA-4b : l'accès au stockage passe par le module commun (STOCKAGE_IMAGES : « supabase » par défaut, « disque »).
+// Règles inchangées : la taille est best effort (null si inconnue) ; un objet déjà absent n'est pas un échec
+// (état recherché par la purge) ; toute autre réponse est fatale.
 function storageDisponible() {
-  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
+  return creerStockage().disponible();
 }
 
-/**
- * Taille du fichier en octets via HEAD — best effort : un fichier déjà
- * absent (404) ou un en-tête Content-Length omis ne bloque jamais le
- * rapport, ils comptent pour un volume inconnu (null), jamais une erreur
- * fatale. La suppression elle-même (supprimerFichier) est plus stricte :
- * un échec là doit faire échouer le run.
- */
 async function tailleFichier(cle) {
-  const url = `${process.env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${cle}`;
-  const res = await fetch(url, { method: "HEAD", headers: storageAuthHeaders() });
-  if (!res.ok) return null;
-  const len = res.headers.get("content-length");
-  return len ? Number(len) : null;
+  return creerStockage().taille(cle);
 }
 
-/**
- * Sondé pour de vrai sur un préfixe de test isolé (`test-purge/`, hors du
- * motif `deals/{publicId}.webp`, jamais un fichier réel) le 05/08/2026,
- * projet prod réel — jamais un émulateur : Supabase Storage encapsule un
- * DELETE sur une clé absente sous un **HTTP 400 générique**, pas un 404. Le
- * vrai statut sémantique vit dans le corps JSON (`code: "NoSuchKey"`), pas
- * dans `res.status`. Un fichier déjà absent n'est PAS un échec — c'est
- * exactement l'état que la purge cherche à atteindre — et ne doit jamais
- * bloquer la pose du marqueur : sinon une ligne dont le fichier a disparu
- * pour toute autre raison (purge précédente interrompue après le DELETE
- * mais avant le marqueur, suppression manuelle) resterait candidate à
- * chaque run, échouant identiquement à l'infini.
- *
- * Toute AUTRE réponse non-ok (auth invalide, 5xx, corps qui ne ressemble
- * pas à cette erreur précise) reste fatale — seul ce cas précis est traité
- * comme un succès.
- */
 async function supprimerFichier(cle) {
-  const url = `${process.env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${cle}`;
-  const res = await fetch(url, { method: "DELETE", headers: storageAuthHeaders() });
-  if (res.ok) return;
-
-  const bodyText = await res.text().catch(() => "");
-  let body = null;
-  try {
-    body = JSON.parse(bodyText);
-  } catch {
-    // corps non-JSON — traité ci-dessous comme une erreur générique.
-  }
-  if (body?.code === "NoSuchKey") return;
-
-  throw new Error(`suppression storage ${res.status} pour "${cle}" : ${bodyText.slice(0, 200)}`);
+  await creerStockage().supprimer(cle);
 }
 
 /**

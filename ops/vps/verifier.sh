@@ -405,19 +405,26 @@ verifier_base() {
     [ "$(essai fws-data "fws_$r" "$(cat "$SECRETS/base-pg-$r")")" = "1" ] \
       && preuve "base_connexion_fws_$r" OK "depuis le réseau data, scram" || preuve "base_connexion_fws_$r" KO ""
   done
-  local roles definer taches
+  local roles definer taches actives
+  local SQL_TACHES_ACTIVES='select coalesce(current_setting(''fws.taches_actives'', true), '''')'
   roles=$(psqlb -At -c "select count(*) from pg_roles where (rolname in ('fws_proprietaire','fws_taches') and rolcanlogin) or (rolname like 'fws\\_%' and rolsuper)")
   [ "$roles" = "0" ] \
     && preuve base_roles_sans_connexion OK "fws_proprietaire et fws_taches sans connexion ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""
   definer=$(psqlb -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosecdef and n.nspname in ('public','analytique','auth_app','http_prive') and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%') or has_function_privilege('public', p.oid, 'execute'))")
   [ "$definer" = "0" ] \
     && preuve base_fonctions_definer OK "SECURITY DEFINER : search_path fixé, aucune exécutable par PUBLIC" || preuve base_fonctions_definer KO ""
+  # DATA-4b : 0 tâche tant que fws-taches activer n'a pas été lancé ; ensuite exactement les 6 tâches internes
   taches=$(psqlb -At -c "select count(*) from cron.job where active")
-  [ "$taches" = "0" ] && preuve base_aucune_tache_cron OK "aucune tâche pg_cron (DATA-4b)" || preuve base_aucune_tache_cron KO ""
+  actives="$(psqlb -At -c "$SQL_TACHES_ACTIVES")"
+  if [ "$actives" = "on" ]; then
+    [ "$taches" = "6" ] && preuve base_taches_cron OK "tâches activées : 6 tâches internes pg_cron" || preuve base_taches_cron KO "$taches tâches au lieu de 6"
+  else
+    [ "$taches" = "0" ] && preuve base_aucune_tache_cron OK "tâches non activées : aucune tâche pg_cron (fws-taches activer)" || preuve base_aucune_tache_cron KO "$taches tâche(s) alors que les tâches ne sont pas activées"
+  fi
   local attendues faites commit
   commit="$(cat "$OPS/COMMIT")"
-  attendues="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" packages/db/migrations/ packages/db/migrations-auth/ | grep -c '\.sql$')"
-  faites=$(psqlb -At -c "select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth)")
+  attendues="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" packages/db/migrations/ packages/db/migrations-auth/ packages/db/migrations-serveur/ | grep -c '\.sql$')"
+  faites=$(psqlb -At -c "select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth) + (select count(*) from schema_migrations_serveur)")
   [ "$attendues" = "$faites" ] && preuve base_migrations OK "$faites migrations appliquées" || preuve base_migrations KO "$faites sur $attendues"
   for r in dump wal base; do
     systemctl is-active --quiet "fws-sauvegarde-$r.timer" && preuve "base_minuterie_$r" OK "active" || preuve "base_minuterie_$r" KO "inactive"

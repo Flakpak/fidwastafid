@@ -1,0 +1,10 @@
+[Unit]
+Description=Sauvegarde des images de deals (quotidienne, 02:40 heure du serveur)
+
+[Timer]
+OnCalendar=*-*-* 02:40:00
+Persistent=true
+Unit=fws-images-sauvegarde.service
+
+[Install]
+WantedBy=timers.target

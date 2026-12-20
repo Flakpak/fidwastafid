@@ -14,7 +14,7 @@ trap 'docker rm -f fws-essai-client >/dev/null 2>&1' EXIT
 # exécute une instruction sous un rôle, toujours annulée (begin … rollback)
 executer() { # role sql
   local role="$1" sql="$2"
-  if [ "$role" = "fws_taches" ] || [ "$role" = "fws_proprietaire" ]; then
+  if [ "$role" = "fws_taches" ] || [ "$role" = "fws_proprietaire" ] || [ "$role" = "fws_planif" ]; then
     printf 'begin; set local role %s; %s; rollback;\n' "$role" "$sql" | psqlb 2>&1
   else
     printf 'begin; %s; rollback;\n' "$sql" \
@@ -82,6 +82,7 @@ for ligne in "${RELATIONS[@]}"; do
     done
   done
   interdit fws_taches "select * from $rel where false"
+  interdit fws_planif "select * from $rel where false"
 done
 
 # ── parcours réels : séquences, colonnes générées, contraintes ──────────────────────────────────
@@ -102,6 +103,20 @@ permis fws_taches "select * from public.retention_releves()"
 permis fws_taches "select analytique.travaux_quotidiens()"
 permis fws_taches "select public.purger_ingestion_nonces()"
 interdit fws_ingestion "select public.purger_ingestion_nonces()"
+# DATA-4b : tâches du serveur (fws_planif), EXECUTE seulement sur cinq fonctions
+permis fws_planif "select public.controle_messages()"
+permis fws_planif "select public.resume_hebdomadaire_messages()"
+permis fws_planif "select public.declenchement_noter('pipeline-quotidien.yml', 204, null)"
+permis fws_planif "select public.purger_ecartes()"
+permis fws_planif "select public.purger_ingestion_nonces()"
+interdit fws_planif "select public.declenchement_noter('db-backup.yml', 204, null)"
+interdit fws_planif "select public.publier_vague()"
+interdit fws_planif "select public.activer_taches_internes()"
+interdit fws_planif "select analytique.travaux_quotidiens()"
+interdit fws_web "select public.controle_messages()"
+interdit fws_ingestion "select public.purger_ecartes()"
+interdit fws_taches "select public.controle_messages()"
+interdit fws_lecture "select public.resume_hebdomadaire_messages()"
 interdit fws_web "select public.purger_ingestion_nonces()"
 interdit fws_ingestion "delete from public.pipeline_ecartes where false"
 interdit fws_ingestion "delete from public.ingestion_depots where false"
