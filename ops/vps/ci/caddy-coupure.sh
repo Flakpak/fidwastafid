@@ -36,8 +36,7 @@ FAUX=$!
 
 maintenant() { date +%s%3N; }
 attendre() { # attend un 200 avec le bon certificat
-  local i
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     [ "$(demande)" = "200" ] && return 0
     sleep 0.5
   done

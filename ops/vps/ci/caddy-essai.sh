@@ -135,8 +135,7 @@ verifier "X-Forwarded-For transmis" "203.0.113.9 (CF-Connecting-IP), pas 1.2.3.4
 
 # --- 8. fichier d'autorité absent ou illisible : Caddy doit refuser de démarrer -------------------
 etat_ca() { # nom ; attend jusqu'à 15 s que le conteneur s'arrête
-  local i
-  for i in $(seq 1 15); do
+  for _ in $(seq 1 15); do
     [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = "false" ] && { echo arrete; return; }
     sleep 1
   done
