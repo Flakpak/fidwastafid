@@ -8,7 +8,7 @@ Unattended-Upgrade::Origins-Pattern {
 };
 Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
-Unattended-Upgrade::Automatic-Reboot "true";
-Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
-Unattended-Upgrade::Automatic-Reboot-Time "03:30";
+// REDEM-1 : le redémarrage n'est plus fait par unattended-upgrades mais par la minuterie fws-redemarrage (03:30, Paris),
+// qui refuse de redémarrer pendant un déploiement, une sauvegarde, une restauration ou un chargement de recette.
+Unattended-Upgrade::Automatic-Reboot "false";
 Unattended-Upgrade::SyslogEnable "true";

@@ -1,0 +1,11 @@
+[Unit]
+Description=Redémarrage du serveur si des mises à jour l'exigent (REDEM-1)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/fws-redemarrer si-necessaire
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+LoadCredential=discord-infra:/etc/fidwastafid/secrets/discord-infra
