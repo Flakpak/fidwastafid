@@ -5,9 +5,12 @@
 #   fws-appliquer --bascule serveur     UNE opération : DATABASE_URL (fws_web), INGESTION_DATABASE_URL (fws_ingestion, jamais dérivée
 #                                       de Supabase), AUTH_MODE=local avec ses secrets et l'envoi d'e-mails, STOCKAGE_IMAGES=disque ;
 #                                       copie root 0600 de l'état précédent ; contrôle /api/sante ; retour AUTOMATIQUE en cas d'échec
+#   fws-appliquer --bascule rouvrir     RÉOUVERTURE du site aux écritures = POINT DE NON-RETOUR : la référence d'écritures est
+#                                       reprise à cet instant et la maintenance est levée
 #   fws-appliquer --bascule supabase [--perte-des-ecritures-du-serveur]
-#                                       retour à l'état précédent ; REFUSÉ si des écritures ont eu lieu sur le serveur depuis la
-#                                       bascule, sauf avec l'option qui nomme la perte
+#                                       retour à l'état précédent. Avant la réouverture (site en maintenance) : toujours possible.
+#                                       Après la réouverture : REFUSÉ si des écritures ont eu lieu sur le serveur depuis, sauf avec
+#                                       l'option qui nomme la perte
 # Le site doit être en maintenance (fws-maintenance on) pour « serveur » : aucune écriture ne passe pendant le changement.
 # Aucune valeur secrète n'est affichée, journalisée ni passée en argument.
 set -euo pipefail
@@ -136,7 +139,7 @@ etat() {
   echo "BASCULE|état enregistré|$(cat "$ETAT_FICHIER" 2>/dev/null || echo aucun)"
   if [ -s "$PRECEDENT" ]; then echo "BASCULE|état précédent|copie conservée (root 0600)"; else echo "BASCULE|état précédent|aucune copie"; fi
   if [ "$courant" = "serveur" ] && [ -s "$REFERENCE" ]; then
-    echo "BASCULE|écritures depuis la bascule|$(( $(ecritures) - $(cat "$REFERENCE") ))"
+    echo "BASCULE|écritures depuis la référence|$(( $(ecritures) - $(cat "$REFERENCE") ))"
   fi
   curl -fsS --max-time 5 "$SANTE" 2>/dev/null | jq -r '"BASCULE|/api/sante|base_utilisee=\(.base_utilisee) auth_mode=\(.auth_mode) stockage_images=\(.stockage_images) ok=\(.ok)"' || echo "BASCULE|/api/sante|injoignable"
 }
@@ -187,17 +190,29 @@ serveur() {
     exit 1
   fi
   ecritures > "$REFERENCE"
-  echo serveur > "$ETAT_FICHIER"
+  echo serveur-gele > "$ETAT_FICHIER"
   journal "BASCULE sur le serveur effectuée : base, authentification locale, images sur disque (écritures de référence : $(cat "$REFERENCE"))"
   etat
 }
 
+rouvrir() {
+  [ "$(cat "$ETAT_FICHIER" 2>/dev/null)" = "serveur-gele" ] || echec "la réouverture suit la bascule (état « serveur-gele » attendu, trouvé « $(cat "$ETAT_FICHIER" 2>/dev/null || echo aucun) »)"
+  sante_attendue serveur local disque || echec "/api/sante ne décrit pas l'état attendu : réouverture refusée"
+  ecritures > "$REFERENCE"
+  echo serveur-ouvert > "$ETAT_FICHIER"
+  rm -f "$TEMOIN_MAINTENANCE"
+  journal "RÉOUVERTURE aux écritures : point de non-retour (référence d'écritures : $(cat "$REFERENCE"))"
+  etat
+}
+
 supabase() {
-  local perte="${1:-}" depuis
+  local perte="${1:-}" depuis=0 gele=0
   [ "$(nature_url "$(app_env_lire DATABASE_URL)")" = serveur ] || echec "la production n'est pas sur le serveur : rien à défaire"
   [ -s "$PRECEDENT" ] || echec "aucune copie de l'état précédent ($PRECEDENT) : retour impossible"
   [ -s "$REFERENCE" ] || echec "aucune référence d'écritures : retour refusé par prudence"
-  depuis=$(( $(ecritures) - $(cat "$REFERENCE") ))
+  # avant la réouverture : le site est en maintenance, rien n'a été écrit par des visiteurs ; le retour est libre
+  if [ "$(cat "$ETAT_FICHIER" 2>/dev/null)" = "serveur-gele" ] && [ -e "$TEMOIN_MAINTENANCE" ]; then gele=1; fi
+  if [ "$gele" -eq 0 ]; then depuis=$(( $(ecritures) - $(cat "$REFERENCE") )); fi
   if [ "$depuis" -gt 0 ]; then
     if [ "$perte" != "--perte-des-ecritures-du-serveur" ]; then
       echo "REFUSÉ : $depuis écriture(s) ont eu lieu sur le serveur depuis la bascule (comptes, votes, commentaires, deals…)." >&2
@@ -221,6 +236,7 @@ case "$CMD" in
   'etat') etat ;;
   'preparer') preparer ;;
   'serveur') serveur ;;
+  'rouvrir') rouvrir ;;
   'supabase') supabase "${2:-}" ;;
-  *) echo "usage : fws-appliquer --bascule etat|preparer|serveur|supabase [--perte-des-ecritures-du-serveur]" >&2; exit 2 ;;
+  *) echo "usage : fws-appliquer --bascule etat|preparer|serveur|rouvrir|supabase [--perte-des-ecritures-du-serveur]" >&2; exit 2 ;;
 esac

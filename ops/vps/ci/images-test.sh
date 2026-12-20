@@ -64,7 +64,7 @@ for id in "$id1" "$id2" "$id3"; do
   [ "$(stat -c %a "$d")" = "640" ] || ko "$id : droits $(stat -c %a "$d")"
 done
 ok "$valides images copiées (dont une qui a répondu 503 puis 429), 1 manquante listée"
-. "$tmp/stats"
+max="$(sed -n 's/^max=//p' "$tmp/stats")"; connexions="$(sed -n 's/^connexions=//p' "$tmp/stats")"
 [ "$max" -le 8 ] || ko "plus de 8 téléchargements simultanés ($max)"
 [ "$max" -ge 2 ] || ko "aucun parallélisme observé ($max)"
 [ "$connexions" -le 12 ] || ko "connexions non réutilisées ($connexions connexions pour $valides images)"

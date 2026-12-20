@@ -16,8 +16,8 @@ anomalie() { ANOM["$1"]="$2"; }
 for point in / /srv; do
   mountpoint -q "$point" 2>/dev/null || [ "$point" = "/" ] || continue
   usage="$(df --output=pcent "$point" | tail -n1 | tr -dc '0-9')"
-  if [ "${usage:-0}" -ge 90 ]; then anomalie "disque-90:$point" "disque $point à ${usage} % (90 % atteints)"
-  elif [ "${usage:-0}" -ge 80 ]; then anomalie "disque-80:$point" "disque $point à ${usage} % (80 % atteints)"; fi
+  if [ "${usage:-0}" -ge 90 ]; then anomalie "disque-90:$point" "disque $point à ${usage} %"
+  elif [ "${usage:-0}" -ge 80 ]; then anomalie "disque-80:$point" "disque $point à ${usage} %"; fi
 done
 # mémoire disponible < 10 %
 total="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
