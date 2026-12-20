@@ -118,6 +118,13 @@ verifier_pare_feu() {
 verifier_correctifs_journaux() {
   if unattended-upgrade --dry-run >/dev/null 2>&1; then preuve unattended_upgrades_simulation OK "simulation réussie"; else preuve unattended_upgrades_simulation KO ""; fi
   systemctl is-enabled --quiet apt-daily-upgrade.timer && preuve unattended_upgrades_actif OK "minuterie apt-daily-upgrade active" || preuve unattended_upgrades_actif KO ""
+  # MAJ-AUTO : date du dernier passage réussi, prochain passage, délai de 30 min sur apt-daily seulement
+  # shellcheck source=ops/vps/bin/fws-sante-apt
+  . /usr/local/sbin/fws-sante-apt
+  local maj; maj="$(apt_resume "$(date +%s)")"
+  preuve maj_auto_dernier_passage "${maj%%|*}" "${maj#*|}"
+  [ "$(systemctl show -p TimeoutStartUSec --value apt-daily.service)" = "30min" ] && [ "$(systemctl show -p TimeoutStartUSec --value apt-daily-upgrade.service)" = "infinity" ] \
+    && preuve maj_auto_delai_apt_daily OK "apt-daily.service : 30 min ; apt-daily-upgrade.service : aucun délai" || preuve maj_auto_delai_apt_daily KO "$(systemctl show -p TimeoutStartUSec --value apt-daily.service) / $(systemctl show -p TimeoutStartUSec --value apt-daily-upgrade.service)"
   local cfg; cfg="$(apt-config dump)"
   # REDEM-1 : un seul mécanisme redémarre le serveur, la minuterie fws-redemarrage (03:30 Paris, sans rattrapage)
   grep -q 'Unattended-Upgrade::Automatic-Reboot "false"' <<<"$cfg" && systemctl is-active --quiet fws-redemarrage.timer && [ "$(systemctl show -p Persistent --value fws-redemarrage.timer)" = "no" ] && preuve redemarrage_planifie OK "Automatic-Reboot désactivé ; fws-redemarrage.timer actif, sans rattrapage, prochain : $(systemctl show -p NextElapseUSecRealtime --value fws-redemarrage.timer)" || preuve redemarrage_planifie KO ""
