@@ -7,6 +7,9 @@
 #                                                                la clé courante devient la précédente (les deux sont acceptées)
 #   fws-appliquer --ingestion rotation-fin                       retire la clé précédente
 #   fws-appliquer --ingestion etat                               noms (jamais les valeurs) des variables INGESTION_*, interrupteur, jetons actifs
+#   fws-appliquer --ingestion essai-recette                      RECETTE SEULEMENT : clé (ligne 1, 64 hexadécimaux) et jeton (ligne 2, 43 caractères)
+#                                                                temporaires, lus sur l'entrée standard, remplacent ceux de la recette
+#   fws-appliquer --ingestion essai-recette-fin                  la recette reprend des secrets neufs, générés sur le serveur
 # Jusqu'à la BASCULE, la base de production est celle de Supabase : INGESTION_DATABASE_URL en dérive (le rôle dédié
 # fws_ingestion n'arrive qu'avec la base locale). Aucune valeur secrète n'est affichée, journalisée ni passée en argument.
 set -euo pipefail
@@ -75,8 +78,52 @@ sql_cible() { # cible nom empreinte  (SQL sur l'entrée standard)
   esac
 }
 
+# --- essai de la recette (clé et jeton temporaires venus du poste) ---
+secret_ecrire() { # nom valeur : root 0600, remplacement atomique, rien n'est affiché
+  local tmp
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  printf '%s' "$2" > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$SECRETS/$1"
+}
+# met l'empreinte du jeton de recette en base (jamais le jeton), réécrit recette-env et recrée le web de la recette
+recette_secrets_appliquer() {
+  local empreinte
+  empreinte="$(printf '%s' "$(cat "$SECRETS/recette-ingestion-jeton")" | sha256sum | cut -d' ' -f1)"
+  psqlsu -d fidwastafid_recette -v "empreinte=$empreinte" -f - >/dev/null <<'SQL'
+insert into public.ingestion_jetons (nom, empreinte) values ('recette', :'empreinte')
+on conflict (nom) do update set empreinte = excluded.empreinte, actif = true;
+SQL
+  unset empreinte
+  recette_env_ecrire
+  dcr up -d --no-deps --force-recreate web >/dev/null || echec "recréation du web de recette en échec"
+  attendre_sante_web 90 || echec "/api/sante de la recette ne répond pas après la recréation"
+}
+
 cmd="${1:-}"
 case "$cmd" in
+  'essai-recette')
+    [ -z "${2:-}" ] || echec "essai-recette n'accepte aucune cible : la recette seulement"
+    verrouiller
+    [ "$(recette_ingestion_active)" = "on" ] || echec "API d'ingestion de la recette fermée : rien n'est écrit"
+    entree="$(head -c 256; printf x)"; entree="${entree%x}"; entree="${entree//$'\r'/}"
+    cle="$(sed -n '1p' <<<"$entree")"; jeton="$(sed -n '2p' <<<"$entree")"
+    [ -z "$(sed -n '3,$p' <<<"$entree" | tr -d '[:space:]')" ] || echec "entrée : deux lignes attendues (rien n'est écrit)"
+    [[ "$cle" =~ ^[0-9a-f]{64}$ ]] || echec "clé au format inattendu (rien n'est écrit)"
+    [[ "$jeton" =~ ^[A-Za-z0-9_-]{43}$ ]] || echec "jeton au format inattendu (rien n'est écrit)"
+    secret_ecrire recette-ingestion-cle "$cle"
+    secret_ecrire recette-ingestion-jeton "$jeton"
+    unset entree cle jeton
+    recette_secrets_appliquer
+    journal "essai de la recette : clé et jeton temporaires posés (valeurs non journalisées)" ;;
+  'essai-recette-fin')
+    [ -z "${2:-}" ] || echec "essai-recette-fin n'accepte aucune cible : la recette seulement"
+    verrouiller
+    rm -f "$SECRETS/recette-ingestion-cle" "$SECRETS/recette-ingestion-jeton"
+    secret_hex_creer recette-ingestion-cle
+    secret_jeton_creer recette-ingestion-jeton
+    recette_secrets_appliquer
+    journal "essai de la recette terminé : nouveaux secrets générés sur le serveur (valeurs non journalisées)" ;;
   'base-derivee')
     url="$(app_env_lire DATABASE_URL)"
     [ -n "$url" ] || echec "DATABASE_URL absente de app-env"
@@ -122,5 +169,5 @@ SQL
     echo "variables INGESTION_* de app-env (noms seulement) :"
     { grep -oE '^INGESTION_[A-Z_]+' "$APP_ENV" || true; } | sort | sed 's/^/  /'
     echo "interrupteur : $(app_env_lire INGESTION_ACTIVE)" ;;
-  *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat" >&2; exit 2 ;;
+  *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat|essai-recette|essai-recette-fin" >&2; exit 2 ;;
 esac
