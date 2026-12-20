@@ -228,10 +228,25 @@ verifier_site() {
   systemctl is-enabled --quiet fws-deployer.timer && systemctl is-active --quiet fws-deployer.timer && preuve site_deployer_timer OK "déploiement toutes les 2 minutes" || preuve site_deployer_timer KO ""
   local image; image="$(grep -m1 '^WEB_IMAGE=' /var/lib/fidwastafid/image.env 2>/dev/null | cut -d= -f2-)"
   if [ -n "$image" ] && cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/web-image\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image" >/dev/null 2>&1; then preuve site_image_signee OK "cosign verify : image en service signée par le workflow de main"; else preuve site_image_signee KO "image non vérifiable"; fi
+  # SEC-AUTO-1 : version de Caddy en service, série attendue, signature de l'image à nous (installée par fws-caddy-deployer)
+  local caddy_ref caddy_serie caddy_ver caddy_img
+  caddy_serie="$(sed -n 's/^CADDY_SERIE=//p' /etc/fidwastafid/caddy-version.env 2>/dev/null)"
+  caddy_ver="$(docker exec "$caddy" caddy version 2>/dev/null | awk '{print $1}')"
+  caddy_ref="$(grep -m1 '^CADDY_IMAGE=' /var/lib/fidwastafid/caddy-image.env 2>/dev/null | cut -d= -f2-)"
+  caddy_img="$(docker inspect -f '{{.Image}}' "$caddy" 2>/dev/null)"
+  if [ -n "$caddy_serie" ] && [[ "$caddy_ver" == "v$caddy_serie".* ]]; then preuve site_caddy_version OK "Caddy $caddy_ver (série $caddy_serie en service)"; else preuve site_caddy_version KO "version ${caddy_ver:-inconnue}, série attendue ${caddy_serie:-inconnue}"; fi
+  if [ -z "$caddy_ref" ]; then
+    preuve site_caddy_image_signee KO "image d'amorçage officielle en service : l'image à nous n'est pas encore installée par fws-caddy-deployer"
+  elif [ "$(docker image inspect -f '{{.Id}}' "$caddy_ref" 2>/dev/null)" != "$caddy_img" ]; then
+    preuve site_caddy_image_signee KO "le conteneur Caddy ne tourne pas sur l'image notée ($caddy_ref)"
+  elif cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/caddy-image\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$caddy_ref" >/dev/null 2>&1; then
+    preuve site_caddy_image_signee OK "cosign verify : image Caddy en service signée par le workflow caddy-image.yml de main"
+  else preuve site_caddy_image_signee KO "image Caddy non vérifiable"; fi
+  systemctl is-enabled --quiet fws-caddy-deployer.timer && systemctl is-active --quiet fws-caddy-deployer.timer && preuve site_caddy_deployer_timer OK "installation de Caddy : un passage toutes les 10 minutes" || preuve site_caddy_deployer_timer KO ""
   local fin; fin="$(openssl x509 -in "$s/origine-cert" -noout -enddate 2>/dev/null | cut -d= -f2)"
   if [ -n "$fin" ] && [ "$(date -d "$fin" +%s)" -gt $(( $(date +%s) + 30*86400 )) ] && openssl x509 -in "$s/origine-cert" -noout -ext subjectAltName 2>/dev/null | grep -q 'fidwastafid.com'; then preuve site_certificat_origine OK "certificat d'origine pour fidwastafid.com, fin $fin"; else preuve site_certificat_origine KO ""; fi
   local u
-  for u in fws-sante fws-derive fws-cloudflare fws-deployer; do
+  for u in fws-sante fws-derive fws-cloudflare fws-deployer fws-caddy-deployer; do
     if [ "$(systemctl show -p ProtectSystem --value "$u.service")" = "strict" ] && [ "$(systemctl show -p NoNewPrivileges --value "$u.service")" = "yes" ] && [ "$(systemctl show -p ProtectHome --value "$u.service")" != "no" ]; then preuve "site_unite_durcie_$u" OK "ProtectSystem=strict, NoNewPrivileges, ProtectHome"; else preuve "site_unite_durcie_$u" KO ""; fi
   done
 }

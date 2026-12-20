@@ -1,0 +1,7 @@
+# Bibliothèques Go compilées dans Caddy, relevées à leur dernière version à chaque construction
+# (corrections de sécurité de bibliothèques que la dernière version de Caddy n'a pas encore reprises).
+# Réservé aux modules dont l'interface est stable ; l'essai de CADDY-1 et Trivy valident chaque construction.
+golang.org/x/net
+golang.org/x/crypto
+golang.org/x/text
+github.com/klauspost/compress

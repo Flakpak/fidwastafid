@@ -10,6 +10,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "ops/caddy/**"
       - "ops/vps/etc/Caddyfile-fws"
       - "ops/vps/etc/compose-fws.yml"
       - "ops/vps/ci/caddy-*"
@@ -17,6 +18,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "ops/caddy/**"
       - "ops/vps/etc/Caddyfile-fws"
       - "ops/vps/etc/compose-fws.yml"
       - "ops/vps/ci/caddy-*"

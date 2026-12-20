@@ -78,7 +78,7 @@ socle_scripts() {
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
     fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin \
-    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule; do
+    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule fws-caddy-deployer; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -375,6 +375,12 @@ site_fichiers() {
   rm -f "$tmp"
   installer 0644 systemd/fws-deployer.service /etc/systemd/system/fws-deployer.service
   installer 0644 systemd/fws-deployer.timer /etc/systemd/system/fws-deployer.timer
+  # SEC-AUTO-1 : version de Caddy (une seule définition), fenêtres interdites, installation automatique de Caddy
+  installer 0644 ../caddy/version.env "$ETC/caddy-version.env"
+  install -d -m 0755 -o root -g root /usr/local/lib
+  installer 0755 ../securite/fenetres.sh /usr/local/lib/fws-fenetres
+  installer 0644 systemd/fws-caddy-deployer.service /etc/systemd/system/fws-caddy-deployer.service
+  installer 0644 systemd/fws-caddy-deployer.timer /etc/systemd/system/fws-caddy-deployer.timer
   systemctl daemon-reload
 }
 
@@ -384,12 +390,21 @@ site_demarrer() {
     return 0
   fi
   chmod 0600 "$ETC/secrets/origine-cert" "$ETC/secrets/origine-cle"
+  # image en service : l'étiquette locale fws-caddy:actuel (déplacée ensuite par fws-caddy-deployer, jamais ici) ;
+  # absente (premier passage) : image officielle épinglée par condensat dans ops/caddy/version.env
+  if ! docker image inspect fws-caddy:actuel >/dev/null 2>&1; then
+    amorcage="$(sed -n 's/^CADDY_AMORCAGE=//p' "$ETC/caddy-version.env")"
+    [[ "$amorcage" =~ ^caddy:[0-9.]+-alpine@sha256:[0-9a-f]{64}$ ]] || echec "CADDY_AMORCAGE invalide dans caddy-version.env"
+    docker pull -q "$amorcage" >/dev/null
+    docker tag "$amorcage" fws-caddy:actuel
+  fi
   docker compose -f "$ETC/compose.yml" up -d --no-deps caddy
   docker compose -f "$ETC/compose.yml" exec -T caddy caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 || journal "AVERTISSEMENT : la configuration Caddy ne se valide pas"
   # le fichier de configuration n'est lu qu'au démarrage
   docker compose -f "$ETC/compose.yml" restart caddy
   if [ -s "$ETC/secrets/app-env" ]; then
     systemctl enable --now fws-deployer.timer
+    systemctl enable --now fws-caddy-deployer.timer
   else
     journal "AVERTISSEMENT : app-env absent, déploiement automatique non activé"
   fi
