@@ -108,6 +108,7 @@ echo "== le jeton n'apparaît pas dans le journal du système"
 ok "jeton absent du journal"
 
 echo "== texte du message d'écart et parité avec les messages d'origine"
+sql "delete from public.declenchements" >/dev/null
 cat > "$tmp/q1.sql" <<'SQL'
 select count(*) from unnest(public.controle_messages()) m where m like '%aucun déclenchement par le serveur aujourd''hui%';
 SQL
