@@ -766,6 +766,8 @@ Fait générateur : lot DISJ-1. Le 17/12/2026 au matin, 2 982 deals étaient pub
 
 Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (programmés compris), avec une information Discord à 15 000. Il sert à arrêter une anomalie, non à limiter le catalogue : la limite de 3 000 avait été fixée en attendant la mesure de la consommation Vercel, qui ne sert plus le site depuis le 15/12/2026. Le plafond de 100 nouveaux deals par enseigne et par run est maintenu. Un run qui insère plus de 1 500 deals déclenche une alerte Discord, sans arrêt. Après la bascule des données sur le serveur, le disjoncteur sera remplacé par une surveillance de l'espace disque et de la taille de la base.
 
+**Amendement du 17/12/2026 — API d'ingestion (cinquante-septième amendement conscient de la liste fermée).** La collecte dépose ses résultats par des routes réservées, sous /api/v1/ingestion. Elles ne sont ouvertes ni aux visiteurs ni aux membres : chaque appel porte un jeton et une signature horodatée, à usage unique. Un dépôt porte sur une source entière ; le serveur le valide selon les schémas du contrat et applique les mêmes règles que le pipeline, dans un module partagé. Un dépôt rejoué ne crée aucun doublon. Les images restent téléchargées par le robot, chez l'enseigne, puis déposées par cette API. Un interrupteur ferme ces routes par défaut. L'exception qui autorise le pipeline à écrire directement en base reste en vigueur jusqu'à la mise en service de l'API ; elle est levée par l'amendement « données ».
+
 **Amendement 59 — Page en arabe.** La page `/ar`, jusqu'ici réservée, est ouverte : une page unique en arabe qui présente le site, l'événement du moment, les meilleures promotions, les rayons et des questions fréquentes. Elle est indexable, figure au sitemap et est reliée à l'accueil comme sa version en arabe. Les titres des offres restent dans la langue de l'enseigne. Aucune offre n'y est présentée comme liée à un événement si l'enseigne ne l'annonce pas. Toute autre page en arabe demande un nouvel amendement.
 
 **Amendement 60 — Charte de la page en arabe.** La page `/ar` a sa propre mise en page : fond vert argan, motif zellige et étoile à huit branches, jaune, terre cuite et bleu nuit en aplat, polices Alexandria et IBM Plex Sans Arabic, animations coupées pour les visiteurs qui les refusent. Le séparateur et les couleurs de l'événement suivent l'amendement 55 ; les soldes d'hiver y ont un visuel de neige. Les cartes d'offres de cette page sont verticales, sans boutons de vote. La charte du §8 reste inchangée sur toutes les autres pages.
@@ -1533,6 +1535,16 @@ risque déguisé en garde-fou.**
 - Rate limiting (Phase 3) ciblé sur les écritures non-admin (`POST votes/commentaires/deals`).
 - Vote et commentaire modélisés comme **sous-ressources** de deal (pas de ressources de premier
   niveau `/votes`, `/commentaires`) — un vote n'existe jamais sans son deal.
+- **Routes d'ingestion** (amendement 57), toutes sous `/api/v1/ingestion`, réservées à la collecte (jeton,
+  horodatage, nonce et signature), fermées (404) tant que `INGESTION_ACTIVE` ne vaut pas « on », absentes du
+  fichier OpenAPI public :
+  - `POST /runs` ouvre un run ; `GET /runs/jour` : données du verrou quotidien ; `GET /runs/{run}/bilan`.
+  - `POST /runs/{run}/depots` : dépôt d'une source entière (202) ; `GET /depots/{id}` : état, bilan, effets attendus.
+  - `POST /runs/{run}/echecs` : source injoignable ou sans rien de retenu.
+  - `PUT /deals/{publicId}/image` et `PUT /deals/{publicId}/description`, pour un deal attendu par un dépôt du run.
+  - `POST /runs/{run}/etapes/{expirer-publies | publier-auto | expirer-auto-draft}`.
+  - `GET /verifications` et `POST /verifications` : candidats, puis décisions de la vérification des disparus.
+  - `GET /sources-retirees/{source}` et `PUT /sources-retirees/{source}` ; `GET /series` ; `GET /autres`.
 
 ## 5 — Interface du module auth
 

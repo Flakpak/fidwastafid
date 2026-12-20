@@ -59,6 +59,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: "Date des correctifs Alpine (calculée une seule fois, la même pour l'analyse et la publication)"
+        id: correctifs
+        run: echo "du=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - uses: docker/setup-buildx-action@v4
 
       - name: Construire l'image web (chargée localement pour l'analyse)
@@ -76,6 +80,7 @@ jobs:
             NEXT_PUBLIC_CF_ANALYTICS_TOKEN=${{ env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN }}
             APP_VERSION=${{ github.sha }}
             APP_COMMIT=${{ github.sha }}
+            CORRECTIFS_DU=${{ steps.correctifs.outputs.du }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -124,6 +129,7 @@ jobs:
             NEXT_PUBLIC_CF_ANALYTICS_TOKEN=${{ env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN }}
             APP_VERSION=${{ github.sha }}
             APP_COMMIT=${{ github.sha }}
+            CORRECTIFS_DU=${{ steps.correctifs.outputs.du }}
           cache-from: type=gha
 
       - name: Publier l'image défaillante de démonstration

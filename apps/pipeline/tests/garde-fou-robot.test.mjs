@@ -81,6 +81,8 @@ console.log("garde-fou — tout envoi de collecte ou d'essai passe par le client
     ["apps/pipeline/extract-catalogue.mjs", "API Anthropic"],
     ["apps/pipeline/purger-images.mjs", "Supabase Storage"],
     ["apps/pipeline/verifier-purge-storage.mjs", "Supabase Storage"],
+    // DATA-3b : le client signé de la collecte ne parle qu'à NOTRE API d'ingestion, jamais à une enseigne.
+    ["apps/pipeline/_lib/acces.mjs", "notre API d'ingestion (INGESTION_URL), chemin /api/v1/ingestion/ seulement"],
   ]);
   const EMETTEUR = /\bfetch\(|from ["'](undici|axios|got|node-fetch|superagent)["']|require\(["'](undici|axios|got|node-fetch|https?|node:https?)["']\)|from ["']node:https?["']|from ["']https?["']/;
   const sources = [
@@ -97,6 +99,13 @@ console.log("garde-fou — tout envoi de collecte ou d'essai passe par le client
     if (/from ["']playwright["']/.test(src) && !/route\.continue\(\{ headers: await entetes\(/.test(src)) fautifs.push(`${f} (navigateur non signé)`);
   }
   check(`aucun autre émetteur HTTP (${sources.length} fichiers lus)${fautifs.length ? " : " + fautifs.join(", ") : ""}`, fautifs.length === 0);
+  {
+    const acces = readFileSync(join(RACINE, "apps/pipeline/_lib/acces.mjs"), "utf8");
+    check(
+      "acces.mjs : l'adresse visée est refusée si elle n'est pas notre API d'ingestion (INGESTION_URL + /api/v1/ingestion/)",
+      /url\.startsWith\(config\.base \+ "\/api\/v1\/ingestion\/"\)/.test(acces) && (acces.match(/\bfetch\(/g) ?? []).length === 1
+    );
+  }
   for (const [f, raison] of ADMIS) {
     if (f === "packages/robot/client.mjs") continue;
     const src = readFileSync(join(RACINE, f), "utf8");

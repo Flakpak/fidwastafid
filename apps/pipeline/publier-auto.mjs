@@ -16,8 +16,10 @@
 // ============================================================
 
 import { appendFileSync } from "node:fs";
-import pg from "pg";
-import { appliquerPublicationAuto, resumerParSource, VERSION_REGLES } from "./_lib/publicationAuto.mjs";
+import { VERSION_REGLES } from "./_lib/publicationAuto.mjs";
+import { etapePublierAuto } from "@fidwastafid/ingestion/lib/etapes.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { lancerEtape, runDepuis } from "./_lib/collecteApi.mjs";
 
 const interrupteur = process.env.AUTO_PUBLICATION;
 if (interrupteur !== "on") {
@@ -27,16 +29,9 @@ if (interrupteur !== "on") {
   process.exit(0);
 }
 
-if (!process.env.DATABASE_URL) {
-  console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
-  process.exit(1);
-}
-
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
-  // Supabase exige SSL ; un Postgres local sur VPS n'en aura pas forcément.
-  ssl: process.env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-});
+const acces = demarrer();
+acces.exigerBase();
+let client = null;
 
 function libelleMotifs(motifs) {
   const entrees = Object.entries(motifs);
@@ -45,16 +40,27 @@ function libelleMotifs(motifs) {
 
 let exitCode = 0;
 try {
-  await client.connect();
-  await client.query("begin");
-  const decisions = await appliquerPublicationAuto(client);
-  await client.query("commit");
-
-  const resume = resumerParSource(decisions);
-  const programmes = decisions.filter((d) => d.programme);
-  const parVague = {};
-  for (const d of programmes) parVague[d.vague] = (parVague[d.vague] ?? 0) + 1;
-  console.log(`✅ Publication automatique (règles ${VERSION_REGLES}) : ${programmes.length} programmé(s) sur ${decisions.length} brouillon(s).`);
+  let total;
+  let nbProgrammes;
+  let parVague = {};
+  let resume;
+  if (acces.mode === "api") {
+    // L'activation explicite (AUTO_PUBLICATION=on) est déjà vérifiée ci-dessus et rappelée à l'API.
+    const r = await lancerEtape(acces.api(), runDepuis(process.env.GITHUB_RUN_ID), "publier-auto", { auto_publication: "on" });
+    total = r.total;
+    nbProgrammes = r.programmes;
+    parVague = r.par_vague;
+    resume = r.resume;
+  } else {
+    client = await acces.ouvrirBase();
+    const { decisions, resume: resumeBase } = await etapePublierAuto(client);
+    const programmes = decisions.filter((d) => d.programme);
+    for (const d of programmes) parVague[d.vague] = (parVague[d.vague] ?? 0) + 1;
+    total = decisions.length;
+    nbProgrammes = programmes.length;
+    resume = resumeBase;
+  }
+  console.log(`✅ Publication automatique (règles ${VERSION_REGLES}) : ${nbProgrammes} programmé(s) sur ${total} brouillon(s).`);
   for (const [vague, n] of Object.entries(parVague).sort()) console.log(`   vague ${vague} : ${n} deal(s)`);
   for (const l of resume) {
     console.log(`   ${l.source} : ${l.programmes} programmé(s), ${l.ecartes} écarté(s) (${libelleMotifs(l.motifs)})`);
@@ -69,10 +75,9 @@ try {
     );
   }
 } catch (err) {
-  await client.query("rollback").catch(() => {});
   console.error("❌ Échec :", err.message);
   exitCode = 1;
 } finally {
-  await client.end();
+  await client?.end();
 }
 process.exit(exitCode);

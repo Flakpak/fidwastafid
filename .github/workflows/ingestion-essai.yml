@@ -1,0 +1,35 @@
+name: Essai de l'API d'ingestion (un GET signé)
+
+# Lot DATA-3b : prouve, depuis un runner GitHub, que les secrets, la signature, l'horloge et le passage par Cloudflare
+# permettent d'atteindre l'API d'ingestion de production. Un seul GET signé sur /runs/jour ; ni la réponse ni les
+# secrets ne sont affichés. Attendu : 200. Déclenchement manuel seulement. N'écrit rien.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INGESTION_URL: ${{ vars.INGESTION_URL }}
+      INGESTION_JETON: ${{ secrets.INGESTION_JETON }}
+      INGESTION_CLE_SIGNATURE: ${{ secrets.INGESTION_CLE_SIGNATURE }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: GET signé sur /api/v1/ingestion/runs/jour
+        run: |
+          node --input-type=module -e '
+            import { creerClientIngestion } from "./packages/ingestion/lib/clientIngestion.mjs";
+            const manquantes = ["INGESTION_URL", "INGESTION_JETON", "INGESTION_CLE_SIGNATURE"].filter((n) => !process.env[n]);
+            if (manquantes.length) { console.error("variable(s) absente(s) : " + manquantes.join(", ")); process.exit(1); }
+            const client = creerClientIngestion({ base: new URL(process.env.INGESTION_URL).origin, jeton: process.env.INGESTION_JETON, cle: process.env.INGESTION_CLE_SIGNATURE });
+            const r = await client.appeler("GET", "/api/v1/ingestion/runs/jour");
+            console.log("statut HTTP : " + r.status);
+            if (r.status !== 200) { console.error("attendu 200 (réponse non affichée)"); process.exit(1); }
+          '

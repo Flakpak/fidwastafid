@@ -12,11 +12,13 @@
 // ============================================================
 
 import { pathToFileURL } from "node:url";
-import pg from "pg";
-import { controlerSource, SQL_ENREGISTRER_ETAT } from "./_lib/controleSourcesRetirees.mjs";
+import { controlerSource } from "./_lib/controleSourcesRetirees.mjs";
+import { ecrireEtatSourceRetiree, lireEtatSourceRetiree } from "@fidwastafid/ingestion/lib/lectures.mjs";
 import { SOURCES_RETIREES } from "./_lib/sourcesRetirees.mjs";
 import { envoyerAlerte } from "./_lib/verifierDisparus.mjs";
 import { requeter } from "./robots.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { ecrireEtatSourceRetiree as ecrireEtatApi, lireEtatSourceRetiree as lireEtatApi } from "./_lib/collecteApi.mjs";
 import { parseProduits } from "./scraper-bestmark.mjs";
 import { pageEstDecathlon, parseListing } from "./scraper-decathlon.mjs";
 
@@ -27,18 +29,23 @@ export const RECONNAISSANCE = {
 };
 
 async function main() {
-  const { DATABASE_URL, DISCORD_ALERTE_WEBHOOK } = process.env;
-  if (!DATABASE_URL) {
-    console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
-    process.exit(1);
-  }
-  const client = new pg.Client({
-    connectionString: DATABASE_URL,
-    ssl: DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-  });
+  const { DISCORD_ALERTE_WEBHOOK } = process.env;
+  const acces = demarrer();
+  acces.exigerBase();
+  let client = null;
+  let lireEtat;
+  let ecrireEtat;
   let echecs = 0;
   try {
-    await client.connect();
+    if (acces.mode === "api") {
+      const api = acces.api();
+      lireEtat = (source) => lireEtatApi(api, source);
+      ecrireEtat = (source, etat) => ecrireEtatApi(api, source, etat);
+    } else {
+      client = await acces.ouvrirBase();
+      lireEtat = (source) => lireEtatSourceRetiree(client, source);
+      ecrireEtat = (source, etat) => ecrireEtatSourceRetiree(client, source, etat);
+    }
     for (const def of SOURCES_RETIREES) {
       try {
         const reconnaitre = RECONNAISSANCE[def.source];
@@ -46,9 +53,8 @@ async function main() {
         const { courant, decision } = await controlerSource(def, {
           requeter,
           reconnaitre,
-          lireEtat: async (source) =>
-            (await client.query("select accessible from public.sources_retirees_etat where source = $1", [source])).rows[0] ?? null,
-          ecrireEtat: (source, etat) => client.query(SQL_ENREGISTRER_ETAT, [source, etat.accessible, etat.detail]),
+          lireEtat,
+          ecrireEtat,
           alerter: (message) => envoyerAlerte(message, DISCORD_ALERTE_WEBHOOK),
         });
         console.log(`${def.source} : ${courant.accessible ? "accessible" : "inaccessible"} (${courant.detail})${decision.alerter ? " — retour signalé" : ""}`);
@@ -61,7 +67,7 @@ async function main() {
     echecs++;
     console.error(`::error::contrôle des sources retirées : ${err.message}`);
   } finally {
-    await client.end().catch(() => {});
+    await client?.end().catch(() => {});
   }
   if (echecs > 0) process.exit(1);
 }

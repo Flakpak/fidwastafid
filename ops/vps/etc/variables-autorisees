@@ -1,3 +1,11 @@
 # Liste fermée des variables de app-env que fws-appliquer --variable accepte : NOM|motif de validation (regex bash étendue).
 # TELEGRAM_CHAT_ID : identifiant numérique du salon (négatif pour un groupe ou un canal) ou @nom_de_canal.
 TELEGRAM_CHAT_ID|^(-?[0-9]{5,20}|@[A-Za-z][A-Za-z0-9_]{4,63})$
+# DATA-3b : API d'ingestion (amendement 57). INGESTION_ACTIVE : interrupteur (off par défaut : routes fermées, 404).
+INGESTION_ACTIVE|^(on|off)$
+# Connexion du rôle d'ingestion, port 5432 imposé (jamais 6543). Jusqu'à la BASCULE : la base Supabase, dérivée de la
+# connexion existante par fws-appliquer --ingestion base-derivee ; le rôle dédié fws_ingestion n'arrive qu'avec la base locale.
+INGESTION_DATABASE_URL|^postgres(ql)?://[A-Za-z0-9_.%-]+:[^@/[:space:]]+@[A-Za-z0-9.-]+:5432/[A-Za-z0-9_]+(\?[A-Za-z0-9=&_.-]+)?$
+# Clés de signature HMAC : 64 caractères hexadécimaux. La précédente n'existe que pendant une rotation.
+INGESTION_CLE_SIGNATURE|^[0-9a-f]{64}$
+INGESTION_CLE_SIGNATURE_PRECEDENTE|^[0-9a-f]{64}$

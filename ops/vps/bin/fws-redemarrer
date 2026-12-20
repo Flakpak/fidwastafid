@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# fws-redemarrer — redémarrage du serveur (REDEM-1). Seuls appelants : la minuterie fws-redemarrage (03:30, Paris)
+# et fws-appliquer --redemarrer <etat|maintenant|si-necessaire>. Liste fermée, aucun autre argument.
+#   etat           lecture seule : dernier démarrage, reboot-required, paquets, redémarrage planifié, journaux utiles
+#   maintenant     refuse si un déploiement, une sauvegarde, une restauration ou un chargement de recette est en cours ;
+#                  message Discord, puis redémarrage dans 1 minute
+#   si-necessaire  comme « maintenant », seulement si reboot-required existe ; ne fait rien sinon
+set -uo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C.UTF-8
+VERROUS=/run
+REBOOT=/var/run/reboot-required
+PLANIFIE=/run/systemd/shutdown/scheduled
+ALERTE=/usr/local/sbin/fws-alerte
+journal() { logger -t fws-redemarrer -- "$*"; echo "$*"; }
+
+etat() {
+  echo "dernier démarrage : $(uptime -s) ($(uptime -p))"
+  if [ -f "$REBOOT" ]; then
+    echo "reboot-required : présent depuis $(date -d "@$(stat -c %Y "$REBOOT")" '+%F %T %Z')"
+    echo "paquets concernés : $(tr '\n' ' ' < "$REBOOT.pkgs" 2>/dev/null | cut -c1-300)"
+  else
+    echo "reboot-required : absent"
+  fi
+  if [ -f "$PLANIFIE" ]; then
+    local usec; usec="$(sed -n 's/^USEC=//p' "$PLANIFIE")"
+    echo "redémarrage planifié : $(sed -n 's/^MODE=//p' "$PLANIFIE") le $(date -d "@$(( ${usec:-0} / 1000000 ))" '+%F %T %Z')"
+  else
+    echo "redémarrage planifié : aucun"
+  fi
+  echo "minuterie : $(systemctl is-enabled fws-redemarrage.timer 2>&1) ; prochain passage : $(systemctl show -p NextElapseUSecRealtime --value fws-redemarrage.timer 2>/dev/null)"
+  echo "Automatic-Reboot (apt) : $(apt-config dump 2>/dev/null | grep 'Unattended-Upgrade::Automatic-Reboot ' | tr -d '\n')"
+  echo "--- unattended-upgrades (journal)"
+  journalctl -u unattended-upgrades -u apt-daily-upgrade --no-pager -n 15 -o short-iso 2>&1 | cut -c1-220
+  echo "--- unattended-upgrades.log (lignes sur les redémarrages)"
+  grep -iE 'reboot|shutdown|packages that will be upgraded|no packages found|error' /var/log/unattended-upgrades/unattended-upgrades.log 2>/dev/null | tail -n 12 | cut -c1-220
+  echo "--- systemd-logind (journal)"
+  journalctl -u systemd-logind --no-pager -n 15 -o short-iso 2>&1 | cut -c1-220
+}
+
+# opérations de longue durée : un verrou tenu par l'une d'elles refuse le redémarrage
+occupe() {
+  local v liste=""
+  for v in fws-deployer fws-sauvegarde fws-restaurer fws-recette; do
+    ( flock -n 9 ) 9>"$VERROUS/$v.lock" 2>/dev/null || liste="$liste $v"
+  done
+  printf '%s' "${liste# }"
+}
+
+redemarrer() { # $1 = motif affiché dans le message
+  local pris; pris="$(occupe)"
+  if [ -n "$pris" ]; then journal "redémarrage REFUSÉ : opération en cours ($pris)"; return 3; fi
+  if [ -f "$PLANIFIE" ]; then journal "un redémarrage est déjà planifié : rien de plus"; return 0; fi
+  "$ALERTE" "🔄 Redémarrage du serveur dans 1 minute ($1)." || journal "message Discord non envoyé (le redémarrage est maintenu)"
+  shutdown -r +1 "redémarrage demandé : $1" || { journal "shutdown a échoué : redémarrage NON planifié"; return 1; }
+  [ -f "$PLANIFIE" ] || { journal "redémarrage non confirmé dans $PLANIFIE"; return 1; }
+  journal "redémarrage planifié dans 1 minute ($1)"
+}
+
+case "${1:-}" in
+  'etat') etat ;;
+  'maintenant') redemarrer "demande manuelle" ;;
+  'si-necessaire')
+    if [ -f "$REBOOT" ]; then redemarrer "mises à jour appliquées, reboot-required présent"
+    else journal "aucun redémarrage nécessaire"; fi ;;
+  *) echo "usage : fws-redemarrer etat|maintenant|si-necessaire" >&2; exit 2 ;;
+esac

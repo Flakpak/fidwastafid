@@ -22,40 +22,33 @@
 // Prérequis : variable d'env DATABASE_URL (connection string Postgres).
 // ============================================================
 
-import pg from "pg";
-import { expirerPublies } from "./_lib/expirerPublies.mjs";
+import { etapeExpirerPublies } from "@fidwastafid/ingestion/lib/etapes.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { lancerEtape, runDepuis } from "./_lib/collecteApi.mjs";
 
-if (!process.env.DATABASE_URL) {
-  console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
-  process.exit(1);
-}
+const acces = demarrer();
+acces.exigerBase();
 
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
-  // Supabase exige SSL ; un Postgres local sur VPS n'en aura pas forcément.
-  ssl: process.env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-});
-
+let client = null;
 let exitCode = 0;
 try {
-  await client.connect();
-  console.log("🔌 Connecté à la base.");
-
-  await client.query("begin");
-  // now()::text : la valeur reste celle de Postgres, transmise telle quelle,
-  // sans passer par un objet Date Node.
-  const { rows } = await client.query("select now()::text as instant, public.jour_maroc()::text as jour");
-  const { instant, jour } = rows[0];
-  const expires = await expirerPublies(client, instant, jour);
-  await client.query("commit");
+  let resultat;
+  if (acces.mode === "api") {
+    resultat = await lancerEtape(acces.api(), runDepuis(process.env.GITHUB_RUN_ID), "expirer-publies");
+  } else {
+    client = await acces.ouvrirBase();
+    console.log("🔌 Connecté à la base.");
+    // Transaction, now()::text et UPDATE : packages/ingestion/lib/etapes.mjs (partagé avec l'API).
+    resultat = await etapeExpirerPublies(client);
+  }
+  const { instant, jour, expires } = resultat;
 
   console.log(`✅ ${expires.length} deal(s) publié(s) expiré(s) (instant de référence ${instant}, jour marocain ${jour}).`);
   for (const publicId of expires) console.log(`   - ${publicId}`);
 } catch (err) {
-  await client.query("rollback").catch(() => {});
   console.error("❌ Échec :", err.message);
   exitCode = 1;
 } finally {
-  await client.end();
+  await client?.end();
 }
 process.exit(exitCode);

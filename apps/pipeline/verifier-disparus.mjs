@@ -12,7 +12,6 @@
 // Prérequis : DATABASE_URL ; DISCORD_ALERTE_WEBHOOK hors --dry-run.
 // ============================================================
 
-import pg from "pg";
 import { noterResume } from "./_lib/resumeRun.mjs";
 import { enregistrerReleves, ligneQualite } from "./_lib/produits.mjs";
 import {
@@ -25,27 +24,27 @@ import {
   messageReportees,
   relevesVerification,
 } from "./_lib/verifierDisparus.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { appliquerVerifications, lireCandidats } from "./_lib/collecteApi.mjs";
 
 const aBlanc = process.argv.includes("--dry-run");
 
-if (!process.env.DATABASE_URL) {
-  console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
-  process.exit(1);
-}
+const acces = demarrer();
+acces.exigerBase();
 
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-});
-
+let client = null;
 let code = 0;
 try {
-  await client.connect();
-  // Lecture close avant les requêtes HTTP : aucune transaction ouverte pendant
-  // plusieurs minutes.
-  await client.query("begin read only");
-  const selection = await chargerCandidats(client);
-  await client.query("commit");
+  let selection;
+  if (acces.mode === "api") selection = await lireCandidats(acces.api());
+  else {
+    client = await acces.ouvrirBase();
+    // Lecture close avant les requêtes HTTP : aucune transaction ouverte pendant
+    // plusieurs minutes.
+    await client.query("begin read only");
+    selection = await chargerCandidats(client);
+    await client.query("commit");
+  }
   console.log(`🔎 ${selection.candidats.length} candidat(s) sur ${selection.totalCandidats}${aBlanc ? " — à blanc" : ""}.`);
 
   const reportees = messageReportees(selection);
@@ -68,6 +67,16 @@ try {
       decision,
     }));
     console.log(`DECISIONS_JSON=${JSON.stringify(decisions)}`);
+  } else if (acces.mode === "api") {
+    // Le texte des pages visitées ne part jamais (allegerVerifications) ; les relevés de prix sont écrits côté serveur.
+    const r = await appliquerVerifications(acces.api(), verifications);
+    console.log(`✅ ${r.expirations} deal(s) expiré(s), ${r.misesAJour} prix mis à jour, ${r.revus} revu(s), ${verifications.length} vérification(s) tracée(s).`);
+    for (const [source, bilan] of Object.entries(r.releves ?? {})) console.log(ligneQualite(`${source}, vérification`, bilan));
+    for (const raison of Object.values(r.releves_en_echec ?? {})) {
+      noterResume({ "releves-verification": `⚠️ Relevés de prix de la vérification non écrits : ${raison}`.slice(0, 300) });
+    }
+    const message = messageAlerte(sources);
+    if (message) await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
   } else {
     await client.query("begin");
     const { expirations, misesAJour, revus } = await appliquer(client, verifications);
@@ -86,10 +95,10 @@ try {
     if (message) await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
   }
 } catch (err) {
-  await client.query("rollback").catch(() => {});
+  await client?.query("rollback").catch(() => {});
   console.error("❌ Échec :", err.message);
   code = 1;
 } finally {
-  await client.end();
+  await client?.end();
 }
 process.exit(code);

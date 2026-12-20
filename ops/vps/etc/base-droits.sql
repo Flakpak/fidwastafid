@@ -53,6 +53,11 @@ grant select, insert, update on public.deals, public.produits, public.releves_pr
   public.pipeline_runs, public.runs_qualite to fws_ingestion;
 grant select, insert on public.pipeline_ecartes, public.journal_audit to fws_ingestion;
 grant select on public.enseignes, public.memoire_curation, public.deals_protection to fws_ingestion;
+-- DATA-3a : API d'ingestion. Aucun DELETE (la purge des nonces passe par la fonction des tâches ci-dessous ;
+-- la purge à 30 jours de pipeline_ecartes reste hors de l'API, reprise par DATA-4b).
+grant select, insert, update on public.sources_retirees_etat, public.ingestion_depots to fws_ingestion;
+grant select, insert on public.ingestion_nonces, public.verifications_liens to fws_ingestion;
+grant select, update on public.ingestion_jetons to fws_ingestion;
 
 -- séquences : seulement celles des tables où le rôle insère
 do $$
@@ -74,6 +79,7 @@ end $$;
 grant execute on function public.publier_vague() to fws_taches;
 grant execute on function public.retention_releves() to fws_taches;
 grant execute on function analytique.travaux_quotidiens() to fws_taches;
+grant execute on function public.purger_ingestion_nonces() to fws_taches;
 
 -- ── fws_lecture : contrôles et requêtes de Kamel, sans les tables d'authentification ─────────────
 grant select on all tables in schema public, analytique to fws_lecture;

@@ -1,65 +1,69 @@
 #!/usr/bin/env bash
-# fws-sante — contrôle de santé toutes les 15 minutes ; Discord seulement en cas d'anomalie.
+# fws-sante — contrôle de santé toutes les 15 minutes ; Discord seulement pour une anomalie nouvelle, rappelée une fois
+# par 24 h au plus, et pour sa fin (REDEM-1 : voir fws-sante-memoire).
 # Usage : fws-sante [--test]   (--test envoie un message « santé » même sans anomalie)
 set -uo pipefail
-anomalies=()
+# shellcheck source=ops/vps/bin/fws-sante-memoire
+. /usr/local/sbin/fws-sante-memoire
+# anomalie <clé stable> <texte> : la clé identifie l'anomalie (jamais un chiffre qui varie)
+anomalie() { ANOM["$1"]="$2"; }
 
 # disque > 80 %
 for point in / /srv; do
   mountpoint -q "$point" 2>/dev/null || [ "$point" = "/" ] || continue
   usage="$(df --output=pcent "$point" | tail -n1 | tr -dc '0-9')"
-  [ "${usage:-0}" -gt 80 ] && anomalies+=("disque $point à ${usage} %")
+  [ "${usage:-0}" -gt 80 ] && anomalie "disque:$point" "disque $point à ${usage} %"
 done
 # mémoire disponible < 10 %
 total="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
 dispo="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
 if [ "$((dispo * 100 / total))" -lt 10 ]; then
-  anomalies+=("mémoire disponible à $((dispo * 100 / total)) %")
+  anomalie "memoire" "mémoire disponible à $((dispo * 100 / total)) %"
 fi
-# redémarrage en attente depuis plus de 36 h (le redémarrage automatique passe à 03:30)
+# redémarrage en attente depuis plus de 36 h (la minuterie fws-redemarrage redémarre à 03:30 si nécessaire)
 if [ -f /var/run/reboot-required ]; then
   age=$(( $(date +%s) - $(stat -c %Y /var/run/reboot-required) ))
-  [ "$age" -gt 129600 ] && anomalies+=("redémarrage en attente depuis plus de 36 h")
+  [ "$age" -gt 129600 ] && anomalie "redemarrage-attente" "redémarrage en attente depuis plus de 36 h"
 fi
-# unités en échec
-echecs="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
-[ -n "${echecs// /}" ] && anomalies+=("unités en échec : ${echecs}")
+# unités en échec (une anomalie par unité)
+for u in $(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}'); do
+  anomalie "unite:$u" "unité en échec : $u"
+done
 # pare-feu et Tailscale
-nft list table inet fws >/dev/null 2>&1 || anomalies+=("table nftables inet fws absente")
+nft list table inet fws >/dev/null 2>&1 || anomalie "nftables" "table nftables inet fws absente"
 if ! [ "$(tailscale status --json 2>/dev/null | jq -r '.BackendState // empty')" = "Running" ]; then
-  anomalies+=("Tailscale non connecté")
+  anomalie "tailscale" "Tailscale non connecté"
 else
   exp="$(tailscale status --json 2>/dev/null | jq -r '.Self.KeyExpiry // empty')"
   if [ -n "$exp" ]; then
     reste=$(( ( $(date -d "$exp" +%s) - $(date +%s) ) / 86400 ))
-    [ "$reste" -lt 30 ] && anomalies+=("clé Tailscale du serveur : expiration dans ${reste} jours")
+    [ "$reste" -lt 30 ] && anomalie "tailscale-cle" "clé Tailscale du serveur : expiration dans ${reste} jours"
   fi
 fi
 # site : seulement une fois le déploiement automatique activé
 if systemctl is-enabled --quiet fws-deployer.timer 2>/dev/null; then
-  curl -fsS --max-time 8 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1 || anomalies+=("site : /api/sante ne répond pas correctement")
-  [ "$(docker inspect -f '{{.State.Running}}' fws-caddy-1 2>/dev/null)" = "true" ] || anomalies+=("conteneur caddy arrêté")
+  curl -fsS --max-time 8 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1 || anomalie "site" "site : /api/sante ne répond pas correctement"
+  [ "$(docker inspect -f '{{.State.Running}}' fws-caddy-1 2>/dev/null)" = "true" ] || anomalie "caddy" "conteneur caddy arrêté"
   if [ -s /etc/fidwastafid/secrets/origine-cert ]; then
     fin="$(openssl x509 -in /etc/fidwastafid/secrets/origine-cert -noout -enddate | cut -d= -f2)"
-    [ "$(date -d "$fin" +%s)" -lt $(( $(date +%s) + 60*86400 )) ] && anomalies+=("certificat d'origine : expiration proche ($fin)")
+    [ "$(date -d "$fin" +%s)" -lt $(( $(date +%s) + 60*86400 )) ] && anomalie "certificat-origine" "certificat d'origine : expiration proche ($fin)"
   fi
 fi
 # base de production du serveur (DATA-4a) ; les sauvegardes manquantes sont signalées par Healthchecks.io
 if [ -s /etc/fidwastafid/compose-base.yml ]; then
-  [ "$(docker inspect -f '{{.State.Health.Status}}' fws-base-postgres-1 2>/dev/null)" = "healthy" ] || anomalies+=("base de production arrêtée ou en mauvaise santé")
+  [ "$(docker inspect -f '{{.State.Health.Status}}' fws-base-postgres-1 2>/dev/null)" = "healthy" ] || anomalie "base" "base de production arrêtée ou en mauvaise santé"
 fi
 for s in ssh auditd chrony docker; do
-  systemctl is-active --quiet "$s" || anomalies+=("service $s inactif")
+  systemctl is-active --quiet "$s" || anomalie "service:$s" "service $s inactif"
 done
 
-if [ "${#anomalies[@]}" -gt 0 ]; then
-  msg="⚠️ Santé : $(printf '%s ; ' "${anomalies[@]}")"
-  echo "$msg"
-  /usr/local/sbin/fws-alerte "$msg" || { echo "fws-sante : alerte non envoyée" >&2; exit 1; }
-  exit 0
+if [ "${#ANOM[@]}" -gt 0 ]; then
+  echo "⚠️ Santé : $(printf '%s ; ' "${ANOM[@]}")"
+else
+  echo "santé : OK"
 fi
-echo "santé : OK"
-if [ "${1:-}" = "--test" ]; then
+memoire_anomalies "$(date +%s)" || exit 1
+if [ "${1:-}" = "--test" ] && [ "${#ANOM[@]}" -eq 0 ]; then
   /usr/local/sbin/fws-alerte "✅ Test santé : tout est normal (disque, mémoire, unités, pare-feu, Tailscale)." || exit 1
 fi
 exit 0

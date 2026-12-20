@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# fws-sante-memoire — mémoire des anomalies de fws-sante (REDEM-1). Bibliothèque lue par fws-sante, jamais lancée seule.
+# Règles : une anomalie est signalée à son apparition, rappelée une fois par 24 h au plus tant qu'elle dure, et sa fin est
+# annoncée. La mémoire est PAR ANOMALIE (une clé stable, jamais le texte : un pourcentage qui varie n'est pas une
+# nouvelle anomalie). Une anomalie n'est marquée « signalée » que si l'envoi Discord a réussi.
+# État : un fichier par anomalie dans /var/lib/fidwastafid/sante (ligne 1 = heure du dernier signalement, 2 = clé, 3 = texte).
+MEMOIRE_DIR=/var/lib/fidwastafid/sante
+ALERTE_CMD=/usr/local/sbin/fws-alerte
+RAPPEL_SECONDES=86400
+declare -gA ANOM=()   # clé stable → texte de l'anomalie en cours (rempli par fws-sante)
+
+memoire_fichier() { printf '%s/%s.etat' "$MEMOIRE_DIR" "$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_')"; }
+
+# memoire_anomalies <heure en secondes> : signale ce qui est nouveau, rappelé ou terminé. Code 1 si l'envoi échoue.
+memoire_anomalies() {
+  local maintenant="$1" cle f dernier texte k
+  local nouvelles="" rappels="" fins=""
+  local -a a_ecrire=() a_effacer=() cles=()
+  install -d -m 0750 "$MEMOIRE_DIR"
+  if [ "${#ANOM[@]}" -gt 0 ]; then mapfile -t cles < <(printf '%s\n' "${!ANOM[@]}" | sort); fi
+  for cle in "${cles[@]}"; do
+    f="$(memoire_fichier "$cle")"
+    if [ ! -f "$f" ]; then
+      nouvelles+="${ANOM[$cle]} ; "; a_ecrire+=("$cle")
+    else
+      dernier="$(head -n1 "$f" 2>/dev/null | tr -dc '0-9')"
+      if [ -z "$dernier" ] || [ $(( maintenant - dernier )) -ge "$RAPPEL_SECONDES" ]; then
+        rappels+="${ANOM[$cle]} ; "; a_ecrire+=("$cle")
+      fi
+    fi
+  done
+  for f in "$MEMOIRE_DIR"/*.etat; do
+    [ -f "$f" ] || continue
+    k="$(sed -n '2p' "$f")"; texte="$(sed -n '3p' "$f")"
+    if [ -z "${ANOM[$k]+x}" ]; then fins+="${texte} ; "; a_effacer+=("$f"); fi
+  done
+  if [ -z "$nouvelles$rappels$fins" ]; then return 0; fi
+  local msg=""
+  [ -z "$nouvelles" ] || msg+="⚠️ Santé : ${nouvelles% ; }"$'\n'
+  [ -z "$rappels" ] || msg+="🔁 Rappel (toujours en cours) : ${rappels% ; }"$'\n'
+  [ -z "$fins" ] || msg+="✅ Fin d'anomalie : ${fins% ; }"
+  if ! "$ALERTE_CMD" "$msg"; then
+    echo "fws-sante : alerte non envoyée, rien n'est marqué comme signalé (nouvel essai au prochain passage)" >&2
+    return 1
+  fi
+  for cle in "${a_ecrire[@]}"; do
+    f="$(memoire_fichier "$cle")"
+    printf '%s\n%s\n%s\n' "$maintenant" "$cle" "${ANOM[$cle]}" > "$f.tmp" && mv -f "$f.tmp" "$f"
+  done
+  for f in "${a_effacer[@]}"; do rm -f "$f"; done
+  return 0
+}

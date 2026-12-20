@@ -21,8 +21,9 @@
 // Variable d'env DATABASE_URL requise, même convention qu'insert-deals.mjs.
 // ============================================================
 
-import pg from "pg";
 import { enregistrerRun } from "./_lib/pipelineRuns.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { enregistrerEchec, runDepuis } from "./_lib/collecteApi.mjs";
 
 const CAUSES_VALIDES = new Set(["injoignable", "rien_retenu"]);
 
@@ -37,23 +38,20 @@ if (!CAUSES_VALIDES.has(cause)) {
   process.exit(1);
 }
 
-if (!process.env.DATABASE_URL) {
-  console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
-  process.exit(1);
-}
+const acces = demarrer();
+acces.exigerBase();
 
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-});
-
+let client = null;
 try {
-  await client.connect();
-  await enregistrerRun(client, { source, cause, extraits: 0, retenus: 0, inseres: 0, doublons: 0 });
+  if (acces.mode === "api") await enregistrerEchec(acces.api(), runDepuis(process.env.GITHUB_RUN_ID), source, cause);
+  else {
+    client = await acces.ouvrirBase();
+    await enregistrerRun(client, { source, cause, extraits: 0, retenus: 0, inseres: 0, doublons: 0 });
+  }
   console.log(`RESUME_JSON=${JSON.stringify({ source, cause, extraits: 0, retenus: 0, inseres: 0, doublons: 0 })}`);
 } catch (err) {
   console.error("❌ Échec :", err.message);
   process.exit(1);
 } finally {
-  await client.end();
+  await client?.end();
 }
