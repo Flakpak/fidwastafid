@@ -104,7 +104,7 @@ sleep 1
 restaurer 0 "$t/dump.tar" production --remplacer
 dit "comptages identiques"
 [ "$(sql "select count(*) from cron.job")" = "6" ] && [ "$(sql "select current_setting('fws.taches_actives', true)")" = "on" ] || ko "tâches internes non reposées après la restauration"
-dit "tâches internes reposées (6 tâches pg_cron, réglage fws.taches_actives) après la restauration"
+dit "tâches internes reposées après la restauration : 6 tâches pg_cron actives"
 sql "select public.desactiver_taches_internes()" >/dev/null; rm -f /var/lib/fidwastafid/taches/active
 [ "$(nb_dumps)" -gt "$n" ] || ko "aucune sauvegarde préalable"
 dechiffrer "$(dernier dump)" | tar -xOf - comptages.tsv | tr '\t' '|' | diff "$t/avant" - || ko "la sauvegarde préalable ne contient pas l'état d'avant"
