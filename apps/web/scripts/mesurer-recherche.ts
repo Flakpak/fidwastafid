@@ -45,9 +45,10 @@ const MOTS = [
 
 type Query = <T>(texte: string, valeurs?: unknown[]) => Promise<T[]>;
 
-async function fabriquer(query: Query, n: number): Promise<void> {
+async function fabriquer(query: Query, n: number, statut = "publie"): Promise<void> {
   const deja = await query<{ n: string }>(
-    "select count(*) as n from deals d join enseignes e on e.id = d.enseigne_id where e.slug like 'mesure-ens-%'"
+    "select count(*) as n from deals d join enseignes e on e.id = d.enseigne_id where e.slug like 'mesure-ens-%' and d.statut = $1",
+    [statut]
   );
   const { generatePublicId } = await import("@fidwastafid/schemas");
   if (Number(deja[0]?.n ?? 0) > 0) {
@@ -83,13 +84,13 @@ async function fabriquer(query: Query, n: number): Promise<void> {
     }
     await query(
       `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, statut, score)
-       select p, t, e::bigint, c, 'physique', 10, 'publie', 0
+       select p, t, e::bigint, c, 'physique', 10, $5, 0
        from unnest($1::text[], $2::text[], $3::text[], $4::text[]) as x(p, t, e, c)`,
-      [ids, titres, e, c]
+      [ids, titres, e, c, statut]
     );
   }
-  const r = await query<{ n: string }>("select count(*) as n from deals where statut = 'publie'");
-  console.log(`offres publiées : ${r[0]!.n}`);
+  const r = await query<{ n: string }>("select count(*) as n from deals where statut = $1", [statut]);
+  console.log(`offres au statut ${statut} : ${r[0]!.n}`);
 }
 
 function stats(ms: number[]): string {
@@ -97,22 +98,79 @@ function stats(ms: number[]): string {
   return `médiane ${s[Math.floor((s.length - 1) / 2)]!.toFixed(0)} ms, 95e centile ${s[Math.min(s.length - 1, Math.floor(s.length * 0.95))]!.toFixed(0)} ms`;
 }
 
-async function mesurer(): Promise<void> {
+const Mo = (octets: number): string => `${(octets / 1048576).toFixed(0)} Mo`;
+
+/** Chargement et relecture du corpus en mémoire, et mémoire du processus avant / après. */
+async function mesurerCorpus(): Promise<void> {
+  const { corpusCourant, oublierCorpus, perimerCorpus } = await import("../src/lib/recherche/corpus.js");
+  oublierCorpus();
+  const gc = (globalThis as { gc?: () => void }).gc;
+  gc?.();
+  const avant = process.memoryUsage();
+  let t = performance.now();
+  const corpus = await corpusCourant();
+  const premier = performance.now() - t;
+  gc?.();
+  const apres = process.memoryUsage();
+  console.log(`premier chargement : ${premier.toFixed(0)} ms (${corpus.n} offres, ${corpus.mots.size} mots distincts)`);
+  const relectures: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    perimerCorpus();
+    t = performance.now();
+    await corpusCourant();
+    relectures.push(performance.now() - t);
+  }
+  console.log(`relecture (titres inchangés) : ${stats(relectures)}`);
+  console.log(
+    `mémoire du processus — avant : tas ${Mo(avant.heapUsed)}, RSS ${Mo(avant.rss)} ; après : tas ${Mo(apres.heapUsed)}, RSS ${Mo(apres.rss)} ` +
+      `(différence tas ${Mo(apres.heapUsed - avant.heapUsed)}${gc ? "" : ", sans gc forcé"})`
+  );
+}
+
+/** Niveau c : 8 mots tapés contre 40 000 mots de vocabulaire. */
+async function mesurerNiveauC(): Promise<void> {
+  const { candidats, vocabulaireDepuis } = await import("../src/lib/recherche/plan.js");
+  const lettres = "abcdefghijklmnopqrstuvwxyz";
+  const gros = new Map<string, number>();
+  let g = 7;
+  const alea = (m: number): number => {
+    g = (Math.imul(g, 1103515245) + 12345) >>> 0;
+    return (g >>> 8) % m;
+  };
+  while (gros.size < 40_000) {
+    let mot = "";
+    for (let i = 0, n = 5 + alea(8); i < n; i++) mot += lettres[alea(26)];
+    gros.set(mot, 1);
+  }
+  const vocab = vocabulaireDepuis(gros);
+  const huit = ["aspirrateur", "refrigirateur", "samsunk", "machinne", "lavelinge", "zzzzzzz", "xqxqxqxq", "abcdefghij"];
+  const mesures: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const t = performance.now();
+    for (const m of huit) candidats(m, vocab);
+    mesures.push(performance.now() - t);
+  }
+  console.log(`niveau c : 8 mots tapés, 40 000 mots de vocabulaire — ${stats(mesures)}`);
+}
+
+async function mesurer(suffixe = ""): Promise<void> {
   const { GET: getListe } = await import("../src/app/api/v1/deals/route.js");
   const { GET: getCompte } = await import("../src/app/api/v1/deals/compte/route.js");
+  const extra = suffixe === "" ? "" : `&${suffixe}`;
   for (const q of ["tv", "machine", "samsung tv", "réfrig", "aspirrateur", "zzzzzz"]) {
     const liste: number[] = [];
     const total: number[] = [];
-    await getListe(new Request(`http://localhost/api/v1/deals?q=${encodeURIComponent(q)}`));
+    const e = encodeURIComponent(q);
+    await getListe(new Request(`http://localhost/api/v1/deals?q=${e}${extra}`));
     for (let i = 0; i < 20; i++) {
       let t = performance.now();
-      await getListe(new Request(`http://localhost/api/v1/deals?q=${encodeURIComponent(q)}`));
+      await getListe(new Request(`http://localhost/api/v1/deals?q=${e}${extra}`));
       liste.push(performance.now() - t);
       t = performance.now();
-      await getCompte(new Request(`http://localhost/api/v1/deals/compte?q=${encodeURIComponent(q)}`));
+      await getCompte(new Request(`http://localhost/api/v1/deals/compte?q=${e}${extra}`));
       total.push(performance.now() - t);
     }
-    const n = ((await (await getCompte(new Request(`http://localhost/api/v1/deals/compte?q=${encodeURIComponent(q)}`))).json()) as { total: number }).total;
+    const n = ((await (await getCompte(new Request(`http://localhost/api/v1/deals/compte?q=${e}${extra}`))).json()) as { total: number }).total;
     console.log(`« ${q} » (${n} offres) — liste : ${stats(liste)} ; total : ${stats(total)}`);
   }
 }
@@ -120,7 +178,8 @@ async function mesurer(): Promise<void> {
 async function plan(query: Query, q: string): Promise<void> {
   const { resoudreRecherche } = await import("../src/lib/recherche/resolution.js");
   const { conditionRecherche, JOINTURE_RECHERCHE } = await import("../src/lib/recherche/sql.js");
-  const r = await resoudreRecherche(q);
+  // Statut « expire » : plans comparés en SQL (le chemin de RECH-1), pour lire son plan d'exécution.
+  const r = await resoudreRecherche(q, undefined, "expire");
   if (!r) return;
   const values: unknown[] = [];
   const cond = conditionRecherche(r, (v) => {
@@ -144,9 +203,13 @@ async function main(): Promise<void> {
   const db = await import("@fidwastafid/db");
   try {
     if (action === "--fabriquer") await fabriquer(db.query as Query, Number(parametre ?? 20000));
+    else if (action === "--fabriquer-expirees") await fabriquer(db.query as Query, Number(parametre ?? 20000), "expire");
+    else if (action === "--corpus") await mesurerCorpus();
+    else if (action === "--niveau-c") await mesurerNiveauC();
     else if (action === "--mesurer") await mesurer();
+    else if (action === "--mesurer-expirees") await mesurer("statut=expire");
     else if (action === "--plan") await plan(db.query as Query, parametre ?? "tv");
-    else console.log("usage : <adresse> --fabriquer N | --mesurer | --plan MOT");
+    else console.log("usage : <adresse> --fabriquer N | --fabriquer-expirees N | --corpus | --niveau-c | --mesurer | --mesurer-expirees | --plan MOT");
   } finally {
     await db.closePool();
   }
