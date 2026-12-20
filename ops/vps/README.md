@@ -26,6 +26,13 @@ Image : `caddy:2.11.9-alpine` épinglée par condensat dans `etc/compose-fws.yml
 la CI la lit avec `ci/caddy-image.sh`. Essai : `ci/caddy-essai.sh <image> [strict|rapport]` (vrai Caddyfile, certificats fabriqués, faux site) ;
 coupure : `ci/caddy-coupure.sh <image ancienne>`. Workflow : `caddy-essai.yml`. Installation et retour arrière : voir la PR CADDY-1.
 
+## Correctifs de sécurité automatiques (SEC-AUTO-1, amendement 62)
+Depuis ce lot, la version de Caddy est définie dans `ops/caddy/version.env` (série, plancher, image d'amorçage épinglée) ; `etc/compose-fws.yml`
+utilise l'étiquette locale `fws-caddy:actuel` (`pull_policy: never`) que déplace `bin/fws-caddy-deployer` (minuterie de 10 minutes : signature
+cosign de `caddy-image.yml` sur `main`, configuration validée avant l'arrêt, santé 443, retour arrière `fws-caddy:precedent`, Discord).
+Fenêtres interdites : `ops/securite/fenetres.sh` (installé en `/usr/local/lib/fws-fenetres`). Analyse quotidienne : `securite-quotidienne.yml`
+(décisions testées : `ops/securite/tests/`). PostgreSQL : analyse et alerte seulement. Essais : `ci/caddy-deployer-test.sh`.
+
 ## Redémarrage du serveur (REDEM-1)
 - Un seul mécanisme : la minuterie `fws-redemarrage.timer` (03:30 Europe/Paris, `Persistent=false`, donc jamais de rattrapage) lance `fws-redemarrer si-necessaire`. `Automatic-Reboot` d'unattended-upgrades est désactivé.
 - Commandes (liste fermée, par `fws-appliquer --redemarrer`) : `etat` (lecture seule), `maintenant`, `si-necessaire`. Un déploiement, une sauvegarde, une restauration ou un chargement de recette en cours (verrous de `/run`) font refuser le redémarrage.
