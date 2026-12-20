@@ -371,6 +371,7 @@ export default async function DealPage({ params }: PageParams) {
                     prixPromo={deal.prixPromo}
                     prixNormal={deal.prixNormal}
                     dealHref={dealHref}
+                    libelleToujoursVisible
                   />
                 </div>
               </div>
