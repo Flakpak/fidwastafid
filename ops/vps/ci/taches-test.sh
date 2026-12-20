@@ -106,6 +106,57 @@ echo "== le jeton n'apparaît pas dans le journal du système"
 [ "$(journalctl --no-pager -q 2>/dev/null | grep -c 'ghp_essai_ci_0000' || true)" = "0" ] || ko "le jeton apparaît dans le journal"
 ok "jeton absent du journal"
 
+echo "== texte du message d'écart et parité avec les messages d'origine"
+cat > "$tmp/q1.sql" <<'SQL'
+select count(*) from unnest(public.controle_messages()) m where m like '%aucun déclenchement par le serveur aujourd''hui%';
+SQL
+[ "$(psqlb -At -f - < "$tmp/q1.sql")" -ge 1 ] || ko "nouveau texte absent du contrôle"
+cat > "$tmp/q2.sql" <<'SQL'
+select count(*) from unnest(public.controle_messages()) m where m like '%pg_cron aujourd''hui%';
+SQL
+[ "$(psqlb -At -f - < "$tmp/q2.sql")" = "0" ] || ko "ancien texte encore présent"
+# fonction d'origine (migration 0037), recréée sous un autre nom pour la comparaison
+awk '/function http_prive.ecarts_du_jour/{p=1} p{print} p&&/^\$\$;/{exit}' packages/db/migrations/0037_http_synchrone.sql \
+  | sed 's/http_prive\.ecarts_du_jour/ancien.ecarts_du_jour/' > "$tmp/ancien.sql"
+sql "create schema if not exists ancien" >/dev/null
+psqlb -f - < "$tmp/ancien.sql" >/dev/null
+cat > "$tmp/parite.sql" <<'SQL'
+select (select coalesce(array_agg(replace(m, 'aucun déclenchement pg_cron aujourd''hui', 'aucun déclenchement par le serveur aujourd''hui') order by m), '{}')
+          from unnest(ancien.ecarts_du_jour()) m where m like '%pipeline-quotidien.yml%')
+     = (select coalesce(array_agg(m order by m), '{}') from unnest(http_prive.ecarts_du_jour()) m);
+SQL
+cas=(
+  "delete from public.declenchements"
+  "delete from public.declenchements; insert into public.declenchements(workflow,status_code,erreur,demande_le) values ('pipeline-quotidien.yml',204,null,now())"
+  "delete from public.declenchements; insert into public.declenchements(workflow,status_code,erreur,demande_le) values ('pipeline-quotidien.yml',500,null,now())"
+  "delete from public.declenchements; insert into public.declenchements(workflow,status_code,erreur,demande_le) values ('pipeline-quotidien.yml',null,'timeout',now())"
+  "delete from public.declenchements; insert into public.declenchements(workflow,status_code,erreur,demande_le) values ('pipeline-quotidien.yml',null,null,now())"
+)
+for s in "${cas[@]}"; do
+  sql "$s" >/dev/null
+  [ "$(psqlb -At -f - < "$tmp/parite.sql")" = "t" ] || { sql "select unnest(ancien.ecarts_du_jour())"; sql "select unnest(http_prive.ecarts_du_jour())"; ko "parité des messages : $s"; }
+done
+sql "delete from public.declenchements; drop schema ancien cascade" >/dev/null
+ok "5 cas (aucun, 204, 500, erreur, ni code ni erreur) : messages identiques octet par octet à ceux d'origine, au seul remplacement de texte validé près"
+
+echo "== activation par la commande (systemctl simulé) : la sauvegarde des images est activée, arrêtée et listée"
+install -d "$tmp/bin"; : > "$tmp/systemctl.log"
+cat > "$tmp/bin/systemctl" <<SYS
+#!/usr/bin/env bash
+echo "\$*" >> "$tmp/systemctl.log"
+case "\$1" in is-enabled) echo enabled ;; is-active) echo active ;; esac
+exit 0
+SYS
+chmod +x "$tmp/bin/systemctl"
+rm -f /var/lib/fidwastafid/taches/active
+PATH="$tmp/bin:$PATH" /usr/local/sbin/fws-taches activer --supabase-desactive >"$tmp/sortie-activer" 2>&1 || { cat "$tmp/sortie-activer"; ko "activer en échec"; }
+grep -q "enable --now .*fws-images-sauvegarde.timer" "$tmp/systemctl.log" || ko "activer n'active pas fws-images-sauvegarde.timer"
+grep -q "TACHES|fws-images-sauvegarde.timer|" "$tmp/sortie-activer" || ko "etat ne liste pas fws-images-sauvegarde.timer"
+PATH="$tmp/bin:$PATH" /usr/local/sbin/fws-taches desactiver >/dev/null
+grep -q "disable --now .*fws-images-sauvegarde.timer" "$tmp/systemctl.log" || ko "desactiver n'arrête pas fws-images-sauvegarde.timer"
+ok "activer, etat et desactiver traitent aussi fws-images-sauvegarde.timer"
+install -d -m 0750 /var/lib/fidwastafid/taches && : > /var/lib/fidwastafid/taches/active
+
 echo "== activation interne de pg_cron (sans minuteries) puis désactivation"
 sql "select public.activer_taches_internes()" >/dev/null
 [ "$(sql "select count(*) from cron.job")" = "6" ] || ko "6 tâches pg_cron attendues après activation : $(sql "select count(*) from cron.job")"

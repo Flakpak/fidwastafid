@@ -28,6 +28,8 @@ jobs:
         run: bash ops/vps/ci/maj-auto-test.sh
       - name: "DATA-3b : essai de la recette (essai-recette et essai-recette-fin)"
         run: bash ops/vps/ci/essai-recette-test.sh
+      - name: "DATA-4b : unités systemd (verify) et calendriers (calendar) comparés à une liste"
+        run: bash ops/vps/ci/unites-test.sh
       - name: shellcheck sur ops/
         run: |
           set -euo pipefail
