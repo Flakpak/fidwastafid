@@ -44,6 +44,7 @@
 // ============================================================
 
 import pg from "pg";
+import { lireDerniersRuns, lireSources } from "@fidwastafid/ingestion/lib/lectures.mjs";
 import { horsDoublons, RUNS_DOUBLONS, serieActuelle } from "./_lib/seriesSources.mjs";
 import { estRetiree, sourcesASurveiller } from "./_lib/sourcesRetirees.mjs";
 
@@ -67,7 +68,7 @@ const client = new pg.Client({
 try {
   await client.connect();
 
-  const { rows: sourcesRows } = await client.query("select distinct source from pipeline_runs order by source");
+  const sourcesRows = (await lireSources(client)).map((source) => ({ source }));
   // Sources retirées (51ᵉ amendement) : aucune alerte de série. Elles sont contrôlées chaque jour par
   // controler-sources-retirees.mjs, qui n'alerte qu'à leur retour. Liste unique : _lib/sourcesRetirees.mjs.
   const toutes = sourcesRows.map((r) => r.source);
@@ -82,10 +83,7 @@ try {
     // 20 lignes : large marge au-dessus du plus haut seuil (7), pour ne
     // jamais tronquer une série qui le dépasserait largement. Runs doublons
     // (_lib/seriesSources.mjs, STAB-1) retirés avant le calcul.
-    const { rows } = await client.query(
-      "select run_id::text, cause from pipeline_runs where source = $1 order by cree_le desc limit $2",
-      [source, 20 + RUNS_DOUBLONS.length]
-    );
+    const rows = await lireDerniersRuns(client, source, 20 + RUNS_DOUBLONS.length);
     const causes = horsDoublons(rows)
       .slice(0, 20)
       .map((r) => r.cause);

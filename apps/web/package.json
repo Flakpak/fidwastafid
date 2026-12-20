@@ -12,16 +12,19 @@
     "favicon:generate": "tsx scripts/generate-favicon.ts",
     "test": "tsx tests/unit.ts && tsx tests/repertoireCles.ts && tsx --tsconfig tests/tsconfig.json tests/middlewareMatcher.ts && tsx tests/imageDepuisLien.ts && tsx tests/mesureAudience.ts && tsx --tsconfig tests/tsconfig.json tests/primitives.ts && tsx --tsconfig tests/tsconfig.json tests/calendrier.tsx && tsx --tsconfig tests/tsconfig.json tests/evenementVisuel.tsx && tsx --tsconfig tests/tsconfig.json tests/navigationCategories.tsx && tsx --tsconfig tests/tsconfig.json tests/navigationClic.tsx && tsx --tsconfig tests/tsconfig.json tests/promosMemeCategorie.tsx && tsx --tsconfig tests/tsconfig.json tests/historiquePrix.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/adminMount.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/authModeSupabase.ts && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/piedDePage.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/planTitres.tsx && tsx --tsconfig tests/tsconfig.json tests/partage.tsx",
     "test:integration": "tsx tests/integration.ts",
-    "test:local": "tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/compteLocal.ts"
+    "test:local": "tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/compteLocal.ts",
+    "test:ingestion": "tsx --tsconfig tests/tsconfig.json tests/ingestion.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.3.0",
     "@fidwastafid/auth": "workspace:*",
     "@fidwastafid/db": "workspace:*",
+    "@fidwastafid/ingestion": "workspace:*",
     "@fidwastafid/robot": "workspace:*",
     "@fidwastafid/schemas": "workspace:*",
     "@supabase/supabase-js": "^2.112.2",
     "next": "^15.5.29",
+    "pg": "^8.22.0",
     "qrcode": "1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -32,6 +35,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.20.4",
     "@types/qrcode": "1.5.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",

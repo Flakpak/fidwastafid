@@ -10,12 +10,11 @@
 // GITHUB_RUN_ID, GITHUB_OUTPUT.
 
 import pg from "pg";
+import { lireLignesDuJour, SQL_LIGNES_DU_JOUR } from "@fidwastafid/ingestion/lib/lectures.mjs";
 import { decisionEnPanne, deciderPipeline, ecrireSortie } from "../../.github/scripts/verrou-quotidien.mjs";
 
-/** Lignes du jour marocain, tous runs confondus. */
-export const SQL_LIGNES_DU_JOUR = `select run_id::text, source, cause, interrompu
-  from public.pipeline_runs
-  where (cree_le at time zone 'UTC')::date = public.jour_maroc()`;
+// Requête partagée avec l'API (GET /runs/jour) : packages/ingestion/lib/lectures.mjs.
+export { SQL_LIGNES_DU_JOUR };
 
 async function lireLignes() {
   const client = new pg.Client({
@@ -24,7 +23,7 @@ async function lireLignes() {
   });
   await client.connect();
   try {
-    return (await client.query(SQL_LIGNES_DU_JOUR)).rows;
+    return await lireLignesDuJour(client);
   } finally {
     await client.end();
   }

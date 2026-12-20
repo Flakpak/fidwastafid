@@ -50,6 +50,7 @@ import { GET as getImgProxy } from "../src/app/img/deals/[publicId]/route.js";
 import { GET as getOgImage } from "../src/app/img/deals/[publicId]/[version]/og.jpg/route.js";
 import { fetchRelevesDeal } from "../src/app/api/v1/_lib/historiquePrix.js";
 import { calculerHistorique } from "../src/lib/historiquePrix.js";
+import { installerStockageSimule } from "./stockageSimule.js";
 
 /**
  * Tests d'intégration (plan v2, Phase 3 : "soumission, validation, vote") —
@@ -283,6 +284,10 @@ async function seedFixtures(userId: string): Promise<void> {
 async function main() {
   const { token, userId } = await getRealAccessToken();
   console.log(`JWT Supabase dev obtenu (user ${userId}).`);
+
+  // Stockage simulé en mémoire (DATA-3a) : la connexion ci-dessus reste réelle, mais plus aucune écriture ni lecture
+  // n'atteint le bucket deals-images. Un appel de stockage non servi par la simulation fait échouer l'essai.
+  const stockage = installerStockageSimule(readEnv("SUPABASE_URL"));
 
   await seedFixtures(userId);
 
@@ -4572,6 +4577,10 @@ async function main() {
   console.log(
     "\n(DELETE /api/v1/me non testé automatiquement — suppression réelle du compte de test, à valider manuellement.)"
   );
+
+  check(`stockage simulé : aucun appel de stockage non servi (${stockage.nonServis.join(", ")})`, stockage.nonServis.length === 0);
+  console.log(`  (stockage simulé : ${stockage.appels.length} appels, ${stockage.objets.size} objets en mémoire)`);
+  stockage.restaurer();
 
   console.log(`\n${pass} passés, ${fail} échoués`);
   await closePool();

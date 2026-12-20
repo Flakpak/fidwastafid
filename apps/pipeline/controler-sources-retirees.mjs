@@ -13,7 +13,8 @@
 
 import { pathToFileURL } from "node:url";
 import pg from "pg";
-import { controlerSource, SQL_ENREGISTRER_ETAT } from "./_lib/controleSourcesRetirees.mjs";
+import { controlerSource } from "./_lib/controleSourcesRetirees.mjs";
+import { ecrireEtatSourceRetiree, lireEtatSourceRetiree } from "@fidwastafid/ingestion/lib/lectures.mjs";
 import { SOURCES_RETIREES } from "./_lib/sourcesRetirees.mjs";
 import { envoyerAlerte } from "./_lib/verifierDisparus.mjs";
 import { requeter } from "./robots.mjs";
@@ -46,9 +47,8 @@ async function main() {
         const { courant, decision } = await controlerSource(def, {
           requeter,
           reconnaitre,
-          lireEtat: async (source) =>
-            (await client.query("select accessible from public.sources_retirees_etat where source = $1", [source])).rows[0] ?? null,
-          ecrireEtat: (source, etat) => client.query(SQL_ENREGISTRER_ETAT, [source, etat.accessible, etat.detail]),
+          lireEtat: (source) => lireEtatSourceRetiree(client, source),
+          ecrireEtat: (source, etat) => ecrireEtatSourceRetiree(client, source, etat),
           alerter: (message) => envoyerAlerte(message, DISCORD_ALERTE_WEBHOOK),
         });
         console.log(`${def.source} : ${courant.accessible ? "accessible" : "inaccessible"} (${courant.detail})${decision.alerter ? " — retour signalé" : ""}`);

@@ -50,6 +50,7 @@
     "purger-lignes": "tsx purger-lignes.mjs"
   },
   "dependencies": {
+    "@fidwastafid/ingestion": "workspace:*",
     "@fidwastafid/robot": "workspace:*",
     "@fidwastafid/schemas": "workspace:*",
     "cheerio": "^1.2.0",
