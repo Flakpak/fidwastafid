@@ -172,29 +172,42 @@ copier() {
   if [ "$cible" = "recette" ] && [ -z "$verifier" ]; then moteur_recette disque; fi
 }
 
-# télécharge le lot courant (variables de copier, visibles par portée dynamique) : un seul curl, 8 en parallèle, connexions réutilisées
+# entrée de configuration curl pour une image (lue sur l'entrée standard de curl : la clé ne touche jamais le disque)
+entree_curl() { # clé numéro
+  local id="${1#deals/}"
+  id="${id%.webp}"
+  printf 'url = "%s/storage/v1/object/deals-images/%s"\noutput = "%s/dl/%d"\ndump-header = "%s/dl/%d.h"\n' "$url" "$1" "$tmp" "$2" "$tmp" "$2"
+  printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$cle" "$cle"
+  printf 'retry = 4\nretry-connrefused\nconnect-timeout = 15\nmax-time = 120\nwrite-out = "%%{http_code} %d\\n"\n' "$2"
+  if [ -n "${LM[$1]:-}" ] && [ -s "$dest/${id:0:2}/$id.webp" ]; then printf 'header = "If-Modified-Since: %s"\n' "${LM[$1]}"; fi
+  ligne_ca
+  echo next
+}
+
+# télécharge le lot courant (variables de copier, visibles par portée dynamique) : 8 curl en parallèle, chacun réutilise sa
+# connexion pour toutes ses images ; la configuration (clé comprise) passe par un tube, jamais par un fichier
 traiter_lot() {
   [ "${#lot[@]}" -gt 0 ] || return 0
-  local cfg="$tmp/cfg" n=0 code cle_lot id sous
-  : > "$cfg"; rm -rf "$tmp/dl"; mkdir "$tmp/dl"
+  local n=0 i code cle_lot id sous c
+  local -a cfg=()
+  rm -rf "$tmp/dl" "$tmp/codes"; mkdir "$tmp/dl" "$tmp/codes"
+  for i in $(seq 0 $((PARALLELE - 1))); do cfg[i]=""; done
   for cle_lot in "${lot[@]}"; do
     n=$((n + 1))
-    id="${cle_lot#deals/}"; id="${id%.webp}"
-    {
-      printf 'url = "%s/storage/v1/object/deals-images/%s"\noutput = "%s/dl/%d"\ndump-header = "%s/dl/%d.h"\n' "$url" "$cle_lot" "$tmp" "$n" "$tmp" "$n"
-      printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$cle" "$cle"
-      printf 'retry = 4\nretry-connrefused\nconnect-timeout = 15\nmax-time = 120\nwrite-out = "%%{http_code} %d\\n"\n' "$n"
-      if [ -n "${LM[$cle_lot]:-}" ] && [ -s "$dest/${id:0:2}/$id.webp" ]; then printf 'header = "If-Modified-Since: %s"\n' "${LM[$cle_lot]}"; fi
-      ligne_ca
-      echo next
-    } >> "$cfg"
+    cfg[n % PARALLELE]+="$(entree_curl "$cle_lot" "$n")"$'\n'
   done
-  sed -i '$d' "$cfg"   # pas de « next » final
-  curl -sS --parallel --parallel-max "$PARALLELE" -K - < "$cfg" > "$tmp/codes" 2>"$tmp/curl.err" || true
+  for i in $(seq 0 $((PARALLELE - 1))); do
+    c="${cfg[i]}"
+    [ -n "$c" ] || continue
+    c="${c%next$'\n'}"   # pas de « next » final
+    ( printf '%s' "$c" | curl -sS -K - > "$tmp/codes/$i" 2> "$tmp/codes/$i.err" || true ) &
+  done
+  wait
+  cat "$tmp/codes/"[0-9]* > "$tmp/codes.txt" 2>/dev/null || : > "$tmp/codes.txt"
   n=0
   for cle_lot in "${lot[@]}"; do
     n=$((n + 1))
-    code="$(awk -v n="$n" '$2 == n {print $1}' "$tmp/codes")"
+    code="$(awk -v n="$n" '$2 == n {print $1}' "$tmp/codes.txt")"
     id="${cle_lot#deals/}"; id="${id%.webp}"; sous="$dest/${id:0:2}"
     case "$code" in
       200)

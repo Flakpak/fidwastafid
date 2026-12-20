@@ -55,7 +55,7 @@ if "$images" copier production --cles inconnue >/dev/null 2>&1; then ko "--cles 
 ok "--cles <supabase|serveur> obligatoire"
 
 echo "== copie depuis la production actuelle (Supabase, lecture seule)"
-timeout 120 bash -x "$images" copier production --cles supabase > "$tmp/sortie" 2> "$tmp/trace" || { tail -n 40 "$tmp/trace" >&2; cat "$tmp/etat/production/../curl.err" 2>/dev/null; tail -n 5 "$tmp/journal" >&2; ko "copie en échec ou trop longue"; }
+timeout 120 "$images" copier production --cles supabase > "$tmp/sortie" 2> "$tmp/trace" || { tail -n 40 "$tmp/trace" >&2; cat "$tmp/etat/production/../curl.err" 2>/dev/null; tail -n 5 "$tmp/journal" >&2; ko "copie en échec ou trop longue"; }
 grep -q "^IMAGES|copiées|$valides\$" "$tmp/sortie" && grep -q '^IMAGES|manquantes|1 ' "$tmp/sortie" || { cat "$tmp/sortie"; ko "comptages inattendus"; }
 for id in "$id1" "$id2" "$id3"; do
   d="$tmp/srv/images/${id:0:2}/$id.webp"
