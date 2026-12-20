@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Date des correctifs Alpine (calculée une seule fois : analyse et publication utilisent la même)
+      - name: "Date des correctifs Alpine (calculée une seule fois, la même pour l'analyse et la publication)"
         id: correctifs
         run: echo "du=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
