@@ -43,6 +43,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: "Date des correctifs Alpine (calculée une seule fois, la même pour l'analyse et la publication)"
+        id: correctifs
+        run: echo "du=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Étiquette de l'image
         id: etiquette
         env:
@@ -68,6 +72,7 @@ jobs:
             NEXT_PUBLIC_CF_ANALYTICS_TOKEN=
             APP_VERSION=${{ github.sha }}
             APP_COMMIT=${{ github.sha }}
+            CORRECTIFS_DU=${{ steps.correctifs.outputs.du }}
           cache-from: type=gha,scope=recette
           cache-to: type=gha,mode=max,scope=recette
 
@@ -110,6 +115,7 @@ jobs:
             NEXT_PUBLIC_CF_ANALYTICS_TOKEN=
             APP_VERSION=${{ github.sha }}
             APP_COMMIT=${{ github.sha }}
+            CORRECTIFS_DU=${{ steps.correctifs.outputs.du }}
           cache-from: type=gha,scope=recette
 
       - uses: sigstore/cosign-installer@v4.1.4
