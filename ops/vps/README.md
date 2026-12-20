@@ -21,6 +21,11 @@ Détails d'exploitation : DEX (hors dépôt).
 # Commandes (sudo, par `fws-appliquer`) : `--recette-charger` (copie anonymisée de la production), `--recette-deployer <branche>` (image signée de la branche), `--recette-arreter`.
 # Scripts : `bin/fws-recette-charger`, `bin/fws-recette-deployer`, `bin/fws-recette-arreter`, `bin/fws-recette-commun` ; SQL : `etc/recette-*.sql`. Preuves : `fws-verifier --recette`. Le fonctionnement est décrit au DAT §12.10 et au DEX §11.11 (hors dépôt).
 
+## Caddy (CADDY-1, 20/12/2026)
+Image : `caddy:2.11.9-alpine` épinglée par condensat dans `etc/compose-fws.yml` (service `caddy`). C'est l'unique définition de la version ;
+la CI la lit avec `ci/caddy-image.sh`. Essai : `ci/caddy-essai.sh <image> [strict|rapport]` (vrai Caddyfile, certificats fabriqués, faux site) ;
+coupure : `ci/caddy-coupure.sh <image ancienne>`. Workflow : `caddy-essai.yml`. Installation et retour arrière : voir la PR CADDY-1.
+
 ## Redémarrage du serveur (REDEM-1)
 - Un seul mécanisme : la minuterie `fws-redemarrage.timer` (03:30 Europe/Paris, `Persistent=false`, donc jamais de rattrapage) lance `fws-redemarrer si-necessaire`. `Automatic-Reboot` d'unattended-upgrades est désactivé.
 - Commandes (liste fermée, par `fws-appliquer --redemarrer`) : `etat` (lecture seule), `maintenant`, `si-necessaire`. Un déploiement, une sauvegarde, une restauration ou un chargement de recette en cours (verrous de `/run`) font refuser le redémarrage.
