@@ -15,7 +15,9 @@ begin
     ('fws_migration', 'login connection limit 3'),
     ('fws_web', 'login bypassrls connection limit 20'),
     ('fws_ingestion', 'login bypassrls connection limit 5'),
-    ('fws_taches', 'nologin'),
+    -- pg_cron refuse les tâches d'un rôle sans LOGIN : fws_taches a l'attribut LOGIN mais AUCUN mot de passe et aucune ligne pg_hba
+    -- (scram impossible) ; seul le processus de fond de pg_cron l'utilise
+    ('fws_taches', 'login connection limit 5'),
     -- DATA-4b : tâches du serveur (fws-taches), connexion locale au conteneur de la base, EXECUTE seulement
     ('fws_planif', 'login connection limit 3'),
     ('fws_sauvegarde', 'login bypassrls replication connection limit 5'),
