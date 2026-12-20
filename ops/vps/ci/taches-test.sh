@@ -143,7 +143,7 @@ ok "5 cas (aucun, 204, 500, erreur, ni code ni erreur) : messages identiques oct
 
 echo "== purges du serveur : rapport seulement, mêmes conditions que les scripts d'origine"
 norm() { # conditions « where » d'une requête : sans commentaires, paramètres nommés, espaces réduits
-  sed -E 's/--.*$//' | tr '\n' ' ' | sed -E "s/\$1/p_delai_jours/g; s/any\(\$2::text\[\]\)/any(array['rejete', 'auto_draft']::text[])/; s/[[:space:]]+/ /g; s/ ?\) ?/)/g; s/ ?\( ?/(/g; s/^ //; s/ $//"
+  sed -E 's/--.*$//' | tr '\n' ' ' | sed -E "s/\\\$1/p_delai_jours/g; s/any\(\\\$2::text\[\]\)/any(array['rejete', 'auto_draft']::text[])/; s/[[:space:]]+/ /g; s/ ?\) ?/)/g; s/ ?\( ?/(/g; s/^ //; s/ $//"
 }
 extraire() { # fichier début fin : de « where » jusqu'à « order by » (exclus)
   awk -v d="$2" 'index($0, d) {p = 1} p {print} p && /order by/ {exit}' "$1" | sed -E '/order by/d'
