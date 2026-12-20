@@ -102,8 +102,19 @@ class Gestionnaire(http.server.BaseHTTPRequestHandler):
         pass
 
 
-serveur = http.server.ThreadingHTTPServer(("127.0.0.1", port), Gestionnaire)
 contexte = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 contexte.load_cert_chain(cert, cle)
-serveur.socket = contexte.wrap_socket(serveur.socket, server_side=True)
-serveur.serve_forever()
+
+
+class ServeurTls(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64
+
+    def get_request(self):
+        # la poignée de main TLS se fait dans le fil de la connexion (à la première lecture), jamais dans accept() :
+        # un client qui ouvre plusieurs connexions en parallèle ne doit pas bloquer les autres
+        sock, adresse = self.socket.accept()
+        return contexte.wrap_socket(sock, server_side=True, do_handshake_on_connect=False), adresse
+
+
+ServeurTls(("127.0.0.1", port), Gestionnaire).serve_forever()

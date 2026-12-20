@@ -55,7 +55,7 @@ if "$images" copier production --cles inconnue >/dev/null 2>&1; then ko "--cles 
 ok "--cles <supabase|serveur> obligatoire"
 
 echo "== copie depuis la production actuelle (Supabase, lecture seule)"
-"$images" copier production --cles supabase > "$tmp/sortie"
+timeout 300 "$images" copier production --cles supabase > "$tmp/sortie"
 grep -q "^IMAGES|copiées|$valides\$" "$tmp/sortie" && grep -q '^IMAGES|manquantes|1 ' "$tmp/sortie" || { cat "$tmp/sortie"; ko "comptages inattendus"; }
 for id in "$id1" "$id2" "$id3"; do
   d="$tmp/srv/images/${id:0:2}/$id.webp"
@@ -72,13 +72,13 @@ ok "parallélisme $max (au plus 8), $connexions connexions pour $valides images 
 if ! grep -q "$flaky" "$tmp/etat/production/manquantes.txt" 2>/dev/null; then ok "image instable copiée après nouvel essai"; else ko "image instable déclarée manquante"; fi
 
 echo "== relance : rien n'est retéléchargé"
-"$images" copier production --cles supabase > "$tmp/sortie"
+timeout 300 "$images" copier production --cles supabase > "$tmp/sortie"
 grep -q '^IMAGES|copiées|0$' "$tmp/sortie" || { cat "$tmp/sortie"; ko "la relance a recopié"; }
 ok "relance : 0 copiée (requêtes conditionnelles)"
 
 echo "== image remplacée à la source : recopiée"
 webp "$tmp/source/deals/$id1.webp" 333; touch -d '+2 hours' "$tmp/source/deals/$id1.webp"
-"$images" copier production --cles supabase > "$tmp/sortie"
+timeout 300 "$images" copier production --cles supabase > "$tmp/sortie"
 grep -q '^IMAGES|copiées|1$' "$tmp/sortie" || { cat "$tmp/sortie"; ko "image remplacée non recopiée"; }
 [ "$(sha256sum < "$tmp/srv/images/${id1:0:2}/$id1.webp")" = "$(sha256sum < "$tmp/source/deals/$id1.webp")" ] || ko "contenu non mis à jour"
 ok "seule l'image remplacée est recopiée"
