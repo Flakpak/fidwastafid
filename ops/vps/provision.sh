@@ -264,11 +264,16 @@ socle_supervision() {
     installer 0644 "systemd/$u.service" "/etc/systemd/system/$u.service"
     installer 0644 "systemd/$u.timer" "/etc/systemd/system/$u.timer"
   done
+  journal "redémarrage 03:30 si nécessaire (REDEM-1)"
+  installer 0755 bin/fws-redemarrer /usr/local/sbin/fws-redemarrer
+  installer 0644 bin/fws-sante-memoire /usr/local/sbin/fws-sante-memoire
+  installer 0644 "systemd/fws-redemarrage.service" "/etc/systemd/system/fws-redemarrage.service"
+  installer 0644 "systemd/fws-redemarrage.timer" "/etc/systemd/system/fws-redemarrage.timer"
   journal "historique d'audience quotidien (MESURE-1)"
   installer 0644 "systemd/fws-audience.service" "/etc/systemd/system/fws-audience.service"
   installer 0644 "systemd/fws-audience.timer" "/etc/systemd/system/fws-audience.timer"
   systemctl daemon-reload
-  systemctl enable --now fws-sante.timer fws-derive.timer fws-cloudflare.timer fws-audience.timer
+  systemctl enable --now fws-sante.timer fws-derive.timer fws-cloudflare.timer fws-audience.timer fws-redemarrage.timer
 }
 
 # --- Réglages système (Lynis) ---------------------------------------------------------

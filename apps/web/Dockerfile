@@ -35,6 +35,11 @@ RUN pnpm --filter @fidwastafid/web build
 # ---- runner : image finale minimale, non-root ----
 FROM node:24-alpine AS runner
 WORKDIR /app
+# IMAGE-1 : correctifs de sécurité Alpine (busybox, ssl_client...) avant tout le reste. CORRECTIFS_DU est la date du jour
+# passée par la CI (une seule fois par exécution) : elle change chaque jour, donc le cache de construction ne garde jamais
+# cette étape plus d'un jour. Sans l'argument (docker-compose, construction locale) la construction fonctionne telle quelle.
+ARG CORRECTIFS_DU=sans-date
+RUN echo "correctifs Alpine du ${CORRECTIFS_DU}" && apk upgrade --no-cache
 ARG APP_VERSION=dev
 ARG APP_COMMIT=inconnu
 ENV NODE_ENV=production \

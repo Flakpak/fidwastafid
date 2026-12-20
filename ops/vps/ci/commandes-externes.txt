@@ -69,6 +69,9 @@ flock
 tail
 mktemp
 shred
+shutdown
+uptime
+apt-config
 diff
 mapfile
 mkdir
