@@ -16,6 +16,7 @@
 #                                           restaure l'archive déchiffrée lue sur l'entrée standard (DATA-4r)
 #   fws-appliquer --sauvegarde <dump|wal|base|rotation|essai-echec>                     sauvegarde tout de suite
 #   fws-appliquer --sauvegarde-lire <liste|type/nom.tar.age>   liste, ou envoie une archive CHIFFRÉE (DATA-4r)
+#   fws-appliquer --redemarrer <etat|maintenant|si-necessaire>   redémarrage du serveur (REDEM-1)
 set -euo pipefail
 DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
 DEPOT=/var/lib/fidwastafid/depot.git
@@ -140,6 +141,12 @@ case "${1:-}" in
         [ "$2" != "essai-echec" ] || systemctl reset-failed "$unite" 2>/dev/null || true
         exit "$code" ;;
       *) echo "usage : fws-appliquer --sauvegarde dump|wal|base|rotation|essai-echec" >&2; exit 2 ;;
+    esac ;;
+  --redemarrer)
+    # un seul mot d'une liste fermée
+    case "${2:-}" in
+      'etat'|'maintenant'|'si-necessaire') journal "redémarrage : $2"; exec /usr/local/sbin/fws-redemarrer "$2" ;;
+      *) echo "usage : fws-appliquer --redemarrer etat|maintenant|si-necessaire" >&2; exit 2 ;;
     esac ;;
 esac
 

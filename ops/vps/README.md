@@ -20,3 +20,9 @@ Détails d'exploitation : DEX (hors dépôt).
 # REC-1 (15/12/2026) : recette sur le serveur — pile Compose séparée `fws-recette` (`etc/compose-recette.yml`), servie sur l'adresse Tailscale, port 8444 (`etc/Caddyfile-fws`, `etc/nftables-fws.conf`).
 # Commandes (sudo, par `fws-appliquer`) : `--recette-charger` (copie anonymisée de la production), `--recette-deployer <branche>` (image signée de la branche), `--recette-arreter`.
 # Scripts : `bin/fws-recette-charger`, `bin/fws-recette-deployer`, `bin/fws-recette-arreter`, `bin/fws-recette-commun` ; SQL : `etc/recette-*.sql`. Preuves : `fws-verifier --recette`. Le fonctionnement est décrit au DAT §12.10 et au DEX §11.11 (hors dépôt).
+
+## Redémarrage du serveur (REDEM-1)
+- Un seul mécanisme : la minuterie `fws-redemarrage.timer` (03:30 Europe/Paris, `Persistent=false`, donc jamais de rattrapage) lance `fws-redemarrer si-necessaire`. `Automatic-Reboot` d'unattended-upgrades est désactivé.
+- Commandes (liste fermée, par `fws-appliquer --redemarrer`) : `etat` (lecture seule), `maintenant`, `si-necessaire`. Un déploiement, une sauvegarde, une restauration ou un chargement de recette en cours (verrous de `/run`) font refuser le redémarrage.
+- Secours si le serveur ne répond plus en SSH : console KVM d'OVH.
+- Alertes de `fws-sante` : une anomalie est signalée à son apparition, rappelée une fois par 24 h au plus, et sa fin est annoncée. État dans `/var/lib/fidwastafid/sante` (un fichier par anomalie ; marqué seulement si l'envoi Discord a réussi).
