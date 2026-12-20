@@ -267,6 +267,10 @@ socle_supervision() {
   journal "redémarrage 03:30 si nécessaire (REDEM-1)"
   installer 0755 bin/fws-redemarrer /usr/local/sbin/fws-redemarrer
   installer 0644 bin/fws-sante-memoire /usr/local/sbin/fws-sante-memoire
+  journal "mises à jour automatiques : délai de 30 min sur apt-daily (MAJ-AUTO)"
+  installer 0644 bin/fws-sante-apt /usr/local/sbin/fws-sante-apt
+  install -d -m 0755 /etc/systemd/system/apt-daily.service.d
+  installer 0644 etc/apt-daily-delai.conf /etc/systemd/system/apt-daily.service.d/fws-delai.conf
   installer 0644 "systemd/fws-redemarrage.service" "/etc/systemd/system/fws-redemarrage.service"
   installer 0644 "systemd/fws-redemarrage.timer" "/etc/systemd/system/fws-redemarrage.timer"
   journal "historique d'audience quotidien (MESURE-1)"

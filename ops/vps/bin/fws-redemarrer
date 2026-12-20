@@ -30,6 +30,9 @@ etat() {
   fi
   echo "minuterie : $(systemctl is-enabled fws-redemarrage.timer 2>&1) ; prochain passage : $(systemctl show -p NextElapseUSecRealtime --value fws-redemarrage.timer 2>/dev/null)"
   echo "Automatic-Reboot (apt) : $(apt-config dump 2>/dev/null | grep 'Unattended-Upgrade::Automatic-Reboot ' | tr -d '\n')"
+  echo "--- apt-daily et apt-daily-upgrade : démarrage précédent (journal, MAJ-AUTO)"
+  journalctl -b -1 -u apt-daily.service -u apt-daily-upgrade.service -u apt-daily.timer -u apt-daily-upgrade.timer --no-pager -o short-iso 2>&1 | tail -n 40 | cut -c1-220
+  echo "apt-daily.service : TimeoutStartUSec=$(systemctl show -p TimeoutStartUSec --value apt-daily.service 2>/dev/null)"
   echo "--- unattended-upgrades (journal)"
   journalctl -u unattended-upgrades -u apt-daily-upgrade --no-pager -n 15 -o short-iso 2>&1 | cut -c1-220
   echo "--- unattended-upgrades.log (lignes sur les redémarrages)"

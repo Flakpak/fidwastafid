@@ -5,6 +5,8 @@
 set -uo pipefail
 # shellcheck source=ops/vps/bin/fws-sante-memoire
 . /usr/local/sbin/fws-sante-memoire
+# shellcheck source=ops/vps/bin/fws-sante-apt
+. /usr/local/sbin/fws-sante-apt
 # anomalie <clé stable> <texte> : la clé identifie l'anomalie (jamais un chiffre qui varie)
 anomalie() { ANOM["$1"]="$2"; }
 
@@ -25,6 +27,8 @@ if [ -f /var/run/reboot-required ]; then
   age=$(( $(date +%s) - $(stat -c %Y /var/run/reboot-required) ))
   [ "$age" -gt 129600 ] && anomalie "redemarrage-attente" "redémarrage en attente depuis plus de 36 h"
 fi
+# mises à jour automatiques sans succès depuis plus de 48 h ; mise à jour de sécurité en attente depuis plus de 48 h (MAJ-AUTO)
+apt_anomalies "$(date +%s)"
 # unités en échec (une anomalie par unité)
 for u in $(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}'); do
   anomalie "unite:$u" "unité en échec : $u"

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# fws-sante-apt — surveillance des mises à jour automatiques (MAJ-AUTO). Bibliothèque lue par fws-sante et verifier.sh,
+# jamais lancée seule. Deux anomalies, qui suivent les règles de REDEM-1 (apparition, rappel à 24 h, fin) :
+#   « maj-auto »     mises à jour automatiques sans succès depuis plus de 48 h, d'après la date du dernier passage réussi
+#                    (fichier-témoin d'apt, mis à jour après un passage d'unattended-upgrade réussi) ; fichier absent = anomalie,
+#                    jamais un silence ;
+#   « maj-securite » mise à jour de sécurité en attente depuis plus de 48 h (première apparition retenue dans un fichier d'état,
+#                    effacé dès que plus rien n'est en attente).
+APT_STAMP=/var/lib/apt/periodic/unattended-upgrades-stamp
+APT_DEPUIS=/var/lib/fidwastafid/sante/maj-securite.depuis
+APT_SEUIL_SECONDES=172800
+# commande qui liste les installations simulées ; en essai CI, une fonction la remplace
+apt_simulation() { apt-get -s dist-upgrade 2>/dev/null; }
+
+# date (secondes) du dernier passage réussi, vide si inconnue
+apt_dernier_passage() { [ -f "$APT_STAMP" ] && stat -c %Y "$APT_STAMP" || true; }
+
+# apt_anomalies <heure en secondes> : remplit ANOM (déclaré par fws-sante-memoire, lu par memoire_anomalies)
+# shellcheck disable=SC2034
+apt_anomalies() {
+  local maintenant="$1" dernier depuis nb
+  dernier="$(apt_dernier_passage)"
+  if [ -z "$dernier" ]; then
+    ANOM["maj-auto"]="mises à jour automatiques : date du dernier passage réussi introuvable"
+  elif [ $((maintenant - dernier)) -gt "$APT_SEUIL_SECONDES" ]; then
+    ANOM["maj-auto"]="mises à jour automatiques sans succès depuis plus de 48 h"
+  fi
+  nb="$(apt_simulation | grep -c '^Inst .*Debian-Security' || true)"
+  if [ "${nb:-0}" -gt 0 ]; then
+    if [ ! -s "$APT_DEPUIS" ]; then install -d -m 0750 "$(dirname "$APT_DEPUIS")"; printf '%s\n' "$maintenant" > "$APT_DEPUIS"; fi
+    depuis="$(head -n1 "$APT_DEPUIS")"
+    [[ "$depuis" =~ ^[0-9]+$ ]] || { depuis="$maintenant"; printf '%s\n' "$maintenant" > "$APT_DEPUIS"; }
+    if [ $((maintenant - depuis)) -gt "$APT_SEUIL_SECONDES" ]; then
+      ANOM["maj-securite"]="mise à jour de sécurité en attente depuis plus de 48 h"
+    fi
+  else
+    rm -f "$APT_DEPUIS"
+  fi
+}
+
+# apt_resume <heure en secondes> : « OK|texte » ou « KO|texte » pour fws-verifier (dernier passage réussi, prochain passage)
+apt_resume() {
+  local maintenant="$1" dernier prochain age
+  dernier="$(apt_dernier_passage)"
+  prochain="$(systemctl show -p NextElapseUSecRealtime --value apt-daily-upgrade.timer 2>/dev/null || true)"
+  if [ -z "$dernier" ]; then echo "KO|dernier passage réussi introuvable (fichier-témoin absent) ; prochain passage : ${prochain:-inconnu}"; return 0; fi
+  age=$((maintenant - dernier))
+  if [ "$age" -gt "$APT_SEUIL_SECONDES" ]; then echo "KO|dernier passage réussi : $(date -d "@$dernier" '+%F %T') (il y a plus de 48 h) ; prochain passage : ${prochain:-inconnu}"; return 0; fi
+  echo "OK|dernier passage réussi : $(date -d "@$dernier" '+%F %T') ; prochain passage : ${prochain:-inconnu}"
+}
