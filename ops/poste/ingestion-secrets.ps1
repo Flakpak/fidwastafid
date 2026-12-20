@@ -51,7 +51,9 @@ function Get-Empreinte([string]$Valeur) {
 # envoie $Valeur sur l'entrée standard d'un programme ; seul le code de sortie est contrôlé, la sortie n'est jamais affichée
 function Send-Etape([string]$Libelle, [string]$Valeur, [string]$Programme, [string[]]$Arguments) {
   if ($Essai) { Write-Host "  [essai] $Libelle : non envoyé"; return }
-  $null = $Valeur | & $Programme @Arguments 2>&1
+  # Windows PowerShell 5.1 : avec $ErrorActionPreference = 'Stop', une ligne écrite sur la sortie d'erreur (bannière SSH) devient une erreur ; seul le code de sortie compte
+  $avant = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $null = $Valeur | & $Programme @Arguments 2>&1 } finally { $ErrorActionPreference = $avant }
   if ($LASTEXITCODE -ne 0) { Stop-Ingestion "étape en échec : $Libelle (code $LASTEXITCODE) — les étapes suivantes ne sont pas lancées" }
   Write-Host "  OK  $Libelle"
 }

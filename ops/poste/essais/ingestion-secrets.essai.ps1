@@ -28,6 +28,14 @@ Chk "INGESTION_MODE non modifiée" (-not (($l | % { $_[1] }) -match 'INGESTION_M
 Chk "adresse envoyée à GitHub : l'origine seule (INGESTION_URL), sans chemin" ($l[6][1] -match 'INGESTION_URL' -and $l[6][2] -eq 'https://fidwastafid.com')
 Remove-Item $env:FK_LOG; powershell @a -Mode production -Activer 2>&1 | Out-Null
 Chk "-Activer : INGESTION_ACTIVE=on" ((Get-Content $env:FK_LOG | ? { $_ -match 'INGESTION_ACTIVE' }) -match "`ton$")
+Remove-Item $env:FK_LOG; $env:FK_BANNIERE = '1'
+$out = powershell @a -Mode production 2>&1 | Out-String
+Chk "bannière SSH sur la sortie d'erreur : pas un échec (7 étapes, code 0)" ((Get-Content $env:FK_LOG).Count -eq 7 -and $LASTEXITCODE -eq 0 -and $out -match 'INGESTION_URL')
+Chk "bannière : jamais affichée avec un secret" ($out -notmatch 'SECRET-ECHO')
+Remove-Item $env:FK_LOG; $env:FK_ECHEC = 'INGESTION_CLE_SIGNATURE'
+$out = powershell @a -Mode production 2>&1 | Out-String
+Chk "bannière + code de sortie non nul : reste un échec (arrêt après 2 appels)" ((Get-Content $env:FK_LOG).Count -eq 2 -and $out -match 'code 3')
+$env:FK_ECHEC = $null; $env:FK_BANNIERE = $null
 Remove-Item $env:FK_LOG; $env:FK_ECHEC = 'INGESTION_CLE_SIGNATURE'
 $out = powershell @a -Mode production 2>&1 | Out-String
 $n = (Get-Content $env:FK_LOG).Count
