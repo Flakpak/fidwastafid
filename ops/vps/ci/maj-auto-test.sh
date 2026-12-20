@@ -23,6 +23,7 @@ sed -e "s#^APT_STAMP=.*#APT_STAMP=$T/stamp#" -e "s#^APT_DEPUIS=.*#APT_DEPUIS=$T/
 EN_ATTENTE=0
 apt_simulation() { if [ "$EN_ATTENTE" -eq 1 ]; then echo "Inst libssl3 [1] (2 Debian-Security:13/stable-security [amd64])"; fi; echo "Conf foo"; }
 H0=1800000000
+# shellcheck disable=SC2034  # ANOM est lue par memoire_anomalies
 passage() { # passage <heure> : une exécution de fws-sante pour la partie mises à jour
   ANOM=(); apt_anomalies "$1"; memoire_anomalies "$1"
 }

@@ -15,7 +15,8 @@ apt_simulation() { apt-get -s dist-upgrade 2>/dev/null; }
 # date (secondes) du dernier passage réussi, vide si inconnue
 apt_dernier_passage() { [ -f "$APT_STAMP" ] && stat -c %Y "$APT_STAMP" || true; }
 
-# apt_anomalies <heure en secondes> : remplit ANOM (voir fws-sante-memoire)
+# apt_anomalies <heure en secondes> : remplit ANOM (déclaré par fws-sante-memoire, lu par memoire_anomalies)
+# shellcheck disable=SC2034
 apt_anomalies() {
   local maintenant="$1" dernier depuis nb
   dernier="$(apt_dernier_passage)"
