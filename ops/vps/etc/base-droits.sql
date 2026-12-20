@@ -82,6 +82,8 @@ grant execute on function analytique.travaux_quotidiens() to fws_taches;
 grant execute on function public.purger_ingestion_nonces() to fws_taches;
 
 -- ── fws_planif : tâches du serveur (DATA-4b), EXECUTE seulement ──────────────────────────────────
+grant usage on schema cron to fws_proprietaire;
+grant select on cron.job, cron.job_run_details to fws_proprietaire;
 grant connect on database fidwastafid to fws_planif;
 grant execute on function public.controle_messages(), public.resume_hebdomadaire_messages(),
   public.declenchement_noter(text, integer, text), public.purger_ecartes(), public.purger_ingestion_nonces() to fws_planif;

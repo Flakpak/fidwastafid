@@ -61,9 +61,9 @@ renommer() { sed -E "s/database (fidwastafid|fidwastafid_recette)( |;)/database 
 {
   echo "begin;"
   echo "create schema if not exists auth_app;"   # absent des migrations de la base de données ; présent en production
-  cat base-roles.sql
+  grep -v 'pg_read_all_settings' base-roles.sql
   echo "create role fws_ingestion_recette login bypassrls connection limit 5;"
-  renommer < base-droits.sql | sed -E '/^grant execute on function public\.controle_messages/,/to fws_planif;/d' | grep -vE 'to fws_sauvegarde;|^alter default privileges'   # droits superutilisateur (pg_switch_wal) : étrangers à l'ingestion
+  renommer < base-droits.sql | sed -E '/cron/d' | sed -E '/^grant execute on function public\.controle_messages/,/to fws_planif;/d' | grep -vE 'to fws_sauvegarde;|^alter default privileges'   # droits superutilisateur (pg_switch_wal) : étrangers à l'ingestion
   renommer < recette-ingestion.sql | sed -E 's/^begin;$//; s/^commit;$//'
   echo "select '#PRODUCTION';"; etat fws_ingestion
   echo "select '#RECETTE';"; etat fws_ingestion_recette
