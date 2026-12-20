@@ -18,7 +18,7 @@ SECRETS=$T/secrets
 journal() { echo "\$*" >> $T/journal; }
 echec() { echo "ECHEC : \$*" >&2; exit 1; }
 verrouiller() { :; }
-recette_ingestion_active() { echo "\${ACTIVE:-on}"; }
+recette_ingestion_active() { cat >/dev/null; echo "\${ACTIVE:-on}"; }
 psqlsu() { cat > $T/sql-recu; echo "psql \$*" >> $T/appels; }
 dcr() { echo "dcr \$*" >> $T/appels; }
 attendre_sante_web() { return 0; }

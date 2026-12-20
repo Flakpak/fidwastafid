@@ -104,9 +104,10 @@ cmd="${1:-}"
 case "$cmd" in
   'essai-recette')
     [ -z "${2:-}" ] || echec "essai-recette n'accepte aucune cible : la recette seulement"
-    verrouiller
-    [ "$(recette_ingestion_active)" = "on" ] || echec "API d'ingestion de la recette fermée : rien n'est écrit"
+    # l'entrée est lue AVANT toute commande docker (docker exec -i consommerait l'entrée standard)
     entree="$(head -c 256; printf x)"; entree="${entree%x}"; entree="${entree//$'\r'/}"
+    verrouiller
+    [ "$(recette_ingestion_active </dev/null)" = "on" ] || echec "API d'ingestion de la recette fermée : rien n'est écrit"
     cle="$(sed -n '1p' <<<"$entree")"; jeton="$(sed -n '2p' <<<"$entree")"
     [ -z "$(sed -n '3,$p' <<<"$entree" | tr -d '[:space:]')" ] || echec "entrée : deux lignes attendues (rien n'est écrit)"
     [[ "$cle" =~ ^[0-9a-f]{64}$ ]] || echec "clé au format inattendu (rien n'est écrit)"
