@@ -221,7 +221,7 @@ else
   chmod 0700 "$TRAVAIL/pg"
   journal "rejeu de $(find "$TRAVAIL/walcopie" -type f | wc -l) fichier(s) WAL jusqu'à $INSTANT"
   OPERATION="rejeu des WAL jusqu'à l'instant demandé"
-  jetable_demarrer -c max_connections=60
+  jetable_demarrer -c max_connections=60 -c max_worker_processes=16
   etat=""
   for _ in {1..600}; do
     etat="$(psqlj -d postgres -c 'select pg_is_in_recovery()' 2>/dev/null || true)"

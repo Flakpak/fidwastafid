@@ -198,7 +198,7 @@ CLIENT
   printf "restore_command = 'cp /walcopie/%%f %%p'\nrecovery_target_name = '%s'\nrecovery_target_action = 'promote'\n" "$point" >> "$JETABLE/pg/postgresql.auto.conf"
   touch "$JETABLE/pg/recovery.signal"
   chown -R 999:999 "$JETABLE/pg"
-  jetable_demarrer "$JETABLE/pg" -c max_connections=60
+  jetable_demarrer "$JETABLE/pg" -c max_connections=60 -c max_worker_processes=16
   for _ in {1..120}; do
     [ "$(psqlr -d postgres -c 'select pg_is_in_recovery()' 2>/dev/null)" = "f" ] && break
     sleep 1
