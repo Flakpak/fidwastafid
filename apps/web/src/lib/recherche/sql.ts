@@ -11,10 +11,15 @@ import type { Morceau, Niveau } from "./plan.js";
  * expression). Aucune expression régulière construite avec la saisie.
  */
 
-/** Recherche résolue : le niveau retenu et ses morceaux. */
+/**
+ * Recherche résolue : le niveau retenu et ses plans. Un plan est une liste de
+ * morceaux (ET) ; plusieurs plans sont des variantes (OU) : la saisie telle
+ * quelle, puis chaque paire de mots voisins collée (« mon jouet » → « monjouet »,
+ * pour une enseigne écrite en un seul mot).
+ */
 export interface Resolue {
   niveau: Niveau;
-  morceaux: Morceau[];
+  plans: Morceau[][];
   /** Saisie sans aucun mot exploitable (symboles, émojis) : ne correspond à rien. */
   vide: boolean;
 }
@@ -56,6 +61,8 @@ function conditionMorceau(m: Morceau, lier: Lieur): string {
 
 /** Condition WHERE d'une recherche résolue (suppose JOINTURE_RECHERCHE présente). */
 export function conditionRecherche(r: Resolue, lier: Lieur): string {
-  if (r.vide || r.morceaux.length === 0) return "false";
-  return `(${r.morceaux.map((m) => conditionMorceau(m, lier)).join(" and ")})`;
+  const plans = r.plans.filter((p) => p.length > 0);
+  if (r.vide || plans.length === 0) return "false";
+  const ou = plans.map((p) => `(${p.map((m) => conditionMorceau(m, lier)).join(" and ")})`);
+  return ou.length === 1 ? (ou[0] as string) : `(${ou.join(" or ")})`;
 }

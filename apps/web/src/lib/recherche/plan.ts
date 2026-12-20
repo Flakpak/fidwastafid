@@ -59,6 +59,23 @@ export function planMots(mots: readonly string[], index: IndexEquivalents): Morc
   return morceaux;
 }
 
+/**
+ * Variantes « collées » : pour chaque paire de mots voisins, la saisie où ces
+ * deux mots sont collés en un seul (une enseigne reste trouvable collée ou
+ * séparée). `construire` donne le plan d'une liste de mots ; `null` = sans plan.
+ */
+export function avecMotsCollés(mots: readonly string[], construire: (m: readonly string[]) => Morceau[] | null): Morceau[][] {
+  const plans: Morceau[][] = [];
+  const base = construire(mots);
+  if (base) plans.push(base);
+  for (let i = 0; i + 1 < mots.length; i++) {
+    const collee = [...mots.slice(0, i), (mots[i] as string) + (mots[i + 1] as string), ...mots.slice(i + 2)];
+    const plan = construire(collee);
+    if (plan && !plans.some((p) => JSON.stringify(p) === JSON.stringify(plan))) plans.push(plan);
+  }
+  return plans;
+}
+
 /** Niveau b : chaque mot tapé, début de mot à partir de 3 lettres, sans équivalents. */
 export function planDebut(mots: readonly string[]): Morceau[] {
   return mots.map((mot) => ({

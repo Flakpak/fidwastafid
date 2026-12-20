@@ -922,7 +922,7 @@ check("motif exigé seulement pour rejete", !motifRejetManquant("expire", null))
 // ---------------------------------------------------------------------------
 
 function rechercheDe(q: string) {
-  return { niveau: "a" as const, morceaux: planMots(motsDeSaisie(q), indexParDefaut()), vide: false };
+  return { niveau: "a" as const, plans: [planMots(motsDeSaisie(q), indexParDefaut())], vide: false };
 }
 
 function filtres(partiel: Partial<Parameters<typeof signatureFiltres>[0]> = {}) {

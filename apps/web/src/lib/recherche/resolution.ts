@@ -1,7 +1,7 @@
 import { query } from "@fidwastafid/db";
 import { indexParDefaut } from "./equivalentsIndex.js";
 import { motsDeSaisie, sqlNormaliser } from "./normalisation.js";
-import { planDebut, planFautes, planMots, type Morceau, type Niveau } from "./plan.js";
+import { avecMotsCollés, planDebut, planFautes, planMots, type Morceau, type Niveau } from "./plan.js";
 import { conditionRecherche, JOINTURE_RECHERCHE, type Resolue } from "./sql.js";
 
 /**
@@ -91,8 +91,8 @@ async function existeOffrePubliee(r: Resolue): Promise<boolean> {
   return lignes[0]?.ok === true;
 }
 
-function resolue(niveau: Niveau, morceaux: Morceau[]): Resolue {
-  return { niveau, morceaux, vide: false };
+function resolue(niveau: Niveau, plans: Morceau[][]): Resolue {
+  return { niveau, plans, vide: false };
 }
 
 /**
@@ -102,23 +102,26 @@ function resolue(niveau: Niveau, morceaux: Morceau[]): Resolue {
 export async function resoudreRecherche(saisie: string | null, imposer?: Niveau): Promise<Resolue | null> {
   if (saisie === null) return null;
   const mots = motsDeSaisie(saisie);
-  if (mots.length === 0) return { niveau: "a", morceaux: [], vide: true };
+  if (mots.length === 0) return { niveau: "a", plans: [], vide: true };
 
   const index = indexParDefaut();
-  const a = resolue("a", planMots(mots, index));
+  const a = resolue("a", avecMotsCollés(mots, (m) => planMots(m, index)));
   if (imposer === "a") return a;
-  if (imposer === "b") return resolue("b", planDebut(mots));
+  const planB = (): Resolue => resolue("b", avecMotsCollés(mots, (m) => planDebut(m)));
+  if (imposer === "b") return planB();
   if (imposer === "c") {
-    const c = planFautes(mots, index, await vocabulaireCourant());
-    return resolue("c", c ?? a.morceaux);
+    const vocab = await vocabulaireCourant();
+    const c = avecMotsCollés(mots, (m) => planFautes(m, index, vocab));
+    return resolue("c", c.length > 0 ? c : a.plans);
   }
 
   if (await existeOffrePubliee(a)) return a;
-  const b = resolue("b", planDebut(mots));
+  const b = planB();
   if (await existeOffrePubliee(b)) return b;
-  const planC = planFautes(mots, index, await vocabulaireCourant());
-  if (planC) {
-    const c = resolue("c", planC);
+  const vocab = await vocabulaireCourant();
+  const plansC = avecMotsCollés(mots, (m) => planFautes(m, index, vocab));
+  if (plansC.length > 0) {
+    const c = resolue("c", plansC);
     if (await existeOffrePubliee(c)) return c;
   }
   // Aucun niveau ne donne d'offre : le niveau a, qui renvoie 0 (jamais une approximation).
