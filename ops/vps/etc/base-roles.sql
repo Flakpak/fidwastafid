@@ -33,4 +33,6 @@ begin
 end $$;
 
 grant fws_proprietaire to fws_migration;
+-- DATA-4b : les fonctions des tâches (SECURITY DEFINER, propriétaire fws_proprietaire) lisent cron.timezone
+grant pg_read_all_settings to fws_proprietaire;
 grant pg_read_all_data to fws_sauvegarde;

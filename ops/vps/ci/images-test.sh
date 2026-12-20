@@ -6,7 +6,7 @@ set -euo pipefail
 export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 [ "${CI:-}" = "true" ] || { echo "refusé hors CI (CI=true)" >&2; exit 2; }
 [ ! -e /etc/fidwastafid/secrets/app-env ] || { echo "ceci ressemble au serveur : refusé" >&2; exit 2; }
-cle_privee="${1:?clé privée age d'essai}"
+cle_privee="${1:?clé privée age de l essai}"
 ici="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 images="$ici/../bin/fws-images"
 tmp="$(mktemp -d)"
