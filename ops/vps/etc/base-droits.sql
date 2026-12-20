@@ -85,6 +85,8 @@ grant execute on function public.purger_ingestion_nonces() to fws_taches;
 grant usage on schema cron to fws_proprietaire;
 grant select on cron.job, cron.job_run_details to fws_proprietaire;
 grant connect on database fidwastafid to fws_planif;
+-- le processus de fond de pg_cron se connecte en tant que fws_taches
+grant connect on database fidwastafid to fws_taches;
 grant execute on function public.controle_messages(), public.resume_hebdomadaire_messages(),
   public.declenchement_noter(text, integer, text), public.purger_ecartes(), public.purger_ingestion_nonces() to fws_planif;
 
