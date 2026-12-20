@@ -79,7 +79,7 @@ nb="$(wc -l < "$tmp/journal")"
 attendu="$(sql "select count(*) from unnest(public.controle_messages())")"
 [ "$nb" = "$attendu" ] || ko "$nb message(s) reçu(s), $attendu calculé(s) par la base"
 ok "contrôle : $nb message(s) calculés par la base, tous reçus, dont l'échec de la tâche d'essai"
-sql "select cron.unschedule('fws-essai-echec')" >/dev/null
+sql "delete from cron.job where jobname = 'fws-essai-echec'" >/dev/null
 
 echo "== Discord : un envoi refusé fait échouer la tâche, tous les messages sont tentés"
 echo 500 > "$tmp/code"; : > "$tmp/journal"
