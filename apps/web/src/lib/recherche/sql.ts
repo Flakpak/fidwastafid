@@ -22,6 +22,11 @@ export interface Resolue {
   plans: Morceau[][];
   /** Saisie sans aucun mot exploitable (symboles, émojis) : ne correspond à rien. */
   vide: boolean;
+  /**
+   * Identifiants des offres trouvées en mémoire (RECH-1b) : la liste et le
+   * total les reçoivent en un seul paramètre lié. Absent : comparaison SQL.
+   */
+  ids?: string[];
 }
 
 /** Enseigne : nom et slug, séparés ET collés (« mon jouet », « monjouet »), calculés une fois par enseigne. */
@@ -61,6 +66,8 @@ function conditionMorceau(m: Morceau, lier: Lieur): string {
 
 /** Condition WHERE d'une recherche résolue (suppose JOINTURE_RECHERCHE présente). */
 export function conditionRecherche(r: Resolue, lier: Lieur): string {
+  // Comparaison en mémoire : un seul paramètre lié (tableau d'identifiants) ; zéro identifiant = zéro résultat.
+  if (r.ids) return r.ids.length === 0 ? "false" : `d.id = any(${lier(r.ids)}::bigint[])`;
   const plans = r.plans.filter((p) => p.length > 0);
   if (r.vide || plans.length === 0) return "false";
   const ou = plans.map((p) => `(${p.map((m) => conditionMorceau(m, lier)).join(" and ")})`);

@@ -12,7 +12,7 @@
     "favicon:generate": "tsx scripts/generate-favicon.ts",
     "test": "tsx tests/unit.ts && tsx tests/rechercheUnit.ts && tsx tests/repertoireCles.ts && tsx --tsconfig tests/tsconfig.json tests/middlewareMatcher.ts && tsx tests/imageDepuisLien.ts && tsx tests/mesureAudience.ts && tsx tests/selectionAr.ts && tsx --tsconfig tests/tsconfig.json tests/primitives.ts && tsx --tsconfig tests/tsconfig.json tests/calendrier.tsx && tsx --tsconfig tests/tsconfig.json tests/evenementVisuel.tsx && tsx --tsconfig tests/tsconfig.json tests/navigationCategories.tsx && tsx --tsconfig tests/tsconfig.json tests/navigationClic.tsx && tsx --tsconfig tests/tsconfig.json tests/promosMemeCategorie.tsx && tsx --tsconfig tests/tsconfig.json tests/historiquePrix.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/adminMount.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/authModeSupabase.ts && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/piedDePage.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/planTitres.tsx && tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/pageArabe.tsx && tsx --tsconfig tests/tsconfig.json tests/partage.tsx",
     "test:integration": "tsx tests/integration.ts",
-    "test:recherche": "tsx tests/recherche.ts && tsx tests/recherche2.ts",
+    "test:recherche": "tsx tests/recherche.ts && tsx tests/recherche2.ts && tsx tests/rechercheMemoire.ts",
     "test:local": "tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/compteLocal.ts",
     "test:ingestion": "tsx --tsconfig tests/tsconfig.json tests/ingestion.ts"
   },

@@ -7,7 +7,7 @@ import { CATEGORIES } from "@fidwastafid/schemas";
 import { ANNEXE_EQUIVALENTS } from "../src/lib/recherche/equivalents.js";
 import { construireIndex, indexParDefaut, lireEquivalents } from "../src/lib/recherche/equivalentsIndex.js";
 import { motsDeSaisie, normaliserTexte } from "../src/lib/recherche/normalisation.js";
-import { candidats, distance, ecartPermis, planDebut, planFautes, planMots } from "../src/lib/recherche/plan.js";
+import { candidats, distance, ecartPermis, planDebut, planFautes, planMots, vocabulaireDepuis } from "../src/lib/recherche/plan.js";
 
 let pass = 0;
 let fail = 0;
@@ -61,14 +61,40 @@ console.log("Début de mot et fautes");
 check("début de mot à partir de 3 lettres", planDebut(["refrig", "tv"]).map((m) => m.prefixe).join() === "true,false");
 check("écart : 0 sous 5 lettres, 1 pour 5 à 7, 2 à partir de 8", [ecartPermis("abcd"), ecartPermis("abcde"), ecartPermis("abcdefg"), ecartPermis("abcdefgh")].join() === "0,1,1,2");
 check("distance de Levenshtein", distance("aspirrateur", "aspirateur", 2) === 1 && distance("abc", "xyz", 2) === 3);
-const vocab = new Map([["aspirateur", 5], ["aspirateurs", 1], ["refrigerateur", 3], ["samsung", 9], ["a54", 2]]);
+const vocab = vocabulaireDepuis(new Map([["aspirateur", 5], ["aspirateurs", 1], ["refrigerateur", 3], ["samsung", 9], ["a54", 2]]));
 check("faute : « aspirrateur » → aspirateur", candidats("aspirrateur", vocab).join() === "aspirateur");
 check("un mot connu n'est pas corrigé", candidats("samsung", vocab).length === 0);
 check("un nombre ou une référence n'est jamais corrigé", candidats("a55", vocab).length === 0 && candidats("galaxy5", vocab).length === 0);
-check("à égale distance, les candidats sont réunis", candidats("samsunk", new Map([["samsung", 1], ["samsune", 2]])).length === 2);
+check("à égale distance, les candidats sont réunis", candidats("samsunk", vocabulaireDepuis(new Map([["samsung", 1], ["samsune", 2]]))).length === 2);
 check("rien à corriger → pas de plan c", planFautes(["samsung"], idx, vocab) === null);
 const corrige = planFautes(["aspirrateur"], idx, vocab);
 check("plan c : le candidat est étendu par la liste", corrige?.[0]?.phrases.includes("balai vapeur") === true);
+
+// Niveau c : ne doit pas bloquer le serveur. Cible de 50 ms (mesurée par
+// scripts/mesurer-recherche.ts --faute) ; la borne de ce test est large pour
+// ne pas dépendre de la machine de la CI.
+{
+  const lettres = "abcdefghijklmnopqrstuvwxyz";
+  const gros = new Map<string, number>();
+  let g = 99;
+  const alea = (m: number): number => {
+    g = (Math.imul(g, 1103515245) + 12345) >>> 0;
+    return (g >>> 8) % m;
+  };
+  while (gros.size < 40_000) {
+    const n = 5 + alea(8);
+    let mot = "";
+    for (let i = 0; i < n; i++) mot += lettres[alea(26)];
+    gros.set(mot, 1);
+  }
+  const grosVocab = vocabulaireDepuis(gros);
+  const huit = ["aspirrateur", "refrigirateur", "samsunk", "machinne", "lavelinge", "zzzzzzz", "xqxqxqxq", "abcdefghij"];
+  const t0 = performance.now();
+  for (const m of huit) candidats(m, grosVocab);
+  const ms = performance.now() - t0;
+  console.log(`niveau c : 8 mots, 40 000 mots de vocabulaire : ${ms.toFixed(1)} ms`);
+  check("niveau c : 8 mots sur 40 000 mots en moins de 250 ms", ms < 250);
+}
 
 console.log(`\n${pass} ok, ${fail} échec(s)`);
 process.exit(fail === 0 ? 0 : 1);

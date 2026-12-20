@@ -110,12 +110,17 @@ export function lireFiltres(searchParams: URLSearchParams): FiltresDeals {
  */
 export async function resoudreFiltres(f: FiltresDeals, niveau?: Niveau): Promise<FiltresDeals> {
   if (f.q === null) return f;
-  return { ...f, recherche: await resoudreRecherche(f.q, niveau) };
+  return { ...f, recherche: await resoudreRecherche(f.q, niveau, f.statut) };
 }
 
-/** Jointures de la recherche à placer après `deals d left join enseignes e` ("" sans recherche). */
+/**
+ * Jointures de la recherche à placer après `deals d left join enseignes e`.
+ * Vide quand la recherche arrive en identifiants (corpus en mémoire, offres
+ * publiées) ou sans recherche ; présentes seulement pour la comparaison SQL
+ * (statut autre que « publie »).
+ */
 export function jointureFiltres(f: FiltresDeals): string {
-  return f.q !== null ? JOINTURE_RECHERCHE : "";
+  return f.q !== null && !f.recherche?.ids ? JOINTURE_RECHERCHE : "";
 }
 
 /**

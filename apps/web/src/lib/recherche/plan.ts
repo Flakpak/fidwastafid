@@ -86,54 +86,98 @@ export function planDebut(mots: readonly string[]): Morceau[] {
   }));
 }
 
-/** Distance de Levenshtein bornée : renvoie `max + 1` dès que la borne est dépassée. */
+/**
+ * Distance de Levenshtein bornée (sur les unités UTF-16 : les mots normalisés
+ * ne contiennent que des lettres latines, des chiffres et des lettres arabes,
+ * toutes dans le plan de base). Renvoie `max + 1` dès que la borne est dépassée.
+ */
+let ligneA = new Int32Array(128);
+let ligneB = new Int32Array(128);
 export function distance(a: string, b: string, max: number): number {
   if (a === b) return 0;
-  const x = [...a];
-  const y = [...b];
-  if (Math.abs(x.length - y.length) > max) return max + 1;
-  let prec = Array.from({ length: y.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= x.length; i++) {
-    const cour = [i];
+  const n = a.length;
+  const m = b.length;
+  if (Math.abs(n - m) > max) return max + 1;
+  if (m + 1 > ligneA.length) {
+    ligneA = new Int32Array(m + 1);
+    ligneB = new Int32Array(m + 1);
+  }
+  let prec = ligneA;
+  let cour = ligneB;
+  for (let j = 0; j <= m; j++) prec[j] = j;
+  for (let i = 1; i <= n; i++) {
+    cour[0] = i;
     let minLigne = i;
-    for (let j = 1; j <= y.length; j++) {
-      const cout = x[i - 1] === y[j - 1] ? 0 : 1;
-      const v = Math.min((prec[j] as number) + 1, (cour[j - 1] as number) + 1, (prec[j - 1] as number) + cout);
-      cour.push(v);
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= m; j++) {
+      const cout = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      let v = (prec[j] as number) + 1;
+      const ins = (cour[j - 1] as number) + 1;
+      if (ins < v) v = ins;
+      const sub = (prec[j - 1] as number) + cout;
+      if (sub < v) v = sub;
+      cour[j] = v;
       if (v < minLigne) minLigne = v;
     }
     if (minLigne > max) return max + 1;
+    const t = prec;
     prec = cour;
+    cour = t;
   }
-  return prec[y.length] as number;
+  return prec[m] as number;
 }
 
 /** Écart permis : 1 lettre pour 5 à 7 lettres, 2 à partir de 8 ; aucun sous 5 lettres. */
 export function ecartPermis(mot: string): number {
-  const n = [...mot].length;
+  const n = mot.length;
   if (n < FAUTE_MIN_LETTRES) return 0;
   return n >= 8 ? 2 : 1;
 }
 
 /**
+ * Vocabulaire du niveau c : mot → fréquence, rangé par longueur (seuls les
+ * mots dont la longueur est proche du mot tapé sont comparés).
+ */
+export interface Vocabulaire {
+  has(mot: string): boolean;
+  /** Mots (et fréquences) d'une longueur donnée. */
+  parLongueur(longueur: number): readonly (readonly [string, number])[];
+}
+
+export function vocabulaireDepuis(mots: ReadonlyMap<string, number>): Vocabulaire {
+  const groupes = new Map<number, [string, number][]>();
+  for (const [mot, n] of mots) {
+    const l = groupes.get(mot.length);
+    if (l) l.push([mot, n]);
+    else groupes.set(mot.length, [[mot, n]]);
+  }
+  return {
+    has: (mot) => mots.has(mot),
+    parLongueur: (longueur) => groupes.get(longueur) ?? [],
+  };
+}
+
+/**
  * Candidats d'un mot tapé : mots du vocabulaire à la plus petite distance
  * (dans l'écart permis) ; à égalité, tous. Nombres et références (un chiffre
- * dans le mot) ne sont jamais corrigés. `vocabulaire` : mot → fréquence.
+ * dans le mot) ne sont jamais corrigés.
  */
-export function candidats(mot: string, vocabulaire: ReadonlyMap<string, number>): string[] {
+export function candidats(mot: string, vocabulaire: Vocabulaire): string[] {
   const max = ecartPermis(mot);
   if (max === 0 || /\d/.test(mot) || vocabulaire.has(mot)) return [];
   let meilleur = max + 1;
   let trouves: { mot: string; n: number }[] = [];
-  for (const [cand, n] of vocabulaire) {
-    if (/\d/.test(cand)) continue;
-    const d = distance(mot, cand, Math.min(max, meilleur));
-    if (d > max || d === 0) continue;
-    if (d < meilleur) {
-      meilleur = d;
-      trouves = [];
+  for (let l = mot.length - max; l <= mot.length + max; l++) {
+    for (const [cand, n] of vocabulaire.parLongueur(l)) {
+      if (/\d/.test(cand)) continue;
+      const d = distance(mot, cand, Math.min(max, meilleur));
+      if (d > max || d === 0) continue;
+      if (d < meilleur) {
+        meilleur = d;
+        trouves = [];
+      }
+      if (d === meilleur) trouves.push({ mot: cand, n });
     }
-    if (d === meilleur) trouves.push({ mot: cand, n });
   }
   return trouves
     .sort((p, q) => q.n - p.n || (p.mot < q.mot ? -1 : 1))
@@ -148,7 +192,7 @@ export function candidats(mot: string, vocabulaire: ReadonlyMap<string, number>)
 export function planFautes(
   mots: readonly string[],
   index: IndexEquivalents,
-  vocabulaire: ReadonlyMap<string, number>
+  vocabulaire: Vocabulaire
 ): Morceau[] | null {
   let modifie = false;
   const morceaux = planMots(mots, index).map((m): Morceau => {
