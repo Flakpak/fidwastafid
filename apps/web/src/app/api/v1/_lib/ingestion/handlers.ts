@@ -51,7 +51,10 @@ export function presenterDepot(d: LigneDepot) {
     debut: d.debut,
     fin: d.fin,
     bilan: b?.resume ?? null,
+    resume_json: b?.resume_json ?? null,
     lignes_resume: b ? Object.values(b.lignes_resume) : [],
+    // Clés et ordre d'émission ; place réservée (null) pour la ligne des images, calculée par la collecte.
+    lignes_resume_ordre: b ? (b.lignes_resume_ordre ?? Object.entries(b.lignes_resume)) : [],
     images_attendues: b?.images_attendues ?? [],
     descriptions_attendues: b?.descriptions_attendues ?? [],
   };
@@ -149,7 +152,9 @@ export async function lancerEtape({ params, corps }: Appel<{ run: string; etape:
     if (!v.ok) return apiError("VALIDATION_ERROR", "Publication automatique : activation explicite absente.");
     const r = await avecClient((c) => etapePublierAuto(c));
     const programmes = r.decisions.filter((d) => (d as { programme?: boolean }).programme).length;
-    return json({ etape: "publier-auto", total: r.decisions.length, programmes, resume: r.resume });
+    const parVague: Record<string, number> = {};
+    for (const d of r.decisions as { programme?: boolean; vague?: number | string }[]) if (d.programme) parVague[String(d.vague)] = (parVague[String(d.vague)] ?? 0) + 1;
+    return json({ etape: "publier-auto", total: r.decisions.length, programmes, par_vague: parVague, resume: r.resume });
   }
   if (params.etape === "expirer-publies" || params.etape === "expirer-auto-draft") {
     const v = lireJson(corps.length === 0 ? Buffer.from("{}") : corps, etapeVideSchema);

@@ -53,8 +53,12 @@ export type LigneDepot = {
 
 export type ResultatStocke = {
   resume: BilanDepot;
+  /** RESUME_JSON tel que le mode direct l'écrit : JSONB ne garde pas l'ordre des clés, la chaîne si. */
+  resume_json?: string;
   lignes_resume: Record<string, string>;
-  images_attendues: { public_id: string; photo_url: string }[];
+  /** Lignes dans l'ordre d'émission (JSONB ne garde pas l'ordre des clés) ; null = place réservée, texte à calculer par la collecte. */
+  lignes_resume_ordre?: [string, string | null][];
+  images_attendues: { public_id: string; photo_url: string; rattrapee?: true }[];
   descriptions_attendues: { public_id: string; lien: string }[];
   budget: { enseigne: string; pris: number };
   images_actives: boolean;
@@ -181,7 +185,7 @@ async function traiterUn(publicId: string, charge: Charge): Promise<void> {
     await client.query("set local lock_timeout = default");
 
     const effets = creerEffetsApi({ imagesActives: charge.imagesActives });
-    const lignes: Record<string, string> = {};
+    const lignes = new Map<string, string | null>(); // ordre d'émission conservé, comme l'objet du pipeline
     const compteurs = await compteursDuRun(client, charge.run);
     const resultat = await traiterDepot(client, {
       source: charge.source,
@@ -193,14 +197,18 @@ async function traiterUn(publicId: string, charge: Charge): Promise<void> {
       uneSeuleLigneParRunEtSource: true,
       purgerEcartes: false, // aucun DELETE pour ce rôle : purge à 30 jours reprise par DATA-4b
       erreursBloquantes: true, // en transaction, une erreur SQL fait échouer tout le dépôt avec son motif d'origine
-      noter: (l) => Object.assign(lignes, l),
+      noter: (l) => {
+        for (const [cle, texte] of Object.entries(l)) lignes.set(cle, texte);
+      },
       journal: () => {},
     });
     const alerte = alerteLimites(charge.source, { archive: charge.archive.length, releves: charge.trace.releves.length, octets: charge.octets });
-    if (alerte) lignes[`limites-${charge.source}`] = alerte;
+    if (alerte) lignes.set(`limites-${charge.source}`, alerte);
     const stocke: ResultatStocke = {
       resume: resultat.bilan,
-      lignes_resume: lignes,
+      resume_json: JSON.stringify(resultat.bilan),
+      lignes_resume: Object.fromEntries([...lignes].filter(([, t]) => t !== null)) as Record<string, string>,
+      lignes_resume_ordre: [...lignes],
       images_attendues: resultat.imagesAttendues,
       descriptions_attendues: resultat.descriptionsAttendues,
       budget: { enseigne: resultat.enseigne, pris: resultat.budgetPris },

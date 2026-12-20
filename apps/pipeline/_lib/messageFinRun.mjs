@@ -177,7 +177,7 @@ const ENTETES = {
  * Priorité de conservation : en-tête, lien, bilan chiffré, sources en échec, étapes aval, puis le
  * reste ; ce qui ne tient pas est remplacé par « … et N autres ».
  */
-export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], resume = [], limite = LIMITE_DISCORD }) {
+export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], resume = [], limite = LIMITE_DISCORD, mode = null }) {
   const statut = statutRun(sources, aval);
   const collectees = sources.filter((s) => s.statut !== "echec").length;
   const inseresTotal = sources.reduce((n, s) => n + s.inseres, 0);
@@ -201,6 +201,8 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
       });
 
   // Blocs dans l'ordre de priorité, chacun coupé ligne par ligne si nécessaire.
+  // Le contenu est celui d'avant DATA-3b ; la ligne « mode : base|api » (DATA-3b) s'y ajoute, après le lien du run, SEULEMENT
+  // si elle tient sous la limite sans faire sortir une autre ligne : un message plein est identique dans les deux modes.
   const fixes = [entete, run, ...bilan].filter(Boolean);
   const blocs = [
     { titre: null, lignes: aval.length ? [`Étapes aval en échec : ${aval.join(", ")}`] : [] },
@@ -230,5 +232,10 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
     }
   }
   if (omises > 0) sortie.push(`… et ${omises} autres`);
+  if (mode) {
+    const ligneMode = `mode : ${mode}`;
+    const position = [entete, run].filter(Boolean).length;
+    if (sortie.join("\n").length + 1 + ligneMode.length <= limite) sortie.splice(position, 0, ligneMode);
+  }
   return sortie.join("\n").slice(0, limite);
 }

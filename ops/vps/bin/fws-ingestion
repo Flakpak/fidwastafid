@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# fws-ingestion — secrets et jetons de l'API d'ingestion (DATA-3b). Root, appelée par fws-appliquer :
+#   fws-appliquer --ingestion base-derivee                       INGESTION_DATABASE_URL = DATABASE_URL de app-env, port 5432
+#   fws-appliquer --ingestion jeton <production|recette> <nom>   empreinte SHA-256 du jeton lue sur l'entrée standard → ingestion_jetons
+#   fws-appliquer --ingestion revoquer <production|recette> <nom>  désactive le jeton
+#   fws-appliquer --ingestion rotation                           nouvelle clé de signature sur l'entrée standard :
+#                                                                la clé courante devient la précédente (les deux sont acceptées)
+#   fws-appliquer --ingestion rotation-fin                       retire la clé précédente
+#   fws-appliquer --ingestion etat                               noms (jamais les valeurs) des variables INGESTION_*, interrupteur, jetons actifs
+#   fws-appliquer --ingestion essai-recette                      RECETTE SEULEMENT : clé (ligne 1, 64 hexadécimaux) et jeton (ligne 2, 43 caractères)
+#                                                                temporaires, lus sur l'entrée standard, remplacent ceux de la recette
+#   fws-appliquer --ingestion essai-recette-fin                  la recette reprend des secrets neufs, générés sur le serveur
+# Jusqu'à la BASCULE, la base de production est celle de Supabase : INGESTION_DATABASE_URL en dérive (le rôle dédié
+# fws_ingestion n'arrive qu'avec la base locale). Aucune valeur secrète n'est affichée, journalisée ni passée en argument.
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-recette-commun
+[ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --ingestion ...)"
+
+APP_ENV="$SECRETS/app-env"
+[ -s "$APP_ENV" ] || echec "app-env absent"
+
+# écrit (ou remplace) NOM=valeur dans app-env (root 0600), sans rien afficher
+app_env_definir() { # nom valeur
+  local tmp
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  { grep -v "^$1=" "$APP_ENV" || true; } | sed -e '$a\' > "$tmp"
+  printf '%s=%s\n' "$1" "$2" >> "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$APP_ENV"
+}
+app_env_retirer() { # nom
+  local tmp
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  { grep -v "^$1=" "$APP_ENV" || true; } > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$APP_ENV"
+}
+app_env_lire() { grep -m1 "^$1=" "$APP_ENV" | cut -d= -f2- || true; }
+
+# recrée le conteneur web de production, contrôle /api/sante
+recreer_web() {
+  docker compose -f /etc/fidwastafid/compose.yml --env-file /var/lib/fidwastafid/image.env up -d --force-recreate web >/dev/null 2>&1 \
+    || echec "recréation du conteneur web en échec"
+  local _
+  for _ in {1..30}; do
+    if curl -fsS --max-time 5 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then
+      journal "conteneur web recréé, /api/sante conforme"; return 0
+    fi
+    sleep 3
+  done
+  echec "/api/sante ne répond pas après la recréation du conteneur"
+}
+
+# lecture d'une valeur courte sur l'entrée standard, validée par un motif ; rien n'est écrit si le format est inattendu
+lire_valeur() { # motif
+  local v
+  v="$(head -c 512; printf x)"; v="${v%x}"
+  v="${v//$'\r'/}"
+  while [[ "$v" == *$'\n' ]]; do v="${v%?}"; done
+  [[ "$v" =~ $1 ]] || echec "valeur au format inattendu (rien n'est écrit)"
+  printf '%s' "$v"
+}
+
+# requête SQL sur la base visée ; variables psql passées par -v (jamais interpolées dans le SQL)
+sql_cible() { # cible nom empreinte  (SQL sur l'entrée standard)
+  case "$1" in
+    'recette') psqlsu -d fidwastafid_recette -v "nom=$2" -v "empreinte=$3" -f - ;;
+    'production')
+      local url
+      url="$(app_env_lire DATABASE_URL)"
+      [ -n "$url" ] || echec "DATABASE_URL absente de app-env"
+      DATABASE_URL="$url" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
+        --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
+        -e DATABASE_URL --entrypoint sh "$(images_lire PG_IMAGE)" \
+        -c 'exec psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v "nom=$1" -v "empreinte=$2" -f -' sh "$2" "$3" ;;
+    *) echec "cible inconnue (production ou recette)" ;;
+  esac
+}
+
+# --- essai de la recette (clé et jeton temporaires venus du poste) ---
+secret_ecrire() { # nom valeur : root 0600, remplacement atomique, rien n'est affiché
+  local tmp
+  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  printf '%s' "$2" > "$tmp"
+  chmod 0600 "$tmp"; chown root:root "$tmp"
+  mv -f "$tmp" "$SECRETS/$1"
+}
+# met l'empreinte du jeton de recette en base (jamais le jeton), réécrit recette-env et recrée le web de la recette
+recette_secrets_appliquer() {
+  local empreinte
+  empreinte="$(printf '%s' "$(cat "$SECRETS/recette-ingestion-jeton")" | sha256sum | cut -d' ' -f1)"
+  psqlsu -d fidwastafid_recette -v "empreinte=$empreinte" -f - >/dev/null <<'SQL'
+insert into public.ingestion_jetons (nom, empreinte) values ('recette', :'empreinte')
+on conflict (nom) do update set empreinte = excluded.empreinte, actif = true;
+SQL
+  unset empreinte
+  recette_env_ecrire
+  dcr up -d --no-deps --force-recreate web >/dev/null || echec "recréation du web de recette en échec"
+  attendre_sante_web 90 || echec "/api/sante de la recette ne répond pas après la recréation"
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  'essai-recette')
+    [ -z "${2:-}" ] || echec "essai-recette n'accepte aucune cible : la recette seulement"
+    verrouiller
+    [ "$(recette_ingestion_active)" = "on" ] || echec "API d'ingestion de la recette fermée : rien n'est écrit"
+    entree="$(head -c 256; printf x)"; entree="${entree%x}"; entree="${entree//$'\r'/}"
+    cle="$(sed -n '1p' <<<"$entree")"; jeton="$(sed -n '2p' <<<"$entree")"
+    [ -z "$(sed -n '3,$p' <<<"$entree" | tr -d '[:space:]')" ] || echec "entrée : deux lignes attendues (rien n'est écrit)"
+    [[ "$cle" =~ ^[0-9a-f]{64}$ ]] || echec "clé au format inattendu (rien n'est écrit)"
+    [[ "$jeton" =~ ^[A-Za-z0-9_-]{43}$ ]] || echec "jeton au format inattendu (rien n'est écrit)"
+    secret_ecrire recette-ingestion-cle "$cle"
+    secret_ecrire recette-ingestion-jeton "$jeton"
+    unset entree cle jeton
+    recette_secrets_appliquer
+    journal "essai de la recette : clé et jeton temporaires posés (valeurs non journalisées)" ;;
+  'essai-recette-fin')
+    [ -z "${2:-}" ] || echec "essai-recette-fin n'accepte aucune cible : la recette seulement"
+    verrouiller
+    rm -f "$SECRETS/recette-ingestion-cle" "$SECRETS/recette-ingestion-jeton"
+    secret_hex_creer recette-ingestion-cle
+    secret_jeton_creer recette-ingestion-jeton
+    recette_secrets_appliquer
+    journal "essai de la recette terminé : nouveaux secrets générés sur le serveur (valeurs non journalisées)" ;;
+  'base-derivee')
+    url="$(app_env_lire DATABASE_URL)"
+    [ -n "$url" ] || echec "DATABASE_URL absente de app-env"
+    # port 5432 imposé (jamais 6543) ; le reste de la connexion est conservé tel quel
+    derivee="$(sed -E 's#^(postgres(ql)?://[^/@]+@[^/:?]+):[0-9]+(/|$|\?)#\1:5432\3#' <<<"$url")"
+    motif='^postgres(ql)?://[A-Za-z0-9_.%-]+:[^@/[:space:]]+@[A-Za-z0-9.-]+:5432/[A-Za-z0-9_]+(\?[A-Za-z0-9=&_.-]+)?$'
+    [[ "$derivee" =~ $motif ]] \
+      || echec "connexion dérivée au format inattendu (rien n'est écrit)"
+    app_env_definir INGESTION_DATABASE_URL "$derivee"
+    unset url derivee
+    journal "INGESTION_DATABASE_URL dérivée de la connexion existante, port 5432 (valeur non journalisée)"
+    recreer_web ;;
+  'jeton')
+    cible="${2:-}"; nom="${3:-}"
+    [[ "$nom" =~ ^[a-z0-9-]{2,40}$ ]] || echec "nom de jeton invalide"
+    empreinte="$(lire_valeur '^[0-9a-f]{64}$')"
+    sql_cible "$cible" "$nom" "$empreinte" <<'SQL'
+insert into public.ingestion_jetons (nom, empreinte) values (:'nom', :'empreinte')
+on conflict (nom) do update set empreinte = excluded.empreinte, actif = true;
+SQL
+    journal "jeton d'ingestion « $nom » enregistré ($cible) : empreinte seulement" ;;
+  'revoquer')
+    cible="${2:-}"; nom="${3:-}"
+    [[ "$nom" =~ ^[a-z0-9-]{2,40}$ ]] || echec "nom de jeton invalide"
+    sql_cible "$cible" "$nom" "" <<'SQL'
+update public.ingestion_jetons set actif = false where nom = :'nom';
+SQL
+    journal "jeton d'ingestion « $nom » révoqué ($cible)" ;;
+  'rotation')
+    nouvelle="$(lire_valeur '^[0-9a-f]{64}$')"
+    courante="$(app_env_lire INGESTION_CLE_SIGNATURE)"
+    [ -n "$courante" ] || echec "aucune clé courante : utiliser fws-appliquer --variable INGESTION_CLE_SIGNATURE pour la première"
+    app_env_definir INGESTION_CLE_SIGNATURE_PRECEDENTE "$courante"
+    app_env_definir INGESTION_CLE_SIGNATURE "$nouvelle"
+    unset nouvelle courante
+    journal "rotation de la clé de signature : la clé courante devient la précédente (valeurs non journalisées)"
+    recreer_web ;;
+  'rotation-fin')
+    app_env_retirer INGESTION_CLE_SIGNATURE_PRECEDENTE
+    journal "clé de signature précédente retirée"
+    recreer_web ;;
+  'etat')
+    echo "variables INGESTION_* de app-env (noms seulement) :"
+    { grep -oE '^INGESTION_[A-Z_]+' "$APP_ENV" || true; } | sort | sed 's/^/  /'
+    echo "interrupteur : $(app_env_lire INGESTION_ACTIVE)" ;;
+  *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat|essai-recette|essai-recette-fin" >&2; exit 2 ;;
+esac

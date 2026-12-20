@@ -22,17 +22,17 @@ export interface Budget {
   lignes: (source: string) => Record<string, string>;
 }
 export interface Effets {
-  image?: (photoUrl: string, publicId: string) => Promise<{ statut: string; motif?: string }>;
+  image?: (photoUrl: string, publicId: string, options?: { rattrapee?: boolean }) => Promise<{ statut: string; motif?: string }>;
   description?: (lien: string, publicId: string) => Promise<{ texte?: string | null; differee?: true }>;
   bilanImages?: () => { traitees: number; petites: number; refus: Record<string, number>; echecs: Record<string, number> };
-  images?: Map<string, { public_id: string; photo_url: string }>;
+  images?: Map<string, { public_id: string; photo_url: string; rattrapee?: true }>;
   descriptions?: Map<string, { public_id: string; lien: string }>;
 }
 export interface ResultatDepot {
   bilan: BilanDepot;
   budgetPris: number;
   enseigne: string;
-  imagesAttendues: { public_id: string; photo_url: string }[];
+  imagesAttendues: { public_id: string; photo_url: string; rattrapee?: true }[];
   descriptionsAttendues: { public_id: string; lien: string }[];
 }
 export interface Trace {

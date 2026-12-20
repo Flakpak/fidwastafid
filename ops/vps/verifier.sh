@@ -179,6 +179,15 @@ verifier_site() {
   if grep -Eq "^true[|]nextjs[|]true[|].*ALL.*[|].*no-new-privileges.*[|][1-9][0-9]*$" <<<"$web_etat"; then preuve site_web_durci OK "non root (nextjs), système de fichiers en lecture seule, capacités retirées, no-new-privileges, mémoire plafonnée"
   else preuve site_web_durci KO "$web_etat"; fi
   curl -fsS --max-time 5 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true and .base == "ok"' >/dev/null 2>&1 && preuve site_web_sante OK "/api/sante : ok, base joignable" || preuve site_web_sante KO ""
+  # DATA-3b : API d'ingestion. Interrupteur « off » (défaut) : routes fermées (404, sans rien authentifier) ; « on » : 401 sans signature.
+  local ing_actif ing_code
+  ing_actif="$(sed -n 's/^INGESTION_ACTIVE=//p' "$s/app-env" 2>/dev/null | tail -n1)"; ing_actif="${ing_actif:-off}"
+  ing_code="$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/v1/ingestion/runs/jour 2>/dev/null)"
+  if [ "$ing_actif" = "on" ]; then
+    [ "$ing_code" = "401" ] && preuve site_ingestion_sans_signature_401 OK "INGESTION_ACTIVE=on : /api/v1/ingestion/runs/jour sans signature répond 401" || preuve site_ingestion_sans_signature_401 KO "INGESTION_ACTIVE=on, code $ing_code (401 attendu)"
+  else
+    [ "$ing_code" = "404" ] && preuve site_ingestion_fermee_404 OK "INGESTION_ACTIVE=$ing_actif : /api/v1/ingestion/runs/jour répond 404 (routes fermées)" || preuve site_ingestion_fermee_404 KO "INGESTION_ACTIVE=$ing_actif, code $ing_code (404 attendu)"
+  fi
   local ecoute3000; ecoute3000="$(ss -tlnH 'sport = :3000' | awk '{print $4}' | sort -u)"
   [ "$ecoute3000" = "127.0.0.1:3000" ] && preuve site_web_port_local OK "port 3000 sur 127.0.0.1 seulement" || preuve site_web_port_local KO "écoutes : $ecoute3000"
   [ "$(docker inspect -f '{{.State.Running}}' "$caddy" 2>/dev/null)" = "true" ] && ss -tlnH 'sport = :443' | grep -q . && preuve site_caddy_443 OK "Caddy en service, 443 en écoute" || preuve site_caddy_443 KO ""
@@ -227,7 +236,7 @@ verifier_recette() {
   done
   [ "$ok" -eq 1 ] && preuve recette_conteneurs_plafonnes_durcis OK "mémoire et CPU plafonnés, système de fichiers en lecture seule, capacités retirées" || preuve recette_conteneurs_plafonnes_durcis KO "$detail"
   local f modes=""
-  for f in recette-pg-postgres recette-pg-web recette-pg-lecture recette-pg-migration recette-env; do modes="$modes $(stat -c '%a:%U' "$s/$f" 2>/dev/null)"; done
+  for f in recette-pg-postgres recette-pg-web recette-pg-lecture recette-pg-migration recette-pg-ingestion recette-ingestion-cle recette-ingestion-jeton recette-env; do modes="$modes $(stat -c '%a:%U' "$s/$f" 2>/dev/null)"; done
   [ "$(tr ' ' '\n' <<<"$modes" | grep -vc '^600:root$')" -eq 1 ] && preuve recette_secrets_0600 OK "secrets de recette root 0600 (valeurs non lues)" || preuve recette_secrets_0600 KO "$modes"
   ids="$(grep -E '^(PG_IMAGE|WEB_IMAGE)=' /var/lib/fidwastafid/recette-images.env 2>/dev/null)"
   local pgimg webimg
@@ -243,6 +252,15 @@ verifier_recette() {
   [ "$ecoutes" = "$ip4:8444" ] && preuve recette_8444_ecoute_tailscale OK "8444 écoute sur l'adresse Tailscale seulement" || preuve recette_8444_ecoute_tailscale KO "écoutes : $ecoutes"
   local corps; corps="$(curl -sk --max-time 10 "https://$ip4:8444/api/sante" 2>/dev/null)"
   if jq -e '.ok == true and .base == "ok"' >/dev/null 2>&1 <<<"$corps"; then preuve recette_8444_sante OK "https://adresse-tailscale:8444/api/sante : ok, commit $(jq -r '.commit' <<<"$corps" | cut -c1-12)"; else preuve recette_8444_sante KO "pas de réponse conforme"; fi
+  # DATA-3b : API d'ingestion de la recette, même contrôle que la production selon l'interrupteur de recette-env
+  local rec_actif rec_code
+  rec_actif="$(sed -n 's/^INGESTION_ACTIVE=//p' "$s/recette-env" 2>/dev/null | tail -n1)"; rec_actif="${rec_actif:-off}"
+  rec_code="$(curl -sk --max-time 10 -o /dev/null -w '%{http_code}' "https://$ip4:8444/api/v1/ingestion/runs/jour" 2>/dev/null)"
+  if [ "$rec_actif" = "on" ]; then
+    [ "$rec_code" = "401" ] && preuve recette_ingestion_sans_signature_401 OK "INGESTION_ACTIVE=on : /api/v1/ingestion/runs/jour sans signature répond 401" || preuve recette_ingestion_sans_signature_401 KO "code $rec_code (401 attendu)"
+  else
+    [ "$rec_code" = "404" ] && preuve recette_ingestion_fermee_404 OK "INGESTION_ACTIVE=$rec_actif : /api/v1/ingestion/runs/jour répond 404 (routes fermées)" || preuve recette_ingestion_fermee_404 KO "code $rec_code (404 attendu)"
+  fi
   # base : rôles suffixés, seuls rôles hors suffixe = ceux exigés par les politiques RLS
   local hors; hors="$(requete 2>/dev/null <<'SQL'
 select string_agg(rolname, ',' order by rolname) from pg_roles where rolname !~ '_recette$' and rolname !~ '^pg_' and rolname not in ('postgres','anon','authenticated','service_role','lecture_analytique')

@@ -43,10 +43,11 @@
 // le job lui-même (l'alerte est portée par l'issue GitHub, pas le run).
 // ============================================================
 
-import pg from "pg";
 import { lireDerniersRuns, lireSources } from "@fidwastafid/ingestion/lib/lectures.mjs";
 import { horsDoublons, RUNS_DOUBLONS, serieActuelle } from "./_lib/seriesSources.mjs";
 import { estRetiree, sourcesASurveiller } from "./_lib/sourcesRetirees.mjs";
+import { demarrer } from "./_lib/acces.mjs";
+import { lireSeries } from "./_lib/collecteApi.mjs";
 
 const SEUILS = {
   injoignable: 2,
@@ -54,21 +55,19 @@ const SEUILS = {
   deja_en_base: 7,
 };
 
-if (!process.env.DATABASE_URL) {
-  console.error("Erreur : variable d'environnement DATABASE_URL manquante.");
-  process.exit(1);
-}
-
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL.includes("supabase.co") ? { rejectUnauthorized: false } : false,
-});
+const acces = demarrer();
+acces.exigerBase();
+let client = null;
 
 
 try {
-  await client.connect();
+  // Mode « api » : une seule route rend les sources et leurs derniers runs (la même limite pour toutes).
+  const limiteRuns = 20 + RUNS_DOUBLONS.length;
+  let series = null;
+  if (acces.mode === "api") series = await lireSeries(acces.api(), limiteRuns);
+  else client = await acces.ouvrirBase();
 
-  const sourcesRows = (await lireSources(client)).map((source) => ({ source }));
+  const sourcesRows = (series ? series.sources : await lireSources(client)).map((source) => ({ source }));
   // Sources retirées (51ᵉ amendement) : aucune alerte de série. Elles sont contrôlées chaque jour par
   // controler-sources-retirees.mjs, qui n'alerte qu'à leur retour. Liste unique : _lib/sourcesRetirees.mjs.
   const toutes = sourcesRows.map((r) => r.source);
@@ -83,7 +82,7 @@ try {
     // 20 lignes : large marge au-dessus du plus haut seuil (7), pour ne
     // jamais tronquer une série qui le dépasserait largement. Runs doublons
     // (_lib/seriesSources.mjs, STAB-1) retirés avant le calcul.
-    const rows = await lireDerniersRuns(client, source, 20 + RUNS_DOUBLONS.length);
+    const rows = series ? series.runs[source] : await lireDerniersRuns(client, source, limiteRuns);
     const causes = horsDoublons(rows)
       .slice(0, 20)
       .map((r) => r.cause);
@@ -126,5 +125,5 @@ try {
   console.error("❌ Échec :", err.message);
   process.exit(1);
 } finally {
-  await client.end();
+  await client?.end();
 }
