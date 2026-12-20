@@ -1,5 +1,9 @@
 import { CATEGORIES, VILLES } from "@fidwastafid/schemas";
 import { PUBLIC_STATUTS } from "./deals.js";
+import { SAISIE_MAX_CARACTERES } from "../../../../lib/recherche/normalisation.js";
+import type { Niveau } from "../../../../lib/recherche/plan.js";
+import { resoudreRecherche } from "../../../../lib/recherche/resolution.js";
+import { conditionRecherche, JOINTURE_RECHERCHE, type Resolue } from "../../../../lib/recherche/sql.js";
 
 /**
  * Prédicats de filtrage du feed — SOURCE UNIQUE, partagée par
@@ -59,8 +63,13 @@ export interface FiltresDeals {
   categorie: string | null;
   /** Clé de DISPONIBILITE (`physique` | `en_ligne`), ou null pour « partout ». */
   type: string | null;
-  /** Recherche plein texte sur le titre et l'enseigne. */
+  /** Recherche par mots sur le titre et l'enseigne (amendement 61) : saisie, limitée à 80 caractères. */
   q: string | null;
+  /**
+   * Recherche RÉSOLUE (niveau et mots retenus), calculée par
+   * `resoudreFiltres()`. `null` tant que non résolue, ou sans recherche.
+   */
+  recherche?: Resolue | null;
 }
 
 function valeurAutorisee(brut: string | null, autorisees: readonly string[]): string | null {
@@ -81,7 +90,7 @@ function valeurAutorisee(brut: string | null, autorisees: readonly string[]): st
 export function lireFiltres(searchParams: URLSearchParams): FiltresDeals {
   const statutBrut = searchParams.get("statut");
   const type = valeurAutorisee(searchParams.get("type"), Object.keys(DISPONIBILITE));
-  const q = searchParams.get("q")?.trim();
+  const q = searchParams.get("q")?.slice(0, SAISIE_MAX_CARACTERES).trim();
 
   return {
     statut: statutBrut && PUBLIC_STATUTS.has(statutBrut) ? statutBrut : "publie",
@@ -90,16 +99,23 @@ export function lireFiltres(searchParams: URLSearchParams): FiltresDeals {
     categorie: valeurAutorisee(searchParams.get("categorie"), CATEGORIES),
     type,
     q: q ? q : null,
+    recherche: null,
   };
 }
 
 /**
- * Échappe les jokers LIKE d'une saisie utilisateur. Sans ça, un `%` tapé dans
- * le champ de recherche matche tout et le compteur annonce le catalogue
- * entier — un compteur faux, pas une erreur.
+ * Résout la recherche (niveau et mots) : seul point de décision, partagé par
+ * la liste, le total et le rendu serveur. `niveau` vient du curseur de
+ * pagination : la page 2 suit la règle de la page 1.
  */
-function motifLike(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+export async function resoudreFiltres(f: FiltresDeals, niveau?: Niveau): Promise<FiltresDeals> {
+  if (f.q === null) return f;
+  return { ...f, recherche: await resoudreRecherche(f.q, niveau) };
+}
+
+/** Jointures de la recherche à placer après `deals d left join enseignes e` ("" sans recherche). */
+export function jointureFiltres(f: FiltresDeals): string {
+  return f.q !== null ? JOINTURE_RECHERCHE : "";
 }
 
 /**
@@ -129,15 +145,12 @@ export function conditionsBase(f: FiltresDeals, l: Lieur, alias = "d"): string[]
   // plus que sur les autres (règle du lot 7).
   const conditions = [`${alias}.statut = ${lier(l, f.statut)}`, `${alias}.supprime_le is null`];
   if (f.enseigne) conditions.push(`e.slug = ${lier(l, f.enseigne)}`);
-  if (f.q) {
-    // unaccent() des DEUX côtés (motif ET colonnes) — symétrique par
-    // construction : peu importe lequel, de la requête ou du contenu, porte
-    // les accents (extension `unaccent`, migration 0017). ILIKE reste seul
-    // responsable de l'insensibilité à la casse, inchangé.
-    const motif = lier(l, motifLike(f.q));
-    conditions.push(
-      `(unaccent(${alias}.titre) ilike unaccent(${motif}) escape '\\' or unaccent(e.nom) ilike unaccent(${motif}) escape '\\' or unaccent(e.slug) ilike unaccent(${motif}) escape '\\')`
-    );
+  if (f.q !== null) {
+    // Recherche par mots (amendement 61) : le niveau et les mots ont été
+    // décidés UNE fois par `resoudreFiltres()`. Pas de recherche résolue =
+    // erreur franche, jamais un repli silencieux sur « tout afficher ».
+    if (!f.recherche) throw new Error("Recherche non résolue : appeler resoudreFiltres() avant conditionsBase().");
+    conditions.push(conditionRecherche(f.recherche, (v) => lier(l, v)));
   }
   return conditions;
 }

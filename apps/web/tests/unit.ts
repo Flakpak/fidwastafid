@@ -59,6 +59,9 @@ import {
   signatureFiltres,
   type Lieur,
 } from "../src/app/api/v1/_lib/dealsFilters.js";
+import { planMots } from "../src/lib/recherche/plan.js";
+import { indexParDefaut } from "../src/lib/recherche/equivalentsIndex.js";
+import { motsDeSaisie } from "../src/lib/recherche/normalisation.js";
 import { requeteTotal } from "../src/app/api/v1/_lib/dealsTotal.js";
 import { encodeCursor } from "../src/app/api/v1/_lib/pagination.js";
 import { GET as getDeals } from "../src/app/api/v1/deals/route.js";
@@ -918,6 +921,10 @@ check("motif exigé seulement pour rejete", !motifRejetManquant("expire", null))
 // leurs conditions avec LES MÊMES fonctions.
 // ---------------------------------------------------------------------------
 
+function rechercheDe(q: string) {
+  return { niveau: "a" as const, morceaux: planMots(motsDeSaisie(q), indexParDefaut()), vide: false };
+}
+
 function filtres(partiel: Partial<Parameters<typeof signatureFiltres>[0]> = {}) {
   return { statut: "publie", enseigne: null, ville: null, categorie: null, type: null, q: null, ...partiel };
 }
@@ -962,7 +969,7 @@ check(
 
 console.log("\nTotal de résultats — mêmes prédicats que la liste");
 {
-  const f = filtres({ ville: "Rabat", categorie: "Mode", type: "physique", q: "tv" });
+  const f = filtres({ ville: "Rabat", categorie: "Mode", type: "physique", q: "tv", recherche: rechercheDe("tv") });
   const { text } = requeteTotal(f);
 
   // Chaque fragment que la LISTE utilisera doit apparaître tel quel dans la
@@ -980,8 +987,16 @@ console.log("\nTotal de résultats — mêmes prédicats que la liste");
   check("… le même prédicat de ville", text.includes(ville));
   check("… le même prédicat de catégorie", text.includes(categorie));
   check("… le même prédicat de disponibilité", text.includes(type));
-  check("la recherche est bien un filtre SERVEUR", base.includes("ilike"));
-  check("les jokers LIKE d'une saisie sont échappés", requeteTotal(filtres({ q: "100%" })).values.includes("%100\\%%"));
+  check("la recherche est bien un filtre SERVEUR", base.includes("rech.w") && text.includes("cross join lateral"));
+  const hostile = requeteTotal(filtres({ q: "x'; drop table deals; --", recherche: rechercheDe("x'; drop table deals; --") }));
+  check("la saisie passe en paramètre lié, jamais dans le SQL", !/drop|--/i.test(hostile.text) && hostile.values.some((v) => Array.isArray(v)));
+  let sansResolution = false;
+  try {
+    requeteTotal(filtres({ q: "tv" }));
+  } catch {
+    sansResolution = true;
+  }
+  check("une recherche non résolue est une erreur franche, pas un repli", sansResolution);
 
   // Plus aucune agrégation croisée : elle ne servait qu'aux compteurs par
   // option et à leur grisé, tous deux retirés. Un seul `count(*)` subsiste.

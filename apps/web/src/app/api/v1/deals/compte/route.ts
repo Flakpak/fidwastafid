@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { query } from "@fidwastafid/db";
-import { lireFiltres } from "../../_lib/dealsFilters.js";
+import { lireFiltres, resoudreFiltres } from "../../_lib/dealsFilters.js";
 import { requeteTotal, type TotalDeals } from "../../_lib/dealsTotal.js";
 
 export const runtime = "nodejs";
@@ -24,7 +24,7 @@ export const runtime = "nodejs";
  */
 export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
-  const filtres = lireFiltres(searchParams);
+  const filtres = await resoudreFiltres(lireFiltres(searchParams));
 
   const { text, values } = requeteTotal(filtres);
   const rows = await query<TotalDeals>(text, values);

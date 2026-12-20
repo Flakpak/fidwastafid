@@ -15,7 +15,9 @@ import {
   conditionType,
   conditionVille,
   conditionsBase,
+  jointureFiltres,
   lireFiltres,
+  resoudreFiltres,
   signatureFiltres,
   type Lieur,
 } from "../_lib/dealsFilters.js";
@@ -131,8 +133,8 @@ export async function GET(request: Request): Promise<NextResponse> {
     return NextResponse.json({ data: liste.data, nextCursor: liste.nextCursor, complement: liste.complement });
   }
 
-  const filtres = lireFiltres(searchParams);
-  const signature = signatureFiltres(filtres);
+  const filtresLus = lireFiltres(searchParams);
+  const signature = signatureFiltres(filtresLus);
 
   const triParam = searchParams.get("tri");
   const tri: TriDeals = triParam === "score" || triParam === "recent" ? triParam : "tendance";
@@ -155,6 +157,9 @@ export async function GET(request: Request): Promise<NextResponse> {
       return apiError("VALIDATION_ERROR", "Curseur invalide pour ces filtres.");
     }
   }
+
+  // Recherche par mots (amendement 61) : niveau et mots décidés une fois, ou repris du curseur.
+  const filtres = await resoudreFiltres(filtresLus, cursor?.niveau);
 
   // Mêmes prédicats que les compteurs (_lib/dealsFilters.ts) — c'est ce
   // partage, et lui seul, qui garantit qu'un compteur annonce exactement ce
@@ -216,6 +221,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const rows = await query<DealRow & { tendance_rang?: string }>(
     `select ${DEAL_SELECT}${selectExtra}
      ${DEAL_FROM}
+     ${jointureFiltres(filtres)}
      where ${conditions.join(" and ")}
      order by ${sortColumn} desc, d.public_id desc
      limit $${limitIdx}`,
@@ -230,7 +236,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (hasMore && last) {
     const value =
       tri === "score" ? String(last.score) : tri === "recent" ? new Date(last.created_at).toISOString() : String(last.tendance_rang);
-    nextCursor = encodeCursor({ tri, value, publicId: last.public_id, asOf: asOf ?? undefined, filtres: signature });
+    nextCursor = encodeCursor({ tri, value, publicId: last.public_id, asOf: asOf ?? undefined, filtres: signature, niveau: filtres.recherche?.niveau });
   }
 
   return NextResponse.json({ data: pageRows.map(toDeal), nextCursor });
