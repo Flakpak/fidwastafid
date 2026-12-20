@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# fws-sante-images — surveillance des images et des tâches internes du serveur (DATA-4b). Bibliothèque lue par fws-sante, jamais
+# lancée seule. Remplit ANOM (déclaré par fws-sante-memoire) ; mêmes règles d'alerte que REDEM-1 (apparition, rappel à 24 h, fin).
+#   « images-sauvegarde »  aucune sauvegarde d'images réussie depuis plus de 48 h (seulement quand les tâches sont activées) ;
+#                          fichier-témoin absent = anomalie, jamais un silence
+#   « taches-pgcron »      tâches déclarées actives mais pg_cron n'a pas ses 6 tâches actives (ex. base restaurée sans les tâches)
+#   « taches-minuterie:X » tâches déclarées actives mais la minuterie X est absente ou arrêtée
+IMAGES_ETAT_FICHIER="${FWS_IMAGES_ETAT:-/var/lib/fidwastafid/images}/derniere-sauvegarde"
+TACHES_ACTIVE_FICHIER="${FWS_TACHES_ACTIVE:-/var/lib/fidwastafid/taches/active}"
+IMAGES_SEUIL_SECONDES=172800
+TACHES_CRON_ATTENDUES=6
+TACHES_MINUTERIES=(fws-taches-pipeline fws-taches-controle fws-taches-resume fws-taches-purges fws-taches-espace fws-images-sauvegarde fws-purges-images fws-purges-lignes)
+
+# nombre de tâches pg_cron actives (vide si la base ne répond pas) ; en essai CI, une fonction la remplace
+taches_nb_cron_actives() { docker exec -u postgres fws-base-postgres-1 psql -X -At -d fidwastafid -c 'select count(*) from cron.job where active' 2>/dev/null; }
+taches_minuterie_active() { systemctl is-active --quiet "$1.timer" 2>/dev/null; }
+
+# images_anomalies <heure en secondes>
+# shellcheck disable=SC2034
+images_anomalies() {
+  local maintenant="$1" dernier
+  [ -f "$TACHES_ACTIVE_FICHIER" ] || return 0
+  dernier="$(head -n1 "$IMAGES_ETAT_FICHIER" 2>/dev/null || true)"
+  if ! [[ "$dernier" =~ ^[0-9]+$ ]]; then
+    ANOM["images-sauvegarde"]="sauvegarde des images : aucune sauvegarde réussie enregistrée"
+  elif [ $((maintenant - dernier)) -gt "$IMAGES_SEUIL_SECONDES" ]; then
+    ANOM["images-sauvegarde"]="sauvegarde des images : aucune réussie depuis plus de 48 h"
+  fi
+}
+
+# taches_anomalies : tâches déclarées actives (fichier « active ») mais réalité différente
+# shellcheck disable=SC2034
+taches_anomalies() {
+  local n t
+  [ -f "$TACHES_ACTIVE_FICHIER" ] || return 0
+  n="$(taches_nb_cron_actives || true)"
+  if ! [[ "$n" =~ ^[0-9]+$ ]]; then
+    ANOM["taches-pgcron"]="tâches internes : pg_cron illisible alors que les tâches sont déclarées actives"
+  elif [ "$n" -ne "$TACHES_CRON_ATTENDUES" ]; then
+    ANOM["taches-pgcron"]="tâches internes : $n tâche(s) pg_cron active(s) au lieu de $TACHES_CRON_ATTENDUES"
+  fi
+  for t in "${TACHES_MINUTERIES[@]}"; do
+    taches_minuterie_active "$t" || ANOM["taches-minuterie:$t"]="tâches internes : minuterie $t absente ou arrêtée"
+  done
+}

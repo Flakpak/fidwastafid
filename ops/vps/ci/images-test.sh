@@ -164,11 +164,10 @@ done
 ok "rotation de la chaîne"
 
 echo "== alerte : aucune sauvegarde d'images réussie depuis 48 h"
+export FWS_IMAGES_ETAT="$tmp/etat" FWS_TACHES_ACTIVE="$tmp/active"
 # shellcheck source=/dev/null
 . "$ici/../bin/fws-sante-images"
 declare -A ANOM=()
-anomalie() { ANOM["$1"]="$2"; }
-export FWS_IMAGES_ETAT="$tmp/etat" FWS_TACHES_ACTIVE="$tmp/active"
 rm -f "$tmp/active"; ANOM=(); images_anomalies "$(date +%s)"
 [ "${#ANOM[@]}" -eq 0 ] || ko "alerte alors que les tâches ne sont pas activées"
 : > "$tmp/active"; echo "$(( $(date +%s) - 47 * 3600 ))" > "$tmp/etat/derniere-sauvegarde"; ANOM=(); images_anomalies "$(date +%s)"

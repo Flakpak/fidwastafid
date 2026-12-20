@@ -1,8 +1,8 @@
 [Unit]
-Description=Tâches du serveur : Contrôle de 06 (DATA-4b, inactive tant que fws-taches activer n a pas été lancé)
+Description=Tâches du serveur : contrôle de 06:00 UTC envoyé sur Discord (inactive tant que fws-taches activer n'a pas été lancé)
 
 [Timer]
-OnCalendar=00 (Discord):*-*-* 06:00:00 UTC
+OnCalendar=*-*-* 06:00:00 UTC
 AccuracySec=1s
 Persistent=false
 Unit=fws-taches@controle.service

@@ -88,7 +88,8 @@ grant connect on database fidwastafid to fws_planif;
 -- le processus de fond de pg_cron se connecte en tant que fws_taches
 grant connect on database fidwastafid to fws_taches;
 grant execute on function public.controle_messages(), public.resume_hebdomadaire_messages(),
-  public.declenchement_noter(text, integer, text), public.purger_ecartes(), public.purger_ingestion_nonces() to fws_planif;
+  public.declenchement_noter(text, integer, text), public.purger_ecartes(), public.purger_ingestion_nonces(),
+  public.purge_images_rapport(integer), public.purge_lignes_rapport(integer) to fws_planif;
 
 -- ── fws_lecture : contrôles et requêtes de Kamel, sans les tables d'authentification ─────────────
 grant select on all tables in schema public, analytique to fws_lecture;

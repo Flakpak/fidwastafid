@@ -269,6 +269,7 @@ socle_supervision() {
   installer 0644 bin/fws-sante-memoire /usr/local/sbin/fws-sante-memoire
   journal "mises à jour automatiques : délai de 30 min sur apt-daily (MAJ-AUTO)"
   installer 0644 bin/fws-sante-apt /usr/local/sbin/fws-sante-apt
+  installer 0644 bin/fws-sante-images /usr/local/sbin/fws-sante-images
   install -d -m 0755 /etc/systemd/system/apt-daily.service.d
   installer 0644 etc/apt-daily-delai.conf /etc/systemd/system/apt-daily.service.d/fws-delai.conf
   installer 0644 "systemd/fws-redemarrage.service" "/etc/systemd/system/fws-redemarrage.service"

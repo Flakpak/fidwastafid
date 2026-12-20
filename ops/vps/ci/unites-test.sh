@@ -20,8 +20,8 @@ declare -A ATTENDU=(
   [fws-taches-resume.timer]='Mon *-*-* 07:17:00 UTC'
   [fws-taches-purges.timer]='*-*-* *:17:00 UTC'
   [fws-taches-espace.timer]='*-*-* *:00,30:00 UTC'
-  [fws-purges-images.timer]='*-*-* 03:10:00 UTC'
-  [fws-purges-lignes.timer]='Sun *-*-* 03:40:00 UTC'
+  [fws-purges-images.timer]='Sun *-*-* 04:00:00 UTC'
+  [fws-purges-lignes.timer]='Sun *-*-* 04:30:00 UTC'
 )
 echec=0
 for t in *.timer; do

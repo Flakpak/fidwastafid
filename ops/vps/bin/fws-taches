@@ -8,8 +8,11 @@
 #   controle      06:00 UTC  contrôle du jour : messages calculés par la base, envoyés sur Discord (#alertes-prod)
 #   resume        lundi 07:17 UTC  résumé de la semaine, envoyé sur Discord
 #   purges        toutes les heures  nonces d'ingestion (15 min) et journal des écartés (30 jours)
-#   espace        toutes les 30 min  espace disque, images, taille de la base (surveillance qui remplace le disjoncteur
-#                                    après la BASCULE, amendement 56) — alerte infra seulement au dépassement
+#   espace        toutes les 30 min  taille de la base et des images (surveillance qui remplace le disjoncteur après la BASCULE,
+#                                    amendement 56) — le disque (80 et 90 %) est porté par fws-sante : pas de double alerte
+#   purge-images  dimanche 04:00 UTC  RAPPORT SEUL : images des deals supprimés depuis plus de 90 jours (mêmes règles que
+#   purge-lignes  dimanche 04:30 UTC  apps/pipeline/purger-*.mjs). Rien n'est supprimé ni écrit : aucune suppression armée.
+#   (fws-images-sauvegarde.timer, 02:40 : sauvegarde chiffrée des images — activée, arrêtée et listée avec les autres)
 # La base ne fait AUCUN appel vers Internet : elle calcule, ce script envoie. Un envoi en échec = unité en échec
 # (visible dans fws-sante) ; aucune erreur n'est avalée. Les secrets passent par l'entrée standard de curl, jamais en argument.
 set -euo pipefail
@@ -26,7 +29,7 @@ ACTIVE="$ETAT_TACHES/active"
 DEPOT_GITHUB="Flakpak/fidwastafid"
 WORKFLOW="pipeline-quotidien.yml"
 URL_GITHUB="${FWS_GITHUB_API:-https://api.github.com}"
-TIMERS=('fws-taches-pipeline' 'fws-taches-controle' 'fws-taches-resume' 'fws-taches-purges' 'fws-taches-espace')
+TIMERS=('fws-taches-pipeline' 'fws-taches-controle' 'fws-taches-resume' 'fws-taches-purges' 'fws-taches-espace' 'fws-images-sauvegarde' 'fws-purges-images' 'fws-purges-lignes')
 MOTIF_DISCORD='^https://(discord|discordapp)\.com/api/webhooks/'
 MOTIF_DISCORD_ESSAI='^https://localhost:[0-9]+/api/webhooks/'
 SQL_CRON_ACTIVES='select count(*) from cron.job where active'
@@ -119,10 +122,10 @@ tache_purges() {
 }
 
 # Surveillance de l'espace (inactive avant l'activation). Seuils dans /etc/fidwastafid/espace.conf :
-#   DISQUE_ATTENTION_PCT, DISQUE_ANOMALIE_PCT, BASE_ATTENTION_GO, BASE_ANOMALIE_GO, IMAGES_ATTENTION_GO, IMAGES_ANOMALIE_GO
+#   BASE_ATTENTION_GO, BASE_ANOMALIE_GO, IMAGES_ATTENTION_GO, IMAGES_ANOMALIE_GO
 tache_espace() {
   exiger_active
-  local DISQUE_ATTENTION_PCT=80 DISQUE_ANOMALIE_PCT=90 BASE_ATTENTION_GO=15 BASE_ANOMALIE_GO=20 IMAGES_ATTENTION_GO=15 IMAGES_ANOMALIE_GO=20
+  local BASE_ATTENTION_GO=15 BASE_ANOMALIE_GO=20 IMAGES_ATTENTION_GO=15 IMAGES_ANOMALIE_GO=20
   # shellcheck source=/dev/null
   [ ! -r /etc/fidwastafid/espace.conf ] || . /etc/fidwastafid/espace.conf
   local pct images base n f
@@ -134,8 +137,6 @@ tache_espace() {
   niveau() { # valeur attention anomalie
     if [ "$1" -ge "$3" ]; then echo anomalie; elif [ "$1" -ge "$2" ]; then echo attention; fi
   }
-  n="$(niveau "$pct" "$DISQUE_ATTENTION_PCT" "$DISQUE_ANOMALIE_PCT")"
-  [ -z "$n" ] || alertes+=("disque à ${pct} % ($n)")
   n="$(niveau "$((base / 1073741824))" "$BASE_ATTENTION_GO" "$BASE_ANOMALIE_GO")"
   [ -z "$n" ] || alertes+=("base à $((base / 1073741824)) Go ($n)")
   n="$(niveau "$((images / 1073741824))" "$IMAGES_ATTENTION_GO" "$IMAGES_ANOMALIE_GO")"
@@ -146,6 +147,37 @@ tache_espace() {
     # une alerte par jour au plus
     [ -e "$f" ] || { /usr/local/sbin/fws-alerte "⚠️ Espace du serveur : $(IFS=' ; '; echo "${alertes[*]}")" && : > "$f"; }
   fi
+}
+
+# Purges du serveur : RAPPORT SEULEMENT (mode à blanc). Les candidats viennent de fonctions en lecture seule dont les conditions sont
+# celles des scripts d'origine (essai CI de parité) ; la taille des images est lue sur le disque. Aucune suppression, aucune écriture.
+PURGE_IMAGES_DELAI=90
+PURGE_LIGNES_DELAI=60
+tache_purge_images() {
+  exiger_active
+  local racine="${FWS_IMAGES:-/srv/fidwastafid/images}" n=0 octets=0 inconnues=0 id cle f t
+  : > "$ETAT_TACHES/purge-images-rapport"
+  while IFS="|" read -r id cle; do
+    [ -n "$id" ] || continue
+    n=$((n + 1)); t="${cle#deals/}"; t="${t%.webp}"; f="$racine/${t:0:2}/$t.webp"
+    if [ -f "$f" ]; then octets=$((octets + $(stat -c %s "$f"))); else inconnues=$((inconnues + 1)); fi
+    echo "$id $cle" >> "$ETAT_TACHES/purge-images-rapport"
+  done < <(psqlp -F"|" -c "select public_id, image_key from public.purge_images_rapport($PURGE_IMAGES_DELAI)")
+  journal "purge-images (MODE À BLANC, rien n'est supprimé) : $n image(s) candidate(s) à plus de $PURGE_IMAGES_DELAI jours, $octets octets, $inconnues absente(s) du disque"
+  echo "PURGE-IMAGES|à blanc|$n candidate(s)|$octets octets|$inconnues absente(s) du disque"
+}
+
+tache_purge_lignes() {
+  exiger_active
+  local n=0 statut nb
+  local -a par=()
+  : > "$ETAT_TACHES/purge-lignes-rapport"
+  while IFS="|" read -r statut nb; do
+    [ -n "$statut" ] || continue
+    n=$((n + nb)); par+=("$statut : $nb"); echo "$statut $nb" >> "$ETAT_TACHES/purge-lignes-rapport"
+  done < <(psqlp -F"|" -c "select statut, count(*) from public.purge_lignes_rapport($PURGE_LIGNES_DELAI) group by statut order by statut")
+  journal "purge-lignes (MODE À BLANC, rien n'est supprimé) : $n ligne(s) candidate(s) à plus de $PURGE_LIGNES_DELAI jours (${par[*]:-aucune})"
+  echo "PURGE-LIGNES|à blanc|$n candidate(s)"
 }
 
 activer() {
@@ -193,5 +225,7 @@ case "$CMD" in
   'resume') tache_resume ;;
   'purges') tache_purges ;;
   'espace') tache_espace ;;
-  *) echo "usage : fws-taches activer --supabase-desactive|desactiver|etat|pipeline|controle|resume|purges|espace" >&2; exit 2 ;;
+  'purge-images') tache_purge_images ;;
+  'purge-lignes') tache_purge_lignes ;;
+  *) echo "usage : fws-taches activer --supabase-desactive|desactiver|etat|pipeline|controle|resume|purges|espace|purge-images|purge-lignes" >&2; exit 2 ;;
 esac

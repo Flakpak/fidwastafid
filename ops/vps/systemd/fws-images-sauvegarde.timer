@@ -1,5 +1,5 @@
 [Unit]
-Description=Sauvegarde des images de deals (quotidienne, 02:40 heure du serveur)
+Description=Sauvegarde chiffrée incrémentale des images de deals (inactive tant que fws-taches activer n'a pas été lancé)
 
 [Timer]
 OnCalendar=*-*-* 02:40:00

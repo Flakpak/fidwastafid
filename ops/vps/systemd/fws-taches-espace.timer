@@ -1,5 +1,5 @@
 [Unit]
-Description=Tâches du serveur : Surveillance de l'espace disque, des images et de la base (DATA-4b, inactive tant que fws-taches activer n a pas été lancé)
+Description=Tâches du serveur : surveillance de l'espace de la base et des images (inactive tant que fws-taches activer n'a pas été lancé)
 
 [Timer]
 OnCalendar=*-*-* *:00,30:00 UTC

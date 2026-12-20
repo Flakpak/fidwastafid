@@ -19,7 +19,7 @@
 #   fws-appliquer --sauvegarde <dump|wal|base|rotation|essai-echec>                     sauvegarde tout de suite
 #   fws-appliquer --sauvegarde-lire <liste|type/nom.tar.age>   liste, ou envoie une archive CHIFFRÉE (DATA-4r)
 #   fws-appliquer --taches <activer --supabase-desactive|desactiver|etat>   tâches planifiées du serveur (DATA-4b) : voir fws-taches
-#   fws-appliquer --images <copier <production|recette> [--verifier]|etat <production|recette>|sauvegarde>   images sur disque (DATA-4b) : voir fws-images
+#   fws-appliquer --images <copier <production|recette> --cles <supabase|serveur> [--verifier]|etat <production|recette>|sauvegarde>   images sur disque (DATA-4b) : voir fws-images
 #   fws-appliquer --redemarrer <etat|maintenant|si-necessaire>   redémarrage du serveur (REDEM-1)
 set -euo pipefail
 DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
@@ -116,7 +116,7 @@ case "${1:-}" in
   --images)
     case "${2:-}" in
       'copier'|'etat'|'sauvegarde'|'recette-moteur') journal "images : $2 ${3:-}"; shift; exec /usr/local/sbin/fws-images "$@" ;;
-      *) echo "usage : fws-appliquer --images copier <production|recette> [--verifier]|etat <production|recette>|sauvegarde" >&2; exit 2 ;;
+      *) echo "usage : fws-appliquer --images copier <production|recette> --cles <supabase|serveur> [--verifier]|etat <production|recette>|sauvegarde" >&2; exit 2 ;;
     esac ;;
   --base)
     case "${2:-}" in

@@ -139,21 +139,68 @@ done
 sql "delete from public.declenchements; drop schema ancien cascade" >/dev/null
 ok "5 cas (aucun, 204, 500, erreur, ni code ni erreur) : messages identiques octet par octet à ceux d'origine, au seul remplacement de texte validé près"
 
+echo "== purges du serveur : rapport seulement, mêmes conditions que les scripts d'origine"
+norm() { # conditions « where » d'une requête : sans commentaires, paramètres nommés, espaces réduits
+  sed -E 's/--.*$//' | tr '\n' ' ' | sed -E "s/\$1/p_delai_jours/g; s/any\(\$2::text\[\]\)/any(array['rejete', 'auto_draft']::text[])/; s/[[:space:]]+/ /g; s/ ?\) ?/)/g; s/ ?\( ?/(/g; s/^ //; s/ $//"
+}
+extraire() { # fichier début fin : de « where » jusqu'à « order by » (exclus)
+  awk -v d="$2" 'index($0, d) {p = 1} p {print} p && /order by/ {exit}' "$1" | sed -E '/order by/d'
+}
+for couple in "purger-images.mjs|where d.supprime_le is not null|purge_images_rapport" "purger-lignes.mjs|where d.supprime_le is null|purge_lignes_rapport"; do
+  IFS='|' read -r mjs debut fonction <<<"$couple"
+  a="$(extraire "apps/pipeline/$mjs" "$debut" | sed -E 's/^ *where //; s/^ *and / and /' | norm)"
+  b="$(awk -v f="function public.$fonction" 'index($0, f) {p = 1} p {print} p && /\$\$;/ {exit}' packages/db/migrations-serveur/0002_purges_rapport.sql | extraire /dev/stdin "$debut" | sed -E 's/^ *where //; s/^ *and / and /' | norm)"
+  [ -n "$a" ] && [ "$a" = "$b" ] || { echo "origine : $a"; echo "serveur : $b"; ko "conditions de $fonction différentes de $mjs"; }
+done
+ok "conditions de sélection identiques (texte normalisé) à purger-images.mjs et purger-lignes.mjs"
+/usr/local/sbin/fws-taches purge-images | grep -q '^PURGE-IMAGES|à blanc|' || ko "rapport purge-images absent"
+/usr/local/sbin/fws-taches purge-lignes | grep -q '^PURGE-LIGNES|à blanc|' || ko "rapport purge-lignes absent"
+[ "$(sql "select count(*) from deals where image_purgee_le is not null")" = "0" ] || ko "une purge a écrit"
+ok "purge-images et purge-lignes : rapport seulement, aucune écriture"
+
+echo "== fws-sante : tâches déclarées actives mais pg_cron ou une minuterie manquent"
+FWS_TACHES_ACTIVE=/var/lib/fidwastafid/taches/active
+export FWS_TACHES_ACTIVE
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-sante-images
+declare -A ANOM=()
+taches_minuterie_active() { [ "$1" != "fws-purges-lignes" ]; }
+taches_nb_cron_actives() { echo 6; }
+rm -f "$FWS_TACHES_ACTIVE"; ANOM=(); taches_anomalies; [ "${#ANOM[@]}" -eq 0 ] || ko "alerte alors que les tâches ne sont pas déclarées actives"
+: > "$FWS_TACHES_ACTIVE"
+ANOM=(); taches_anomalies
+[ "${#ANOM[@]}" -eq 1 ] && [ -n "${ANOM[taches-minuterie:fws-purges-lignes]:-}" ] || ko "minuterie manquante non signalée (${!ANOM[*]})"
+taches_minuterie_active() { return 0; }
+taches_nb_cron_actives() { echo 0; }
+ANOM=(); taches_anomalies; [ -n "${ANOM[taches-pgcron]:-}" ] || ko "pg_cron sans tâches non signalé"
+taches_nb_cron_actives() { echo 6; }
+ANOM=(); taches_anomalies; [ "${#ANOM[@]}" -eq 0 ] || ko "fausse alerte quand tout est en place"
+# vraie base : après une restauration qui perd fws.taches_actives, la base n'a plus ses tâches
+sql "select public.activer_taches_internes()" >/dev/null
+taches_nb_cron_actives() { psqlb -At -c 'select count(*) from cron.job where active'; }
+ANOM=(); taches_anomalies; [ "${#ANOM[@]}" -eq 0 ] || ko "alerte avec 6 tâches pg_cron actives (${!ANOM[*]})"
+sql "select cron.unschedule(jobid) from cron.job where jobname = 'fws-indicateurs'" >/dev/null
+ANOM=(); taches_anomalies; [ -n "${ANOM[taches-pgcron]:-}" ] || ko "5 tâches pg_cron sur 6 non signalées"
+sql "select public.desactiver_taches_internes()" >/dev/null
+ok "alerte si tâches déclarées actives sans leurs 6 tâches pg_cron ou sans l'une des 8 minuteries ; aucune fausse alerte"
+unset -f taches_minuterie_active taches_nb_cron_actives
+
 echo "== activation par la commande (systemctl simulé) : la sauvegarde des images est activée, arrêtée et listée"
 install -d "$tmp/bin"; : > "$tmp/systemctl.log"
-cat > "$tmp/bin/systemctl" <<SYS
+cat > /usr/local/bin/systemctl <<SYS
 #!/usr/bin/env bash
 echo "\$*" >> "$tmp/systemctl.log"
 case "\$1" in is-enabled) echo enabled ;; is-active) echo active ;; esac
 exit 0
 SYS
-chmod +x "$tmp/bin/systemctl"
+chmod +x /usr/local/bin/systemctl
 rm -f /var/lib/fidwastafid/taches/active
-PATH="$tmp/bin:$PATH" /usr/local/sbin/fws-taches activer --supabase-desactive >"$tmp/sortie-activer" 2>&1 || { cat "$tmp/sortie-activer"; ko "activer en échec"; }
+/usr/local/sbin/fws-taches activer --supabase-desactive >"$tmp/sortie-activer" 2>&1 || { cat "$tmp/sortie-activer"; ko "activer en échec"; }
 grep -q "enable --now .*fws-images-sauvegarde.timer" "$tmp/systemctl.log" || ko "activer n'active pas fws-images-sauvegarde.timer"
-grep -q "TACHES|fws-images-sauvegarde.timer|" "$tmp/sortie-activer" || ko "etat ne liste pas fws-images-sauvegarde.timer"
-PATH="$tmp/bin:$PATH" /usr/local/sbin/fws-taches desactiver >/dev/null
+grep -q "TACHES|fws-images-sauvegarde|" "$tmp/sortie-activer" || ko "etat ne liste pas fws-images-sauvegarde.timer"
+/usr/local/sbin/fws-taches desactiver >/dev/null
 grep -q "disable --now .*fws-images-sauvegarde.timer" "$tmp/systemctl.log" || ko "desactiver n'arrête pas fws-images-sauvegarde.timer"
+rm -f /usr/local/bin/systemctl
 ok "activer, etat et desactiver traitent aussi fws-images-sauvegarde.timer"
 install -d -m 0750 /var/lib/fidwastafid/taches && : > /var/lib/fidwastafid/taches/active
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Tâches du serveur : Résumé hebdomadaire (Discord) (DATA-4b, inactive tant que fws-taches activer n a pas été lancé)
+Description=Tâches du serveur : résumé du lundi envoyé sur Discord (inactive tant que fws-taches activer n'a pas été lancé)
 
 [Timer]
 OnCalendar=Mon *-*-* 07:17:00 UTC

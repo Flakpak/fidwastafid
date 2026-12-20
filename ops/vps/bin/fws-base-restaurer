@@ -310,6 +310,16 @@ restaurer_production() {
   OPERATION="rôles, droits et migrations (fws-base demarrer)"
   /usr/local/sbin/fws-base demarrer >/dev/null || rater "rôles, droits ou migrations en échec"
 
+  # DATA-4b : la restauration recrée la base et perd le réglage fws.taches_actives et les tâches pg_cron. Si les tâches étaient
+  # déclarées actives (fichier « active »), elles sont reposées ICI, avant de supprimer l'ancienne base, et la pose est prouvée.
+  if [ -f "${FWS_TACHES_ACTIVE:-/var/lib/fidwastafid/taches/active}" ]; then
+    OPERATION="tâches internes : repose des 6 tâches pg_cron"
+    psqlb -At -c "select public.activer_taches_internes()" >/dev/null || rater "repose des tâches internes en échec"
+    [ "$(psqlb -At -c "select count(*) from cron.job where active")" = "6" ] || rater "tâches internes : 6 tâches pg_cron actives attendues"
+    [ "$(psqlb -At -c "select current_setting('fws.taches_actives', true)")" = "on" ] || rater "tâches internes : réglage fws.taches_actives absent"
+    journal "tâches internes reposées après la restauration : 6 tâches pg_cron actives, réglage fws.taches_actives = on"
+  fi
+
   OPERATION="suppression de la base mise de côté"
   BASCULEE=0
   psqlp -c "drop database $BASE_AVANT with (force)"
