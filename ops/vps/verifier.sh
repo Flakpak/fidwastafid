@@ -119,7 +119,8 @@ verifier_correctifs_journaux() {
   if unattended-upgrade --dry-run >/dev/null 2>&1; then preuve unattended_upgrades_simulation OK "simulation réussie"; else preuve unattended_upgrades_simulation KO ""; fi
   systemctl is-enabled --quiet apt-daily-upgrade.timer && preuve unattended_upgrades_actif OK "minuterie apt-daily-upgrade active" || preuve unattended_upgrades_actif KO ""
   local cfg; cfg="$(apt-config dump)"
-  grep -q 'Unattended-Upgrade::Automatic-Reboot "true"' <<<"$cfg" && grep -q 'Automatic-Reboot-Time "03:30"' <<<"$cfg" && preuve redemarrage_planifie OK "03:30, fuseau $(timedatectl show -p Timezone --value)" || preuve redemarrage_planifie KO ""
+  # REDEM-1 : un seul mécanisme redémarre le serveur, la minuterie fws-redemarrage (03:30 Paris, sans rattrapage)
+  grep -q 'Unattended-Upgrade::Automatic-Reboot "false"' <<<"$cfg" && systemctl is-active --quiet fws-redemarrage.timer && [ "$(systemctl show -p Persistent --value fws-redemarrage.timer)" = "no" ] && preuve redemarrage_planifie OK "Automatic-Reboot désactivé ; fws-redemarrage.timer actif, sans rattrapage, prochain : $(systemctl show -p NextElapseUSecRealtime --value fws-redemarrage.timer)" || preuve redemarrage_planifie KO ""
   grep -q "'a'" /etc/needrestart/conf.d/90-fws.conf && preuve needrestart_automatique OK "mode automatique" || preuve needrestart_automatique KO ""
   systemctl is-active --quiet auditd && auditctl -l | grep -q fws_sudo && preuve auditd_actif OK "auditd actif, règles fws chargées" || preuve auditd_actif KO ""
   [ -d /var/log/journal ] && [ "$(systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -c '^Storage=persistent')" -ge 1 ] && preuve journald_persistant OK "$(journalctl --disk-usage | sed 's/.*take up //')" || preuve journald_persistant KO ""

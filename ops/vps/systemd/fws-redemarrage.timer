@@ -1,0 +1,11 @@
+[Unit]
+Description=Redémarrage du serveur à 03:30 (Paris) si nécessaire
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Paris
+# pas de rattrapage : un redémarrage manqué n'est jamais déclenché à une autre heure
+Persistent=false
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
