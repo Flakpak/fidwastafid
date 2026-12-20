@@ -9,7 +9,13 @@ ANCIENNE="${1:?image ancienne manquante}"
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 NOUVELLE="$(bash "$RACINE/ops/vps/ci/caddy-image.sh")"
 T="$(mktemp -d)"
-trap 'kill "${FAUX:-0}" "${BOUCLE:-0}" 2>/dev/null || true; docker rm -f fws-caddy-1 >/dev/null 2>&1 || true' EXIT
+FAUX=""; BOUCLE=""
+nettoyer() {
+  [ -z "$FAUX" ] || kill "$FAUX" 2>/dev/null || true
+  [ -z "$BOUCLE" ] || kill "$BOUCLE" 2>/dev/null || true
+  docker rm -f fws-caddy-1 >/dev/null 2>&1 || true
+}
+trap nettoyer EXIT
 
 sudo mkdir -p /etc/fidwastafid/secrets /etc/fidwastafid/maintenance /srv/fidwastafid/sauvegardes /srv/fidwastafid/cache/web
 sudo touch /etc/fidwastafid/secrets/app-env
@@ -77,7 +83,7 @@ attendre
 t3="$(maintenant)"
 sleep 2
 kill "$BOUCLE" 2>/dev/null || true
-BOUCLE=0
+BOUCLE=""
 
 # plus long intervalle sans réponse 200 dans chaque fenêtre
 plage() { # début fin

@@ -12,6 +12,7 @@ IMAGE="${1:?image Caddy manquante}"
 MODE="${2:-strict}"
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 DIR="$(mktemp -d)"
+chmod 755 "$DIR"   # lisible par l'utilisateur non privilégié du conteneur client
 DIRW="$(cd "$DIR" && { pwd -W 2>/dev/null || pwd; })"
 RACINEW="$(cd "$RACINE" && { pwd -W 2>/dev/null || pwd; })"
 SUF="$$"
