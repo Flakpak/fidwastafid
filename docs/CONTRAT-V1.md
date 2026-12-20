@@ -772,6 +772,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 60 — Charte de la page en arabe.** La page `/ar` a sa propre mise en page : fond vert argan, motif zellige et étoile à huit branches, jaune, terre cuite et bleu nuit en aplat, polices Alexandria et IBM Plex Sans Arabic, animations coupées pour les visiteurs qui les refusent. Le séparateur et les couleurs de l'événement suivent l'amendement 55 ; les soldes d'hiver y ont un visuel de neige. Les cartes d'offres de cette page sont verticales, sans boutons de vote. La charte du §8 reste inchangée sur toutes les autres pages.
 
+**Amendement 61 — Recherche par mots.** La recherche du site compare des mots, et non des suites de lettres : l'ordre des mots, les majuscules, les accents, les tirets et les pluriels ne changent pas le résultat. Un seul mot suffit : toutes les offres dont le titre ou l'enseigne contient ce mot apparaissent. Si plusieurs mots sont tapés, tous doivent correspondre. Des équivalents en français, en arabe et en darija, tenus dans le dépôt, donnent les mêmes offres. Le début d'un mot, puis les fautes de frappe, ne sont rapprochés que si aucune offre ne correspond. Le nombre affiché est toujours celui de la liste. Cet amendement remplace celui du 05/08/2026 sur la recherche.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
