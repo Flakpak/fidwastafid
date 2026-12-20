@@ -5,6 +5,7 @@ import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
 import type { HubCategorie } from "../../../../../content/hubs.js";
 import { hubParCategorie, estCategorieIndexable } from "../../../../lib/hubs.js";
 import { evaluerRemise } from "../../../../../../pipeline/remise.mjs";
+import { choisirOffresAr } from "../../../../lib/selectionAr.js";
 import { composerListe, type CurseurListe, type LigneListe } from "../../../../lib/listeEvenement.js";
 import { encodeCursor } from "./pagination.js";
 import { lireDateTest, maintenantDuJour } from "../../../../lib/dateTest.js";
@@ -135,13 +136,15 @@ interface LigneSelection {
   prix_promo: string;
   prix_normal: string;
   categorie: string;
+  enseigne: string | null;
   updated_at: string;
 }
 
 /** Deals retenus, tous rayons, du plus fortement au moins fortement remisé. */
 async function selectionEvenement(): Promise<LigneSelection[]> {
   const rows = await query<LigneSelection>(
-    `select d.public_id, d.prix_promo, d.prix_normal, d.categorie, d.updated_at
+    `select d.public_id, d.prix_promo, d.prix_normal, d.categorie, d.updated_at,
+            (select e.slug from enseignes e where e.id = d.enseigne_id) as enseigne
        from deals d
       where ${CANDIDATS_EVENEMENT}
       ${ORDRE_REMISE}`
@@ -164,6 +167,30 @@ async function lireDeals(ids: readonly string[]): Promise<DealEvenement[]> {
 export const fetchDealsEvenement = enCache(
   async (limite: number): Promise<DealEvenement[]> => lireDeals((await selectionEvenement()).slice(0, limite).map((r) => r.public_id)),
   "deals-evenement",
+  { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
+);
+
+/**
+ * Les 12 offres du bloc « أفضل العروض دابا » de /ar (amendements 59 et 60) : même base que les
+ * pages événement (selectionEvenement), choix par src/lib/selectionAr.ts. `exclus` : identifiants
+ * triés et joints par une virgule (offres déjà montrées dans le bloc événement). Même durée de
+ * cache et même étiquette d'invalidation que fetchDealsEvenement.
+ */
+export const fetchDealsAr = enCache(
+  async (exclus: string): Promise<DealEvenement[]> => {
+    const choisies = choisirOffresAr(
+      (await selectionEvenement()).map((r) => ({
+        publicId: r.public_id,
+        categorie: r.categorie,
+        enseigne: r.enseigne,
+        prixPromo: Number(r.prix_promo),
+        prixNormal: Number(r.prix_normal),
+      })),
+      exclus ? exclus.split(",") : []
+    );
+    return lireDeals(choisies.map((o) => o.publicId));
+  },
+  "deals-ar",
   { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
 );
 
