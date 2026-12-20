@@ -38,6 +38,8 @@ jobs:
         run: bash ops/vps/ci/caddy-deployer-test.sh
       - name: "SEC-AUTO-1 : dernière version de la série (publications simulées)"
         run: bash ops/caddy/tests/derniere-version-test.sh
+      - name: "SEC-AUTO-1 : bibliothèques relevées seulement à une version publiée depuis au moins 48 h"
+        run: bash ops/caddy/tests/choisir-versions-test.sh
       - name: shellcheck sur ops/
         run: |
           set -euo pipefail
