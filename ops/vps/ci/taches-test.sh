@@ -11,13 +11,14 @@ export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ici="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"
 install -m 0755 "$ici/../bin/fws-taches" /usr/local/sbin/fws-taches
+install -m 0644 "$ici/../bin/fws-sante-images" /usr/local/sbin/fws-sante-images
 SECRETS=/etc/fidwastafid/secrets
 ok() { echo "ok : $*"; }
 ko() { echo "KO : $*" >&2; exit 1; }
 sql() { psqlb -At -c "$1"; }
 
 echo "== migrations propres au serveur"
-[ "$(sql "select count(*) from schema_migrations_serveur")" = "1" ] || ko "migration serveur non appliquée"
+[ "$(sql "select count(*) from schema_migrations_serveur")" = "2" ] || ko "migrations serveur non appliquées (2 attendues)"
 [ "$(sql "select to_regnamespace('vault') is null")" = "t" ] || ko "schéma vault encore présent"
 [ "$(sql "select to_regprocedure('http_prive.poster(text,http_prive.http_header[],text)') is null")" = "t" ] || ko "http_prive.poster encore présente"
 [ "$(sql "select to_regprocedure('public.verifier_declenchements()') is null")" = "t" ] || ko "verifier_declenchements encore présente"

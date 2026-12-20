@@ -25,6 +25,11 @@ services:
       - /srv/fidwastafid/images:/images
     environment:
       STOCKAGE_IMAGES_DOSSIER: /images
+    # DATA-4b : réseau de la base du serveur (interne : sans Internet, aucun port publié). Le réseau par défaut reste celui de la sortie
+    # vers Internet du site (Supabase avant la BASCULE, e-mails, Cloudflare).
+    networks:
+      - default
+      - data
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -56,3 +61,8 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+networks:
+  data:
+    name: fws-data
+    external: true

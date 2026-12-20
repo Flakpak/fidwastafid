@@ -315,7 +315,8 @@ restaurer_production() {
   if [ -f "${FWS_TACHES_ACTIVE:-/var/lib/fidwastafid/taches/active}" ]; then
     OPERATION="tâches internes : repose des 6 tâches pg_cron"
     psqlb -At -c "select public.activer_taches_internes()" >/dev/null || rater "repose des tâches internes en échec"
-    [ "$(psqlb -At -c "select count(*) from cron.job where active")" = "6" ] || rater "tâches internes : 6 tâches pg_cron actives attendues"
+    sql_cron="select count(*) from cron.job where active"
+    [ "$(psqlb -At -c "$sql_cron")" = "6" ] || rater "tâches internes : 6 tâches pg_cron actives attendues"
     [ "$(psqlb -At -c "select current_setting('fws.taches_actives', true)")" = "on" ] || rater "tâches internes : réglage fws.taches_actives absent"
     journal "tâches internes reposées après la restauration : 6 tâches pg_cron actives, réglage fws.taches_actives = on"
   fi

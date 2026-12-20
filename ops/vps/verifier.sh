@@ -180,7 +180,24 @@ verifier_site() {
   [ "$(stat -c '%a %U' "$s/app-env" 2>/dev/null)" = "600 root" ] && preuve site_app_env_0600 OK "app-env root 0600" || preuve site_app_env_0600 KO ""
   if grep -q '^VERCEL' "$s/app-env" 2>/dev/null; then preuve site_app_env_sans_vercel KO "variable VERCEL_* présente"; else preuve site_app_env_sans_vercel OK "aucune variable VERCEL_*"; fi
   grep -q '^APP_ENV=production$' "$s/app-env" 2>/dev/null && preuve site_app_env_production OK "APP_ENV=production" || preuve site_app_env_production KO ""
-  if grep -q '^AUTH_MODE=local' "$s/app-env" 2>/dev/null; then preuve site_auth_mode_supabase KO "AUTH_MODE=local en production avant la BASCULE"; else preuve site_auth_mode_supabase OK "AUTH_MODE absent ou supabase : authentification de production inchangée"; fi
+  # DATA-4b : l'état attendu dépend de la BASCULE. Avant : tout est chez Supabase (AUTH_MODE absent ou supabase, stockage supabase).
+  # Après (DATABASE_URL vers la base du serveur) : AUTH_MODE=local avec ses secrets, STOCKAGE_IMAGES=disque et INGESTION_DATABASE_URL
+  # vers le rôle fws_ingestion de la base du serveur. Un mélange des deux états est toujours un échec.
+  local ae="$s/app-env" bdd bing bmode bsto
+  bdd="$(grep -m1 '^DATABASE_URL=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bing="$(grep -m1 '^INGESTION_DATABASE_URL=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bmode="$(grep -m1 '^AUTH_MODE=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bsto="$(grep -m1 '^STOCKAGE_IMAGES=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  if [[ "$bdd" =~ @172\.30\.21\.10:5432/ ]]; then
+    if [ "$bmode" = "local" ] && [ "$bsto" = "disque" ] && [[ "$bing" =~ ^postgres://fws_ingestion:[^@]+@172\.30\.21\.10:5432/ ]] \
+       && grep -q '^BETTER_AUTH_SECRET=.' "$ae" && grep -q '^RESEND_API_KEY=.' "$ae"; then
+      preuve site_bascule_etat OK "après la BASCULE : base du serveur, AUTH_MODE=local avec ses secrets, images sur disque, ingestion par fws_ingestion"
+    else preuve site_bascule_etat KO "base du serveur mais configuration incomplète ou mélangée (AUTH_MODE=${bmode:-absent}, STOCKAGE_IMAGES=${bsto:-absent})"; fi
+  else
+    if [ "$bmode" != "local" ] && [ "$bsto" != "disque" ] && [[ ! "$bing" =~ @172\.30\.21\. ]]; then
+      preuve site_bascule_etat OK "avant la BASCULE : Supabase pour la base, l'authentification et les images"
+    else preuve site_bascule_etat KO "base de Supabase mais éléments du serveur présents (AUTH_MODE=${bmode:-absent}, STOCKAGE_IMAGES=${bsto:-absent})"; fi
+  fi
   if grep -q '^TELEGRAM_CHAT_ID=.' "$s/app-env" 2>/dev/null && docker exec "$web" printenv TELEGRAM_CHAT_ID >/dev/null 2>&1; then preuve site_telegram_chat_id OK "TELEGRAM_CHAT_ID présent dans app-env et dans le conteneur web (valeur non affichée)"; else preuve site_telegram_chat_id KO "TELEGRAM_CHAT_ID absent : la diffusion Telegram est refusée"; fi
   local web_etat; web_etat="$(docker inspect -f '{{.State.Running}}|{{.Config.User}}|{{.HostConfig.ReadonlyRootfs}}|{{.HostConfig.CapDrop}}|{{.HostConfig.SecurityOpt}}|{{.HostConfig.Memory}}' "$web" 2>/dev/null)"
   if grep -Eq "^true[|]nextjs[|]true[|].*ALL.*[|].*no-new-privileges.*[|][1-9][0-9]*$" <<<"$web_etat"; then preuve site_web_durci OK "non root (nextjs), système de fichiers en lecture seule, capacités retirées, no-new-privileges, mémoire plafonnée"

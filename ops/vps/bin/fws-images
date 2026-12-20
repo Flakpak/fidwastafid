@@ -52,13 +52,17 @@ supabase_cle() { grep -m1 '^SUPABASE_SECRET_KEY=' "$APP_ENV_IMAGES" | cut -d= -f
 ligne_ca() { if [ "${CI:-}" = "true" ] && [ -n "${FWS_CA_ESSAI:-}" ]; then printf 'cacert = "%s"\n' "$FWS_CA_ESSAI"; fi; }
 
 # clés référencées par un deal, lues en LECTURE SEULE dans la production actuelle (API REST de Supabase, requêtes GET)
+requete_cles() { # url cle début : configuration curl (lue sur l'entrée standard par « curl -K - »)
+  printf 'url = "%s/rest/v1/deals?select=image_key&image_key=not.is.null&order=image_key"\n' "$1"
+  printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$2" "$2"
+  printf 'header = "Range-Unit: items"\nheader = "Range: %d-%d"\n' "$3" "$(($3 + 999))"
+  ligne_ca
+}
+
 cles_supabase() { # url cle
   local url="$1" cle="$2" debut=0 page n
   while :; do
-    page="$({ printf 'url = "%s/rest/v1/deals?select=image_key&image_key=not.is.null&order=image_key"\n' "$url"
-              printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$cle" "$cle"
-              printf 'header = "Range-Unit: items"\nheader = "Range: %d-%d"\n' "$debut" "$((debut + 999))"
-              ligne_ca; } | curl -sS -f -m 60 -K -)" || echec "lecture des clés dans Supabase en échec"
+    page="$(requete_cles "$url" "$cle" "$debut" | curl -sS -f -m 60 -K -)" || echec "lecture des clés dans Supabase en échec"
     n="$(jq 'length' <<<"$page")" || echec "réponse de Supabase illisible"
     jq -r '.[].image_key | select(length > 0)' <<<"$page"
     [ "$n" -ge 1000 ] || break
