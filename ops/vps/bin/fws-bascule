@@ -36,6 +36,7 @@ ETAT_FICHIER="$ETAT_BASCULE/etat"
 CMD="${1:-}"
 
 app_env_lire() { grep -m1 "^$1=" "$APP_ENV" 2>/dev/null | cut -d= -f2- || true; }
+valeur_ou() { local v; v="$(app_env_lire "$1")"; echo "${v:-$2}"; }
 
 # nature de la base d'une URL, sans jamais la montrer : serveur | supabase | autre
 nature_url() {
@@ -134,8 +135,8 @@ etat() {
   courant="supabase"; [ "$d" = serveur ] && courant="serveur"
   echo "BASCULE|base de production|$courant"
   echo "BASCULE|base de l'ingestion|$u"
-  echo "BASCULE|AUTH_MODE|$(app_env_lire AUTH_MODE | sed 's/^$/supabase (absent)/')"
-  echo "BASCULE|STOCKAGE_IMAGES|$(app_env_lire STOCKAGE_IMAGES | sed 's/^$/supabase (absent)/')"
+  echo "BASCULE|AUTH_MODE|$(valeur_ou AUTH_MODE 'supabase (absent)')"
+  echo "BASCULE|STOCKAGE_IMAGES|$(valeur_ou STOCKAGE_IMAGES 'supabase (absent)')"
   echo "BASCULE|état enregistré|$(cat "$ETAT_FICHIER" 2>/dev/null || echo aucun)"
   if [ -s "$PRECEDENT" ]; then echo "BASCULE|état précédent|copie conservée (root 0600)"; else echo "BASCULE|état précédent|aucune copie"; fi
   if [ "$courant" = "serveur" ] && [ -s "$REFERENCE" ]; then
@@ -149,7 +150,7 @@ retour_automatique() {
   journal "RETOUR AUTOMATIQUE : app-env précédent réinstallé"
   app_env_ecrire "$PRECEDENT"
   web_recreer || true
-  if sante_attendue supabase "$(app_env_lire AUTH_MODE | sed 's/^$/supabase/')" "$(app_env_lire STOCKAGE_IMAGES | sed 's/^$/supabase/')"; then
+  if sante_attendue supabase "$(valeur_ou AUTH_MODE supabase)" "$(valeur_ou STOCKAGE_IMAGES supabase)"; then
     journal "retour automatique réussi : le site est revenu à l'état précédent"
     rm -f "$ETAT_FICHIER"
     [ "${CI:-}" = "true" ] || /usr/local/sbin/fws-alerte "⚠️ Bascule en échec : retour automatique à l'état précédent réussi." || true
@@ -223,7 +224,7 @@ supabase() {
   fi
   install -m 0600 "$APP_ENV" "$ETAT_BASCULE/app-env-serveur"   # conservé pour l'audit, root 0600
   app_env_ecrire "$PRECEDENT"
-  if ! web_recreer || ! sante_attendue supabase "$(app_env_lire AUTH_MODE | sed 's/^$/supabase/')" "$(app_env_lire STOCKAGE_IMAGES | sed 's/^$/supabase/')"; then
+  if ! web_recreer || ! sante_attendue supabase "$(valeur_ou AUTH_MODE supabase)" "$(valeur_ou STOCKAGE_IMAGES supabase)"; then
     app_env_ecrire "$ETAT_BASCULE/app-env-serveur"; web_recreer || true
     echec "le site ne répond pas comme attendu après le retour à Supabase : état du serveur remis"
   fi
