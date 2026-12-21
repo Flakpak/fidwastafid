@@ -76,6 +76,7 @@ app_env_ecrire() { # fichier source → installe en root 0600, atomiquement
 
 # compteur d'écritures des tables d'usage (hors tables techniques) : sert à savoir si le serveur a reçu des écritures depuis la bascule
 SQL_DEALS='select count(*) from public.deals'
+[ "${CI:-}" = "true" ] && SQL_DEALS="${FWS_BASCULE_SQL_DEALS:-$SQL_DEALS}"   # essai CI : simule une base sans donnée importée
 SQL_MIGRATIONS='select count(*) from public.schema_migrations'
 SQL_MIGRATIONS_SERVEUR='select count(*) from public.schema_migrations_serveur'
 SQL_JETONS='select count(*) from public.ingestion_jetons where actif'
@@ -96,10 +97,8 @@ verif() { # nom ok|ko détail
 preparer() {
   local n m jetons manquantes ing
   verif base-demarree "$([ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" = healthy ] && echo ok || echo ko)" "conteneur de la base en bonne santé"
-  if [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" != healthy ]; then
-    KO=1; echo "BASCULE|résultat|ko|base arrêtée : aucun autre contrôle possible"; return 1
-  fi
-  n="$(psqlb -At -c "$SQL_DEALS")"
+  # aucun contrôle n'arrête les suivants : chacun est affiché, le résultat final est en échec s'il y en a au moins un
+  n="$(psqlb -At -c "$SQL_DEALS" 2>/dev/null || echo 0)"
   verif donnees-importees "$([ "${n:-0}" -gt 0 ] && echo ok || echo ko)" "$n deal(s) dans la base du serveur"
   m="$(psqlb -At -c "$SQL_MIGRATIONS" 2>/dev/null || echo 0)"
   verif migrations "$([ "${m:-0}" -gt 0 ] && echo ok || echo ko)" "$m migration(s) appliquée(s)"
@@ -116,12 +115,17 @@ preparer() {
   verif maintenance "$([ -e "$TEMOIN_MAINTENANCE" ] && echo ok || echo ko)" "site en maintenance (fws-maintenance on)"
   ing="$(app_env_lire INGESTION_ACTIVE)"
   verif ingestion-coupee "$([ "$ing" = off ] || [ -z "$ing" ] && echo ok || echo ko)" "INGESTION_ACTIVE=off pendant le gel"
-  if [ "${CI:-}" = "true" ] && [ -n "${FWS_BASCULE_IMAGES_CMD:-}" ]; then
-    manquantes="$("$FWS_BASCULE_IMAGES_CMD")"
+  if [ "${n:-0}" -le 0 ]; then
+    # sans données importées, la base du serveur ne référence aucune image : le contrôle ne peut pas répondre (et n'est pas tenté)
+    verif images ko "images : non vérifiable avant l'import"
   else
-    manquantes="$(/usr/local/sbin/fws-images copier production --cles serveur --verifier 2>/dev/null | awk -F'|' '$2 == "manquantes" {print $3}' | cut -d' ' -f1)"
+    if [ "${CI:-}" = "true" ] && [ -n "${FWS_BASCULE_IMAGES_CMD:-}" ]; then
+      manquantes="$("$FWS_BASCULE_IMAGES_CMD" || true)"
+    else
+      manquantes="$(/usr/local/sbin/fws-images copier production --cles serveur --verifier 2>/dev/null | awk -F'|' '$2 == "manquantes" {print $3}' | cut -d' ' -f1 || true)"
+    fi
+    verif images "$([ "${manquantes:-x}" = "0" ] && echo ok || echo ko)" "images référencées absentes du disque : ${manquantes:-inconnu}"
   fi
-  verif images "$([ "${manquantes:-x}" = "0" ] && echo ok || echo ko)" "images référencées absentes du disque : ${manquantes:-inconnu}"
   verif reseau-web "$([ "${CI:-}" = "true" ] || docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' fws-web-1 2>/dev/null | grep -qw fws-data && echo ok || echo ko)" "conteneur web relié au réseau fws-data"
   verif etat-actuel "$([ "$(nature_url "$(app_env_lire DATABASE_URL)")" = supabase ] && echo ok || echo ko)" "production actuellement sur Supabase (DATABASE_URL)"
   if [ "$KO" -eq 0 ]; then echo "BASCULE|résultat|ok|tout est prêt : rien n'a été écrit"; return 0; fi

@@ -423,7 +423,7 @@ verifier_base() {
       && preuve "base_connexion_fws_$r" OK "depuis le réseau data, scram" || preuve "base_connexion_fws_$r" KO ""
   done
   local roles definer taches actives
-  local SQL_TACHES_ACTIVES='select coalesce(current_setting(''fws.taches_actives'', true), '''')'
+  local SQL_TACHES_ACTIVES="select coalesce(current_setting('fws.taches_actives', true), '')"
   roles=$(psqlb -At -c "select count(*) from pg_roles where (rolname = 'fws_proprietaire' and rolcanlogin) or (rolname = 'fws_taches' and exists (select 1 from pg_authid a where a.rolname = 'fws_taches' and a.rolpassword is not null)) or (rolname like 'fws\\_%' and rolsuper)")
   [ "$roles" = "0" ] \
     && preuve base_roles_sans_connexion OK "fws_proprietaire sans connexion, fws_taches sans mot de passe ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""

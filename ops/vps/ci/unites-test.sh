@@ -43,4 +43,25 @@ code=0; sortie="$(systemd-analyze verify ./*.service ./*.timer 2>&1)" || code=$?
 propres="$(grep -E 'fws-' <<<"$sortie" || true)"
 if [ -n "$propres" ]; then echo "$propres"; echo "KO   systemd-analyze verify : remarques sur nos unités"; echec=1
 else echo "ok   systemd-analyze verify : aucune remarque sur les unités fws-* (code $code, remarques du système du runner ignorées)"; fi
+# chaque minuterie que « fws-taches activer » active est installée par provision.sh (sinon l'activation échoue sur « not found »),
+# et provision.sh ne les active jamais lui-même. La fonction socle_supervision est exécutée avec des commandes simulées.
+ops="$(cd .. && pwd)"
+liste="$(sed -n "s/^TIMERS=(\(.*\))$/\1/p" "$ops/bin/fws-taches" | tr -d "'")"
+[ -n "$liste" ] || { echo "KO   liste TIMERS introuvable dans fws-taches"; echec=1; }
+tmpu="$(mktemp -d)"; : > "$tmpu/installes"; : > "$tmpu/actives"
+(
+  OPS="$ops"
+  installer() { [ -f "$OPS/$2" ] || { echo "fichier source absent : $2" >&2; exit 1; }; echo "$3" >> "$tmpu/installes"; }
+  journal() { :; }; nettoyer_unites_orphelines() { :; }; eval 'install() { :; }'   # eval : la fonction simulée ne concerne pas « sudo install » plus haut
+  systemctl() { echo "$*" >> "$tmpu/actives"; }
+  # shellcheck disable=SC1090
+  source <(awk '/^socle_supervision\(\)/,/^}/' "$ops/provision.sh")
+  socle_supervision
+) || { echo "KO   socle_supervision a échoué (fichier source absent ?)"; echec=1; }
+for m in $liste; do
+  if grep -qx "/etc/systemd/system/$m.timer" "$tmpu/installes"; then echo "ok   $m.timer installée par provision.sh"
+  else echo "KO   $m.timer listée par fws-taches activer mais jamais installée par provision.sh"; echec=1; fi
+  if grep -q "$m" "$tmpu/actives"; then echo "KO   $m.timer activée par provision.sh (doit rester inactive)"; echec=1; fi
+done
+rm -rf "$tmpu"
 [ "$echec" -eq 0 ] && echo "UNITES|essai réussi" || { echo "UNITES|échec" >&2; exit 1; }

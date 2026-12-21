@@ -206,6 +206,19 @@ rm -f /usr/local/bin/systemctl
 ok "activer, etat et desactiver traitent aussi fws-images-sauvegarde.timer"
 install -d -m 0750 /var/lib/fidwastafid/taches && : > /var/lib/fidwastafid/taches/active
 
+echo "== la requête SQL_TACHES_ACTIVES de verifier.sh, telle quelle, sur la base d'essai"
+ligne="$(sed -n 's/^ *local SQL_TACHES_ACTIVES=\(.*\)$/\1/p' "$ici/../verifier.sh")"
+[ -n "$ligne" ] || ko "SQL_TACHES_ACTIVES introuvable dans verifier.sh"
+eval "SQL_TACHES_ACTIVES=$ligne"
+sql "select public.desactiver_taches_internes()" >/dev/null
+sortie="$(psqlb -At -c "$SQL_TACHES_ACTIVES" 2>&1)" || ko "SQL_TACHES_ACTIVES en erreur : $sortie"
+[ -z "$sortie" ] || ko "tâches non activées : réponse « $sortie » au lieu de vide"
+sql "select public.activer_taches_internes()" >/dev/null
+sortie="$(psqlb -At -c "$SQL_TACHES_ACTIVES" 2>&1)" || ko "SQL_TACHES_ACTIVES en erreur : $sortie"
+[ "$sortie" = "on" ] || ko "tâches activées : réponse « $sortie » au lieu de « on »"
+sql "select public.desactiver_taches_internes()" >/dev/null
+ok "SQL_TACHES_ACTIVES s'exécute sans erreur : vide avant activation, « on » après"
+
 echo "== activation interne de pg_cron (sans minuteries) puis désactivation"
 sql "select public.activer_taches_internes()" >/dev/null
 [ "$(sql "select count(*) from cron.job")" = "6" ] || ko "6 tâches pg_cron attendues après activation : $(sql "select count(*) from cron.job")"

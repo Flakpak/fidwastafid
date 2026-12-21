@@ -96,6 +96,22 @@ chmod +x "$t/images.sh"; export FWS_BASCULE_IMAGES_CMD="$t/images.sh"
 rm -f "$FWS_BASCULE_MAINTENANCE"
 if /usr/local/sbin/fws-bascule preparer > "$t/prep-ko.log" 2>&1; then ko "preparer accepté site hors maintenance"; fi
 grep -q 'BASCULE|maintenance|ko' "$t/prep-ko.log" || ko "le défaut de maintenance n'est pas signalé"
+# un contrôle en échec n'arrête pas les suivants : tous sont affichés (dont le dernier, etat-actuel), puis sortie en échec
+for c in base-demarree donnees-importees migrations migrations-serveur jeton-ingestion cle-signature maintenance ingestion-coupee images reseau-web etat-actuel; do
+  grep -q "^BASCULE|$c|" "$t/prep-ko.log" || { cat "$t/prep-ko.log"; ko "contrôle $c absent après un échec de maintenance"; }
+done
+grep -q 'BASCULE|résultat|ko|' "$t/prep-ko.log" || ko "résultat en échec absent"
+# avant l'import : aucun deal, le contrôle des images n'est pas tenté et le dit
+cat > "$t/images-interdit.sh" <<SH
+#!/usr/bin/env bash
+echo appele > "$t/images-appelee"
+SH
+chmod +x "$t/images-interdit.sh"; rm -f "$t/images-appelee"
+if FWS_BASCULE_SQL_DEALS='select 0' FWS_BASCULE_IMAGES_CMD="$t/images-interdit.sh" /usr/local/sbin/fws-bascule preparer > "$t/prep-vide.log" 2>&1; then ko "preparer accepté sans donnée importée"; fi
+grep -q "^BASCULE|images|ko|images : non vérifiable avant l'import" "$t/prep-vide.log" || { cat "$t/prep-vide.log"; ko "images : message « non vérifiable avant l'import » absent"; }
+grep -q '^BASCULE|etat-actuel|' "$t/prep-vide.log" || ko "les contrôles suivants n'ont pas été faits sans donnée importée"
+[ ! -e "$t/images-appelee" ] || ko "le contrôle des images a été tenté sans donnée importée"
+ok "preparer : tous les contrôles affichés malgré un échec ; images « non vérifiable avant l'import » sans donnée, contrôle non tenté"
 : > "$FWS_BASCULE_MAINTENANCE"
 rm -rf "$SECRETS/auth-better-secret"
 /usr/local/sbin/fws-bascule preparer > "$t/prep.log" 2>&1 || { cat "$t/prep.log"; ko "preparer en échec alors que tout est prêt"; }
