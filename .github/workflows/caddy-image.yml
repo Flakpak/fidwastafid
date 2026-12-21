@@ -93,6 +93,15 @@ jobs:
       - name: Essais du vrai Caddyfile avec l'image construite (bloquant)
         run: bash ops/vps/ci/caddy-essai.sh "$IMAGE:analyse" strict
 
+      - name: "Options de validation du déployeur (celles de fws-caddy-deployer, lues dans le script) : l'image construite s'exécute"
+        run: |
+          set -euo pipefail
+          ligne="$(grep -m1 '^OPTIONS_VALIDATION=(' ops/vps/bin/fws-caddy-deployer)"
+          [ -n "$ligne" ] || { echo "OPTIONS_VALIDATION introuvable dans fws-caddy-deployer"; exit 1; }
+          eval "$ligne"
+          echo "options : ${OPTIONS_VALIDATION[*]}"
+          docker run "${OPTIONS_VALIDATION[@]}" "$IMAGE:analyse" caddy version
+
       - name: Coupure mesurée, configuration invalide refusée sans coupure, retour arrière
         run: bash ops/vps/ci/caddy-coupure.sh "$(bash ops/vps/ci/caddy-image.sh)" "$IMAGE:analyse"
 
