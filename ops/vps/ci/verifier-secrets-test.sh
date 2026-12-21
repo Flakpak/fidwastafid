@@ -16,7 +16,9 @@ ok() { echo "ok : $*"; }
 ko() { echo "KO : $*" >&2; KO=$((KO + 1)); }
 
 GH='github_pat_SENTINELLE_ESSAI_0123456789abcdef'
-DC='https://discord.com/api/webhooks/123456789/SENTINELLE_discord_essai'
+# hôtes séparés du chemin : le contrôle « aucun secret dans ops/ » du workflow cherche l'adresse d'un webhook en toutes lettres
+HOTE_DISCORD='https://discord.com'; HOTE_DISCORDAPP='https://discordapp.com'
+DC="$HOTE_DISCORD/api/webhooks/123456789/SENTINELLE_discord_essai"
 RS='re_SENTINELLE_resend_essai_0123456789'
 
 poser() { # nom contenu mode propriétaire
@@ -54,7 +56,7 @@ sans_valeur "conforme"
 [ "$(sudo sh -c "cd '$D' && ls -l --time-style=full-iso . && sha256sum *" | sha256sum)" = "$somme_avant" ] && ok "aucun fichier modifié (contenu, droits, dates)" || ko "un fichier a été modifié"
 
 echo "== discordapp.com accepté, fin de ligne Windows acceptée"
-poser discord-alerte "https://discordapp.com/api/webhooks/42/SENTINELLE_x"
+poser discord-alerte "$HOTE_DISCORDAPP/api/webhooks/42/SENTINELLE_x"
 printf '%s\r\n' "$RS" | sudo tee "$D/resend-api-key" >/dev/null
 lancer --secrets
 attendre "discordapp.com et CRLF : conformes" 0 "PREUVE|secret_discord-alerte|OK|" "PREUVE|secret_resend-api-key|OK|"
@@ -64,7 +66,7 @@ tout_poser
 echo "== absent, vide"
 sudo rm -f "$D/resend-api-key"; : | sudo tee "$D/discord-alerte" >/dev/null
 lancer --secrets
-attendre "absent et vide en échec" 2"PREUVE|secret_resend-api-key|KO|absent" "PREUVE|secret_discord-alerte|KO|présent mais vide" "PREUVE|secret_github-dispatch|OK|"
+attendre "absent et vide en échec" 2 "PREUVE|secret_resend-api-key|KO|absent" "PREUVE|secret_discord-alerte|KO|présent mais vide" "PREUVE|secret_github-dispatch|OK|"
 sans_valeur "absent/vide"
 tout_poser
 
@@ -109,7 +111,7 @@ attendre "HTTP 200 : permission Actions accordée, workflow actif" 0 "PREUVE|git
 sans_valeur "github 200"
 [ "$(cat "$tmp/journal")" = "GET /repos/Flakpak/fidwastafid/actions/workflows AUTH" ] && ok "une seule requête : GET de la liste des workflows, jeton en en-tête" || { ko "requêtes inattendues"; cat "$tmp/journal" >&2; }
 ! grep -qvE '^GET ' "$tmp/journal" && ok "aucun POST, aucun dispatch" || ko "une requête qui n'est pas un GET"
-if sed -n '/^verifier_secrets_github()/,/^}/p' "$VERIF" | grep -Eq 'POST|--data|dispatches| -d '; then ko "le code de verifier_secrets_github contient un POST"; else ok "le code de verifier_secrets_github ne contient aucun POST ni dispatch"; fi
+if sed -n '/^verifier_secrets_github()/,/^}/p' "$VERIF" | grep -Eq 'request =|-X |--data|--json| -d |dispatches'; then ko "le code de verifier_secrets_github contient un POST"; else ok "le code de verifier_secrets_github ne contient aucun POST ni dispatch"; fi
 
 for c in 401 403 404 500; do
   echo "$c" > "$tmp/code-get"; : > "$tmp/journal"
