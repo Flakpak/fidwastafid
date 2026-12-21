@@ -10,6 +10,7 @@
 #         verifier.sh --deployer [--etiquette x]  lance un déploiement tout de suite et affiche son déroulement
 #         verifier.sh --logs-site           dernières lignes des journaux des conteneurs web et caddy
 #         verifier.sh --site                preuves du site seulement
+#         verifier.sh --caddy-version [conteneur] [compose]   image, condensat et version de Caddy en service (CADDY-3)
 #         verifier.sh --recette             preuves de la recette seulement (REC-1) + ressources (mémoire, CPU, disque)
 #         verifier.sh --recette-pages       compare les pages principales de la recette et de la production (codes et contenu)
 #         verifier.sh --audience            fichier d'audience de la veille et totaux des 7 derniers jours (agrégats)
@@ -173,6 +174,34 @@ verifier_audience() {
   systemctl is-enabled fws-audience.timer >/dev/null 2>&1 && preuve audience_minuterie OK "minuterie fws-audience activée" || preuve audience_minuterie KO "minuterie fws-audience non activée"
 }
 
+# CADDY-3 : image, condensat et version de Caddy en service, lus sans rien modifier (docker inspect, caddy version).
+# KO si l'image ou son condensat, ou la version, ne correspondent pas à ce que le Compose installé épingle pour Caddy.
+#   verifier_caddy_version [conteneur] [compose]
+verifier_caddy_version() {
+  local c="${1:-fws-caddy-1}" compose="${2:-/etc/fidwastafid/compose.yml}" prevu ref_ec id repod ver attendu num
+  prevu="$(awk '/^  caddy:/ {dans=1; next} dans && /^  [a-z]/ {dans=0} dans && $1 == "image:" {print $2; exit}' "$compose" 2>/dev/null)"
+  ref_ec="$(docker inspect -f '{{.Config.Image}}' "$c" 2>/dev/null)"
+  id="$(docker inspect -f '{{.Image}}' "$c" 2>/dev/null)"
+  repod="$(docker image inspect -f '{{join .RepoDigests " "}}' "$id" 2>/dev/null)"
+  ver="$(docker exec "$c" caddy version 2>/dev/null | head -n1)"
+  if [ -z "$prevu" ] || [ -z "$ref_ec" ]; then
+    preuve site_caddy_image KO "image du Compose '${prevu:-absente}', conteneur '${ref_ec:-absent}'"
+  elif [ "$ref_ec" != "$prevu" ]; then
+    preuve site_caddy_image KO "en service : $ref_ec ; épinglée dans compose.yml : $prevu"
+  elif [[ "$prevu" == *@sha256:* ]] && [[ " $repod " != *"${prevu#*@}"* ]]; then
+    preuve site_caddy_image KO "condensat attendu ${prevu#*@} absent de l'image du conteneur ($repod)"
+  else
+    preuve site_caddy_image OK "image $ref_ec ; identifiant $id ; condensats ${repod:-aucun}"
+  fi
+  attendu="${prevu#caddy:}"; attendu="${attendu%%-*}"
+  num="${ver%% *}"; num="${num#v}"
+  if [ -n "$attendu" ] && [ -n "$num" ] && { [ "$num" = "$attendu" ] || [[ "$num" == "$attendu".* ]]; }; then
+    preuve site_caddy_version OK "caddy version : $ver (attendu $attendu)"
+  else
+    preuve site_caddy_version KO "caddy version : '${ver:-illisible}' (attendu ${attendu:-inconnu})"
+  fi
+}
+
 verifier_site() {
   local s=/etc/fidwastafid/secrets web=fws-web-1 caddy=fws-caddy-1 ip4
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
@@ -217,6 +246,7 @@ verifier_site() {
   local ecoute3000; ecoute3000="$(ss -tlnH 'sport = :3000' | awk '{print $4}' | sort -u)"
   [ "$ecoute3000" = "127.0.0.1:3000" ] && preuve site_web_port_local OK "port 3000 sur 127.0.0.1 seulement" || preuve site_web_port_local KO "écoutes : $ecoute3000"
   [ "$(docker inspect -f '{{.State.Running}}' "$caddy" 2>/dev/null)" = "true" ] && ss -tlnH 'sport = :443' | grep -q . && preuve site_caddy_443 OK "Caddy en service, 443 en écoute" || preuve site_caddy_443 KO ""
+  verifier_caddy_version "$caddy"
   # sans certificat client Cloudflare, la négociation TLS (ou la première requête) est refusée : aucune réponse HTTP
   local corps
   corps="$(curl -sk --max-time 8 --resolve fidwastafid.com:443:127.0.0.1 https://fidwastafid.com/ 2>&1; echo "rc=$?")"
@@ -511,6 +541,7 @@ case "${1:-}" in
   --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
   --derive) exec /usr/local/sbin/fws-derive ;;
   --site) verifier_site; exit "$ECHECS" ;;
+  --caddy-version) shift; verifier_caddy_version "$@"; exit "$ECHECS" ;;
   --recette) verifier_recette; ressources_recette; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --recette-pages) shift; pages_recette "$@"; exit 0 ;;
   --audience-lancer) /usr/bin/systemctl start fws-audience.service; code=$?; /usr/bin/journalctl -u fws-audience.service --no-pager -n 12 -o cat 2>&1 | cut -c1-220; exit "$code" ;;

@@ -11,6 +11,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "ops/vps/verifier.sh"
       - "ops/vps/provision.sh"
       - "ops/vps/etc/Caddyfile-fws"
       - "ops/vps/etc/compose-fws.yml"
@@ -19,6 +20,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "ops/vps/verifier.sh"
       - "ops/vps/provision.sh"
       - "ops/vps/etc/Caddyfile-fws"
       - "ops/vps/etc/compose-fws.yml"
@@ -58,6 +60,14 @@ jobs:
       - uses: actions/checkout@v7
       - name: provision.sh avec une configuration valide, puis invalide (le Caddy en service reste intact)
         run: sudo env CI=true bash ops/vps/ci/caddy-validation-test.sh
+
+  # CADDY-3 : fws-verifier lit l'image, le condensat et la version de Caddy en service, et échoue si le Compose dit autre chose.
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: verifier.sh --caddy-version contre un vrai conteneur de l'image épinglée
+        run: bash ops/vps/ci/caddy-verifier-test.sh
 
   coupure:
     runs-on: ubuntu-latest
