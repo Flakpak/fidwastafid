@@ -196,7 +196,10 @@ e_sauvegarde() { # 7
   pgexec pg_dump -U postgres --format=custom -d "$BASE_R" > "$t/recette.dump" || { rm -rf "$t"; echo "pg_dump de la base de recette en échec"; return 1; }
   psqlsu -d postgres -c "drop database if exists fidwastafid_repetition_essai with (force)" >/dev/null || { rm -rf "$t"; return 1; }
   psqlsu -d postgres -c "create database fidwastafid_repetition_essai template template0" >/dev/null || { rm -rf "$t"; return 1; }
-  if ! pgexec pg_restore -U postgres -d fidwastafid_repetition_essai --no-owner --no-privileges --exit-on-error < "$t/recette.dump" >/dev/null 2>"$t/restauration.err"; then
+  # pg_cron ne peut exister que dans la base de recette (cron.database_name) : son entrée est retirée de la liste de restauration
+  # (le dump complet, tmpfs du conteneur, est supprimé à la fin de la commande)
+  if ! pgexec sh -c 'set -e; cat > /tmp/r.dump; pg_restore -l /tmp/r.dump | grep -v pg_cron > /tmp/r.liste; pg_restore -U postgres -d fidwastafid_repetition_essai --no-owner --no-privileges --exit-on-error -L /tmp/r.liste /tmp/r.dump; rm -f /tmp/r.dump /tmp/r.liste' < "$t/recette.dump" >/dev/null 2>"$t/restauration.err"; then
+    pgexec rm -f /tmp/r.dump /tmp/r.liste >/dev/null 2>&1 || true
     head -n 5 "$t/restauration.err"; psqlsu -d postgres -c "drop database if exists fidwastafid_repetition_essai with (force)" >/dev/null || true
     rm -rf "$t"; echo "restauration d'essai en échec"; return 1
   fi
