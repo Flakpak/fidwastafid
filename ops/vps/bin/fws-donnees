@@ -103,6 +103,12 @@ don_avant() { # après l'export : état courant sauvegardé, base courante mise 
   /usr/local/sbin/fws-sauvegarde dump || rater "sauvegarde de l'état courant en échec : rien n'est remplacé"
   exec 9>/run/fws-sauvegarde.lock   # aucune sauvegarde planifiée pendant le remplacement
   flock -w 900 9 || rater "une sauvegarde dure depuis plus de 15 minutes"
+  # http_prive (fonctions de contrôle des migrations 0037, 0049, 0050) n'est pas dans l'export de Supabase (public et analytique seulement) mais les
+  # migrations du serveur en ont besoin : le schéma, sans données, est copié depuis la base en service avant sa mise de côté
+  OPERATION="copie du schéma http_prive de la base en service"
+  pgb pg_dump -d "$BASE" --schema-only --no-owner --no-privileges -n http_prive | grep -vE '^(CREATE SCHEMA http_prive;|\\(un)?restrict)' > "$tmp/http_prive.sql" \
+    || rater "copie du schéma http_prive en échec : rien n'est remplacé"
+  [ -s "$tmp/http_prive.sql" ] || rater "schéma http_prive vide dans la base en service : rien n'est remplacé"
   OPERATION="mise de côté de la base en service"
   psqlp -c "alter database $BASE allow_connections false"
   BASCULEE=1
@@ -125,6 +131,8 @@ don_avant() { # après l'export : état courant sauvegardé, base courante mise 
   OPERATION="restauration"
 }
 don_apres_comptages() { # propriété, rôles, droits, migrations propres au serveur, tâches
+  OPERATION="schéma http_prive (fonctions de contrôle)"
+  psqlb -f - < "$tmp/http_prive.sql" >/dev/null || rater "restauration du schéma http_prive en échec"
   OPERATION="propriété et réglages de la base"
   psqlp -c "alter database $BASE owner to fws_proprietaire"
   psqlp -c "alter database $BASE set search_path = public, extensions"
