@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# caddy-validation-test.sh — essai de la validation de la configuration de Caddy par provision.sh (CADDY-2).
+# Sur un runner GitHub (Linux, root, Docker) : provision.sh est lancé pour de vrai (site_fichiers puis site_demarrer),
+# avec un faux « tailscale » (127.0.0.1) et un faux « systemctl », des certificats fabriqués et le vrai Caddyfile.
+#   1. configuration valide : installée, Caddy démarre ;
+#   2. configuration valide, même image : Caddy redémarré (la configuration n'est lue qu'au démarrage) ;
+#   3. configuration INVALIDE : provision.sh échoue avec un message clair, rien n'est installé dans /etc/fidwastafid
+#      (Caddyfile et Compose inchangés) et le Caddy en service n'est ni recréé ni redémarré, il répond toujours.
+# Détruit /etc/fidwastafid : réservé au runner (variable CI exigée).
+#   usage : sudo bash ops/vps/ci/caddy-validation-test.sh
+set -euo pipefail
+[ "${CI:-}" = "true" ] || { echo "réservé au runner GitHub (CI=true)" >&2; exit 2; }
+[ "$(id -u)" -eq 0 ] || { echo "à lancer en root" >&2; exit 2; }
+RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ETC=/etc/fidwastafid
+TMP="$(mktemp -d)"
+KO=0
+ok() { echo "[OK] $*"; }
+ko() { echo "[KO] $*"; KO=$((KO + 1)); }
+verifier() { # description condition(0 = vrai)
+  if [ "$2" -eq 0 ]; then ok "$1"; else ko "$1"; fi
+}
+nettoyer() {
+  docker compose -f "$ETC/compose.yml" down --remove-orphans >/dev/null 2>&1 || true
+  docker network rm fws-data >/dev/null 2>&1 || true
+  rm -rf "$TMP"
+}
+trap nettoyer EXIT
+
+# --- décor --------------------------------------------------------------------------------------
+mkdir -p "$ETC/secrets" "$ETC/maintenance" /srv/fidwastafid/sauvegardes "$TMP/faux"
+: > "$ETC/secrets/app-env"   # le Compose le référence (service web, non démarré ici) ; vide : le minuteur de déploiement reste inactif
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$ETC/secrets/origine-cle" -out "$ETC/secrets/origine-cert" -days 2 \
+  -subj "/CN=fidwastafid.com" -addext "subjectAltName=DNS:fidwastafid.com,DNS:www.fidwastafid.com" 2>/dev/null
+chmod 0600 "$ETC/secrets/origine-cle" "$ETC/secrets/origine-cert"
+docker network create fws-data >/dev/null
+printf '#!/bin/sh\ncase "$1" in\n  ip) echo 127.0.0.1 ;;\n  status) echo %s ;;\nesac\n' "'{\"Self\":{\"DNSName\":\"localhost.\"}}'" > "$TMP/faux/tailscale"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/faux/systemctl"
+chmod +x "$TMP/faux/tailscale" "$TMP/faux/systemctl"
+
+provisionner() { # dossier ops/vps à appliquer ; sortie dans $TMP/sortie
+  env PATH="$TMP/faux:$PATH" bash -c 'bash "$1" --fonction site_fichiers && bash "$1" --fonction site_demarrer' _ "$1/provision.sh" > "$TMP/sortie" 2>&1
+}
+caddy_id() { docker compose -f "$ETC/compose.yml" ps -q caddy; }
+demarre() { docker inspect -f '{{.State.StartedAt}}' "$1"; }
+repond() { # Caddy répond (404 ou 200 sur 8445), jusqu'à 30 s
+  local code
+  for _ in $(seq 1 30); do
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://127.0.0.1:8445/ || true)"
+    [ "$code" = "404" ] || [ "$code" = "200" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# --- 1. configuration valide, première installation ------------------------------------------------
+echo "== 1. configuration valide : installation"
+rc=0; provisionner "$RACINE/ops/vps" || rc=$?
+tail -n 15 "$TMP/sortie"
+verifier "provision.sh réussit" "$rc"
+grep -q 'configuration valide avec l.image prévue' "$TMP/sortie" && v=0 || v=1
+verifier "la validation avec l'image prévue a eu lieu" "$v"
+repond && v=0 || v=1
+verifier "Caddy répond" "$v"
+ID1="$(caddy_id)"; D1="$(demarre "$ID1")"
+[ -n "$ID1" ] && v=0 || v=1
+verifier "conteneur Caddy en service" "$v"
+
+# --- 2. configuration valide, même image : redémarrage -------------------------------------------
+echo "== 2. configuration valide, même image : Caddy redémarré pour relire la configuration"
+sleep 1
+rc=0; provisionner "$RACINE/ops/vps" || rc=$?
+verifier "provision.sh réussit" "$rc"
+repond && v=0 || v=1
+verifier "Caddy répond" "$v"
+ID2="$(caddy_id)"; D2="$(demarre "$ID2")"
+[ "$ID2" = "$ID1" ] && [ "$D2" != "$D1" ] && v=0 || v=1
+verifier "même conteneur, redémarré une fois" "$v"
+
+# --- 3. configuration invalide -----------------------------------------------------------------
+echo "== 3. configuration invalide : provision.sh échoue, Caddy en service intact"
+cp -a "$RACINE/ops/vps" "$TMP/ops-invalide"
+printf '\nhttps://invalide.test:9999 {\n\tdirective_inconnue_xyz\n}\n' >> "$TMP/ops-invalide/etc/Caddyfile-fws"
+H_CADDYFILE="$(sha256sum "$ETC/Caddyfile" | cut -d' ' -f1)"
+H_COMPOSE="$(sha256sum "$ETC/compose.yml" | cut -d' ' -f1)"
+H_CA="$(sha256sum "$ETC/cloudflare-aop-ca.pem" | cut -d' ' -f1)"
+rc=0; provisionner "$TMP/ops-invalide" || rc=$?
+tail -n 15 "$TMP/sortie"
+[ "$rc" -ne 0 ] && v=0 || v=1
+verifier "provision.sh échoue (code $rc)" "$v"
+grep -q 'ECHEC : configuration de Caddy invalide avec l.image prévue' "$TMP/sortie" && v=0 || v=1
+verifier "message d'erreur clair" "$v"
+[ "$(sha256sum "$ETC/Caddyfile" | cut -d' ' -f1)" = "$H_CADDYFILE" ] && v=0 || v=1
+verifier "Caddyfile installé inchangé" "$v"
+[ "$(sha256sum "$ETC/compose.yml" | cut -d' ' -f1)" = "$H_COMPOSE" ] && [ "$(sha256sum "$ETC/cloudflare-aop-ca.pem" | cut -d' ' -f1)" = "$H_CA" ] && v=0 || v=1
+verifier "Compose et autorité installés inchangés" "$v"
+ID3="$(caddy_id)"
+[ "$ID3" = "$ID1" ] && [ "$(demarre "$ID3")" = "$D2" ] && v=0 || v=1
+verifier "Caddy en service ni recréé ni redémarré" "$v"
+[ "$(docker inspect -f '{{.State.Running}}' "$ID3")" = "true" ] && repond && v=0 || v=1
+verifier "Caddy en service répond toujours" "$v"
+
+echo "CADDY|validation|$([ "$KO" -eq 0 ] && echo "essai réussi" || echo "$KO écart(s)")"
+[ "$KO" -eq 0 ]

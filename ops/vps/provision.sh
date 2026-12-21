@@ -365,8 +365,6 @@ site_fichiers() {
   install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid/cache/web
   # DATA-4b : images de deals sur disque (propriété de l'utilisateur du conteneur web)
   install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid/images
-  installer 0644 etc/compose-fws.yml "$ETC/compose.yml"
-  installer 0644 etc/cloudflare-aop-ca.pem "$ETC/cloudflare-aop-ca.pem"
   local ip4 dns tmp
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
   [ -n "$ip4" ] || echec "adresse Tailscale introuvable (Caddy écoute l'administration dessus)"
@@ -374,11 +372,43 @@ site_fichiers() {
   [ -n "$dns" ] || echec "nom Tailscale (MagicDNS) introuvable (Caddy sert la recette dessus)"
   tmp="$(mktemp)"
   sed -e "s/@@TAILSCALE_IP@@/$ip4/g" -e "s/@@TAILSCALE_DNS@@/$dns/g" "$OPS/etc/Caddyfile-fws" > "$tmp"
+  # CADDY-2 : la configuration est validée avec l'image PRÉVUE avant d'installer le moindre fichier ; en cas d'échec,
+  # rien n'est écrit dans /etc/fidwastafid et le Caddy en service n'est pas touché
+  if ! site_valider_caddy "$OPS/etc/compose-fws.yml" "$tmp" "$OPS/etc/cloudflare-aop-ca.pem"; then
+    rm -f "$tmp"
+    echec "configuration de Caddy invalide avec l'image prévue : rien n'est installé, le Caddy en service est inchangé"
+  fi
+  installer 0644 etc/compose-fws.yml "$ETC/compose.yml"
+  installer 0644 etc/cloudflare-aop-ca.pem "$ETC/cloudflare-aop-ca.pem"
   install -m 0644 -o root -g root "$tmp" "$ETC/Caddyfile"
   rm -f "$tmp"
   installer 0644 systemd/fws-deployer.service /etc/systemd/system/fws-deployer.service
   installer 0644 systemd/fws-deployer.timer /etc/systemd/system/fws-deployer.timer
   systemctl daemon-reload
+}
+
+# CADDY-2 : « caddy validate » avec l'image prévue (celle du Compose à installer), dans un conteneur jetable, avec le
+# Caddyfile et les certificats qui seront ceux du service, montés en lecture seule. Ne touche à rien d'installé.
+#   site_valider_caddy [compose] [Caddyfile] [autorité Cloudflare]   (par défaut : les fichiers déjà installés)
+site_valider_caddy() {
+  local compose="${1:-$ETC/compose.yml}" caddyfile="${2:-$ETC/Caddyfile}" ca="${3:-$ETC/cloudflare-aop-ca.pem}" image
+  if [ ! -s "$ETC/secrets/origine-cert" ] || [ ! -s "$ETC/secrets/origine-cle" ]; then
+    journal "AVERTISSEMENT : certificat d'origine absent, Caddy non démarré : configuration non validée"
+    return 0
+  fi
+  image="$(awk '/^  caddy:/ {dans=1; next} dans && /^  [a-z]/ {dans=0} dans && $1 == "image:" {print $2; exit}' "$compose")"
+  [[ "$image" =~ ^caddy:[0-9]+\.[0-9]+\.[0-9]+-alpine@sha256:[0-9a-f]{64}$ ]] || { journal "image Caddy non épinglée dans $compose : '$image'"; return 1; }
+  journal "caddy : validation de la configuration avec $image"
+  docker pull --quiet "$image" >/dev/null || { journal "téléchargement de $image impossible"; return 1; }
+  # mêmes montages, mêmes droits et même absence de variables d'environnement que le service (compose-fws.yml)
+  docker run --rm --read-only --tmpfs /tmp --tmpfs /data --tmpfs /config --cap-drop ALL --cap-add NET_BIND_SERVICE \
+    --security-opt no-new-privileges --network none \
+    -v "$caddyfile:/etc/caddy/Caddyfile:ro" \
+    -v "$ETC/secrets/origine-cert:/certs/origine.pem:ro" -v "$ETC/secrets/origine-cle:/certs/origine.key:ro" \
+    -v "$ca:/certs/cloudflare-aop-ca.pem:ro" \
+    -v "$ETC/maintenance:/maint:ro" -v /srv/fidwastafid/sauvegardes:/sauvegardes:ro \
+    "$image" caddy validate --config /etc/caddy/Caddyfile >&2 || { journal "caddy validate a échoué avec $image"; return 1; }
+  journal "caddy : configuration valide avec l'image prévue"
 }
 
 site_demarrer() {
@@ -387,10 +417,16 @@ site_demarrer() {
     return 0
   fi
   chmod 0600 "$ETC/secrets/origine-cert" "$ETC/secrets/origine-cle"
+  local avant apres
+  avant="$(docker compose -f "$ETC/compose.yml" ps -q caddy 2>/dev/null || true)"
   docker compose -f "$ETC/compose.yml" up -d --no-deps caddy
-  docker compose -f "$ETC/compose.yml" exec -T caddy caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 || journal "AVERTISSEMENT : la configuration Caddy ne se valide pas"
-  # le fichier de configuration n'est lu qu'au démarrage
-  docker compose -f "$ETC/compose.yml" restart caddy
+  apres="$(docker compose -f "$ETC/compose.yml" ps -q caddy)"
+  # La configuration a été validée avant l'installation (site_valider_caddy). Le fichier de configuration n'est lu qu'au
+  # démarrage : un conteneur que « up » n'a pas recréé (même image, même Compose) est redémarré ; un conteneur recréé
+  # vient de démarrer avec la nouvelle configuration, sans second redémarrage (une seule coupure).
+  if [ -n "$avant" ] && [ "$avant" = "$apres" ]; then
+    docker compose -f "$ETC/compose.yml" restart caddy
+  fi
   if [ -s "$ETC/secrets/app-env" ]; then
     systemctl enable --now fws-deployer.timer
   else
@@ -474,7 +510,7 @@ case "${1:-}" in
   --fonction)
     fonction="${2:-}"
     case "$fonction" in
-      socle_*|site|site_*|recette|recette_*|base|base_*) "$fonction" ;;
+      socle_*|site|site_*|recette|recette_*|base|base_*) "$fonction" "${@:3}" ;;
       *) echec "fonction inconnue : $fonction" ;;
     esac ;;
   --retirer-initial) retirer_utilisateur_initial ;;
