@@ -41,7 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           sed -e 's/@@TAILSCALE_IP@@/100.64.0.1/g' -e 's/@@TAILSCALE_DNS@@/fws-app.exemple.ts.net/g' ops/vps/etc/Caddyfile-fws > /tmp/Caddyfile
-          docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2.10-alpine caddy adapt --config /etc/caddy/Caddyfile >/dev/null
+          # version de Caddy : une seule définition (compose-fws.yml), lue par ops/vps/ci/caddy-image.sh
+          docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro "$(bash ops/vps/ci/caddy-image.sh)" caddy adapt --config /etc/caddy/Caddyfile >/dev/null
           # le 443 exige un certificat client (Authenticated Origin Pulls) et /admin y est refusé
           grep -q 'mode require_and_verify' ops/vps/etc/Caddyfile-fws
           grep -q 'path /admin /admin/\* /api/v1/admin /api/v1/admin/\*' ops/vps/etc/Caddyfile-fws
