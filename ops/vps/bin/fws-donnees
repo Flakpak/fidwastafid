@@ -94,7 +94,7 @@ FWS_IMAGE_PG_CLIENT="$(image_base)"; export FWS_IMAGE_PG_CLIENT
 [ -n "$FWS_IMAGE_PG_CLIENT" ] || rater "image PostgreSQL inconnue"
 install -d -m 0750 -o root -g root "$ETAT/donnees"
 DON_URL="$URL_SUPABASE"; DON_TMP="$tmp"; DON_ETC="$OPS/vps/etc"; DON_JOURNAL="$ETAT/donnees/restauration-$(date -u +%Y%m%dT%H%M%SZ)"
-DON_RESTORE=(pgb pg_restore -d "$BASE" --no-owner --no-privileges --role=fws_proprietaire)
+DON_RESTORE=(pgb pg_restore -d "$BASE" --no-owner --no-privileges)   # propriété donnée ensuite par base-finaliser.sql, comme fws-base-restaurer
 DON_PSQL=(pgb psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 -d "$BASE")
 DON_EXCLUES=""
 
