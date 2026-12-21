@@ -51,23 +51,22 @@ supabase_url() { grep -m1 '^SUPABASE_URL=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr
 supabase_cle() { grep -m1 '^SUPABASE_SECRET_KEY=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'; }
 ligne_ca() { if [ "${CI:-}" = "true" ] && [ -n "${FWS_CA_ESSAI:-}" ]; then printf 'cacert = "%s"\n' "$FWS_CA_ESSAI"; fi; }
 
-# clés référencées par un deal, lues en LECTURE SEULE dans la production actuelle (API REST de Supabase, requêtes GET)
-requete_cles() { # url cle début : configuration curl (lue sur l'entrée standard par « curl -K - »)
-  printf 'url = "%s/rest/v1/deals?select=image_key&image_key=not.is.null&order=image_key"\n' "$1"
-  printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$2" "$2"
-  printf 'header = "Range-Unit: items"\nheader = "Range: %d-%d"\n' "$3" "$(($3 + 999))"
-  ligne_ca
-}
-
-cles_supabase() { # url cle
-  local url="$1" cle="$2" debut=0 page n
-  while :; do
-    page="$(requete_cles "$url" "$cle" "$debut" | curl -sS -f -m 60 -K -)" || echec "lecture des clés dans Supabase en échec"
-    n="$(jq 'length' <<<"$page")" || echec "réponse de Supabase illisible"
-    jq -r '.[].image_key | select(length > 0)' <<<"$page"
-    [ "$n" -ge 1000 ] || break
-    debut=$((debut + 1000))
-  done
+# clés référencées par un deal, lues en LECTURE SEULE dans la production actuelle. Le schéma public est volontairement retiré de
+# l'API Data de Supabase (docs/INCIDENTS.md, décisions 0008, 0011, 0021) : une requête REST sur deals répond 404 par construction. La lecture
+# passe donc par la connexion SQL de la production (DATABASE_URL, port 5432), comme fws-ingestion base-derivee : conteneur jetable
+# sans capacité, session en lecture seule, un seul SELECT.
+cles_supabase() {
+  local requete="select distinct image_key from deals where length(image_key) > 0 order by 1" url image
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_IMAGES_CLES_SUPABASE:-}" ]; then cat "$FWS_IMAGES_CLES_SUPABASE"; return; fi
+  url="$(grep -m1 '^DATABASE_URL=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n')"
+  [ -n "$url" ] || echec "DATABASE_URL absente d'app-env"
+  [[ ! "$url" =~ @172\.30\.21\.[0-9]+: ]] || echec "DATABASE_URL est celle du serveur : utiliser --cles serveur"
+  image="$(image_base)"; [ -n "$image" ] || echec "image PostgreSQL inconnue (base du serveur jamais démarrée)"
+  DATABASE_URL="$url" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
+    -e DATABASE_URL --entrypoint sh "$image" \
+    -c 'exec psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "set default_transaction_read_only = on" -c "$1"' sh "$requete" \
+    || echec "lecture des clés dans la production (connexion SQL, lecture seule) en échec"
 }
 
 cles_serveur() { # cible
@@ -114,8 +113,7 @@ copier() {
     [ -n "$cle" ] || echec "SUPABASE_SECRET_KEY absente d'app-env"
   fi
   if [ "$cles_src" = "supabase" ]; then
-    [ -n "$url" ] || { url="${FWS_SUPABASE_URL:-$(supabase_url)}"; cle="${FWS_SUPABASE_CLE:-$(supabase_cle)}"; }
-    cles_supabase "$url" "$cle" | sort -u > "$tmp/cles.txt"
+    cles_supabase | sort -u > "$tmp/cles.txt"
   else
     cles_serveur "$cible" | sort -u > "$tmp/cles.txt"
   fi

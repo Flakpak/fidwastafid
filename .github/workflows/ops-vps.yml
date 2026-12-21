@@ -40,6 +40,8 @@ jobs:
         run: bash ops/caddy/tests/derniere-version-test.sh
       - name: "SEC-AUTO-1 : bibliothèques relevées seulement à une version publiée depuis au moins 48 h"
         run: bash ops/caddy/tests/choisir-versions-test.sh
+      - name: "SECRETS-1 : fws-verifier --secrets et --github (verdicts, aucune valeur affichée, un seul GET, aucun POST)"
+        run: bash ops/vps/ci/verifier-secrets-test.sh
       - name: shellcheck sur ops/
         run: |
           set -euo pipefail

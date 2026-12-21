@@ -1,6 +1,7 @@
 # caddy-essai.yml — essai de Caddy (CADDY-1) : le vrai Caddyfile, des certificats fabriqués, un faux site.
 # - « nouvelle » : l'image de compose-fws.yml (une seule définition, lue par ops/vps/ci/caddy-image.sh) ; tout écart échoue ;
 # - « ancienne » : caddy:2.10 pour comparaison ; les écarts sont affichés, jamais bloquants ;
+# - « validation » : provision.sh valide la configuration avec l'image prévue avant toute installation (CADDY-2) ;
 # - « coupure » : durée de coupure mesurée lors du changement d'image (installation et retour arrière) ;
 # - « trivy » : failles HIGH et CRITICAL de l'ancienne et de la nouvelle image, avec et sans correctif (information).
 # Aucun secret, aucune action sur le serveur.
@@ -11,6 +12,8 @@ on:
     branches: [main]
     paths:
       - "ops/caddy/**"
+      - "ops/vps/verifier.sh"
+      - "ops/vps/provision.sh"
       - "ops/vps/etc/Caddyfile-fws"
       - "ops/vps/etc/compose-fws.yml"
       - "ops/vps/ci/caddy-*"
@@ -19,6 +22,8 @@ on:
     branches: [main]
     paths:
       - "ops/caddy/**"
+      - "ops/vps/verifier.sh"
+      - "ops/vps/provision.sh"
       - "ops/vps/etc/Caddyfile-fws"
       - "ops/vps/etc/compose-fws.yml"
       - "ops/vps/ci/caddy-*"
@@ -49,6 +54,22 @@ jobs:
           else
             bash ops/vps/ci/caddy-essai.sh "$ANCIENNE" rapport
           fi
+
+  # CADDY-2 : provision.sh valide la configuration avec l'image prévue AVANT d'installer ou de démarrer quoi que ce soit.
+  validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: provision.sh avec une configuration valide, puis invalide (le Caddy en service reste intact)
+        run: sudo env CI=true bash ops/vps/ci/caddy-validation-test.sh
+
+  # CADDY-3 : fws-verifier lit l'image, le condensat et la version de Caddy en service, et échoue si le Compose dit autre chose.
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: verifier.sh --caddy-version contre un vrai conteneur de l'image épinglée
+        run: bash ops/vps/ci/caddy-verifier-test.sh
 
   coupure:
     runs-on: ubuntu-latest

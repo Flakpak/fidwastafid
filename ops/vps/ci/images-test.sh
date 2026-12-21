@@ -45,7 +45,7 @@ for _ in $(seq 1 30); do curl -s -o /dev/null --cacert "$tmp/cert.pem" -X POST "
 
 export FWS_IMAGES_RACINE="$tmp/srv" FWS_IMAGES_ETAT="$tmp/etat" FWS_CA_ESSAI="$tmp/cert.pem" \
   FWS_SUPABASE_URL="https://localhost:$port" FWS_SUPABASE_CLE="cle-essai-ci" FWS_DEPOT="$tmp/depot" \
-  FWS_IMAGES_VERROU="$tmp/verrou" FWS_CLE_AGE=/etc/fidwastafid/sauvegardes-age.pub
+  FWS_IMAGES_VERROU="$tmp/verrou" FWS_CLE_AGE=/etc/fidwastafid/sauvegardes-age.pub FWS_IMAGES_CLES_SUPABASE="$tmp/cles.txt"
 mkdir -p "$tmp/srv" "$tmp/depot"
 
 echo "== choix explicite de la source des clés"
@@ -53,6 +53,11 @@ if "$images" copier production >/dev/null 2>"$tmp/err"; then ko "copie sans --cl
 grep -q -- '--cles' "$tmp/err" || ko "message sans mention de --cles"
 if "$images" copier production --cles inconnue >/dev/null 2>&1; then ko "--cles inconnue acceptée"; fi
 ok "--cles <supabase|serveur> obligatoire"
+
+echo "== les clés ne passent jamais par l'API Data de Supabase (schéma public retiré, 404 par construction)"
+if grep -q 'rest/v1' "$images"; then ko "fws-images appelle encore /rest/v1"; fi
+grep -q 'default_transaction_read_only = on' "$images" || ko "lecture des clés non placée en lecture seule"
+ok "lecture des clés : connexion SQL en lecture seule, aucun appel /rest/v1"
 
 echo "== copie depuis la production actuelle (Supabase, lecture seule)"
 timeout 120 "$images" copier production --cles supabase > "$tmp/sortie" 2> "$tmp/trace" || { tail -n 40 "$tmp/trace" >&2; cat "$tmp/etat/production/../curl.err" 2>/dev/null; tail -n 5 "$tmp/journal" >&2; ko "copie en échec ou trop longue"; }

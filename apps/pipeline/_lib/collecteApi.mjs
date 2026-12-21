@@ -202,7 +202,7 @@ export const lireLignesDuJour = async (api) => (await api.get(`${RACINE}/runs/jo
 export const lireBilanRun = async (api, run) => (await api.get(`${RACINE}/runs/${run}/bilan`)).json.lignes;
 export const lireAutres = async (api) => (await api.get(`${RACINE}/autres`)).json.lignes;
 export const lireEtatSourceRetiree = async (api, source) => (await api.get(`${RACINE}/sources-retirees/${encodeURIComponent(source)}`)).json.etat;
-export const ecrireEtatSourceRetiree = async (api, source, etat) => void (await api.put(`${RACINE}/sources-retirees/${encodeURIComponent(source)}`, { accessible: etat.accessible, detail: etat.detail ?? null }));
+export const ecrireEtatSourceRetiree = async (api, source, etat) => void (await api.put(`${RACINE}/sources-retirees/${encodeURIComponent(source)}`, { accessible: etat.accessible, detail: tronquer(etat.detail ?? null, 300) }));
 export const enregistrerEchec = async (api, run, source, cause) => (await api.post(`${RACINE}/runs/${run}/echecs`, { source, cause })).json;
 /** Étape de base : rejouable, mais un rejeu après coupure est signalé (le bilan du second passage peut afficher 0). */
 export async function lancerEtape(api, run, etape, corps = {}, journal = console.log) {
@@ -221,11 +221,19 @@ export async function lireCandidats(api) {
   return { candidats: j.candidats, totalCandidats: j.total_candidats, actifs: new Map(Object.entries(j.actifs ?? {})), temoins: new Map(Object.entries(j.temoins ?? {})) };
 }
 
+/** Longueurs maximales acceptées par verificationsSchema (apps/web, schemas.ts) : le pipeline tronque, l'API ne refuse pas pour si peu. */
+export const LONGUEURS_VERIFICATION = { titre: 500, urlFinale: 2000, erreur: 500 };
+const tronquer = (valeur, max) => (typeof valeur === "string" && valeur.length > max ? valeur.slice(0, max) : valeur);
+
 /** Le texte des pages visitées ne part jamais : seul ce dont l'API a besoin pour appliquer et tracer. */
 export function allegerVerifications(verifications) {
   return verifications.map(({ deal, reponse, offre, decision, verifieLe }) => ({
-    deal,
-    reponse: { code: reponse.code ?? null, urlFinale: reponse.urlFinale ?? null, erreur: reponse.erreur ?? null },
+    deal: { ...deal, titre: tronquer(deal.titre, LONGUEURS_VERIFICATION.titre) },
+    reponse: {
+      code: reponse.code ?? null,
+      urlFinale: tronquer(reponse.urlFinale ?? null, LONGUEURS_VERIFICATION.urlFinale),
+      erreur: tronquer(reponse.erreur ?? null, LONGUEURS_VERIFICATION.erreur),
+    },
     offre: offre ?? null,
     decision,
     ...(verifieLe ? { verifieLe } : {}),
