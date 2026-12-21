@@ -119,7 +119,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@v4.1.4
 
-      - name: Contrôle de l'identité de signature (vraie signature : l'image du site n'est PAS une image Caddy)
+      - name: "Contrôle de l'identité de signature (vraie signature : l'image du site n'est PAS une image Caddy)"
         run: |
           set -euo pipefail
           emetteur=https://token.actions.githubusercontent.com

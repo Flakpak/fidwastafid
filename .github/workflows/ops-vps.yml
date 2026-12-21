@@ -36,6 +36,8 @@ jobs:
         run: bash ops/securite/tests/attendre-fenetre-test.sh
       - name: "SEC-AUTO-1 : fws-caddy-deployer (signature invalide, configuration invalide, santé en échec = retour arrière)"
         run: bash ops/vps/ci/caddy-deployer-test.sh
+      - name: "FIX caddy-image : fws-deployer (site), aucun déploiement pendant la maintenance ni une bascule en cours"
+        run: bash ops/vps/ci/deployer-maintenance-test.sh
       - name: "SEC-AUTO-1 : dernière version de la série (publications simulées)"
         run: bash ops/caddy/tests/derniere-version-test.sh
       - name: "SEC-AUTO-1 : bibliothèques relevées seulement à une version publiée depuis au moins 48 h"

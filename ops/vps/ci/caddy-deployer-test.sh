@@ -116,4 +116,19 @@ etat_initial
 LABEL_VERSION=v2.12.0 lancer && ko "autre série acceptée"
 [ "$(n_appels COMPOSE-UP)" -eq 0 ] && grep -q 'hors de la série 2.11' "$T/alertes" && ok "autre série : refusée, message seulement" || ko "autre série installée"
 
+# 7. maintenance active ou bascule en cours : aucune installation, journal seulement, aucune alerte, aucun échec
+etat_initial
+mkdir -p "$T/etc/maintenance"; : > "$T/etc/maintenance/actif"
+lancer || ko "le report pour maintenance ne doit pas être une erreur"
+[ "$(n_appels 'cosign verify')" -eq 0 ] && [ "$(n_appels 'docker pull')" -eq 0 ] && [ "$(n_appels COMPOSE-UP)" -eq 0 ] && [ "$(n_appels 'TAG ')" -eq 0 ] \
+  && grep -q 'maintenance active' "$T/sortie" && [ ! -s "$T/alertes" ] && ok "maintenance active : rien n'est vérifié, tiré ni recréé, journal seulement, aucune alerte" || ko "action ou alerte pendant la maintenance"
+rm -f "$T/etc/maintenance/actif"
+mkdir -p "$T/etat/bascule"; echo serveur-gele > "$T/etat/bascule/etat"
+lancer || ko "le report pour bascule ne doit pas être une erreur"
+[ "$(n_appels 'cosign verify')" -eq 0 ] && [ "$(n_appels 'docker pull')" -eq 0 ] && [ "$(n_appels COMPOSE-UP)" -eq 0 ] \
+  && grep -q 'bascule en cours' "$T/sortie" && [ ! -s "$T/alertes" ] && ok "bascule en cours : rien n'est vérifié, tiré ni recréé, journal seulement, aucune alerte" || ko "action ou alerte pendant la bascule"
+echo reouverte > "$T/etat/bascule/etat"
+lancer || ko "installation refusée après la bascule ($(cat "$T/sortie"))"
+[ "$(n_appels 'cosign verify')" -eq 1 ] && [ "$(n_appels COMPOSE-UP)" -eq 1 ] && ok "témoin : maintenance levée et bascule terminée, l'installation reprend au passage suivant" || ko "l'installation ne reprend pas"
+
 echo "caddy-deployer : tout est passé"

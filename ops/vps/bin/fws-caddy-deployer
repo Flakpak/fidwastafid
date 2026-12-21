@@ -37,6 +37,17 @@ SERIE="$(sed -n 's/^CADDY_SERIE=//p' "$ETC/caddy-version.env")"
 exec 9>"$VERROU"
 flock -n 9 || { echo "installation de Caddy déjà en cours"; exit 0; }
 
+# Aucune installation pendant la maintenance ni pendant une bascule (mêmes indicateurs que fws-maintenance et fws-bascule) :
+# message dans le journal seulement, pas d'alerte, nouvelle tentative au passage suivant.
+if [ -e "$ETC/maintenance/actif" ]; then
+  journal "installation de Caddy reportée : maintenance active (nouvelle tentative au passage suivant)"
+  exit 0
+fi
+if [ "$(cat "$ETAT/bascule/etat" 2>/dev/null)" = "serveur-gele" ]; then
+  journal "installation de Caddy reportée : bascule en cours (nouvelle tentative au passage suivant)"
+  exit 0
+fi
+
 sante_443() { # conteneur en service et 443 qui présente le certificat d'origine
   [ "$(docker inspect -f '{{.State.Running}}' fws-caddy-1 2>/dev/null)" = "true" ] || return 1
   openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q 'fidwastafid.com'
