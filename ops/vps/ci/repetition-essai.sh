@@ -99,6 +99,12 @@ normal_sha="$(sha "$SEC/recette-env")"
 mkdir -p "$t/srv-recette/images/cc" "$t/srv/images" "$t/rapports"
 { printf 'RIFF\x24\x00\x00\x00WEBPVP8 '; head -c 300 /dev/urandom; } > "$t/srv-recette/images/cc/cccccccccc.webp"
 printf 'deals/cccccccccc.webp\n' > "$t/cles.txt"
+# l'étape 13 contrôle la photo du premier deal publié de la recette : une photo pour chaque deal qui en annonce une (la base de
+# l'essai en contient d'autres, laissés par les essais précédents)
+while read -r pid; do
+  [ -n "$pid" ] || continue
+  mkdir -p "$t/srv-recette/images/${pid:0:2}"; cp "$t/srv-recette/images/cc/cccccccccc.webp" "$t/srv-recette/images/${pid:0:2}/$pid.webp"
+done < <(psqlr -d fidwastafid_recette -c "select public_id from public.deals where length(image_key) > 0")
 printf '#!/usr/bin/env bash\nexit 0\n' > "$t/recreer.sh"; chmod +x "$t/recreer.sh"
 printf '#!/usr/bin/env bash\nprintf "1|fws-publier-vague-08|0 8 * * *|t|select 1\\n2|fws-verifier-declenchements|*/10 * * * *|t|select 2\\n"\n' > "$t/cron.sh"; chmod +x "$t/cron.sh"
 cat > "$t/signe.sh" <<SH
