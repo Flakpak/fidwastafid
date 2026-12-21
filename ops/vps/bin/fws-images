@@ -81,20 +81,22 @@ cles_supabase() {
   [ -n "$url" ] || echec "DATABASE_URL absente d'app-env"
   [[ ! "$url" =~ @172\.30\.21\.[0-9]+: ]] || echec "DATABASE_URL est celle du serveur : utiliser --cles serveur"
   image="$(image_base)"; [ -n "$image" ] || echec "image PostgreSQL inconnue (base du serveur jamais démarrée)"
-  DATABASE_URL="$url" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
-    --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
-    -e DATABASE_URL --entrypoint sh "$image" \
-    -c 'cat > /tmp/ro.sql <<SQLRO
+  # session ouverte par « set session characteristics as transaction read only » puis « show transaction_read_only » : arrêt si ce n'est pas « on »
+  local sql_ro
+  read -r -d '' sql_ro <<'FIN' || true
 set session characteristics as transaction read only;
 show transaction_read_only \gset
-select (:'"'"'transaction_read_only'"'"' = '"'"'on'"'"') as ro \gset
+select (:'transaction_read_only' = 'on') as ro \gset
 \if :ro
 \else
 \echo SESSION SUPABASE PAS EN LECTURE SEULE : ARRÊT
 select 1/0;
 \endif
-SQLRO
-psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f /tmp/ro.sql -c "$1"' sh "$requete" \
+FIN
+  DATABASE_URL="$url" SQL_RO="$sql_ro" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
+    -e DATABASE_URL -e SQL_RO --entrypoint sh "$image" \
+    -c 'printf "%s\n" "$SQL_RO" > /tmp/ro.sql && psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f /tmp/ro.sql -c "$1"' sh "$requete" \
     || echec "lecture des clés dans la production (connexion SQL, lecture seule) en échec"
 }
 
