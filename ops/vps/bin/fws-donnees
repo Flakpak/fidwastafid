@@ -11,6 +11,7 @@
 # base neuve préparée → restauration → comptages → propriété, rôles, droits et migrations du serveur (fws-base demarrer) → tâches
 # internes reposées si elles étaient actives → séquences → rôles et tâches contrôlés intacts → base de côté supprimée.
 # Tout échec : la base d'avant est remise en service (retour arrière) et une alerte part. Aucun secret affiché.
+# shellcheck disable=SC2034  # DON_* : variables lues par donnees_copier (fws-donnees-commun)
 set -euo pipefail
 # shellcheck source=/dev/null
 . /usr/local/sbin/fws-base-commun
@@ -92,7 +93,6 @@ chmod 0700 "$tmp"; chown 999:999 "$tmp"
 FWS_IMAGE_PG_CLIENT="$(image_base)"; export FWS_IMAGE_PG_CLIENT
 [ -n "$FWS_IMAGE_PG_CLIENT" ] || rater "image PostgreSQL inconnue"
 install -d -m 0750 -o root -g root "$ETAT/donnees"
-# shellcheck disable=SC2034  # variables lues par donnees_copier (fws-donnees-commun)
 DON_URL="$URL_SUPABASE"; DON_TMP="$tmp"; DON_ETC="$OPS/vps/etc"; DON_JOURNAL="$ETAT/donnees/restauration-$(date -u +%Y%m%dT%H%M%SZ)"
 DON_RESTORE=(pgb pg_restore -d "$BASE" --no-owner --no-privileges --role=fws_proprietaire)
 DON_PSQL=(pgb psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 -d "$BASE")
