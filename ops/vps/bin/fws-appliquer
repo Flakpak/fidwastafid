@@ -21,6 +21,7 @@
 #   fws-appliquer --taches <activer --supabase-desactive|desactiver|etat>   tâches planifiées du serveur (DATA-4b) : voir fws-taches
 #   fws-appliquer --bascule <etat|preparer|serveur|rouvrir|supabase> [--cible recette]   bascule de la production (défaut) ou de la RECETTE
 #                                           sur la base du serveur (DATA-4b, REPET-1) : voir fws-bascule
+#   fws-appliquer --donnees production --remplacer   étapes 3 et 4 de la vraie bascule : export de Supabase puis restauration dans la base du serveur (BASCULE-CHEMIN) : voir fws-donnees
 #   fws-appliquer --repetition              répétition complète de la bascule sur la recette, chronométrée, avec retour arrière (REPET-1) : voir fws-repetition
 #   fws-appliquer --images <copier <production|recette> --cles <supabase|serveur> [--verifier]|etat <production|recette>|sauvegarde>   images sur disque (DATA-4b) : voir fws-images
 #   fws-appliquer --redemarrer <etat|maintenant|si-necessaire>   redémarrage du serveur (REDEM-1)
@@ -117,6 +118,10 @@ case "${1:-}" in
       'supabase') journal "bascule : supabase ${*:3}"; shift; exec /usr/local/sbin/fws-bascule "$@" ;;
       *) echo "usage : fws-appliquer --bascule etat|preparer|serveur|rouvrir|supabase [--perte-des-ecritures-du-serveur] [--cible recette]" >&2; exit 2 ;;
     esac ;;
+  --donnees)
+    # BASCULE-CHEMIN : copie de Supabase vers la base de PRODUCTION du serveur (étapes 3 et 4), après gel, base remplacée après sauvegarde
+    [ "${2:-}" = "production" ] && [ "${3:-}" = "--remplacer" ] && [ "$#" -eq 3 ] || { echo "usage : fws-appliquer --donnees production --remplacer" >&2; exit 2; }
+    journal "données : copie de Supabase vers la base du serveur"; shift; exec /usr/local/sbin/fws-donnees "$@" ;;
   --repetition)
     # REPET-1 : répétition de la bascule sur la RECETTE, sans argument (rien d'interactif)
     [ "$#" -eq 1 ] || { echo "usage : fws-appliquer --repetition (aucun argument)" >&2; exit 2; }

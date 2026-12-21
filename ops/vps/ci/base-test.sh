@@ -87,5 +87,7 @@ echo "== essai complet de la bascule (DATA-4b)"
 bash ops/vps/ci/bascule-essai-complet.sh "$tmp/cle-essai.txt"
 echo "== répétition de la bascule sur la recette (REPET-1)"
 bash ops/vps/ci/repetition-essai.sh "$tmp/cle-essai.txt"
+echo "== copie de Supabase vers la base du serveur (BASCULE-CHEMIN)"
+bash ops/vps/ci/donnees-essai.sh
 rm -rf "${tmp:?}"
 echo "BASE|essai complet réussi"

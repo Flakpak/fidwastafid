@@ -167,8 +167,8 @@ e_export_restauration() { # 3 + 4
     note SUBSTITUÉ "CI : export simulé, restauration par fws-base-restaurer recette --remplacer"
   else
     # fws-recette-charger = export de la production Supabase (pg_dump, lecture seule) + restauration dans la base de RECETTE
-    /usr/local/sbin/fws-recette-charger > "$TRAV/charger.out" 2>&1 || { tail -n 15 "$TRAV/charger.out"; return 1; }
-    grep -E '^(COMPTAGE\||ERREUR\||ERREURS_RESTAURATION\||CRON\|)' "$TRAV/charger.out" || true
+    /usr/local/sbin/fws-recette-charger > "$TRAV/charger.out" 2>&1 || { grep -E '^(COMPTAGE\||ERREUR\||ERREURS_RESTAURATION\||SEQUENCE\|)' "$TRAV/charger.out" || true; tail -n 15 "$TRAV/charger.out"; return 1; }
+    grep -E '^(COMPTAGE\||ERREUR\||ERREURS_RESTAURATION\||SEQUENCE\||CRON\|)' "$TRAV/charger.out" || true
     local ecarts
     ecarts="$(sed -n 's/^COMPTAGE|écarts=\([0-9]*\).*/\1/p' "$TRAV/charger.out" | tail -n 1)"
     [ "${ecarts:-x}" = "0" ] || { echo "comptages recette ≠ production : écarts=${ecarts:-inconnus}"; return 1; }
@@ -260,7 +260,7 @@ e_parcours() { # 13
   ligne="$(psqlsu -At -F'|' -d "$BASE_R" -c "$requete")" || return 1
   [ -n "$ligne" ] || { echo "aucun deal publié avec une image dans la base de recette"; return 1; }
   id="${ligne%%|*}"; slug="${ligne#*|}"
-  for u in "/" "/ar" "/deal/x-$id" "/enseigne/$slug" "/img/deals/$id"; do
+  for u in "/" "/ar" "/deal/x-$id" "/enseigne/$slug" "/img/deals/$id" "/?q=frigo" "/connexion?next=/admin"; do
     code="$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 30 "$SITE$u" 2>/dev/null || echo 000)"
     echo "PARCOURS|${u/$id/<deal>}|HTTP $code"
     [ "$code" = "200" ] || echecs=$((echecs + 1))
@@ -311,7 +311,7 @@ ETAPES=(
   "1|Geler : maintenance et ingestion coupée|300|e_gel"
   "2|Tâches pg_cron de Supabase (lecture)|300|e_cron"
   "3-4|Export de Supabase et restauration dans la base de la recette|1800|e_export_restauration"
-  "5|Rattrapage et vérification des images|60|images_etape"
+  "5|Rattrapage et vérification des images|480|images_etape"
   "6|Jeton d'ingestion dans la nouvelle base|300|e_jeton"
   "7|Sauvegarde restaurée en base jetable|900|e_sauvegarde"
   "8|fws-bascule preparer|120|e_preparer"
@@ -333,7 +333,7 @@ fmt() { # millisecondes → « 1 min 05,3 s »
 }
 # lignes COMPTAGE et ERREUR d'une étape, épurées : aucune adresse (schéma://...), aucun détail de ligne (DETAIL, Key, Command was), aucun mot de passe
 lignes_detail() {
-  { grep -E '^(COMPTAGE|ERREUR)\|' "$1" || true; } \
+  { grep -E '^(COMPTAGE|ERREUR|SEQUENCE)\|' "$1" || true; } \
     | sed -E 's#[A-Za-z][A-Za-z0-9+.-]*://[^ ]*#<adresse masquée>#g; s#(DETAIL|Key|Command was).*##; s#(password|passwd|pwd|token|jeton|secret)[=:][^ ]*#\1=<masqué>#Ig' \
     | cut -c1-300
 }
@@ -350,7 +350,7 @@ for e in "${ETAPES[@]}"; do
   ms=$(( ms / 1000 ))
   statut=OK; motif=""
   if [ -s "$TRAV/statut" ]; then IFS='|' read -r statut motif < "$TRAV/statut"; fi
-  detail="$({ grep -vE '^(COMPTAGE|ERREUR)\|' "$TRAV/etape-$id-$fn.log" || true; } | head -n 6 | cut -c1-220 | tr '\n' ';' | tr '|' '/')"
+  detail="$({ grep -vE '^(COMPTAGE|ERREUR|SEQUENCE)\|' "$TRAV/etape-$id-$fn.log" || true; } | head -n 6 | cut -c1-220 | tr '\n' ';' | tr '|' '/')"
   if [ "$code" -ne 0 ]; then statut="ÉCHEC"; ECHEC_ID="$id"; fi
   echo "REPETITION|$id|$lib|$(fmt "$ms")|${est:+$((est / 60)) min}|$statut|${motif:-$detail}"
   lignes_detail "$TRAV/etape-$id-$fn.log" | tee -a "$TRAV/lignes-detail.txt" | sed "s/^/[$id] /"

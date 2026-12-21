@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# fws-donnees — étapes 3 et 4 de la VRAIE bascule (docs/migration/bascule-ordre.md) : export de Supabase puis restauration dans la base
+# de PRODUCTION du serveur (BASCULE-CHEMIN). Root, appelée par fws-appliquer.
+#   fws-appliquer --donnees production --remplacer
+# Même code que la répétition (fws-donnees-commun, via fws-recette-charger) : export de Supabase en lecture seule PROUVÉE à chaque
+# session (set session characteristics ... puis show transaction_read_only = on, arrêt sinon), restauration dont les erreurs sont
+# classées (seules les « attendues », dont schema "public" already exists, sont admises), comptages de TOUTES les tables égaux à Supabase
+# (0 écart), séquences remises au niveau max(colonne) puis contrôlées. Aucune anonymisation : toutes les tables sont copiées, dont
+# ingestion_depots et ingestion_nonces. Rien n'est écrit chez Supabase.
+# Ordre : gel exigé (maintenance posée, ingestion coupée) → export → sauvegarde chiffrée de l'état courant → base courante mise de côté →
+# base neuve préparée → restauration → comptages → propriété, rôles, droits et migrations du serveur (fws-base demarrer) → tâches
+# internes reposées si elles étaient actives → séquences → rôles et tâches contrôlés intacts → base de côté supprimée.
+# Tout échec : la base d'avant est remise en service (retour arrière) et une alerte part. Aucun secret affiché.
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-base-commun
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-donnees-commun
+# shellcheck disable=SC2034  # lu par journal() de fws-base-commun
+FWS_JOURNAL=fws-donnees
+[ "$(id -u)" -eq 0 ] || echec "à lancer en root"
+umask 077
+
+[ "${1:-}" = "production" ] && [ "${2:-}" = "--remplacer" ] && [ "$#" -eq 2 ] \
+  || { echo "usage : fws-donnees production --remplacer (la base du serveur est remplacée après sauvegarde chiffrée)" >&2; exit 2; }
+
+BASE_AVANT=fidwastafid_avant
+APP_ENV="$SECRETS/app-env"
+TEMOIN=/etc/fidwastafid/maintenance/actif
+URL_SUPABASE=""
+if [ "${CI:-}" = "true" ]; then   # essais CI seulement : Supabase est une base jetable, les chemins sont remplaçables
+  APP_ENV="${FWS_APP_ENV:-$APP_ENV}"; TEMOIN="${FWS_BASCULE_MAINTENANCE:-$TEMOIN}"; URL_SUPABASE="${FWS_DONNEES_URL:-}"
+fi
+OPERATION="préparation"
+BASCULEE=0
+tmp=""
+
+psqlp() { pgb psql -X -q -At -v ON_ERROR_STOP=1 -d postgres "$@"; }
+rater() { OPERATION="$*"; journal "$OPERATION"; exit 1; }
+refuser() { journal "REFUS : $*"; exit 3; }
+
+retour_arriere() {
+  journal "retour à la base d'avant la restauration"
+  psqlp -c "drop database if exists $BASE with (force)" \
+    && psqlp -c "alter database $BASE_AVANT rename to $BASE" \
+    && psqlp -c "alter database $BASE allow_connections true" \
+    && journal "base d'avant la restauration remise en service" \
+    || journal "ECHEC du retour arrière : la base d'avant est « $BASE_AVANT » (DEX, restauration)"
+}
+finir() {
+  local code=$?
+  trap - EXIT
+  set +e
+  [ "$BASCULEE" -eq 0 ] || retour_arriere
+  [ -z "$tmp" ] || rm -rf "$tmp"
+  if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then
+    journal "ECHEC de la copie de Supabase vers la base du serveur, dernière opération : $OPERATION"
+    /usr/local/sbin/fws-alerte "❌ Copie de Supabase vers la base du serveur en échec : ${OPERATION}" || journal "alerte Discord non envoyée"
+  fi
+  exit "$code"
+}
+# coupure de la connexion SSH : l'opération va à son terme (ou revient en arrière)
+trap '' HUP PIPE
+trap 'exit 130' INT TERM
+exec 7>/run/fws-restaurer.lock
+flock -n 7 || { echo "une restauration est déjà en cours" >&2; exit 3; }
+trap finir EXIT
+
+# ── contrôles, avant toute écriture ─────────────────────────────────────────────────────────────────────────────────────
+[ "$(docker inspect -f '{{.State.Running}}' "$CONTENEUR_PG" 2>/dev/null)" = "true" ] || rater "base de production arrêtée"
+sql_avant="select count(*) from pg_database where datname = '$BASE_AVANT'"
+[ "$(psqlp -c "$sql_avant")" = "0" ] \
+  || rater "la base $BASE_AVANT existe déjà (restauration interrompue) : voir le DEX"
+[ -e "$TEMOIN" ] || refuser "le site n'est pas gelé : mettre en maintenance (fws-maintenance on) avant l'export final"
+ing="$(grep -m1 '^INGESTION_ACTIVE=' "$APP_ENV" 2>/dev/null | cut -d= -f2- || true)"
+{ [ "$ing" = "off" ] || [ -z "$ing" ]; } || refuser "l'ingestion n'est pas coupée (INGESTION_ACTIVE=off) avant l'export final"
+if [ -z "$URL_SUPABASE" ]; then URL_SUPABASE="$(grep -m1 '^DATABASE_URL=' "$APP_ENV" | cut -d= -f2- || true)"; fi
+[ -n "$URL_SUPABASE" ] || rater "DATABASE_URL de Supabase absente d'app-env"
+[[ ! "$URL_SUPABASE" =~ @172\.30\.21\.[0-9]+: ]] || refuser "DATABASE_URL est déjà celle du serveur : rien à copier"
+
+# état à retrouver intact : rôles du serveur, tâches pg_cron, réglage des tâches
+sql_roles="select md5(string_agg(format('%s:%s:%s:%s:%s', rolname, rolcanlogin, rolbypassrls, rolconnlimit, rolsuper), ',' order by rolname)) from pg_roles where rolname like 'fws\\_%'"
+roles_avant="$(psqlb -At -c "$sql_roles")"
+sql_actives="select count(*) from cron.job where active"
+sql_reglage="select coalesce(current_setting('fws.taches_actives', true), '')"
+cron_avant="$(psqlb -At -c "$sql_actives")"
+reglage_avant="$(psqlb -At -c "$sql_reglage")"
+
+# ── export, restauration, comptages, séquences : code commun ─────────────────────────────────────────────────────────────
+tmp="$(mktemp -d /dev/shm/fws-donnees.XXXXXX)"
+chmod 0700 "$tmp"; chown 999:999 "$tmp"
+FWS_IMAGE_PG_CLIENT="$(image_base)"; export FWS_IMAGE_PG_CLIENT
+[ -n "$FWS_IMAGE_PG_CLIENT" ] || rater "image PostgreSQL inconnue"
+install -d -m 0750 -o root -g root "$ETAT/donnees"
+DON_URL="$URL_SUPABASE"; DON_TMP="$tmp"; DON_ETC="$OPS/vps/etc"; DON_JOURNAL="$ETAT/donnees/restauration-$(date -u +%Y%m%dT%H%M%SZ)"
+DON_RESTORE=(pgb pg_restore -d "$BASE" --no-owner --no-privileges --role=fws_proprietaire)
+DON_PSQL=(pgb psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 -d "$BASE")
+DON_EXCLUES=""
+
+don_avant() { # après l'export : état courant sauvegardé, base courante mise de côté, base neuve préparée
+  OPERATION="sauvegarde chiffrée de l'état courant"
+  /usr/local/sbin/fws-sauvegarde dump || rater "sauvegarde de l'état courant en échec : rien n'est remplacé"
+  exec 9>/run/fws-sauvegarde.lock   # aucune sauvegarde planifiée pendant le remplacement
+  flock -w 900 9 || rater "une sauvegarde dure depuis plus de 15 minutes"
+  OPERATION="mise de côté de la base en service"
+  psqlp -c "alter database $BASE allow_connections false"
+  BASCULEE=1
+  psqlp -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$BASE'" >/dev/null
+  local renommee=0 _
+  for _ in {1..30}; do
+    if psqlp -c "alter database $BASE rename to $BASE_AVANT" 2>/dev/null; then renommee=1; break; fi
+    psqlp -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$BASE'" >/dev/null
+    sleep 1
+  done
+  if [ "$renommee" -eq 0 ]; then
+    BASCULEE=0
+    psqlp -c "alter database $BASE allow_connections true"
+    rater "la base en service ne se libère pas : rien n'est remplacé"
+  fi
+  OPERATION="base neuve préparée"
+  psqlp -c "create database $BASE template template0"
+  psqlb -f - < "$OPS/vps/etc/base-preparer.sql" >/dev/null || rater "préparation de la base neuve en échec"
+  psqlb -c "create extension if not exists unaccent" >/dev/null   # comme la migration 0019 (schéma public)
+  OPERATION="restauration"
+}
+don_apres_comptages() { # propriété, rôles, droits, migrations propres au serveur, tâches
+  OPERATION="propriété et réglages de la base"
+  psqlp -c "alter database $BASE owner to fws_proprietaire"
+  psqlp -c "alter database $BASE set search_path = public, extensions"
+  psqlb -f - < "$OPS/vps/etc/base-finaliser.sql" >/dev/null || rater "propriété des objets en échec"
+  OPERATION="rôles, droits et migrations (fws-base demarrer)"
+  /usr/local/sbin/fws-base demarrer >/dev/null || rater "rôles, droits ou migrations en échec"
+  # la restauration recrée la base et perd le réglage fws.taches_actives et les tâches pg_cron : reposés s'ils étaient actifs
+  if [ -f "${FWS_TACHES_ACTIVE:-/var/lib/fidwastafid/taches/active}" ]; then
+    OPERATION="tâches internes : repose des 6 tâches pg_cron"
+    psqlb -At -c "select public.activer_taches_internes()" >/dev/null || rater "repose des tâches internes en échec"
+    [ "$(psqlb -At -c "$sql_actives")" = "6" ] || rater "tâches internes : 6 tâches pg_cron actives attendues"
+    [ "$(psqlb -At -c "select current_setting('fws.taches_actives', true)")" = "on" ] || rater "tâches internes : réglage fws.taches_actives absent"
+    journal "tâches internes reposées : 6 tâches pg_cron actives, réglage fws.taches_actives = on"
+  fi
+  OPERATION="séquences"
+}
+donnees_copier
+
+# ── rôles et tâches du serveur intacts, puis la base mise de côté disparaît ───────────────────────────────────────────────
+OPERATION="contrôle des rôles et des tâches du serveur"
+[ "$(psqlb -At -c "$sql_roles")" = "$roles_avant" ] || rater "les rôles fws_* ont changé"
+echo "DONNEES|rôles fws_*|identiques à ceux d'avant"
+for r in web:fws_web ingestion:fws_ingestion; do
+  PGPASSWORD="$(cat "$SECRETS/base-pg-${r%%:*}")" docker exec -i -e PGPASSWORD "$CONTENEUR_PG" psql -X -q -At -U "${r##*:}" -d "$BASE" -c 'select 1' >/dev/null \
+    || rater "connexion du rôle ${r##*:} en échec"
+done
+echo "DONNEES|connexions fws_web et fws_ingestion|ok"
+if [ ! -f "${FWS_TACHES_ACTIVE:-/var/lib/fidwastafid/taches/active}" ]; then
+  [ "$(psqlb -At -c "$sql_actives")" = "$cron_avant" ] || rater "les tâches pg_cron ont changé"
+  [ "$(psqlb -At -c "$sql_reglage")" = "$reglage_avant" ] || rater "le réglage des tâches a changé"
+fi
+nb_actives="$(psqlb -At -c "$sql_actives")"
+echo "DONNEES|tâches pg_cron|inchangées (actives : $nb_actives)"
+OPERATION="suppression de la base mise de côté"
+BASCULEE=0
+psqlp -c "drop database $BASE_AVANT with (force)"
+psqlb -c "analyze" >/dev/null
+journal "copie de Supabase vers la base du serveur terminée"
+echo "DONNEES|résultat|ok"

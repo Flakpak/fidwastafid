@@ -62,38 +62,17 @@ tmp="$(mktemp -d /dev/shm/fws-recette.XXXXXX)"
 chmod 0700 "$tmp"; chown 999:999 "$tmp"
 nettoyer() { rm -rf "$tmp"; unset url_prod; }
 trap nettoyer EXIT
-conteneur_client() { # commande sh -c ... ; la chaîne de connexion passe par l'environnement, jamais en argument
-  supabase_client "$url_prod" "$1" --memory 512m -v "$tmp:/dump"
-}
-journal "export de la production (pg_dump, schémas public et analytique, lecture seule)"
-conteneur_client 'psql_ro -c "select 1" >/dev/null && pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -n analytique --lock-wait-timeout=60000 -f /dump/prod.dump' \
-  || echec "pg_dump de la production en échec (rien n'est restauré)"
-taille="$(stat -c %s "$tmp/prod.dump")"
-[ "$taille" -gt 100000 ] || echec "export anormalement petit ($taille octets)"
-journal "export terminé : $((taille / 1048576)) Mo (mémoire, supprimé à la fin)"
-conteneur_client 'psql_ro -F "$(printf "\t")" -f - > /dump/comptages-prod.tsv' \
-  < "$RECETTE_OPS/recette-comptages.sql" || echec "comptages de la production en échec"
-
-# --- 5. restauration (journal complet des erreurs, classé ensuite)
-journal "restauration dans fidwastafid_recette"
-journal_restauration="$RECETTE_ETAT/restauration-$horodatage.log"
-set +e
-pgexec pg_restore -U postgres -d fidwastafid_recette --no-owner --no-privileges --role=fws_proprietaire_recette < "$tmp/prod.dump" 2> "$journal_restauration"
-code_restauration=$?
-set -e
-chmod 0600 "$journal_restauration"
-journal "pg_restore terminé (code $code_restauration)"
-
-# classement des erreurs par catégorie : une ligne « catégorie<TAB>entrée de la table des matières<TAB>message »
-awk -f "$RECETTE_OPS/recette-classer-erreurs.awk" "$journal_restauration" | cut -c1-300 > "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv" || true
-chmod 0600 "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv"
-echo "ERREURS_RESTAURATION|total|$(wc -l < "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv")"
-# détail des erreurs (message seulement, tronqué) : entrée de la liste des écarts de portabilité
-cut -c1-230 "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv" | sed 's/Command was:.*//; s/^/ERREUR|/' | tr '\t' '|'
-cut -f1 "$RECETTE_ETAT/restauration-$horodatage.erreurs.tsv" | sort | uniq -c | awk '{c=$1; $1=""; sub(/^ /,""); printf "ERREURS_RESTAURATION|%s|%s\n", $0, c}'
-
-# --- 6. droits des rôles de la recette
-psqlsu -d fidwastafid_recette -f - <<'SQL'
+# --- 4 à 8. CODE COMMUN avec la vraie bascule (fws-donnees-commun) : export de Supabase en lecture seule prouvée, restauration dont
+# les erreurs sont classées (seules les « attendues » sont admises), comptages, séquences. Seule différence avec la production : les
+# crochets ci-dessous (droits, anonymisation, migrations de la recette) et les tables vidées exprès, exclues du comptage.
+export FWS_IMAGE_PG_CLIENT=""
+DON_URL="$url_prod"; DON_TMP="$tmp"; DON_ETC="$RECETTE_OPS"; DON_JOURNAL="$RECETTE_ETAT/restauration-$horodatage"
+DON_RESTORE=(pgexec pg_restore -U postgres -d fidwastafid_recette --no-owner --no-privileges --role=fws_proprietaire_recette)
+DON_PSQL=(pgexec psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 -U postgres -d fidwastafid_recette)
+DON_EXCLUES="$EXCLUES_RECETTE"
+don_apres_restauration() {
+  # droits des rôles de la recette
+  psqlsu -d fidwastafid_recette -f - <<'SQL'
 grant usage on schema public, analytique to fws_web_recette, fws_lecture_recette, fws_taches_recette;
 grant select, insert, update, delete on all tables in schema public to fws_web_recette;
 grant select on all tables in schema analytique to fws_web_recette;
@@ -101,24 +80,20 @@ grant usage, select, update on all sequences in schema public to fws_web_recette
 grant select on all tables in schema public to fws_lecture_recette;
 grant select on all tables in schema analytique to fws_lecture_recette;
 SQL
-
-# --- 7. anonymisation
-journal "anonymisation"
-psqlsu -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-anonymiser.sql"
-psqlsu -d fidwastafid_recette -c "analyze" >/dev/null
-
-# authentification locale (DATA-2a) : base recréée, donc migrations du commit déployé à rejouer
-commit_deploye="$(awk '{print $3}' "$ETAT/recette-deploiement" 2>/dev/null || true)"
-if [ -n "$commit_deploye" ]; then appliquer_migrations_auth "$commit_deploye"; fi
-# API d'ingestion (DATA-3b) : base recréée, donc migrations, rôle, droits et jeton de recette à refaire ; recette-env relue
-if [ -n "$commit_deploye" ]; then recette_ingestion_preparer "$commit_deploye"; fi
-recette_env_ecrire
-
-# --- 8. comptages recette contre production et recherche d'e-mails réels
-pgexec psql -X -At -F "$(printf '\t')" -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-comptages.sql" > "$RECETTE_ETAT/comptages-recette.tsv"
+  journal "anonymisation"
+  psqlsu -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-anonymiser.sql"
+  psqlsu -d fidwastafid_recette -c "analyze" >/dev/null
+  # authentification locale (DATA-2a) : base recréée, donc migrations du commit déployé à rejouer
+  commit_deploye="$(awk '{print $3}' "$ETAT/recette-deploiement" 2>/dev/null || true)"
+  if [ -n "$commit_deploye" ]; then appliquer_migrations_auth "$commit_deploye"; fi
+  # API d'ingestion (DATA-3b) : base recréée, donc migrations, rôle, droits et jeton de recette à refaire ; recette-env relue
+  if [ -n "$commit_deploye" ]; then recette_ingestion_preparer "$commit_deploye"; fi
+  recette_env_ecrire
+}
+donnees_copier
 cp "$tmp/comptages-prod.tsv" "$RECETTE_ETAT/comptages-prod.tsv"
+cp "$tmp/comptages-cible.tsv" "$RECETTE_ETAT/comptages-recette.tsv"
 chmod 0600 "$RECETTE_ETAT"/comptages-*.tsv
-comparer_comptages "$RECETTE_ETAT/comptages-prod.tsv" "$RECETTE_ETAT/comptages-recette.tsv"
 echo "EMAILS|$(pgexec psql -X -q -At -F ' ' -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-controle-emails.sql" | tr '\n' ';')"
 echo "CRON|tâches actives=$(psqlsu -At -d fidwastafid_recette -c 'select count(*) from cron.job where active')"
 
