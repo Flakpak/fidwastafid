@@ -99,55 +99,10 @@ postgres_image_preparer() {
 pgexec() { docker exec -i "$CONTENEUR_PG" sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec "$@"' sh "$@"; }
 psqlsu() { pgexec psql -X -q -U postgres -v ON_ERROR_STOP=1 "$@"; }
 
-# Seul chemin de connexion à Supabase (REPET-1) : client jetable, lecture seule PROUVÉE au début de chaque session.
-# Chaque session psql ouvre par « set session characteristics as transaction read only » puis « show transaction_read_only » :
-# si la réponse n'est pas « on », la session s'arrête (code 3) avant toute lecture. PGOPTIONS (default_transaction_read_only=on)
-# reste en doublure, seul pg_dump l'utilise : il est donc précédé d'une session psql_ro de contrôle. L'adresse passe par l'environnement.
-# La commande reçue dispose de psql_ro (même commande que psql, session contrôlée), à utiliser pour toute lecture SQL.
-# Usage : supabase_client <adresse> <commande sh -c> [options docker supplémentaires]
-# FWS_SUPABASE_RESEAU : réseau docker du client (« bridge » par défaut) ; ne sert qu'à l'essai CI, sur une base jetable.
-read -r -d '' PRELUDE_LECTURE_SEULE <<'FIN' || true
-cat > /tmp/ro.sql <<'SQLRO'
-set session characteristics as transaction read only;
-show transaction_read_only \gset
-select (:'transaction_read_only' = 'on') as ro \gset
-\if :ro
-\else
-\echo SESSION SUPABASE PAS EN LECTURE SEULE : ARRÊT
-select 1/0;
-\endif
-SQLRO
-psql_ro() { psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f /tmp/ro.sql "$@"; }
-FIN
-supabase_client() {
-  local url="$1" commande="$2"
-  shift 2
-  DATABASE_URL="$url" docker run --rm -i --network "${FWS_SUPABASE_RESEAU:-bridge}" --read-only --tmpfs /tmp --cap-drop ALL \
-    --security-opt no-new-privileges:true --cpus 1 --pids-limit 128 --user 999:999 \
-    -e DATABASE_URL -e "PGOPTIONS=-c default_transaction_read_only=on" "$@" \
-    --entrypoint sh "$(images_lire PG_IMAGE)" -c "${PRELUDE_LECTURE_SEULE}
-$commande"
-}
-
+# supabase_client (connexion à Supabase, lecture seule prouvée) et comparer_comptages : fws-donnees-commun, code COMMUN à la répétition et à la bascule
 # Tables que la recette vide EXPRÈS (recette-anonymiser.sql) : elles sont exclues du comptage « production = recette » ; on vérifie
 # seulement qu'elles sont bien vides dans la recette. ingestion_jetons n'y figure pas : elle est vidée puis recréée avec UN jeton.
 EXCLUES_RECETTE=" public.admins public.journal_audit public.rate_limits public.declenchements public.ingestion_depots public.ingestion_nonces "
-# comparer_comptages <comptages-production.tsv> <comptages-recette.tsv> : une ligne COMPTAGE par table, puis le total ; COMPTAGE_ECARTS
-comparer_comptages() {
-  local table prod rec statut
-  COMPTAGE_ECARTS=0
-  while IFS=$'\t' read -r table prod; do
-    rec="$(awk -F'\t' -v t="$table" '$1 == t {print $2}' "$2")"
-    rec="${rec:-absente}"
-    statut=OK
-    if [[ "$EXCLUES_RECETTE" == *" $table "* ]]; then
-      if [ "$rec" = "0" ]; then statut="exclue (recette)"; else statut="ECART"; COMPTAGE_ECARTS=$((COMPTAGE_ECARTS + 1)); fi
-    elif [ "$rec" != "$prod" ]; then statut="ECART"; COMPTAGE_ECARTS=$((COMPTAGE_ECARTS + 1)); fi
-    echo "COMPTAGE|$table|production=$prod|recette=$rec|$statut"
-  done < "$1"
-  echo "COMPTAGE|écarts=$COMPTAGE_ECARTS"
-}
-
 attendre_sante_web() { # secondes
   local fin=$((SECONDS + $1))
   while [ "$SECONDS" -lt "$fin" ]; do
@@ -269,3 +224,7 @@ SQL
   unset empreinte
   journal "recette : API d'ingestion préparée (rôle fws_ingestion_recette, jeton « recette », empreinte seulement en base)"
 }
+
+# code commun répétition / bascule (BASCULE-CHEMIN)
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-donnees-commun

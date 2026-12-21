@@ -41,7 +41,7 @@ sha() { sha256sum "$1" | cut -d' ' -f1; }
 psqlr() { docker exec -i fws-recette-postgres-1 sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec psql -X -q -At -v ON_ERROR_STOP=1 -U postgres "$@"' sh "$@"; }
 
 install -m 0755 "$ici/../bin/fws-bascule" "$ici/../bin/fws-images" "$ici/../bin/fws-appliquer" "$ici/../bin/fws-base-restaurer" \
-  "$ici/../bin/fws-repetition" "$ici/../bin/fws-recette-commun" /usr/local/sbin/
+  "$ici/../bin/fws-repetition" "$ici/../bin/fws-recette-commun" "$ici/../bin/fws-donnees-commun" /usr/local/sbin/
 
 # ── 0. La production de l'essai : données, empreinte avant ──────────────────────────────────────────────────────────────────
 E="$(sql "insert into public.enseignes (slug, nom) values ('essai-repetition', 'Essai répétition') on conflict (slug) do update set nom = excluded.nom returning id")"
@@ -243,7 +243,7 @@ rm -rf "$t/etat-bascule" "$t/maintenance"
 # éprouvé, par la fonction supabase_client que fws-repetition (étape 2) et fws-recette-charger (étapes 3-4) utilisent seules.
 for f in /usr/local/sbin/fws-repetition "$ici/../bin/fws-recette-charger"; do
   ! grep -E 'docker run' "$f" | grep -q 'DATABASE_URL' || ko "$(basename "$f") : connexion à Supabase hors de supabase_client"
-  grep -q 'supabase_client' "$f" || ko "$(basename "$f") : supabase_client absent"
+  grep -qE 'donnees_copier|supabase_client' "$f" || ko "$(basename "$f") : ni donnees_copier ni supabase_client"
 done
 url_ro="postgres://fws_web_recette:$(cat "$SEC/recette-pg-web")@postgres:5432/fidwastafid_recette"
 client_ro() { # commande sh -c (l'adresse est dans $DATABASE_URL)
@@ -269,7 +269,7 @@ ok "Supabase : session en lecture seule dès l'ouverture (psql et pg_dump), lect
 # ── 8. Comptages : tables vidées exprès par la recette exclues, tout autre écart signalé ─────────────────────────────────
 printf 'public.deals\t10\npublic.admins\t1\npublic.ingestion_nonces\t411\npublic.ingestion_depots\t18\npublic.votes\t16\npublic.users\t5\n' > "$t/c-prod.tsv"
 printf 'public.deals\t10\npublic.admins\t0\npublic.ingestion_nonces\t0\npublic.ingestion_depots\t0\npublic.votes\t15\n' > "$t/c-rec.tsv"
-sortie="$(bash -c '. /usr/local/sbin/fws-recette-commun; comparer_comptages "$1" "$2"' _ "$t/c-prod.tsv" "$t/c-rec.tsv")"
+sortie="$(bash -c '. /usr/local/sbin/fws-recette-commun; comparer_comptages "$1" "$2" "$EXCLUES_RECETTE"' _ "$t/c-prod.tsv" "$t/c-rec.tsv")"
 echo "$sortie"
 grep -qF 'COMPTAGE|public.ingestion_nonces|production=411|recette=0|exclue (recette)' <<<"$sortie" || ko "ingestion_nonces non exclue du comptage"
 grep -qF 'COMPTAGE|public.ingestion_depots|production=18|recette=0|exclue (recette)' <<<"$sortie" || ko "ingestion_depots non exclue du comptage"
@@ -278,7 +278,7 @@ grep -qF 'COMPTAGE|public.votes|production=16|recette=15|ECART' <<<"$sortie" || 
 grep -qF 'COMPTAGE|public.users|production=5|recette=absente|ECART' <<<"$sortie" || ko "une table absente n'est pas signalée"
 grep -qF 'COMPTAGE|écarts=2' <<<"$sortie" || ko "total des écarts réels attendu : 2 (votes, users)"
 printf 'public.admins\t1\n' > "$t/c-prod2.tsv"; printf 'public.admins\t3\n' > "$t/c-rec2.tsv"
-bash -c '. /usr/local/sbin/fws-recette-commun; comparer_comptages "$1" "$2"' _ "$t/c-prod2.tsv" "$t/c-rec2.tsv" | grep -qF 'COMPTAGE|public.admins|production=1|recette=3|ECART' || ko "une table exclue non vide n'est pas signalée"
+bash -c '. /usr/local/sbin/fws-recette-commun; comparer_comptages "$1" "$2" "$EXCLUES_RECETTE"' _ "$t/c-prod2.tsv" "$t/c-rec2.tsv" | grep -qF 'COMPTAGE|public.admins|production=1|recette=3|ECART' || ko "une table exclue non vide n'est pas signalée"
 # classement des erreurs : le message attendu de pg_restore n'est plus « autre »
 cl="$(printf 'pg_restore: error: could not execute query: ERROR:  schema "public" already exists\nCommand was: CREATE SCHEMA public;\npg_restore: error: could not execute query: ERROR:  role "x" does not exist\n' | awk -f "$depot_git/ops/vps/etc/recette-classer-erreurs.awk" | cut -f1)"
 [ "$(sed -n 1p <<<"$cl")" = "attendue (schéma public déjà créé par PostgreSQL)" ] && [ "$(sed -n 2p <<<"$cl")" = "rôle absent" ] || ko "classement des erreurs de pg_restore : $cl"
