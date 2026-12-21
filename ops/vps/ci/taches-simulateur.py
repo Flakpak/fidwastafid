@@ -63,6 +63,17 @@ class Gestionnaire(http.server.BaseHTTPRequestHandler):
         self._entrer()
         try:
             prefixe = "/storage/v1/object/deals-images/"
+            if self.path.startswith("/repos/"):
+                # GitHub (liste des workflows, fws-verifier --secrets --github) : journalise la requête, répond le code de SIM_CODE_GET
+                auth = "AUTH" if self.headers.get("Authorization") else "SANS-AUTH"
+                with verrou, open(journal, "a", encoding="utf-8") as f:
+                    f.write("GET %s %s\n" % (self.path, auth))
+                try:
+                    code = int(open(os.environ.get("SIM_CODE_GET", "")).read().strip() or 200)
+                except Exception:
+                    code = 200
+                corps = json.dumps({"total_count": 1, "workflows": [{"path": ".github/workflows/pipeline-quotidien.yml", "state": "active"}]}).encode()
+                return self._repondre(code, corps if code == 200 else b"", [("Content-Type", "application/json")])
             if self.path.startswith("/rest/v1/deals"):
                 cles = [l.strip() for l in open(os.environ.get("SIM_CLES", "/dev/null")) if l.strip()]
                 debut, fin = 0, len(cles) - 1

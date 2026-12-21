@@ -10,6 +10,11 @@ set -uo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
 ETC=/etc/fidwastafid
 ETAT=/var/lib/fidwastafid
+VERROU=/run/fws-deployer.lock
+ALERTE=/usr/local/sbin/fws-alerte
+if [ "${CI:-}" = "true" ]; then   # essais CI seulement : chemins et commandes remplaçables, jamais en production
+  PATH="${FWS_PATH:-$PATH}"; ETC="${FWS_ETC:-$ETC}"; ETAT="${FWS_ETAT:-$ETAT}"; VERROU="${FWS_VERROU:-$VERROU}"; ALERTE="${FWS_ALERTE:-$ALERTE}"
+fi
 IMAGE=ghcr.io/flakpak/fidwastafid-web
 IDENTITE='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/web-image\.yml@refs/heads/main$'
 EMETTEUR=https://token.actions.githubusercontent.com
@@ -23,11 +28,22 @@ etiquette=main
 [ "${1:-}" = "--etiquette" ] && { etiquette="${2:?étiquette manquante}"; }
 [[ "$etiquette" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "étiquette invalide" >&2; exit 2; }
 
-exec 9>/run/fws-deployer.lock
+exec 9>"$VERROU"
 flock -n 9 || { echo "déploiement déjà en cours"; exit 0; }
 
-alerte() { /usr/local/sbin/fws-alerte "$*" || true; }
+alerte() { "$ALERTE" "$*" || true; }
 journal() { logger -t fws-deployer -- "$*"; echo "$*"; }
+
+# Aucun déploiement pendant la maintenance ni pendant une bascule (mêmes indicateurs que fws-maintenance et fws-bascule) :
+# message dans le journal seulement, pas d'alerte, nouvelle tentative au passage suivant.
+if [ -e "$ETC/maintenance/actif" ]; then
+  journal "déploiement reporté : maintenance active (nouvelle tentative au passage suivant)"
+  exit 0
+fi
+if [ "$(cat "$ETAT/bascule/etat" 2>/dev/null)" = "serveur-gele" ]; then
+  journal "déploiement reporté : bascule en cours (nouvelle tentative au passage suivant)"
+  exit 0
+fi
 
 attendre_sante() { # secondes
   local fin=$((SECONDS + $1))

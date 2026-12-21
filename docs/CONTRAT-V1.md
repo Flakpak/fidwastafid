@@ -774,6 +774,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 60 — Charte de la page en arabe.** La page `/ar` a sa propre mise en page : fond vert argan, motif zellige et étoile à huit branches, jaune, terre cuite et bleu nuit en aplat, polices Alexandria et IBM Plex Sans Arabic, animations coupées pour les visiteurs qui les refusent. Le séparateur et les couleurs de l'événement suivent l'amendement 55 ; les soldes d'hiver y ont un visuel de neige. Les cartes d'offres de cette page sont verticales, sans boutons de vote. La charte du §8 reste inchangée sur toutes les autres pages.
 
+**Amendement 62 — Correctifs de sécurité automatiques.** Les images en service sont analysées chaque jour. Quand un correctif existe pour une faille grave ou critique, l'image du site ou du serveur web est reconstruite, testée, signée et installée automatiquement, avec retour à la version précédente si le contrôle de santé échoue. Seules les versions correctives de la série en service sont installées ainsi ; un changement de série, une mise à jour de la base de données ou une intervention manuelle est signalé et attend une décision. Toute faille critique qui ne peut pas être corrigée automatiquement, et toute faille grave déjà exploitée, déclenche une alerte rappelée chaque jour jusqu'à sa résolution.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

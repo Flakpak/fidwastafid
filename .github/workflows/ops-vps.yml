@@ -30,6 +30,20 @@ jobs:
         run: bash ops/vps/ci/essai-recette-test.sh
       - name: "DATA-4b : unités systemd (verify) et calendriers (calendar) comparés à une liste"
         run: bash ops/vps/ci/unites-test.sh
+      - name: "SEC-AUTO-1 : décisions de sécurité (failles, KEV, KEV injoignable, rebuild inutile, 24 h, rappels, fin, 47 h/49 h)"
+        run: node --test ops/securite/tests/securite.test.mjs
+      - name: "SEC-AUTO-1 : fenêtres interdites (démarrage en retard dans la fenêtre, run du pipeline)"
+        run: bash ops/securite/tests/attendre-fenetre-test.sh
+      - name: "SEC-AUTO-1 : fws-caddy-deployer (signature invalide, configuration invalide, santé en échec = retour arrière)"
+        run: bash ops/vps/ci/caddy-deployer-test.sh
+      - name: "FIX caddy-image : fws-deployer (site), aucun déploiement pendant la maintenance ni une bascule en cours"
+        run: bash ops/vps/ci/deployer-maintenance-test.sh
+      - name: "SEC-AUTO-1 : dernière version de la série (publications simulées)"
+        run: bash ops/caddy/tests/derniere-version-test.sh
+      - name: "SEC-AUTO-1 : bibliothèques relevées seulement à une version publiée depuis au moins 48 h"
+        run: bash ops/caddy/tests/choisir-versions-test.sh
+      - name: "SECRETS-1 : fws-verifier --secrets et --github (verdicts, aucune valeur affichée, un seul GET, aucun POST)"
+        run: bash ops/vps/ci/verifier-secrets-test.sh
       - name: shellcheck sur ops/
         run: |
           set -euo pipefail
@@ -41,7 +55,8 @@ jobs:
         run: |
           set -euo pipefail
           sed -e 's/@@TAILSCALE_IP@@/100.64.0.1/g' -e 's/@@TAILSCALE_DNS@@/fws-app.exemple.ts.net/g' ops/vps/etc/Caddyfile-fws > /tmp/Caddyfile
-          docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2.10-alpine caddy adapt --config /etc/caddy/Caddyfile >/dev/null
+          # version de Caddy : une seule définition (compose-fws.yml), lue par ops/vps/ci/caddy-image.sh
+          docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro "$(bash ops/vps/ci/caddy-image.sh)" caddy adapt --config /etc/caddy/Caddyfile >/dev/null
           # le 443 exige un certificat client (Authenticated Origin Pulls) et /admin y est refusé
           grep -q 'mode require_and_verify' ops/vps/etc/Caddyfile-fws
           grep -q 'path /admin /admin/\* /api/v1/admin /api/v1/admin/\*' ops/vps/etc/Caddyfile-fws

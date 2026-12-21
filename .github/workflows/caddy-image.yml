@@ -1,0 +1,156 @@
+# Image de Caddy à nous (SEC-AUTO-1, amendement 62) : construite depuis la dernière version officielle de la série
+# (ops/caddy/version.env), analysée par Trivy (bloquant, mêmes réglages que le site), essayée avec les essais de CADDY-1
+# (vrai Caddyfile, certificats fabriqués, faux site), publiée sur ghcr.io et signée (cosign sans clé, identité = CE workflow
+# sur main). Le serveur ne tire que ce qui est signé par CE workflow (fws-caddy-deployer).
+#
+# - pull_request : construit, analyse, essaie, mesure la coupure (aucune publication) ;
+# - push sur main : idem, puis publie `:<série>`, `:<version>`, `:<version>-<commit>` et signe ;
+# - workflow_dispatch : reconstruction (lancée chaque jour par securite-quotidienne.yml quand un correctif existe) :
+#   base Alpine et chaîne Go tirées à neuf, sans cache, publication et signature comme un push sur main.
+# L'image publiée est EXACTEMENT celle qui a été analysée et essayée (docker push de l'image locale, pas une seconde construction).
+
+name: Image Caddy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ops/caddy/**"
+      - "ops/vps/etc/Caddyfile-fws"
+      - "ops/vps/ci/caddy-*"
+      - ".github/workflows/caddy-image.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "ops/caddy/**"
+      - "ops/vps/etc/Caddyfile-fws"
+      - "ops/vps/ci/caddy-*"
+      - ".github/workflows/caddy-image.yml"
+  workflow_dispatch:
+    inputs:
+      reconstruction:
+        description: "Reconstruction : image de base et chaîne Go tirées à neuf, sans cache"
+        type: boolean
+        default: true
+
+concurrency:
+  group: caddy-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/flakpak/fidwastafid-caddy
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version à construire (dernière de la série, jamais sous le plancher)
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          serie="$(sed -n 's/^CADDY_SERIE=//p' ops/caddy/version.env)"
+          version="$(bash ops/caddy/derniere-version.sh)"
+          echo "série $serie, version $version"
+          echo "serie=$serie" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Construire l'image (chargée localement pour l'analyse)
+        run: |
+          set -euo pipefail
+          options=(--pull --load --build-arg "CADDY_VERSION=${{ steps.version.outputs.version }}" --build-arg "REVISION=${{ github.sha }}" -t "$IMAGE:analyse")
+          # reconstruction (lancement manuel ou quotidien) : aucun cache, pour reprendre les correctifs du jour
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then options+=(--no-cache); fi
+          docker build "${options[@]}" ops/caddy
+          docker run --rm "$IMAGE:analyse" caddy version
+
+      - name: Trivy — vulnérabilités CRITICAL/HIGH corrigeables (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:analyse
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Trivy — secrets dans l'image (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:analyse
+          scanners: secret
+          exit-code: "1"
+          format: table
+
+      - name: Essais du vrai Caddyfile avec l'image construite (bloquant)
+        run: bash ops/vps/ci/caddy-essai.sh "$IMAGE:analyse" strict
+
+      - name: Coupure mesurée, configuration invalide refusée sans coupure, retour arrière
+        run: bash ops/vps/ci/caddy-coupure.sh "$(bash ops/vps/ci/caddy-image.sh)" "$IMAGE:analyse"
+
+      - name: Connexion à ghcr.io
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier l'image analysée (mêmes couches, même condensat)
+        id: publier
+        if: ${{ github.event_name != 'pull_request' }}
+        run: |
+          set -euo pipefail
+          v="${{ steps.version.outputs.version }}"
+          for etiquette in "${{ steps.version.outputs.serie }}" "$v" "$v-${{ github.sha }}"; do
+            docker tag "$IMAGE:analyse" "$IMAGE:$etiquette"
+            docker push -q "$IMAGE:$etiquette"
+          done
+          ref="$(docker inspect -f '{{index .RepoDigests 0}}' "$IMAGE:$v")"
+          echo "digest=${ref#*@}" >> "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@v4.1.4
+
+      - name: "Contrôle de l'identité de signature (vraie signature : l'image du site n'est PAS une image Caddy)"
+        run: |
+          set -euo pipefail
+          emetteur=https://token.actions.githubusercontent.com
+          site=ghcr.io/flakpak/fidwastafid-web:main
+          # témoin : l'identité du workflow du site accepte l'image du site (la vérification fonctionne)
+          cosign verify --certificate-identity-regexp '^https://github.com/Flakpak/fidwastafid/\.github/workflows/web-image\.yml@refs/heads/main$' \
+            --certificate-oidc-issuer "$emetteur" "$site" >/dev/null 2>&1 \
+            || { echo "témoin KO : la signature du site ne se vérifie pas avec l'identité du site"; exit 1; }
+          # essai : l'identité du workflow Caddy REFUSE cette même image
+          if cosign verify --certificate-identity-regexp '^https://github.com/Flakpak/fidwastafid/\.github/workflows/caddy-image\.yml@refs/heads/main$' \
+            --certificate-oidc-issuer "$emetteur" "$site" >/dev/null 2>&1; then
+            echo "KO : une image signée par un autre workflow est acceptée comme image Caddy"; exit 1
+          fi
+          echo "ok : signature d'un autre workflow refusée pour Caddy, acceptée pour son propre workflow"
+
+      - name: Signer l'image (cosign sans clé, identité de ce workflow)
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          DIGEST: ${{ steps.publier.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [ -n "$DIGEST" ] || { echo "aucun digest à signer"; exit 1; }
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          echo "signé : ${IMAGE}@${DIGEST}"
+
+      - name: Alerte Discord (reconstruction en échec)
+        if: ${{ failure() && github.event_name == 'workflow_dispatch' }}
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: |
+          set -uo pipefail
+          [ -n "$WEBHOOK" ] || { echo "webhook absent : alerte non envoyée"; exit 1; }
+          printf 'url = "%s"\n' "$WEBHOOK" | curl -sS -o /dev/null -K - -H 'Content-Type: application/json' \
+            --data "{\"content\":\"❌ Reconstruction de l'image Caddy en échec (analyse, essais ou publication) : l'ancienne version reste en service. Voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\",\"allowed_mentions\":{\"parse\":[]}}"

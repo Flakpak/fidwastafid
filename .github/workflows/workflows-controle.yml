@@ -1,0 +1,76 @@
+# workflows-controle.yml — contrôle de .github/workflows (FIX caddy-image) : une erreur de syntaxe YAML fait échouer la PR
+# au lieu de produire, après la fusion, un « workflow file issue » (aucun job, aucune alerte).
+# - un vrai parseur YAML (PyYAML) sur chaque fichier ;
+# - actionlint (image épinglée par condensat) : syntaxe des workflows, expressions, actions. Les scripts shell des workflows
+#   ne sont pas contrôlés ici (shellcheck vise ops/, dans ops-vps.yml).
+# Aucun secret, aucune action sur le serveur.
+name: workflows-controle
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Analyse YAML de chaque fichier de .github/workflows
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, sys, yaml
+          fichiers = sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
+          if not fichiers:
+              sys.exit("aucun workflow trouvé : le contrôle ne vérifie rien")
+          erreurs = 0
+          for f in fichiers:
+              try:
+                  with open(f, encoding="utf-8") as h:
+                      doc = yaml.safe_load(h)
+                  if not isinstance(doc, dict) or "jobs" not in doc:
+                      raise ValueError("pas un workflow (clé jobs absente)")
+                  print("OK ", f)
+              except Exception as e:
+                  erreurs += 1
+                  print("KO ", f, "->", str(e).replace("\n", " "))
+          sys.exit(1 if erreurs else 0)
+          PY
+
+      - name: actionlint (version 1.7.7, image épinglée par condensat)
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/repo" -w /repo \
+            rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 \
+            -color=false -shellcheck= -pyflakes=
+
+      - name: "Essai du contrôle (un nom avec « : » sans guillemets doit être refusé)"
+        run: |
+          set -euo pipefail
+          t="$(mktemp -d)"
+          git init -q "$t"
+          mkdir -p "$t/.github/workflows"
+          printf 'name: mauvais\non: push\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Contrôle (vraie signature : un deux)\n        run: echo x\n' > "$t/.github/workflows/mauvais.yml"
+          if python3 -c 'import sys,yaml; yaml.safe_load(open(sys.argv[1], encoding="utf-8"))' "$t/.github/workflows/mauvais.yml" 2>/dev/null; then
+            echo "KO : PyYAML accepte un nom avec « : » sans guillemets"; exit 1
+          fi
+          if docker run --rm -v "$t:/repo" -w /repo \
+            rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 \
+            -color=false -shellcheck= -pyflakes= >/dev/null 2>&1; then
+            echo "KO : actionlint accepte un nom avec « : » sans guillemets"; exit 1
+          fi
+          echo "ok : l'erreur de caddy-image.yml serait refusée par les deux contrôles"

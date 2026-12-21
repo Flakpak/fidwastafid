@@ -1,0 +1,236 @@
+# Sécurité quotidienne (SEC-AUTO-1, amendement 62) : à 09:17 UTC, analyse Trivy (HIGH et CRITICAL, avec ET sans correctif)
+# des images publiées du site, de Caddy et de PostgreSQL ; catalogue des failles exploitées de la CISA (KEV) ;
+# décisions (ops/securite/securite.mjs, testées avec des horloges et des catalogues simulés) :
+#   - site et Caddy : reconstruction quand un correctif de la même série existe (web-image.yml / caddy-image.yml sur main :
+#     Trivy et contrôles restent bloquants, la signature garde l'identité de main) ; jamais pendant 04:30-06:45 UTC, un run
+#     du pipeline, ni à moins de 25 minutes d'une vague ou d'une sauvegarde (ops/securite/fenetres.sh) ;
+#   - PostgreSQL : analyse et alerte seulement, jamais de mise à jour automatique ;
+#   - alertes Discord (DISCORD_ALERTE_WEBHOOK) : première immédiate, un rappel par jour au plus, un message de fin ;
+#     les autres failles graves : un seul résumé, le lundi.
+# L'état (alertes ouvertes, tentatives de reconstruction) passe d'un jour à l'autre par un artefact de l'exécution précédente.
+# Le serveur installe lui-même (fws-deployer pour le site, fws-caddy-deployer pour Caddy), avec retour arrière.
+
+name: Sécurité quotidienne
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: securite-quotidienne
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    outputs:
+      site: ${{ steps.decision.outputs.site }}
+      caddy: ${{ steps.decision.outputs.caddy }}
+      commit_site: ${{ steps.commit.outputs.commit }}
+      hors_analyse: ${{ steps.decision.outputs.hors_analyse }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Images à analyser
+        id: images
+        run: |
+          set -euo pipefail
+          serie="$(sed -n 's/^CADDY_SERIE=//p' ops/caddy/version.env)"
+          caddy="ghcr.io/flakpak/fidwastafid-caddy:$serie"
+          note=""
+          # tant que l'image à nous n'est pas publiée (avant la première fusion), on analyse l'image officielle épinglée, et on le dit
+          if ! docker buildx imagetools inspect "$caddy" >/dev/null 2>&1; then
+            caddy="$(bash ops/vps/ci/caddy-image.sh)"
+            note="image Caddy à nous non publiée : analyse de l'image officielle d'amorçage"
+          fi
+          {
+            echo "site=ghcr.io/flakpak/fidwastafid-web:main"
+            echo "caddy=$caddy"
+            echo "postgres=ghcr.io/flakpak/fidwastafid-postgres:17"
+            echo "note=$note"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Trivy — image du site (HIGH et CRITICAL, avec et sans correctif)
+        id: trivy-site
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.images.outputs.site }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: false
+          exit-code: "0"
+          format: json
+          output: trivy-site.json
+
+      - name: Trivy — image de Caddy
+        id: trivy-caddy
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.images.outputs.caddy }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: false
+          exit-code: "0"
+          format: json
+          output: trivy-caddy.json
+
+      - name: Trivy — image de PostgreSQL
+        id: trivy-postgres
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.images.outputs.postgres }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: false
+          exit-code: "0"
+          format: json
+          output: trivy-postgres.json
+
+      - name: Catalogue des failles exploitées (CISA KEV)
+        id: kev
+        run: |
+          set -uo pipefail
+          if curl -fsS --max-time 60 --retry 2 -o kev.json https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json && jq -e '.vulnerabilities | length > 0' kev.json >/dev/null; then
+            echo "KEV lu : $(jq '.vulnerabilities | length' kev.json) entrées"
+          else
+            rm -f kev.json
+            echo "::warning::catalogue KEV injoignable : l'exploitation des failles ne sera PAS vérifiée aujourd'hui"
+          fi
+
+      - name: Nouvelle série de Caddy publiée ?
+        id: serie
+        run: |
+          set -euo pipefail
+          serie="$(sed -n 's/^CADDY_SERIE=//p' ops/caddy/version.env)"
+          derniere="$(gh api "repos/caddyserver/caddy/releases?per_page=100" --jq '.[] | select(.prerelease == false and .draft == false) | .tag_name' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n1)"
+          suivante=""
+          if [ -n "$derniere" ] && [[ "$derniere" != "$serie".* ]] && [ "$(printf '%s\n%s.0\n' "$derniere" "$serie" | sort -V | tail -n1)" = "$derniere" ]; then suivante="$derniere"; fi
+          echo "suivante=$suivante" >> "$GITHUB_OUTPUT"
+
+      - name: État de l'analyse précédente
+        run: |
+          set -uo pipefail
+          mkdir -p etat
+          for id in $(gh run list --workflow securite-quotidienne.yml --limit 10 --json databaseId,conclusion --jq '.[] | select(.conclusion == "success" or .conclusion == "failure") | .databaseId'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            if gh run download "$id" -n etat-securite -D etat 2>/dev/null && [ -s etat/etat.json ]; then echo "état repris de l'exécution $id"; exit 0; fi
+          done
+          echo "::warning::aucun état précédent retrouvé : les alertes encore ouvertes seront renvoyées comme des premières alertes"
+          exit 0
+
+      - name: Commit de l'image du site en service (celui qu'une reconstruction refait)
+        id: commit
+        run: |
+          set -euo pipefail
+          docker pull -q "${{ steps.images.outputs.site }}" >/dev/null 2>&1 || { echo "commit=" >> "$GITHUB_OUTPUT"; echo "::warning::image du site non tirée"; exit 0; }
+          commit="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${{ steps.images.outputs.site }}" | sed -n 's/^APP_COMMIT=//p')"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Analyse et décisions
+        id: decision
+        run: |
+          set -euo pipefail
+          maintenant="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          args=(normaliser --site trivy-site.json --caddy trivy-caddy.json --postgres trivy-postgres.json --maintenant "$maintenant" --sortie analyse.json)
+          if [ -s kev.json ]; then args+=(--kev kev.json); else args+=(--kev-injoignable); fi
+          if [ -n "${{ steps.serie.outputs.suivante }}" ]; then args+=(--serie-suivante "${{ steps.serie.outputs.suivante }}"); fi
+          node ops/securite/securite.mjs "${args[@]}"
+          node ops/securite/securite.mjs decider --analyse analyse.json --etat etat/etat.json --maintenant "$maintenant" --sortie decision.json | tee resume.txt
+          {
+            echo "### Analyse de sécurité du $maintenant"
+            echo '```'
+            cat resume.txt
+            [ -z "${{ steps.images.outputs.note }}" ] || echo "Note : ${{ steps.images.outputs.note }}"
+            echo '```'
+            echo
+            echo "Failles par image, avec et sans correctif :"
+            echo
+            echo "| Image | Gravité | Avec correctif | Sans correctif |"
+            echo "|---|---|---|---|"
+            for c in site caddy postgres; do
+              jq -r --arg c "$c" '.composants[$c] | if .ok then ([.constats[] | select(.sev=="CRITICAL")] ) as $k | ([.constats[] | select(.sev=="HIGH")]) as $h | "| \($c) | CRITICAL | \([$k[]|select(.corrigee!="")]|length) | \([$k[]|select(.corrigee=="")]|length) |\n| \($c) | HIGH | \([$h[]|select(.corrigee!="")]|length) | \([$h[]|select(.corrigee=="")]|length) |" else "| \($c) | analyse impossible | | |" end' analyse.json
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "site=$(jq -r '.reconstruire.site' decision.json)"
+            echo "caddy=$(jq -r '.reconstruire.caddy' decision.json)"
+            echo "hors_analyse=$(jq -r '.hors_analyse | join(",")' decision.json)"
+          } >> "$GITHUB_OUTPUT"
+          jq '.etat' decision.json > etat/etat.json
+
+      - name: Messages Discord (première alerte, rappel du jour, fin, résumé du lundi)
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: node ops/securite/securite.mjs envoyer --decision decision.json
+
+      - name: Conserver l'état pour demain
+        uses: actions/upload-artifact@v4
+        with:
+          name: etat-securite
+          path: etat/etat.json
+          retention-days: 90
+          if-no-files-found: error
+        # étape placée APRÈS l'envoi : si Discord échoue, l'état n'avance pas et le message est renvoyé au prochain essai
+
+      - name: Alerte Discord (analyse du jour en échec)
+        if: ${{ failure() }}
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: |
+          set -uo pipefail
+          [ -n "$WEBHOOK" ] || { echo "webhook absent : alerte non envoyée"; exit 1; }
+          printf 'url = "%s"\n' "$WEBHOOK" | curl -sS -o /dev/null -K - -H 'Content-Type: application/json' \
+            --data "{\"content\":\"❌ L'analyse de sécurité du jour a échoué (voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}). Sans reprise, un message arrive après 48 h.\",\"allowed_mentions\":{\"parse\":[]}}"
+
+  reconstruire:
+    needs: analyse
+    if: ${{ always() && needs.analyse.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Attendre une heure autorisée (fenêtres interdites, run du pipeline)
+        if: ${{ needs.analyse.outputs.site == 'true' || needs.analyse.outputs.caddy == 'true' }}
+        run: bash ops/securite/attendre-fenetre.sh
+
+      - name: Reconstruire le site (même commit, base rafraîchie, correctifs du jour)
+        if: ${{ needs.analyse.outputs.site == 'true' }}
+        env:
+          COMMIT: ${{ needs.analyse.outputs.commit_site }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit de l'image du site introuvable : reconstruction impossible"; exit 1; }
+          gh workflow run web-image.yml --ref main -f "reconstruire_commit=$COMMIT"
+          echo "reconstruction du site lancée pour $COMMIT (web-image.yml sur main)"
+
+      - name: Reconstruire Caddy (dernière version de la série, base et Go rafraîchis)
+        if: ${{ needs.analyse.outputs.caddy == 'true' }}
+        run: |
+          gh workflow run caddy-image.yml --ref main -f reconstruction=true
+          echo "reconstruction de Caddy lancée (caddy-image.yml sur main)"
+
+      - name: Bilan (une analyse incomplète n'est jamais une analyse réussie)
+        if: ${{ always() && needs.analyse.outputs.hors_analyse != '' }}
+        run: |
+          echo "analyse impossible pour : ${{ needs.analyse.outputs.hors_analyse }}"
+          exit 1

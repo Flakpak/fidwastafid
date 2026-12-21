@@ -57,7 +57,8 @@ export const verificationsSchema = z.object({
           })
           .passthrough(),
         reponse: z.object({ code: z.number().int().nullable().optional(), urlFinale: z.string().max(2000).nullable().optional(), erreur: z.string().max(500).nullable().optional() }).passthrough(),
-        offre: z.object({ prix: z.number().optional(), barre: z.number().nullable().optional() }).passthrough().nullable().optional(),
+        // Une rupture n'a pas de prix (prix: null) ; un prix barré est absent, null ou un nombre. Nombres finis uniquement.
+        offre: z.object({ prix: z.number().finite().nullable().optional(), barre: z.number().finite().nullable().optional() }).passthrough().nullable().optional(),
         decision: z.enum(decisions),
         verifieLe: z.string().max(40).optional(),
       })

@@ -18,6 +18,8 @@ on:
 
 permissions:
   contents: read
+  actions: read # dernière analyse de sécurité réussie (SEC-AUTO-1)
+  issues: write # « alerte ouverte » : une demande avec l'étiquette analyse-securite-muette
 
 jobs:
   surveillance:
@@ -81,3 +83,54 @@ jobs:
           [ -n "$WEBHOOK" ] || { echo "webhook absent : alerte non envoyée"; exit 1; }
           printf 'url = "%s"\n' "$WEBHOOK" | curl -sS -o /dev/null -K - -H 'Content-Type: application/json' \
             --data "{\"content\":\"🚨 Surveillance du site : un contrôle a échoué (voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).\",\"allowed_mentions\":{\"parse\":[]}}"
+
+      # SEC-AUTO-1 (amendement 62) : l'analyse de sécurité quotidienne est elle-même surveillée. Dans CE job (aucune minute
+      # facturée en plus) : si la dernière analyse réussie a plus de 48 h, alerte Discord ; message de fin à la reprise.
+      - name: Analyse de sécurité — extraction du script de décision
+        if: ${{ always() && github.event_name == 'schedule' }}
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: ops/securite
+          sparse-checkout-cone-mode: true
+
+      - name: Analyse de sécurité muette depuis plus de 48 h ?
+        if: ${{ always() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          etiquette="analyse-securite-muette"
+          maintenant="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          derniere="$(gh run list --workflow securite-quotidienne.yml --status success --limit 1 --json updatedAt --jq '.[0].updatedAt // empty')"
+          if [ -z "$derniere" ]; then
+            # aucune réussite : le décompte part du premier run, ou à défaut de l'arrivée du workflow sur la branche par défaut
+            derniere="$(gh run list --workflow securite-quotidienne.yml --limit 100 --json createdAt --jq 'sort_by(.createdAt) | .[0].createdAt // empty')"
+            [ -n "$derniere" ] || derniere="$(gh api "repos/$GITHUB_REPOSITORY/commits?path=.github/workflows/securite-quotidienne.yml&per_page=1" --jq '.[0].commit.committer.date // empty')"
+          fi
+          [ -n "$derniere" ] || { echo "workflow d'analyse pas encore présent sur la branche par défaut : rien à surveiller"; exit 0; }
+          ouverte=false
+          if [ -n "$(gh issue list --label "$etiquette" --state open --json number --jq '.[0].number // empty')" ]; then ouverte=true; fi
+          decision="$(node ops/securite/securite.mjs muette --derniere-reussite "$derniere" --maintenant "$maintenant" --alerte-ouverte "$ouverte")"
+          echo "$decision"
+          action="$(jq -r .action <<<"$decision")"
+          age="$(jq -r '.age_h | floor' <<<"$decision")"
+          envoyer() {
+            [ -n "$WEBHOOK" ] || { echo "webhook absent : message non envoyé"; return 1; }
+            printf 'url = "%s"\n' "$WEBHOOK" | curl -sS -o /dev/null -K - -H 'Content-Type: application/json' \
+              --data "{\"content\":\"$1\",\"allowed_mentions\":{\"parse\":[]}}"
+          }
+          case "$action" in
+            alerte)
+              gh label create "$etiquette" --color B60205 --description "L'analyse de sécurité quotidienne ne réussit plus" 2>/dev/null || true
+              gh issue create --title "Analyse de sécurité muette depuis plus de 48 h" --label "$etiquette" \
+                --body "Dernière analyse réussie : $derniere ($age h). Voir les exécutions de securite-quotidienne.yml. Cette demande se ferme seule à la reprise."
+              envoyer "🚨 L'analyse de sécurité quotidienne ne réussit plus depuis plus de 48 h (dernière réussite : $derniere). Voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/securite-quotidienne.yml"
+              ;;
+            fin)
+              for n in $(gh issue list --label "$etiquette" --state open --json number --jq '.[].number'); do
+                gh issue close "$n" --comment "Une analyse a réussi à nouveau : alerte terminée."
+              done
+              envoyer "✅ L'analyse de sécurité quotidienne a repris (dernière réussite : $derniere)."
+              ;;
+          esac

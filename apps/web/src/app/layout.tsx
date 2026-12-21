@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import { Scheherazade_New } from "next/font/google";
 import "./globals.css";
 import { SITE_URL } from "../lib/siteUrl.js";
 import { MesureAudience } from "../components/MesureAudience.js";
-
-const scheherazade = Scheherazade_New({
-  subsets: ["arabic"],
-  weight: ["400", "700"],
-  variable: "--font-scheherazade",
-});
+import { CLASSES_POLICE_BASE } from "./polices-base.js";
 
 const DEFAULT_DESCRIPTION = "Les meilleurs bons plans et promotions au Maroc, votés par la communauté.";
 
@@ -32,7 +26,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={scheherazade.variable}>
+    <html lang="fr" className={CLASSES_POLICE_BASE}>
       <body>
         {children}
         <MesureAudience />
