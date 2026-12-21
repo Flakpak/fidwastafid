@@ -150,10 +150,7 @@ e_cron() { # 2 : LECTURE de la liste des tâches pg_cron de Supabase, rien n'est
     # seule lecture de la connexion Supabase (DATABASE_URL de app-env), en TRANSACTION EN LECTURE SEULE, client jetable
     url="$(grep -m1 '^DATABASE_URL=' "$SECRETS/app-env" | cut -d= -f2- || true)"
     [ -n "$url" ] || { echo "DATABASE_URL de la production absente : liste des tâches illisible"; return 1; }
-    DATABASE_URL="$url" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
-      --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
-      -e DATABASE_URL --entrypoint sh "$(images_lire PG_IMAGE)" \
-      -c 'exec psql "$DATABASE_URL" -X -q -At -F "|" -v ON_ERROR_STOP=1 -c "set default_transaction_read_only = on" -c "select jobid, jobname, schedule, active, command from cron.job order by jobid"' \
+    supabase_client "$url" 'exec psql "$DATABASE_URL" -X -q -At -F "|" -v ON_ERROR_STOP=1 -c "set default_transaction_read_only = on" -c "select jobid, jobname, schedule, active, command from cron.job order by jobid"' --memory 256m \
       > "$liste" || { unset url; echo "lecture des tâches pg_cron de Supabase en échec"; return 1; }
     unset url
   fi

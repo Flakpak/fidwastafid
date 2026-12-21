@@ -63,9 +63,7 @@ chmod 0700 "$tmp"; chown 999:999 "$tmp"
 nettoyer() { rm -rf "$tmp"; unset url_prod; }
 trap nettoyer EXIT
 conteneur_client() { # commande sh -c ... ; la chaîne de connexion passe par l'environnement, jamais en argument
-  DATABASE_URL="$url_prod" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
-    --security-opt no-new-privileges:true --memory 512m --cpus 1 --pids-limit 128 --user 999:999 \
-    -v "$tmp:/dump" -e DATABASE_URL --entrypoint sh "$(images_lire PG_IMAGE)" -c "$1"
+  supabase_client "$url_prod" "$1" --memory 512m -v "$tmp:/dump"
 }
 journal "export de la production (pg_dump, schémas public et analytique, lecture seule)"
 conteneur_client 'exec pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -n analytique --lock-wait-timeout=60000 -f /dump/prod.dump' \

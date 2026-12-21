@@ -191,7 +191,7 @@ preparer() {
   local s
   local -a requis=("$SECRET_WEB" "$SECRET_ING")
   # recette : la clé d'envoi des e-mails est facultative (recette-env ne la reprend que si elle existe)
-  [ "$CIBLE" = recette ] || requis+=(resend-api-key)
+  [ "$CIBLE" = recette ] || requis+=("resend-api-key")
   for s in "${requis[@]}"; do
     verif "secret-$s" "$([ -s "$SECRETS/$s" ] && echo ok || echo ko)" "secret $s présent"
   done

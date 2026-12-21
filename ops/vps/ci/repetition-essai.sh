@@ -8,7 +8,8 @@
 #   3. le GARDE-FOU : toute désignation de la production avec la cible recette est refusée AVANT toute action (code 4, aucun
 #      appel docker, rien d'écrit) — pour fws-bascule et pour fws-repetition ;
 #   4. l'arrêt au PREMIER échec (site en panne à l'étape 9 : retour automatique, étapes suivantes NON JOUÉES, exit 1) ;
-#   5. la production de l'essai n'a pas bougé.
+#   5. la production de l'essai n'a pas bougé ;
+#   6. toute connexion à Supabase passe par supabase_client, session en lecture seule : une écriture est refusée.
 # Simulés (dit dans le rapport) : le site de la recette (simulateur de /api/sante), Supabase (aucune connexion), l'export et le
 # stockage d'images Supabase, l'appel HTTP signé (écriture du rôle d'ingestion à la place).
 #   usage (root, depuis la racine du dépôt) : repetition-essai.sh <clé privée age de l'essai>
@@ -217,5 +218,28 @@ ok "site en panne à l'étape 9 : arrêt au premier échec (exit 1), étapes sui
 # remise de la recette de l'essai dans son état (le retour automatique de l'étape 9 a déjà réinstallé l'état « avant »)
 cp "$(find "$t/rapports" -name 'recette-env.normal' | head -n 1)" "$SEC/recette-env"; chmod 0600 "$SEC/recette-env"
 rm -rf "$t/etat-bascule" "$t/maintenance"
+
+# ── 7. Supabase : toute connexion de la répétition est ouverte EN LECTURE SEULE ─────────────────────────────────────────────
+# La base de recette de l'essai (rôle fws_web_recette, qui a le droit d'écrire) joue Supabase : seul le chemin de connexion est
+# éprouvé, par la fonction supabase_client que fws-repetition (étape 2) et fws-recette-charger (étapes 3-4) utilisent seules.
+for f in /usr/local/sbin/fws-repetition "$ici/../bin/fws-recette-charger"; do
+  ! grep -E 'docker run' "$f" | grep -q 'DATABASE_URL' || ko "$(basename "$f") : connexion à Supabase hors de supabase_client"
+  grep -q 'supabase_client' "$f" || ko "$(basename "$f") : supabase_client absent"
+done
+url_ro="postgres://fws_web_recette:$(cat "$SEC/recette-pg-web")@postgres:5432/fidwastafid_recette"
+client_ro() { # commande sh -c (l'adresse est dans $DATABASE_URL)
+  FWS_SUPABASE_RESEAU=fws-recette_data bash -c '. /usr/local/sbin/fws-recette-commun; supabase_client "$1" "$2"' _ "$url_ro" "$1"
+}
+[ "$(client_ro 'psql "$DATABASE_URL" -X -q -At -c "show default_transaction_read_only"')" = "on" ] || ko "la session Supabase n'est pas en lecture seule dès son ouverture"
+[ "$(client_ro 'psql "$DATABASE_URL" -X -q -At -c "select count(*) from public.deals"')" -ge 1 ] || ko "la lecture par le chemin Supabase échoue"
+code=0
+client_ro 'psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "insert into public.pipeline_runs (source, run_id, cause) values ('"'"'ecriture-refusee'"'"', 1, '"'"'ko'"'"')"' >/dev/null 2>"$t/ro.err" || code=$?
+[ "$code" != "0" ] && grep -q 'read-only transaction' "$t/ro.err" || { cat "$t/ro.err"; ko "une écriture par le chemin Supabase n'est pas refusée"; }
+code=0
+client_ro 'psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "create table public.ecriture_refusee (a int)"' >/dev/null 2>"$t/ro.err" || code=$?
+[ "$code" != "0" ] && grep -q 'read-only transaction' "$t/ro.err" || ko "une création de table par le chemin Supabase n'est pas refusée"
+[ "$(psqlr -d fidwastafid_recette -c "select count(*) from public.pipeline_runs where source = 'ecriture-refusee'") $(psqlr -d fidwastafid_recette -c "select count(*) from pg_tables where tablename = 'ecriture_refusee'")" = "0 0" ] || ko "une écriture refusée a laissé une trace"
+client_ro 'pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -f /tmp/essai.dump && psql "$DATABASE_URL" -X -q -At -c "show default_transaction_read_only"' | grep -qx on || ko "pg_dump par le chemin Supabase en échec"
+ok "Supabase : session en lecture seule dès l'ouverture (psql et pg_dump), lecture possible, INSERT et CREATE TABLE refusés (read-only transaction), aucune trace, aucune connexion hors de supabase_client"
 
 echo "REPETITION-ESSAI|essai complet réussi"

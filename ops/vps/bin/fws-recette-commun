@@ -99,6 +99,19 @@ postgres_image_preparer() {
 pgexec() { docker exec -i "$CONTENEUR_PG" sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec "$@"' sh "$@"; }
 psqlsu() { pgexec psql -X -q -U postgres -v ON_ERROR_STOP=1 "$@"; }
 
+# Seul chemin de connexion à Supabase (REPET-1) : client jetable, session ouverte EN LECTURE SEULE dès son début
+# (PGOPTIONS = default_transaction_read_only=on, pris par psql comme par pg_dump). L'adresse passe par l'environnement.
+# Usage : supabase_client <adresse> <commande sh -c> [options docker supplémentaires]
+# FWS_SUPABASE_RESEAU : réseau docker du client (« bridge » par défaut) ; ne sert qu'à l'essai CI, sur une base jetable.
+supabase_client() {
+  local url="$1" commande="$2"
+  shift 2
+  DATABASE_URL="$url" docker run --rm -i --network "${FWS_SUPABASE_RESEAU:-bridge}" --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges:true --cpus 1 --pids-limit 128 --user 999:999 \
+    -e DATABASE_URL -e "PGOPTIONS=-c default_transaction_read_only=on" "$@" \
+    --entrypoint sh "$(images_lire PG_IMAGE)" -c "$commande"
+}
+
 attendre_sante_web() { # secondes
   local fin=$((SECONDS + $1))
   while [ "$SECONDS" -lt "$fin" ]; do
