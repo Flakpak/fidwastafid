@@ -70,6 +70,11 @@ sql_cible() { # cible nom empreinte  (SQL sur l'entrée standard)
       local url
       url="$(app_env_lire DATABASE_URL)"
       [ -n "$url" ] || echec "DATABASE_URL absente de app-env"
+      if [[ "$url" =~ @172\.30\.21\.[0-9]+: ]]; then
+        # après la BASCULE : la base est celle du serveur (réseau interne, hors de portée d'un conteneur jetable) : socket du conteneur
+        docker exec -i -u postgres fws-base-postgres-1 psql -X -q -v ON_ERROR_STOP=1 -d fidwastafid -v "nom=$2" -v "empreinte=$3" -f -
+        return
+      fi
       DATABASE_URL="$url" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
         --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
         -e DATABASE_URL --entrypoint sh "$(images_lire PG_IMAGE)" \
@@ -128,6 +133,8 @@ case "$cmd" in
   'base-derivee')
     url="$(app_env_lire DATABASE_URL)"
     [ -n "$url" ] || echec "DATABASE_URL absente de app-env"
+    # après la BASCULE, INGESTION_DATABASE_URL est celle du rôle fws_ingestion posée par fws-bascule : jamais dérivée de DATABASE_URL
+    [[ ! "$url" =~ @172\.30\.21\.[0-9]+: ]] || echec "refusé : la base est celle du serveur ; INGESTION_DATABASE_URL (rôle fws_ingestion) est posée par fws-appliquer --bascule serveur"
     # port 5432 imposé (jamais 6543) ; le reste de la connexion est conservé tel quel
     derivee="$(sed -E 's#^(postgres(ql)?://[^/@]+@[^/:?]+):[0-9]+(/|$|\?)#\1:5432\3#' <<<"$url")"
     motif='^postgres(ql)?://[A-Za-z0-9_.%-]+:[^@/[:space:]]+@[A-Za-z0-9.-]+:5432/[A-Za-z0-9_]+(\?[A-Za-z0-9=&_.-]+)?$'

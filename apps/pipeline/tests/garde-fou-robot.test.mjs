@@ -79,8 +79,8 @@ console.log("garde-fou — tout envoi de collecte ou d'essai passe par le client
   const ADMIS = new Map([
     ["packages/robot/client.mjs", "le client commun"],
     ["apps/pipeline/extract-catalogue.mjs", "API Anthropic"],
-    ["apps/pipeline/purger-images.mjs", "Supabase Storage"],
     ["apps/pipeline/verifier-purge-storage.mjs", "Supabase Storage"],
+    // DATA-4b : purger-images.mjs, dealImage.ts et dealImageStorage.ts ne font plus aucun envoi HTTP : ils passent par le module de stockage partagé (packages/ingestion/lib/stockageImages.mjs).
     // DATA-3b : le client signé de la collecte ne parle qu'à NOTRE API d'ingestion, jamais à une enseigne.
     ["apps/pipeline/_lib/acces.mjs", "notre API d'ingestion (INGESTION_URL), chemin /api/v1/ingestion/ seulement"],
   ]);
@@ -142,8 +142,6 @@ console.log("garde-fou — site (apps/web) : User-Agent du robot et module parta
   // Exceptions : nos propres services, jamais un site externe. [raison, marque du service dans le fichier]
   const ADMIS_WEB = new Map([
     ["apps/web/src/app/api/v1/_lib/ssrf.ts", ["envoi du module partagé : garde SSRF, User-Agent du robot imposé", /headers\.set\("User-Agent", USER_AGENT\)/]],
-    ["apps/web/src/app/api/v1/_lib/dealImage.ts", ["Supabase Storage", /process\.env\.SUPABASE_URL/]],
-    ["apps/web/src/lib/dealImageStorage.ts", ["Supabase Storage", /process\.env\.SUPABASE_URL/]],
     ["apps/web/src/app/api/v1/_lib/supabaseAdmin.ts", ["Supabase, API d'administration", /process\.env\.SUPABASE_URL/]],
     ["apps/web/src/lib/supabaseAuthClient.ts", ["Supabase Auth", /readEnv\("SUPABASE_URL"\)/]],
     ["apps/web/src/app/api/v1/_lib/discord.ts", ["Discord, webhook de nos alertes", /process\.env\.DISCORD_WEBHOOK_URL/]],

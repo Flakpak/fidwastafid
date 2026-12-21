@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# fws-taches — tâches planifiées par le serveur (DATA-4b, amendement 58). Root. INACTIVES jusqu'à « activer ».
+#   fws-taches activer --supabase-desactive   active les minuteries et les tâches internes de pg_cron
+#   fws-taches desactiver                      arrête tout (minuteries, tâches pg_cron)
+#   fws-taches etat                            état, prochaines échéances
+# Lancées par les minuteries (fws-taches@<tâche>.service) ; refusées tant que les tâches ne sont pas activées :
+#   pipeline      05:07 UTC  déclenche pipeline-quotidien.yml (GitHub workflow_dispatch) et note la demande
+#   controle      06:00 UTC  contrôle du jour : messages calculés par la base, envoyés sur Discord (#alertes-prod)
+#   resume        lundi 07:17 UTC  résumé de la semaine, envoyé sur Discord
+#   purges        toutes les heures  nonces d'ingestion (15 min) et journal des écartés (30 jours)
+#   espace        toutes les 30 min  taille de la base et des images (surveillance qui remplace le disjoncteur après la BASCULE,
+#                                    amendement 56) — le disque (80 et 90 %) est porté par fws-sante : pas de double alerte
+#   purge-images  dimanche 04:00 UTC  RAPPORT SEUL : images des deals supprimés depuis plus de 90 jours (mêmes règles que
+#   purge-lignes  dimanche 04:30 UTC  apps/pipeline/purger-*.mjs). Rien n'est supprimé ni écrit : aucune suppression armée.
+#   (fws-images-sauvegarde.timer, 02:40 : sauvegarde chiffrée des images — activée, arrêtée et listée avec les autres)
+# La base ne fait AUCUN appel vers Internet : elle calcule, ce script envoie. Un envoi en échec = unité en échec
+# (visible dans fws-sante) ; aucune erreur n'est avalée. Les secrets passent par l'entrée standard de curl, jamais en argument.
+set -euo pipefail
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-base-commun
+# shellcheck disable=SC2034  # lu par journal() de fws-base-commun
+FWS_JOURNAL=fws-taches
+[ "$(id -u)" -eq 0 ] || echec "à lancer en root"
+umask 077
+
+ETAT_TACHES="${FWS_TACHES_ETAT:-/var/lib/fidwastafid/taches}"
+ACTIVE="$ETAT_TACHES/active"
+DEPOT_GITHUB="Flakpak/fidwastafid"
+WORKFLOW="pipeline-quotidien.yml"
+URL_GITHUB="${FWS_GITHUB_API:-https://api.github.com}"
+TIMERS=('fws-taches-pipeline' 'fws-taches-controle' 'fws-taches-resume' 'fws-taches-purges' 'fws-taches-espace' 'fws-images-sauvegarde' 'fws-purges-images' 'fws-purges-lignes')
+MOTIF_DISCORD='^https://(discord|discordapp)\.com/api/webhooks/'
+MOTIF_DISCORD_ESSAI='^https://localhost:[0-9]+/api/webhooks/'
+SQL_CRON_ACTIVES='select count(*) from cron.job where active'
+SQL_CONTROLE='select coalesce(json_agg(m), json_build_array()) from unnest(public.controle_messages()) m'
+SQL_RESUME='select coalesce(json_agg(m), json_build_array()) from unnest(public.resume_hebdomadaire_messages()) m'
+SQL_FONCTIONS='select count(*) from pg_proc where proname in ($a0$controle_messages$a0$, $a1$resume_hebdomadaire_messages$a1$, $a2$declenchement_noter$a2$, $a3$purger_ecartes$a3$) and pronamespace = $p$public$p$::regnamespace'
+SQL_TACHES_DECLENCHEMENT='select count(*) from cron.job where jobname like $a$fws-declencher%$a$ or jobname = $b$fws-verifier-declenchements$b$ or jobname = $c$fws-resume-hebdo$c$'
+CMD="${1:-}"
+
+# connexion du rôle des tâches (fws_planif) par le socket du conteneur ; le mot de passe n'est jamais un argument
+psqlp() {
+  PGPASSWORD="$(cat "$SECRETS/base-pg-planif")" docker exec -i -e PGPASSWORD "$CONTENEUR_PG" \
+    psql -X -q -At -v ON_ERROR_STOP=1 -U fws_planif -d "$BASE" "$@"
+}
+
+exiger_active() { [ -f "$ACTIVE" ] || echec "tâches non activées (fws-taches activer) : aucune action"; }
+
+secret_ligne() { # nom → première ligne, sans retour chariot
+  [ -s "$SECRETS/$1" ] || echec "secret $1 absent"
+  head -n1 "$SECRETS/$1" | tr -d '\r\n'
+}
+
+# POST d'un corps JSON vers une URL https ; l'URL et les en-têtes secrets passent par l'entrée standard de curl.
+# $1 URL, $2 corps, $3... lignes d'en-tête (« header = "..." »). Affiche le code HTTP ; échec réseau : code vide.
+poster() {
+  local url="$1" corps="$2"; shift 2
+  [[ "$url" =~ ^https:// ]] || echec "URL refusée : https:// obligatoire"
+  { printf 'url = "%s"\nrequest = "POST"\n' "$url"
+    # essais CI seulement : autorité de certification d'un serveur de simulation (jamais hors CI)
+    if [ "${CI:-}" = "true" ] && [ -n "${FWS_CA_ESSAI:-}" ]; then printf 'cacert = "%s"\n' "$FWS_CA_ESSAI"; fi
+    for h in "$@"; do printf '%s\n' "$h"; done
+    printf 'header = "Content-Type: application/json"\n'
+    printf 'data-raw = "%s"\n' "$(sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' <<<"$corps")"
+  } | curl -sS -o /dev/null -m 15 -w '%{http_code}' -K - 2>/dev/null || true
+}
+
+webhook_discord() { secret_ligne discord-alerte; }
+url_discord_valide() { # essais CI : un serveur de simulation local est admis, jamais en production
+  [[ "$1" =~ $MOTIF_DISCORD ]] && return 0
+  [ "${CI:-}" = "true" ] && [ -n "${FWS_CA_ESSAI:-}" ] && [[ "$1" =~ $MOTIF_DISCORD_ESSAI ]]
+}
+
+# envoie chaque message calculé par la base ; tous sont tentés, un seul échec fait échouer la tâche
+envoyer_messages() { # json (tableau de textes)
+  local json="$1" n=0 echecs=0 message corps code url
+  url="$(webhook_discord)"
+  url_discord_valide "$url" || echec "webhook Discord : forme inattendue"
+  while IFS= read -r message; do
+    [ -n "$message" ] || continue
+    n=$((n + 1))
+    corps="$(jq -cn --argjson c "$message" '{content: ($c | .[0:2000])}')"
+    code="$(poster "$url" "$corps")"
+    [ "$code" = "204" ] || { echecs=$((echecs + 1)); journal "envoi Discord : code HTTP ${code:-absent}"; }
+  done < <(jq -c '.[]' <<<"$json")
+  [ "$echecs" -eq 0 ] || echec "$echecs envoi(s) Discord en échec sur $n"
+  journal "$n message(s) envoyé(s)"
+}
+
+tache_pipeline() {
+  exiger_active
+  local jeton code erreur=""
+  jeton="$(secret_ligne github-dispatch)"
+  code="$(poster "$URL_GITHUB/repos/$DEPOT_GITHUB/actions/workflows/$WORKFLOW/dispatches" '{"ref":"main"}' \
+    "header = \"Authorization: Bearer $jeton\"" 'header = "Accept: application/vnd.github+json"' \
+    'header = "X-GitHub-Api-Version: 2022-11-28"' 'header = "User-Agent: fidwastafid-serveur"')"
+  unset jeton
+  [ -n "$code" ] || erreur="erreur réseau"
+  # la demande est toujours notée (comme avant) ; le contrôle de 06:00 en rend compte
+  psqlp -c "select public.declenchement_noter('$WORKFLOW', ${code:-null}, $( [ -n "$erreur" ] && echo "'$erreur'" || echo null))" >/dev/null
+  [ "$code" = "204" ] || echec "déclenchement de $WORKFLOW : code HTTP ${code:-absent}"
+  journal "$WORKFLOW déclenché (HTTP 204)"
+}
+
+tache_controle() {
+  exiger_active
+  envoyer_messages "$(psqlp -c "$SQL_CONTROLE")"
+}
+
+tache_resume() {
+  exiger_active
+  envoyer_messages "$(psqlp -c "$SQL_RESUME")"
+}
+
+tache_purges() {
+  exiger_active
+  local n e
+  n="$(psqlp -c "select public.purger_ingestion_nonces()")"
+  e="$(psqlp -c "select public.purger_ecartes()")"
+  journal "purges : $n nonce(s), $e écart(s) de plus de 30 jours"
+}
+
+# Surveillance de l'espace (inactive avant l'activation). Seuils dans /etc/fidwastafid/espace.conf :
+#   BASE_ATTENTION_GO, BASE_ANOMALIE_GO, IMAGES_ATTENTION_GO, IMAGES_ANOMALIE_GO
+tache_espace() {
+  exiger_active
+  local BASE_ATTENTION_GO=15 BASE_ANOMALIE_GO=20 IMAGES_ATTENTION_GO=15 IMAGES_ANOMALIE_GO=20
+  # shellcheck source=/dev/null
+  [ ! -r /etc/fidwastafid/espace.conf ] || . /etc/fidwastafid/espace.conf
+  local pct images base n f
+  local -a alertes
+  alertes=()
+  pct="$(df --output=pcent "${FWS_RACINE_ESPACE:-/srv/fidwastafid}" | tail -n1 | tr -dc '0-9')"
+  images="$(du -sb "${FWS_IMAGES:-/srv/fidwastafid/images}" 2>/dev/null | cut -f1 || echo 0)"
+  base="$(docker exec -u postgres "$CONTENEUR_PG" psql -X -At -d "$BASE" -c "select pg_database_size('$BASE')")"
+  niveau() { # valeur attention anomalie
+    if [ "$1" -ge "$3" ]; then echo anomalie; elif [ "$1" -ge "$2" ]; then echo attention; fi
+  }
+  n="$(niveau "$((base / 1073741824))" "$BASE_ATTENTION_GO" "$BASE_ANOMALIE_GO")"
+  [ -z "$n" ] || alertes+=("base à $((base / 1073741824)) Go ($n)")
+  n="$(niveau "$((images / 1073741824))" "$IMAGES_ATTENTION_GO" "$IMAGES_ANOMALIE_GO")"
+  [ -z "$n" ] || alertes+=("images à $((images / 1073741824)) Go ($n)")
+  journal "espace : disque ${pct} %, base $((base / 1048576)) Mo, images $((images / 1048576)) Mo, ${#alertes[@]} alerte(s)"
+  if [ "${#alertes[@]}" -gt 0 ]; then
+    f="$ETAT_TACHES/espace-$(date -u +%Y%m%d)"
+    # une alerte par jour au plus
+    [ -e "$f" ] || { /usr/local/sbin/fws-alerte "⚠️ Espace du serveur : $(IFS=' ; '; echo "${alertes[*]}")" && : > "$f"; }
+  fi
+}
+
+# Purges du serveur : RAPPORT SEULEMENT (mode à blanc). Les candidats viennent de fonctions en lecture seule dont les conditions sont
+# celles des scripts d'origine (essai CI de parité) ; la taille des images est lue sur le disque. Aucune suppression, aucune écriture.
+PURGE_IMAGES_DELAI=90
+PURGE_LIGNES_DELAI=60
+tache_purge_images() {
+  exiger_active
+  local racine="${FWS_IMAGES:-/srv/fidwastafid/images}" n=0 octets=0 inconnues=0 id cle f t
+  : > "$ETAT_TACHES/purge-images-rapport"
+  while IFS="|" read -r id cle; do
+    [ -n "$id" ] || continue
+    n=$((n + 1)); t="${cle#deals/}"; t="${t%.webp}"; f="$racine/${t:0:2}/$t.webp"
+    if [ -f "$f" ]; then octets=$((octets + $(stat -c %s "$f"))); else inconnues=$((inconnues + 1)); fi
+    echo "$id $cle" >> "$ETAT_TACHES/purge-images-rapport"
+  done < <(psqlp -F"|" -c "select public_id, image_key from public.purge_images_rapport($PURGE_IMAGES_DELAI)")
+  journal "purge-images (MODE À BLANC, rien n'est supprimé) : $n image(s) candidate(s) à plus de $PURGE_IMAGES_DELAI jours, $octets octets, $inconnues absente(s) du disque"
+  echo "PURGE-IMAGES|à blanc|$n candidate(s)|$octets octets|$inconnues absente(s) du disque"
+}
+
+tache_purge_lignes() {
+  exiger_active
+  local n=0 statut nb
+  local -a par=()
+  : > "$ETAT_TACHES/purge-lignes-rapport"
+  while IFS="|" read -r statut nb; do
+    [ -n "$statut" ] || continue
+    n=$((n + nb)); par+=("$statut : $nb"); echo "$statut $nb" >> "$ETAT_TACHES/purge-lignes-rapport"
+  done < <(psqlp -F"|" -c "select statut, count(*) from public.purge_lignes_rapport($PURGE_LIGNES_DELAI) group by statut order by statut")
+  journal "purge-lignes (MODE À BLANC, rien n'est supprimé) : $n ligne(s) candidate(s) à plus de $PURGE_LIGNES_DELAI jours (${par[*]:-aucune})"
+  echo "PURGE-LIGNES|à blanc|$n candidate(s)"
+}
+
+activer() {
+  [ "${2:-}" = "--supabase-desactive" ] || echec "refusé : deux planificateurs ne doivent jamais déclencher le même pipeline. Désactiver d'abord pg_cron côté Supabase, puis : fws-taches activer --supabase-desactive"
+  [ "$(docker inspect -f '{{.State.Running}}' "$CONTENEUR_PG" 2>/dev/null)" = "true" ] || echec "la base du serveur ne tourne pas"
+  secret_ligne github-dispatch >/dev/null
+  url_discord_valide "$(webhook_discord)" || echec "webhook Discord : forme inattendue"
+  [ "$(psqlb -At -c "$SQL_TACHES_DECLENCHEMENT")" = "0" ] \
+    || echec "des tâches pg_cron de déclenchement ou d'envoi existent encore dans la base : migrations-serveur non appliquées"
+  [ "$(psqlb -At -c "$SQL_FONCTIONS")" = "4" ] \
+    || echec "fonctions des tâches absentes : migrations-serveur non appliquées"
+  install -d -m 0750 "$ETAT_TACHES"
+  psqlb -At -c "select public.activer_taches_internes()" >/dev/null
+  : > "$ACTIVE"
+  systemctl enable --now "${TIMERS[@]/%/.timer}"
+  journal "tâches activées (Supabase déclaré désactivé par l'opérateur)"
+  etat
+}
+
+desactiver() {
+  systemctl disable --now "${TIMERS[@]/%/.timer}" 2>/dev/null || true
+  psqlb -At -c "select public.desactiver_taches_internes()" >/dev/null
+  rm -f "$ACTIVE"
+  journal "tâches désactivées"
+  etat
+}
+
+etat() {
+  if [ -f "$ACTIVE" ]; then echo "TACHES|état|activées"; else echo "TACHES|état|inactives"; fi
+  local t
+  for t in "${TIMERS[@]}"; do
+    echo "TACHES|$t|$(systemctl is-enabled "$t.timer" 2>/dev/null || echo absente) / $(systemctl is-active "$t.timer" 2>/dev/null || echo inactive)"
+  done
+  actives="$(psqlb -At -c "$SQL_CRON_ACTIVES")"
+  echo "TACHES|pg_cron|$actives tâche(s) active(s)"
+  systemctl list-timers --no-pager 'fws-taches-*' 2>/dev/null | head -n 8 || true
+}
+
+case "$CMD" in
+  'activer') activer "$@" ;;
+  'desactiver') desactiver ;;
+  'etat') etat ;;
+  'pipeline') tache_pipeline ;;
+  'controle') tache_controle ;;
+  'resume') tache_resume ;;
+  'purges') tache_purges ;;
+  'espace') tache_espace ;;
+  'purge-images') tache_purge_images ;;
+  'purge-lignes') tache_purge_lignes ;;
+  *) echo "usage : fws-taches activer --supabase-desactive|desactiver|etat|pipeline|controle|resume|purges|espace|purge-images|purge-lignes" >&2; exit 2 ;;
+esac

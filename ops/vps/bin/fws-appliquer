@@ -18,6 +18,9 @@
 #                                           restaure l'archive déchiffrée lue sur l'entrée standard (DATA-4r)
 #   fws-appliquer --sauvegarde <dump|wal|base|rotation|essai-echec>                     sauvegarde tout de suite
 #   fws-appliquer --sauvegarde-lire <liste|type/nom.tar.age>   liste, ou envoie une archive CHIFFRÉE (DATA-4r)
+#   fws-appliquer --taches <activer --supabase-desactive|desactiver|etat>   tâches planifiées du serveur (DATA-4b) : voir fws-taches
+#   fws-appliquer --bascule <etat|preparer|serveur|rouvrir|supabase>   bascule de la production sur la base du serveur (DATA-4b) : voir fws-bascule
+#   fws-appliquer --images <copier <production|recette> --cles <supabase|serveur> [--verifier]|etat <production|recette>|sauvegarde>   images sur disque (DATA-4b) : voir fws-images
 #   fws-appliquer --redemarrer <etat|maintenant|si-necessaire>   redémarrage du serveur (REDEM-1)
 set -euo pipefail
 DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
@@ -105,6 +108,22 @@ case "${1:-}" in
     case "${2:-}" in
       'base-derivee'|'jeton'|'revoquer'|'rotation'|'rotation-fin'|'etat'|'essai-recette'|'essai-recette-fin') journal "ingestion : $2"; shift; exec /usr/local/sbin/fws-ingestion "$@" ;;
       *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat|essai-recette|essai-recette-fin" >&2; exit 2 ;;
+    esac ;;
+  --bascule)
+    case "${2:-}" in
+      'etat'|'preparer'|'serveur'|'rouvrir') journal "bascule : $2"; shift; exec /usr/local/sbin/fws-bascule "$@" ;;
+      'supabase') journal "bascule : supabase${3:+ (avec option)}"; shift; exec /usr/local/sbin/fws-bascule "$@" ;;
+      *) echo "usage : fws-appliquer --bascule etat|preparer|serveur|rouvrir|supabase [--perte-des-ecritures-du-serveur]" >&2; exit 2 ;;
+    esac ;;
+  --taches)
+    case "${2:-}" in
+      'activer'|'desactiver'|'etat') journal "tâches : $2"; shift; exec /usr/local/sbin/fws-taches "$@" ;;
+      *) echo "usage : fws-appliquer --taches activer --supabase-desactive|desactiver|etat" >&2; exit 2 ;;
+    esac ;;
+  --images)
+    case "${2:-}" in
+      'copier'|'etat'|'sauvegarde'|'recette-moteur') journal "images : $2 ${3:-}"; shift; exec /usr/local/sbin/fws-images "$@" ;;
+      *) echo "usage : fws-appliquer --images copier <production|recette> --cles <supabase|serveur> [--verifier]|etat <production|recette>|sauvegarde" >&2; exit 2 ;;
     esac ;;
   --base)
     case "${2:-}" in

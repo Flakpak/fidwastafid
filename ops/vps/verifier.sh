@@ -180,7 +180,24 @@ verifier_site() {
   [ "$(stat -c '%a %U' "$s/app-env" 2>/dev/null)" = "600 root" ] && preuve site_app_env_0600 OK "app-env root 0600" || preuve site_app_env_0600 KO ""
   if grep -q '^VERCEL' "$s/app-env" 2>/dev/null; then preuve site_app_env_sans_vercel KO "variable VERCEL_* présente"; else preuve site_app_env_sans_vercel OK "aucune variable VERCEL_*"; fi
   grep -q '^APP_ENV=production$' "$s/app-env" 2>/dev/null && preuve site_app_env_production OK "APP_ENV=production" || preuve site_app_env_production KO ""
-  if grep -q '^AUTH_MODE=local' "$s/app-env" 2>/dev/null; then preuve site_auth_mode_supabase KO "AUTH_MODE=local en production avant la BASCULE"; else preuve site_auth_mode_supabase OK "AUTH_MODE absent ou supabase : authentification de production inchangée"; fi
+  # DATA-4b : l'état attendu dépend de la BASCULE. Avant : tout est chez Supabase (AUTH_MODE absent ou supabase, stockage supabase).
+  # Après (DATABASE_URL vers la base du serveur) : AUTH_MODE=local avec ses secrets, STOCKAGE_IMAGES=disque et INGESTION_DATABASE_URL
+  # vers le rôle fws_ingestion de la base du serveur. Un mélange des deux états est toujours un échec.
+  local ae="$s/app-env" bdd bing bmode bsto
+  bdd="$(grep -m1 '^DATABASE_URL=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bing="$(grep -m1 '^INGESTION_DATABASE_URL=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bmode="$(grep -m1 '^AUTH_MODE=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bsto="$(grep -m1 '^STOCKAGE_IMAGES=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  if [[ "$bdd" =~ @172\.30\.21\.10:5432/ ]]; then
+    if [ "$bmode" = "local" ] && [ "$bsto" = "disque" ] && [[ "$bing" =~ ^postgres://fws_ingestion:[^@]+@172\.30\.21\.10:5432/ ]] \
+       && grep -q '^BETTER_AUTH_SECRET=.' "$ae" && grep -q '^RESEND_API_KEY=.' "$ae"; then
+      preuve site_bascule_etat OK "après la BASCULE : base du serveur, AUTH_MODE=local avec ses secrets, images sur disque, ingestion par fws_ingestion"
+    else preuve site_bascule_etat KO "base du serveur mais configuration incomplète ou mélangée (AUTH_MODE=${bmode:-absent}, STOCKAGE_IMAGES=${bsto:-absent})"; fi
+  else
+    if [ "$bmode" != "local" ] && [ "$bsto" != "disque" ] && [[ ! "$bing" =~ @172\.30\.21\. ]]; then
+      preuve site_bascule_etat OK "avant la BASCULE : Supabase pour la base, l'authentification et les images"
+    else preuve site_bascule_etat KO "base de Supabase mais éléments du serveur présents (AUTH_MODE=${bmode:-absent}, STOCKAGE_IMAGES=${bsto:-absent})"; fi
+  fi
   if grep -q '^TELEGRAM_CHAT_ID=.' "$s/app-env" 2>/dev/null && docker exec "$web" printenv TELEGRAM_CHAT_ID >/dev/null 2>&1; then preuve site_telegram_chat_id OK "TELEGRAM_CHAT_ID présent dans app-env et dans le conteneur web (valeur non affichée)"; else preuve site_telegram_chat_id KO "TELEGRAM_CHAT_ID absent : la diffusion Telegram est refusée"; fi
   local web_etat; web_etat="$(docker inspect -f '{{.State.Running}}|{{.Config.User}}|{{.HostConfig.ReadonlyRootfs}}|{{.HostConfig.CapDrop}}|{{.HostConfig.SecurityOpt}}|{{.HostConfig.Memory}}' "$web" 2>/dev/null)"
   if grep -Eq "^true[|]nextjs[|]true[|].*ALL.*[|].*no-new-privileges.*[|][1-9][0-9]*$" <<<"$web_etat"; then preuve site_web_durci OK "non root (nextjs), système de fichiers en lecture seule, capacités retirées, no-new-privileges, mémoire plafonnée"
@@ -405,19 +422,26 @@ verifier_base() {
     [ "$(essai fws-data "fws_$r" "$(cat "$SECRETS/base-pg-$r")")" = "1" ] \
       && preuve "base_connexion_fws_$r" OK "depuis le réseau data, scram" || preuve "base_connexion_fws_$r" KO ""
   done
-  local roles definer taches
-  roles=$(psqlb -At -c "select count(*) from pg_roles where (rolname in ('fws_proprietaire','fws_taches') and rolcanlogin) or (rolname like 'fws\\_%' and rolsuper)")
+  local roles definer taches actives
+  local SQL_TACHES_ACTIVES="select coalesce(current_setting('fws.taches_actives', true), '')"
+  roles=$(psqlb -At -c "select count(*) from pg_roles where (rolname = 'fws_proprietaire' and rolcanlogin) or (rolname = 'fws_taches' and exists (select 1 from pg_authid a where a.rolname = 'fws_taches' and a.rolpassword is not null)) or (rolname like 'fws\\_%' and rolsuper)")
   [ "$roles" = "0" ] \
-    && preuve base_roles_sans_connexion OK "fws_proprietaire et fws_taches sans connexion ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""
+    && preuve base_roles_sans_connexion OK "fws_proprietaire sans connexion, fws_taches sans mot de passe ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""
   definer=$(psqlb -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosecdef and n.nspname in ('public','analytique','auth_app','http_prive') and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%') or has_function_privilege('public', p.oid, 'execute'))")
   [ "$definer" = "0" ] \
     && preuve base_fonctions_definer OK "SECURITY DEFINER : search_path fixé, aucune exécutable par PUBLIC" || preuve base_fonctions_definer KO ""
+  # DATA-4b : 0 tâche tant que fws-taches activer n'a pas été lancé ; ensuite exactement les 6 tâches internes
   taches=$(psqlb -At -c "select count(*) from cron.job where active")
-  [ "$taches" = "0" ] && preuve base_aucune_tache_cron OK "aucune tâche pg_cron (DATA-4b)" || preuve base_aucune_tache_cron KO ""
+  actives="$(psqlb -At -c "$SQL_TACHES_ACTIVES")"
+  if [ "$actives" = "on" ]; then
+    [ "$taches" = "6" ] && preuve base_taches_cron OK "tâches activées : 6 tâches internes pg_cron" || preuve base_taches_cron KO "$taches tâches au lieu de 6"
+  else
+    [ "$taches" = "0" ] && preuve base_aucune_tache_cron OK "tâches non activées : aucune tâche pg_cron (fws-taches activer)" || preuve base_aucune_tache_cron KO "$taches tâche(s) alors que les tâches ne sont pas activées"
+  fi
   local attendues faites commit
   commit="$(cat "$OPS/COMMIT")"
-  attendues="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" packages/db/migrations/ packages/db/migrations-auth/ | grep -c '\.sql$')"
-  faites=$(psqlb -At -c "select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth)")
+  attendues="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" packages/db/migrations/ packages/db/migrations-auth/ packages/db/migrations-serveur/ | grep -c '\.sql$')"
+  faites=$(psqlb -At -c "select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth) + (select count(*) from schema_migrations_serveur)")
   [ "$attendues" = "$faites" ] && preuve base_migrations OK "$faites migrations appliquées" || preuve base_migrations KO "$faites sur $attendues"
   for r in dump wal base; do
     systemctl is-active --quiet "fws-sauvegarde-$r.timer" && preuve "base_minuterie_$r" OK "active" || preuve "base_minuterie_$r" KO "inactive"

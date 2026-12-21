@@ -1,0 +1,11 @@
+[Unit]
+Description=Purge des lignes anciennes, mode à blanc, rapport seulement (inactive tant que fws-taches activer n'a pas été lancé)
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-taches@purge-lignes.service
+
+[Install]
+WantedBy=timers.target

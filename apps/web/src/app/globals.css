@@ -69,7 +69,36 @@
   --color-avatar-ardoise: #515c68;
 }
 
-/** Variable posée par next/font/google sur <html> — voir layout.tsx. */
+/**
+ * Polices locales (POLICES-1) : next/font/local pose une variable par sous-ensemble sur <html> (polices-base.ts, polices.ts) ;
+ * on les réunit ici, du dernier sous-ensemble déclaré au premier (le dernier @font-face l'emportait chez Google), suivies de la
+ * police de repli ajustée dont les valeurs sont celles que next/font calculait. Voir src/fonts/README.md.
+ */
+@font-face {
+  font-family: "Scheherazade New Fallback";
+  src: local("Times New Roman");
+  ascent-override: 145.09%;
+  descent-override: 75.29%;
+  line-gap-override: 0.00%;
+  size-adjust: 92.55%;
+}
+@font-face {
+  font-family: "Anton Fallback";
+  src: local("Arial");
+  ascent-override: 129.70%;
+  descent-override: 36.29%;
+  line-gap-override: 0.00%;
+  size-adjust: 90.69%;
+}
+:root {
+  --font-scheherazade: var(--pol-sch-latin), var(--pol-sch-latext), var(--pol-sch-arabe), "Scheherazade New Fallback";
+}
+.police-anton {
+  font-family: var(--pol-anton-latin), var(--pol-anton-latext), var(--pol-anton-viet), "Anton Fallback";
+  font-weight: 400;
+  font-style: normal;
+}
+
 @theme inline {
   --font-arabic: var(--font-scheherazade), serif;
 }

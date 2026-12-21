@@ -7,14 +7,17 @@ set -uo pipefail
 . /usr/local/sbin/fws-sante-memoire
 # shellcheck source=ops/vps/bin/fws-sante-apt
 . /usr/local/sbin/fws-sante-apt
+# shellcheck source=ops/vps/bin/fws-sante-images
+. /usr/local/sbin/fws-sante-images
 # anomalie <clé stable> <texte> : la clé identifie l'anomalie (jamais un chiffre qui varie)
 anomalie() { ANOM["$1"]="$2"; }
 
-# disque > 80 %
+# disque : 80 % (attention) et 90 % (anomalie), deux clés distinctes ; fws-taches espace ne signale plus le disque (pas de double alerte)
 for point in / /srv; do
   mountpoint -q "$point" 2>/dev/null || [ "$point" = "/" ] || continue
   usage="$(df --output=pcent "$point" | tail -n1 | tr -dc '0-9')"
-  [ "${usage:-0}" -gt 80 ] && anomalie "disque:$point" "disque $point à ${usage} %"
+  if [ "${usage:-0}" -ge 90 ]; then anomalie "disque-90:$point" "disque $point à ${usage} %"
+  elif [ "${usage:-0}" -ge 80 ]; then anomalie "disque-80:$point" "disque $point à ${usage} %"; fi
 done
 # mémoire disponible < 10 %
 total="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
@@ -29,6 +32,9 @@ if [ -f /var/run/reboot-required ]; then
 fi
 # mises à jour automatiques sans succès depuis plus de 48 h ; mise à jour de sécurité en attente depuis plus de 48 h (MAJ-AUTO)
 apt_anomalies "$(date +%s)"
+# DATA-4b : sauvegarde des images (48 h) et tâches internes déclarées actives (pg_cron : 6 tâches ; 8 minuteries)
+images_anomalies "$(date +%s)"
+taches_anomalies
 # unités en échec (une anomalie par unité)
 for u in $(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}'); do
   anomalie "unite:$u" "unité en échec : $u"

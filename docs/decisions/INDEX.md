@@ -67,6 +67,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 55 | 16/12/2026 | Visuel propre à chaque événement | Site | en vigueur (PR #361, fusionnée le 16/12/2026 ; validé par Kamel le 16/12) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 56 | 17/12/2026 | Disjoncteur relevé à 20 000 | Pipeline | en vigueur (lot DISJ-1) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 57 | 17/12/2026 | API d'ingestion | Pipeline | en vigueur (lot DATA-3a, PR #383 fusionnée le 20/12/2026 ; texte validé par Kamel mot pour mot) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 58 | 20/12/2026 | Données, comptes et collecte | Pipeline | en brouillon (lot DATA-4b, PR en brouillon : en vigueur à sa fusion, applicable à la bascule des données ; texte fourni mot pour mot par Kamel) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 59 | 17/12/2026 | Page en arabe | SEO | en vigueur (PR #385 fusionnée le 20/12/2026, SEO-10 et SEO-11) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 60 | 17/12/2026 | Charte de la page en arabe | Site | en vigueur (PR #385 fusionnée le 20/12/2026, SEO-11) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 

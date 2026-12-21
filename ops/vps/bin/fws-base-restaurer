@@ -221,7 +221,7 @@ else
   chmod 0700 "$TRAVAIL/pg"
   journal "rejeu de $(find "$TRAVAIL/walcopie" -type f | wc -l) fichier(s) WAL jusqu'à $INSTANT"
   OPERATION="rejeu des WAL jusqu'à l'instant demandé"
-  jetable_demarrer -c max_connections=60
+  jetable_demarrer -c max_connections=60 -c max_worker_processes=16
   etat=""
   for _ in {1..600}; do
     etat="$(psqlj -d postgres -c 'select pg_is_in_recovery()' 2>/dev/null || true)"
@@ -309,6 +309,17 @@ restaurer_production() {
   # rôles, droits et mots de passe du serveur ; migrations postérieures à l'archive
   OPERATION="rôles, droits et migrations (fws-base demarrer)"
   /usr/local/sbin/fws-base demarrer >/dev/null || rater "rôles, droits ou migrations en échec"
+
+  # DATA-4b : la restauration recrée la base et perd le réglage fws.taches_actives et les tâches pg_cron. Si les tâches étaient
+  # déclarées actives (fichier « active »), elles sont reposées ICI, avant de supprimer l'ancienne base, et la pose est prouvée.
+  if [ -f "${FWS_TACHES_ACTIVE:-/var/lib/fidwastafid/taches/active}" ]; then
+    OPERATION="tâches internes : repose des 6 tâches pg_cron"
+    psqlb -At -c "select public.activer_taches_internes()" >/dev/null || rater "repose des tâches internes en échec"
+    sql_cron="select count(*) from cron.job where active"
+    [ "$(psqlb -At -c "$sql_cron")" = "6" ] || rater "tâches internes : 6 tâches pg_cron actives attendues"
+    [ "$(psqlb -At -c "select current_setting('fws.taches_actives', true)")" = "on" ] || rater "tâches internes : réglage fws.taches_actives absent"
+    journal "tâches internes reposées après la restauration : 6 tâches pg_cron actives, réglage fws.taches_actives = on"
+  fi
 
   OPERATION="suppression de la base mise de côté"
   BASCULEE=0

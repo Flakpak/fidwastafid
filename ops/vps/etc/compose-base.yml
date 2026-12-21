@@ -31,6 +31,10 @@ services:
       - -c
       - cron.database_name=fidwastafid
       - -c
+      - cron.use_background_workers=on
+      - -c
+      - max_worker_processes=16
+      - -c
       - hba_file=/etc/fws/pg_hba.conf
       - -c
       - password_encryption=scram-sha-256
