@@ -77,6 +77,8 @@ set -euo pipefail
 dump="\$(find /srv/fidwastafid/sauvegardes/dump -name '*.age' | sort | tail -n 1)"
 age -d -i "$cle_age" "\$dump" | /usr/local/sbin/fws-base-restaurer recette --remplacer >/dev/null
 docker exec -i fws-recette-postgres-1 sh -c 'export PGPASSWORD="\$(cat /run/secrets/pg_super)"; exec psql -X -q -At -v ON_ERROR_STOP=1 -U postgres -d fidwastafid_recette' < "$depot_git/ops/vps/etc/recette-ingestion.sql" >/dev/null
+echo 'COMPTAGE|public.deals|production=1|recette=1|OK'
+echo 'ERREUR|autre|pg_restore: error: connexion postgres://u:motdepasse-essai-42@h/db refusee DETAIL: Key (email)=(x@y.z)'
 SH
 chmod +x "$t/restaurer.sh"
 "$t/restaurer.sh" || ko "restauration initiale de la recette"
@@ -144,6 +146,10 @@ ok "estimations du script = durées de bascule-ordre.md (A2, 1 à 14 ; 3 + 4 ré
 code=0
 /usr/local/sbin/fws-repetition > "$t/rep.log" 2>&1 || code=$?
 [ "$code" = "0" ] || { cat "$t/rep.log"; ko "répétition en échec (code $code)"; }
+grep -qF '[3-4] COMPTAGE|public.deals|production=1|recette=1|OK' "$t/rep.log" || ko "ligne COMPTAGE absente de la sortie"
+grep -q '^\[3-4\] ERREUR|autre|' "$t/rep.log" || ko "ligne ERREUR absente de la sortie"
+! grep -rqF -e 'motdepasse-essai-42' -e 'x@y.z' "$t/rep.log" || ko "un secret ou une valeur apparaît dans la sortie"
+ok "lignes COMPTAGE et ERREUR affichées sur la sortie standard, adresses et valeurs masquées"
 rapport="$(find "$t/rapports" -name rapport.md | head -n 1)"
 [ -s "$rapport" ] || ko "rapport absent"
 for id in A1 A2 1 2 3-4 5 6 7 8 9 10 11 12 13 14 R1 R2; do
@@ -259,5 +265,23 @@ code=0
 FWS_SUPABASE_RESEAU=fws-recette_data bash -c '. /usr/local/sbin/fws-recette-commun; PRELUDE_LECTURE_SEULE="${PRELUDE_LECTURE_SEULE//as transaction read only/as transaction read write}"; supabase_client "$1" "psql_ro -c \"select count(*) from public.deals\""' _ "$url_ro" >"$t/ro-sortie.txt" 2>"$t/ro.err" || code=$?
 [ "$code" != "0" ] && grep -q 'PAS EN LECTURE SEULE' "$t/ro.err" "$t/ro-sortie.txt" && ! grep -qE '^[0-9]+$' "$t/ro-sortie.txt" || { cat "$t/ro.err" "$t/ro-sortie.txt"; ko "une session non en lecture seule ne s'arrête pas avant la lecture"; }
 ok "Supabase : session en lecture seule dès l'ouverture (psql et pg_dump), lecture possible, INSERT et CREATE TABLE refusés (read-only transaction), aucune trace, aucune connexion hors de supabase_client"
+
+# ── 8. Comptages : tables vidées exprès par la recette exclues, tout autre écart signalé ─────────────────────────────────
+printf 'public.deals\t10\npublic.admins\t1\npublic.ingestion_nonces\t411\npublic.ingestion_depots\t18\npublic.votes\t16\npublic.users\t5\n' > "$t/c-prod.tsv"
+printf 'public.deals\t10\npublic.admins\t0\npublic.ingestion_nonces\t0\npublic.ingestion_depots\t0\npublic.votes\t15\n' > "$t/c-rec.tsv"
+sortie="$(bash -c '. /usr/local/sbin/fws-recette-commun; comparer_comptages "$1" "$2"' _ "$t/c-prod.tsv" "$t/c-rec.tsv")"
+echo "$sortie"
+grep -qF 'COMPTAGE|public.ingestion_nonces|production=411|recette=0|exclue (recette)' <<<"$sortie" || ko "ingestion_nonces non exclue du comptage"
+grep -qF 'COMPTAGE|public.ingestion_depots|production=18|recette=0|exclue (recette)' <<<"$sortie" || ko "ingestion_depots non exclue du comptage"
+grep -qF 'COMPTAGE|public.admins|production=1|recette=0|exclue (recette)' <<<"$sortie" || ko "admins non exclue du comptage"
+grep -qF 'COMPTAGE|public.votes|production=16|recette=15|ECART' <<<"$sortie" || ko "un écart réel (votes) n'est pas signalé"
+grep -qF 'COMPTAGE|public.users|production=5|recette=absente|ECART' <<<"$sortie" || ko "une table absente n'est pas signalée"
+grep -qF 'COMPTAGE|écarts=2' <<<"$sortie" || ko "total des écarts réels attendu : 2 (votes, users)"
+printf 'public.admins\t1\n' > "$t/c-prod2.tsv"; printf 'public.admins\t3\n' > "$t/c-rec2.tsv"
+bash -c '. /usr/local/sbin/fws-recette-commun; comparer_comptages "$1" "$2"' _ "$t/c-prod2.tsv" "$t/c-rec2.tsv" | grep -qF 'COMPTAGE|public.admins|production=1|recette=3|ECART' || ko "une table exclue non vide n'est pas signalée"
+# classement des erreurs : le message attendu de pg_restore n'est plus « autre »
+cl="$(printf 'pg_restore: error: could not execute query: ERROR:  schema "public" already exists\nCommand was: CREATE SCHEMA public;\npg_restore: error: could not execute query: ERROR:  role "x" does not exist\n' | awk -f "$depot_git/ops/vps/etc/recette-classer-erreurs.awk" | cut -f1)"
+[ "$(sed -n 1p <<<"$cl")" = "attendue (schéma public déjà créé par PostgreSQL)" ] && [ "$(sed -n 2p <<<"$cl")" = "rôle absent" ] || ko "classement des erreurs de pg_restore : $cl"
+ok "comptages : ingestion_depots, ingestion_nonces et les tables vidées exprès sont « exclue (recette) » ; écarts réels et table absente signalés ; schéma public attendu classé"
 
 echo "REPETITION-ESSAI|essai complet réussi"

@@ -168,7 +168,7 @@ e_export_restauration() { # 3 + 4
   else
     # fws-recette-charger = export de la production Supabase (pg_dump, lecture seule) + restauration dans la base de RECETTE
     /usr/local/sbin/fws-recette-charger > "$TRAV/charger.out" 2>&1 || { tail -n 15 "$TRAV/charger.out"; return 1; }
-    grep -E '^(COMPTAGE\|écarts|ERREURS_RESTAURATION\|total|CRON)' "$TRAV/charger.out" || true
+    grep -E '^(COMPTAGE\||ERREUR\||ERREURS_RESTAURATION\||CRON\|)' "$TRAV/charger.out" || true
     local ecarts
     ecarts="$(sed -n 's/^COMPTAGE|écarts=\([0-9]*\).*/\1/p' "$TRAV/charger.out" | tail -n 1)"
     [ "${ecarts:-x}" = "0" ] || { echo "comptages recette ≠ production : écarts=${ecarts:-inconnus}"; return 1; }
@@ -331,6 +331,12 @@ fmt() { # millisecondes → « 1 min 05,3 s »
   mn=$(( ms / 60000 )); sec=$(( ms % 60000 )); dix=$(( sec % 1000 )); sec=$(( sec / 1000 )); dix=$(( dix / 100 ))
   printf '%d min %02d,%d s' "$mn" "$sec" "$dix"
 }
+# lignes COMPTAGE et ERREUR d'une étape, épurées : aucune adresse (schéma://...), aucun détail de ligne (DETAIL, Key, Command was), aucun mot de passe
+lignes_detail() {
+  { grep -E '^(COMPTAGE|ERREUR)\|' "$1" || true; } \
+    | sed -E 's#[A-Za-z][A-Za-z0-9+.-]*://[^ ]*#<adresse masquée>#g; s#(DETAIL|Key|Command was).*##; s#(password|passwd|pwd|token|jeton|secret)[=:][^ ]*#\1=<masqué>#Ig' \
+    | cut -c1-300
+}
 journal "répétition de la bascule sur la recette : début ($HORODATAGE), rapport $RAPPORT"
 for e in "${ETAPES[@]}"; do
   IFS='|' read -r id lib est fn <<<"$e"
@@ -344,9 +350,10 @@ for e in "${ETAPES[@]}"; do
   ms=$(( ms / 1000 ))
   statut=OK; motif=""
   if [ -s "$TRAV/statut" ]; then IFS='|' read -r statut motif < "$TRAV/statut"; fi
-  detail="$(head -n 6 "$TRAV/etape-$id-$fn.log" | cut -c1-220 | tr '\n' ';' | tr '|' '/')"
+  detail="$({ grep -vE '^(COMPTAGE|ERREUR)\|' "$TRAV/etape-$id-$fn.log" || true; } | head -n 6 | cut -c1-220 | tr '\n' ';' | tr '|' '/')"
   if [ "$code" -ne 0 ]; then statut="ÉCHEC"; ECHEC_ID="$id"; fi
   echo "REPETITION|$id|$lib|$(fmt "$ms")|${est:+$((est / 60)) min}|$statut|${motif:-$detail}"
+  lignes_detail "$TRAV/etape-$id-$fn.log" | tee -a "$TRAV/lignes-detail.txt" | sed "s/^/[$id] /"
   RES+=("$id|$lib|$ms|${est:-}|$statut|${motif:-$detail}")
 done
 
@@ -375,6 +382,7 @@ done
     IFS='|' read -r id lib ms est statut det <<<"$r"
     echo "- **$id** ($statut) : $det"
   done
+  if [ -s "$TRAV/lignes-detail.txt" ]; then echo; echo '## Lignes COMPTAGE et ERREUR (épurées)'; echo; sed 's/^/    /' "$TRAV/lignes-detail.txt"; fi
   if [ -n "$ECHEC_ID" ]; then
     echo
     echo "## Arrêt au premier échec : étape $ECHEC_ID"

@@ -129,6 +129,25 @@ supabase_client() {
 $commande"
 }
 
+# Tables que la recette vide EXPRÈS (recette-anonymiser.sql) : elles sont exclues du comptage « production = recette » ; on vérifie
+# seulement qu'elles sont bien vides dans la recette. ingestion_jetons n'y figure pas : elle est vidée puis recréée avec UN jeton.
+EXCLUES_RECETTE=" public.admins public.journal_audit public.rate_limits public.declenchements public.ingestion_depots public.ingestion_nonces "
+# comparer_comptages <comptages-production.tsv> <comptages-recette.tsv> : une ligne COMPTAGE par table, puis le total ; COMPTAGE_ECARTS
+comparer_comptages() {
+  local table prod rec statut
+  COMPTAGE_ECARTS=0
+  while IFS=$'\t' read -r table prod; do
+    rec="$(awk -F'\t' -v t="$table" '$1 == t {print $2}' "$2")"
+    rec="${rec:-absente}"
+    statut=OK
+    if [[ "$EXCLUES_RECETTE" == *" $table "* ]]; then
+      if [ "$rec" = "0" ]; then statut="exclue (recette)"; else statut="ECART"; COMPTAGE_ECARTS=$((COMPTAGE_ECARTS + 1)); fi
+    elif [ "$rec" != "$prod" ]; then statut="ECART"; COMPTAGE_ECARTS=$((COMPTAGE_ECARTS + 1)); fi
+    echo "COMPTAGE|$table|production=$prod|recette=$rec|$statut"
+  done < "$1"
+  echo "COMPTAGE|écarts=$COMPTAGE_ECARTS"
+}
+
 attendre_sante_web() { # secondes
   local fin=$((SECONDS + $1))
   while [ "$SECONDS" -lt "$fin" ]; do

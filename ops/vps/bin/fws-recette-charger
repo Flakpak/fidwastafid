@@ -118,18 +118,7 @@ recette_env_ecrire
 pgexec psql -X -At -F "$(printf '\t')" -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-comptages.sql" > "$RECETTE_ETAT/comptages-recette.tsv"
 cp "$tmp/comptages-prod.tsv" "$RECETTE_ETAT/comptages-prod.tsv"
 chmod 0600 "$RECETTE_ETAT"/comptages-*.tsv
-vides=" public.admins public.journal_audit public.rate_limits public.declenchements "
-ecarts=0
-while IFS=$'\t' read -r table prod; do
-  rec="$(awk -F'\t' -v t="$table" '$1 == t {print $2}' "$RECETTE_ETAT/comptages-recette.tsv")"
-  rec="${rec:-absente}"
-  statut=OK
-  if [[ "$vides" == *" $table "* ]]; then
-    [ "$rec" = "0" ] && statut="VIDEE" || { statut="ECART"; ecarts=$((ecarts + 1)); }
-  elif [ "$rec" != "$prod" ]; then statut="ECART"; ecarts=$((ecarts + 1)); fi
-  echo "COMPTAGE|$table|production=$prod|recette=$rec|$statut"
-done < "$RECETTE_ETAT/comptages-prod.tsv"
-echo "COMPTAGE|écarts=$ecarts"
+comparer_comptages "$RECETTE_ETAT/comptages-prod.tsv" "$RECETTE_ETAT/comptages-recette.tsv"
 echo "EMAILS|$(pgexec psql -X -q -At -F ' ' -U postgres -d fidwastafid_recette -f - < "$RECETTE_OPS/recette-controle-emails.sql" | tr '\n' ';')"
 echo "CRON|tâches actives=$(psqlsu -At -d fidwastafid_recette -c 'select count(*) from cron.job where active')"
 
