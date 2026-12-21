@@ -307,7 +307,7 @@ e_remise() { # remise en état normal (propre à la répétition)
 # id | libellé | durée estimée en secondes (docs/migration/bascule-ordre.md ; vide = pas d'estimation) | fonction
 ETAPES=(
   "A1|Prérequis||e_prerequis"
-  "A2|Copie préparatoire des images|360|images_etape"
+  "A2|Copie préparatoire des images|701|images_etape"
   "1|Geler : maintenance et ingestion coupée|300|e_gel"
   "2|Tâches pg_cron de Supabase (lecture)|300|e_cron"
   "3-4|Export de Supabase et restauration dans la base de la recette|1800|e_export_restauration"
