@@ -31,11 +31,16 @@ def base_utilisee(url):
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         # la panne n'existe que sur la base du serveur : le retour à l'état précédent la fait disparaître, comme en vrai
-        casse = os.path.exists(panne) and base_utilisee(lire("DATABASE_URL")) == "serveur"
+        # recette (REPET-1) : la base « après » est jointe par le nom « postgres » ; /api/sante dit « autre » pour toute adresse hors production
+        hote = re.match(r"^postgres(?:ql)?://[^@]+@([^:/?]+)", lire("DATABASE_URL") or "")
+        # (seulement une fois les images servies par le disque : l'état « normal » de la recette, sans STOCKAGE_IMAGES, n'est pas « après »)
+        apres_recette = bool(hote) and hote.group(1) == "postgres" and lire("STOCKAGE_IMAGES") == "disque"
+        casse = os.path.exists(panne) and (base_utilisee(lire("DATABASE_URL")) == "serveur" or apres_recette)
         corps = json.dumps({
             "ok": not casse, "base": "ko" if casse else "ok", "base_utilisee": base_utilisee(lire("DATABASE_URL")),
             "auth_mode": "local" if lire("AUTH_MODE") == "local" else "supabase",
             "stockage_images": "disque" if lire("STOCKAGE_IMAGES") == "disque" else "supabase",
+            "ingestion": "ok" if lire("INGESTION_ACTIVE") in ("on", "ok") else "off",
         }).encode()
         self.send_response(503 if casse else 200)
         self.send_header("Content-Type", "application/json")
