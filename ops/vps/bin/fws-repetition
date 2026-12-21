@@ -163,6 +163,7 @@ e_cron() { # 2 : LECTURE de la liste des tâches pg_cron de Supabase, rien n'est
 e_export_restauration() { # 3 + 4
   if [ "${CI:-}" = "true" ] && [ -n "${FWS_REPETITION_RESTAURER:-}" ]; then
     "$FWS_REPETITION_RESTAURER" || return 1
+    install -m 0600 "$ORIGINE" "$RENV"    # fws-recette-charger réécrit recette-env (état normal) ; l'essai en fait autant avec l'original
     note SUBSTITUÉ "CI : export simulé, restauration par fws-base-restaurer recette --remplacer"
   else
     # fws-recette-charger = export de la production Supabase (pg_dump, lecture seule) + restauration dans la base de RECETTE
