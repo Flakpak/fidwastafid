@@ -95,6 +95,7 @@ INGESTION_CLE_SIGNATURE=$(cat "$SEC/recette-ingestion-cle")
 ENV
 chmod 0600 "$SEC/recette-env"
 normal_sha="$(sha "$SEC/recette-env")"
+cp "$SEC/recette-env" "$t/recette-env.avant"
 
 mkdir -p "$t/srv-recette/images/cc" "$t/srv/images" "$t/rapports"
 { printf 'RIFF\x24\x00\x00\x00WEBPVP8 '; head -c 300 /dev/urandom; } > "$t/srv-recette/images/cc/cccccccccc.webp"
@@ -158,7 +159,12 @@ grep -q 'retour refusé comme prévu' "$rapport" && grep -q 'avec --perte-des-ec
 grep -qE "^\| R1 \| .* \| [0-9]+ min [0-9]{2},[0-9] s \| — \| — \| OK \|" "$rapport" || ko "durée mesurée du retour arrière absente"
 grep -qE "^\| 9 \| .* \| [0-9]+ min [0-9]{2},[0-9] s \| 5 min \| -?[0-9]+ s \| OK \|" "$rapport" || ko "durée mesurée comparée à l'estimation absente (étape 9)"
 grep -q 'Total mesuré' "$rapport" || ko "total absent"
-[ "$(sha "$SEC/recette-env")" = "$normal_sha" ] || ko "recette-env n'est pas revenu à l'état d'avant la répétition"
+if [ "$(sha "$SEC/recette-env")" != "$normal_sha" ]; then
+  # diagnostic sans valeur : nom de chaque variable et début de l'empreinte de sa ligne
+  while IFS= read -r l; do printf 'avant  %s %s\n' "${l%%=*}" "$(printf '%s' "$l" | sha256sum | cut -c1-8)"; done < "$t/recette-env.avant"
+  while IFS= read -r l; do printf 'après  %s %s\n' "${l%%=*}" "$(printf '%s' "$l" | sha256sum | cut -c1-8)"; done < "$SEC/recette-env"
+  ko "recette-env n'est pas revenu à l'état d'avant la répétition"
+fi
 [ ! -e "$t/maintenance" ] && [ ! -e "$t/etat-bascule" ] || ko "témoin ou état de bascule restés"
 [ "$(psqlr -d fidwastafid_recette -c "select count(*) from public.pipeline_runs where source = 'repetition'")" = "0" ] || ko "écriture de contrôle restée"
 [ "$(psqlr -d postgres -c "select count(*) from pg_database where datname = 'fidwastafid_repetition_essai'")" = "0" ] || ko "base jetable restée"
