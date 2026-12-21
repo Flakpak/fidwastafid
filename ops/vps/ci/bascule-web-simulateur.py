@@ -33,7 +33,8 @@ class H(http.server.BaseHTTPRequestHandler):
         # la panne n'existe que sur la base du serveur : le retour à l'état précédent la fait disparaître, comme en vrai
         # recette (REPET-1) : la base « après » est jointe par le nom « postgres » ; /api/sante dit « autre » pour toute adresse hors production
         hote = re.match(r"^postgres(?:ql)?://[^@]+@([^:/?]+)", lire("DATABASE_URL") or "")
-        apres_recette = bool(hote) and hote.group(1) == "postgres"
+        # (seulement une fois les images servies par le disque : l'état « normal » de la recette, sans STOCKAGE_IMAGES, n'est pas « après »)
+        apres_recette = bool(hote) and hote.group(1) == "postgres" and lire("STOCKAGE_IMAGES") == "disque"
         casse = os.path.exists(panne) and (base_utilisee(lire("DATABASE_URL")) == "serveur" or apres_recette)
         corps = json.dumps({
             "ok": not casse, "base": "ko" if casse else "ok", "base_utilisee": base_utilisee(lire("DATABASE_URL")),
