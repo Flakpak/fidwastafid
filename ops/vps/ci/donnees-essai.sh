@@ -47,6 +47,7 @@ pgb pg_dump -d "$BASE" --format=custom --no-owner --no-privileges -n public -n a
 docker exec -i -u postgres "$source_nom" pg_restore -d postgres --no-owner --no-privileges < "$t/prod.dump" >/dev/null 2>&1 || true
 [ "$(src -c 'select count(*) from public.deals')" = "$(sql 'select count(*) from public.deals')" ] || ko "la copie de la base d'essai (Supabase simulé) est incomplète"
 # ce que la copie doit retrouver : une ligne que la base du serveur n'a pas, des séquences basses, tables d'ingestion
+src -c "drop table if exists public.schema_migrations_auth, public.schema_migrations_serveur" >/dev/null   # tables du serveur : absentes de Supabase (le serveur rejoue ses migrations)
 src -c "insert into public.enseignes (slug, nom) values ('essai-donnees', 'Essai données')" >/dev/null
 src -c "select setval(quote_ident(n.nspname) || '.' || quote_ident(c.relname), 1, false) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'S' and n.nspname in ('public', 'analytique')" >/dev/null
 [ "$(sql "select count(*) from public.enseignes where slug = 'essai-donnees'")" = "0" ] || ko "la ligne d'essai est déjà dans la base du serveur"
