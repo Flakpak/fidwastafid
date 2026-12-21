@@ -84,7 +84,17 @@ cles_supabase() {
   DATABASE_URL="$url" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
     --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
     -e DATABASE_URL --entrypoint sh "$image" \
-    -c 'exec psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "set default_transaction_read_only = on" -c "$1"' sh "$requete" \
+    -c 'cat > /tmp/ro.sql <<SQLRO
+set session characteristics as transaction read only;
+show transaction_read_only \gset
+select (:'"'"'transaction_read_only'"'"' = '"'"'on'"'"') as ro \gset
+\if :ro
+\else
+\echo SESSION SUPABASE PAS EN LECTURE SEULE : ARRÊT
+select 1/0;
+\endif
+SQLRO
+psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f /tmp/ro.sql -c "$1"' sh "$requete" \
     || echec "lecture des clés dans la production (connexion SQL, lecture seule) en échec"
 }
 

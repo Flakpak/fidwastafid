@@ -66,12 +66,12 @@ conteneur_client() { # commande sh -c ... ; la chaîne de connexion passe par l'
   supabase_client "$url_prod" "$1" --memory 512m -v "$tmp:/dump"
 }
 journal "export de la production (pg_dump, schémas public et analytique, lecture seule)"
-conteneur_client 'exec pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -n analytique --lock-wait-timeout=60000 -f /dump/prod.dump' \
+conteneur_client 'psql_ro -c "select 1" >/dev/null && pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -n analytique --lock-wait-timeout=60000 -f /dump/prod.dump' \
   || echec "pg_dump de la production en échec (rien n'est restauré)"
 taille="$(stat -c %s "$tmp/prod.dump")"
 [ "$taille" -gt 100000 ] || echec "export anormalement petit ($taille octets)"
 journal "export terminé : $((taille / 1048576)) Mo (mémoire, supprimé à la fin)"
-conteneur_client 'set -e; echo "set default_transaction_read_only = on;" > /tmp/c.sql; cat >> /tmp/c.sql; psql "$DATABASE_URL" -X -q -At -F "$(printf "\t")" -f /tmp/c.sql > /dump/comptages-prod.tsv' \
+conteneur_client 'psql_ro -F "$(printf "\t")" -f - > /dump/comptages-prod.tsv' \
   < "$RECETTE_OPS/recette-comptages.sql" || echec "comptages de la production en échec"
 
 # --- 5. restauration (journal complet des erreurs, classé ensuite)

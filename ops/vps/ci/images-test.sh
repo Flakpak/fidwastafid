@@ -56,7 +56,7 @@ ok "--cles <supabase|serveur> obligatoire"
 
 echo "== les clés ne passent jamais par l'API Data de Supabase (schéma public retiré, 404 par construction)"
 if grep -q 'rest/v1' "$images"; then ko "fws-images appelle encore /rest/v1"; fi
-grep -q 'default_transaction_read_only = on' "$images" || ko "lecture des clés non placée en lecture seule"
+grep -q 'set session characteristics as transaction read only' "$images" && grep -q 'show transaction_read_only' "$images" || ko "lecture des clés non placée en lecture seule (set session characteristics + show transaction_read_only)"
 ok "lecture des clés : connexion SQL en lecture seule, aucun appel /rest/v1"
 
 echo "== copie depuis la production actuelle (Supabase, lecture seule)"

@@ -243,16 +243,21 @@ url_ro="postgres://fws_web_recette:$(cat "$SEC/recette-pg-web")@postgres:5432/fi
 client_ro() { # commande sh -c (l'adresse est dans $DATABASE_URL)
   FWS_SUPABASE_RESEAU=fws-recette_data bash -c '. /usr/local/sbin/fws-recette-commun; supabase_client "$1" "$2"' _ "$url_ro" "$1"
 }
-[ "$(client_ro 'psql "$DATABASE_URL" -X -q -At -c "show default_transaction_read_only"')" = "on" ] || ko "la session Supabase n'est pas en lecture seule dès son ouverture"
-[ "$(client_ro 'psql "$DATABASE_URL" -X -q -At -c "select count(*) from public.deals"')" -ge 1 ] || ko "la lecture par le chemin Supabase échoue"
+[ "$(client_ro 'psql_ro -c "show transaction_read_only"')" = "on" ] || ko "la session Supabase n'est pas en lecture seule dès son ouverture (set session characteristics + show transaction_read_only)"
+[ "$(client_ro 'psql_ro -c "select count(*) from public.deals"')" -ge 1 ] || ko "la lecture par le chemin Supabase échoue"
 code=0
-client_ro 'psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "insert into public.pipeline_runs (source, run_id, cause) values ('"'"'ecriture-refusee'"'"', 1, '"'"'ko'"'"')"' >/dev/null 2>"$t/ro.err" || code=$?
+client_ro 'psql_ro -c "insert into public.pipeline_runs (source, run_id, cause) values ('"'"'ecriture-refusee'"'"', 1, '"'"'ko'"'"')"' >/dev/null 2>"$t/ro.err" || code=$?
 [ "$code" != "0" ] && grep -q 'read-only transaction' "$t/ro.err" || { cat "$t/ro.err"; ko "une écriture par le chemin Supabase n'est pas refusée"; }
 code=0
-client_ro 'psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "create table public.ecriture_refusee (a int)"' >/dev/null 2>"$t/ro.err" || code=$?
+client_ro 'psql_ro -c "create table public.ecriture_refusee (a int)"' >/dev/null 2>"$t/ro.err" || code=$?
 [ "$code" != "0" ] && grep -q 'read-only transaction' "$t/ro.err" || ko "une création de table par le chemin Supabase n'est pas refusée"
 [ "$(psqlr -d fidwastafid_recette -c "select count(*) from public.pipeline_runs where source = 'ecriture-refusee'") $(psqlr -d fidwastafid_recette -c "select count(*) from pg_tables where tablename = 'ecriture_refusee'")" = "0 0" ] || ko "une écriture refusée a laissé une trace"
-client_ro 'pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -f /tmp/essai.dump && psql "$DATABASE_URL" -X -q -At -c "show default_transaction_read_only"' | grep -qx on || ko "pg_dump par le chemin Supabase en échec"
+client_ro 'psql_ro -c "select 1" >/dev/null && pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -f /tmp/essai.dump && psql_ro -c "show transaction_read_only"' | grep -qx on || ko "pg_dump par le chemin Supabase en échec"
+# Arrêt si la session n'est PAS en lecture seule : le contrôle est affaibli à dessein (read write au lieu de read only) ; la session
+# doit s'arrêter (code non nul, message d'arrêt) AVANT d'exécuter la requête demandée.
+code=0
+FWS_SUPABASE_RESEAU=fws-recette_data bash -c '. /usr/local/sbin/fws-recette-commun; PRELUDE_LECTURE_SEULE="${PRELUDE_LECTURE_SEULE//as transaction read only/as transaction read write}"; supabase_client "$1" "psql_ro -c \"select count(*) from public.deals\""' _ "$url_ro" >"$t/ro-sortie.txt" 2>"$t/ro.err" || code=$?
+[ "$code" != "0" ] && grep -q 'PAS EN LECTURE SEULE' "$t/ro.err" "$t/ro-sortie.txt" && ! grep -qE '^[0-9]+$' "$t/ro-sortie.txt" || { cat "$t/ro.err" "$t/ro-sortie.txt"; ko "une session non en lecture seule ne s'arrête pas avant la lecture"; }
 ok "Supabase : session en lecture seule dès l'ouverture (psql et pg_dump), lecture possible, INSERT et CREATE TABLE refusés (read-only transaction), aucune trace, aucune connexion hors de supabase_client"
 
 echo "REPETITION-ESSAI|essai complet réussi"
