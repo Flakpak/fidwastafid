@@ -55,7 +55,8 @@ check("le README ne décrit aucun fichier absent", lignesReadme === woff2.length
 
 console.log("Chemins cités par les modules de polices");
 const modules = ["apps/web/src/app/polices-base.ts", "apps/web/src/app/polices.ts", "apps/web/src/app/ar/polices.ts"];
-let chemins = 0, manquants: string[] = [];
+let chemins = 0;
+const manquants: string[] = [];
 for (const m of modules) {
   const dossier = join(racine, m, "..");
   for (const c of readFileSync(join(racine, m), "utf8").matchAll(/path:\s*"([^"]+)"/g)) {
