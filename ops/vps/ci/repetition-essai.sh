@@ -103,6 +103,7 @@ printf 'deals/cccccccccc.webp\n' > "$t/cles.txt"
 # l'essai en contient d'autres, laissés par les essais précédents)
 while read -r pid; do
   [ -n "$pid" ] || continue
+  [ "$pid" != "cccccccccc" ] || continue
   mkdir -p "$t/srv-recette/images/${pid:0:2}"; cp "$t/srv-recette/images/cc/cccccccccc.webp" "$t/srv-recette/images/${pid:0:2}/$pid.webp"
 done < <(psqlr -d fidwastafid_recette -c "select public_id from public.deals where length(image_key) > 0")
 printf '#!/usr/bin/env bash\nexit 0\n' > "$t/recreer.sh"; chmod +x "$t/recreer.sh"
