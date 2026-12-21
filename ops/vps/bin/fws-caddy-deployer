@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# fws-caddy-deployer — installation automatique de l'image de Caddy à nous (SEC-AUTO-1, amendement 62).
+# Sur le modèle de fws-deployer (timer toutes les 10 minutes) :
+#   1. résout l'étiquette de la série (ghcr.io/flakpak/fidwastafid-caddy:<série>) et VÉRIFIE la signature cosign :
+#      identité = workflow caddy-image.yml sur main ; signature invalide = rien n'est installé ;
+#   2. digest déjà en service ou déjà échoué : ne fait rien ;
+#   3. fenêtres interdites (pipeline, vagues, sauvegardes : fenetres.sh) : reporte à un prochain passage ;
+#   4. tire l'image PAR DIGEST, refuse une autre série, VALIDE la configuration avec la nouvelle image AVANT
+#      d'arrêter l'ancien conteneur (configuration invalide : rien ne bouge, aucune coupure) ;
+#   5. déplace l'étiquette locale fws-caddy:actuel, recrée le conteneur, contrôle la santé du 443 ;
+#   6. santé en échec : retour automatique à l'image précédente + message Discord.
+# Usage : fws-caddy-deployer
+# Variables de test (jamais définies en production) : FWS_PATH, FWS_ETC, FWS_ETAT, FWS_FENETRES, FWS_ALERTE, FWS_VERROU, FWS_SANTE_SECONDES, FWS_PAUSE.
+set -uo pipefail
+export PATH="${FWS_PATH:-/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin}"
+ETC="${FWS_ETC:-/etc/fidwastafid}"
+ETAT="${FWS_ETAT:-/var/lib/fidwastafid}"
+FENETRES="${FWS_FENETRES:-/usr/local/lib/fws-fenetres}"
+ALERTE="${FWS_ALERTE:-/usr/local/sbin/fws-alerte}"
+VERROU="${FWS_VERROU:-/run/fws-caddy-deployer.lock}"
+SANTE_SECONDES="${FWS_SANTE_SECONDES:-60}"
+PAUSE="${FWS_PAUSE:-3}"
+IMAGE=ghcr.io/flakpak/fidwastafid-caddy
+IDENTITE='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/caddy-image\.yml@refs/heads/main$'
+EMETTEUR=https://token.actions.githubusercontent.com
+COURANT="$ETAT/caddy-image.env"
+ECHEC="$ETAT/caddy-image-echec"
+compose() { docker compose -f "$ETC/compose.yml" "$@"; }
+
+alerte() { "$ALERTE" "$*" || true; }
+journal() { logger -t fws-caddy-deployer -- "$*"; echo "$*"; }
+
+[ -r "$ETC/caddy-version.env" ] || { journal "caddy-version.env absent : rien n'est installé"; exit 1; }
+SERIE="$(sed -n 's/^CADDY_SERIE=//p' "$ETC/caddy-version.env")"
+[[ "$SERIE" =~ ^[0-9]+\.[0-9]+$ ]] || { journal "série invalide dans caddy-version.env"; exit 1; }
+
+exec 9>"$VERROU"
+flock -n 9 || { echo "installation de Caddy déjà en cours"; exit 0; }
+
+sante_443() { # conteneur en service et 443 qui présente le certificat d'origine
+  [ "$(docker inspect -f '{{.State.Running}}' fws-caddy-1 2>/dev/null)" = "true" ] || return 1
+  openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q 'fidwastafid.com'
+}
+attendre_sante() { # secondes ; le conteneur ne doit ni s'arrêter ni redémarrer pendant l'attente
+  local fin=$((SECONDS + $1)) stable=0
+  while [ "$SECONDS" -lt "$fin" ]; do
+    if sante_443; then
+      stable=$((stable + 1))
+      [ "$stable" -ge 2 ] && return 0
+    else
+      stable=0
+    fi
+    sleep "$PAUSE"
+  done
+  return 1
+}
+
+# 1. signature
+erreurs="$(mktemp)"
+sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE:$SERIE" 2>"$erreurs")" || {
+  journal "signature NON vérifiée pour $IMAGE:$SERIE : rien n'est installé"
+  tail -n 3 "$erreurs" | cut -c1-200
+  rm -f "$erreurs"
+  exit 1
+}
+rm -f "$erreurs"
+digest="$(jq -r '.[0].critical.image["docker-manifest-digest"] // empty' <<<"$sortie")"
+[[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { journal "digest introuvable dans la sortie cosign"; exit 1; }
+nouveau="$IMAGE@$digest"
+
+# 2. déjà en service ou déjà échoué
+actuel="$(grep -m1 '^CADDY_IMAGE=' "$COURANT" 2>/dev/null | cut -d= -f2-)"
+[ "$actuel" = "$nouveau" ] && exit 0
+if [ -s "$ECHEC" ] && [ "$(cat "$ECHEC")" = "$digest" ]; then exit 0; fi  # alerte déjà envoyée, pas de nouvelle tentative pour ce digest
+
+# 3. fenêtres interdites
+if raison="$("$FENETRES" interdit)"; then
+  journal "installation de $digest reportée ($raison)"
+  exit 0
+fi
+
+# 4. image, série, configuration
+journal "installation de $nouveau"
+docker pull -q "$nouveau" >/dev/null || { journal "docker pull en échec pour $nouveau"; alerte "❌ Caddy : téléchargement de l'image en échec (version précédente conservée)."; echo "$digest" > "$ECHEC"; exit 1; }
+version="$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$nouveau" 2>/dev/null)"
+case "$version" in
+  "v$SERIE".*) ;;
+  *)
+    journal "version $version hors de la série $SERIE : refusée"
+    echo "$digest" > "$ECHEC"
+    alerte "⚠️ Caddy : l'image signée est en version « ${version:-inconnue} », hors de la série $SERIE en service. Rien n'est installé : décision requise (changement de série)."
+    exit 1
+    ;;
+esac
+if ! docker run --rm --network none --cap-drop ALL \
+  -v "$ETC/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$ETC/secrets/origine-cert:/certs/origine.pem:ro" -v "$ETC/secrets/origine-cle:/certs/origine.key:ro" \
+  -v "$ETC/cloudflare-aop-ca.pem:/certs/cloudflare-aop-ca.pem:ro" -v "$ETC/maintenance:/maint:ro" -v /srv/fidwastafid/sauvegardes:/sauvegardes:ro \
+  "$nouveau" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+  journal "la configuration ne se valide pas avec $version : l'ancien conteneur n'est pas touché"
+  echo "$digest" > "$ECHEC"
+  alerte "⚠️ Caddy $version : la configuration actuelle ne se valide pas avec cette version. Rien n'a été arrêté, le site tourne sur la version précédente. Décision requise."
+  exit 1
+fi
+
+# 5. installation
+if docker image inspect fws-caddy:actuel >/dev/null 2>&1; then
+  docker tag "$(docker image inspect -f '{{.Id}}' fws-caddy:actuel)" fws-caddy:precedent
+fi
+docker tag "$nouveau" fws-caddy:actuel
+compose up -d --no-deps --force-recreate caddy >/dev/null 2>&1
+
+if attendre_sante "$SANTE_SECONDES"; then
+  printf 'CADDY_IMAGE=%s\n' "$nouveau" > "$COURANT.tmp" && mv -f "$COURANT.tmp" "$COURANT"
+  rm -f "$ECHEC"
+  journal "installé : Caddy $version, santé du 443 OK"
+  alerte "✅ Caddy $version installé (signature vérifiée, configuration validée, 443 en service)."
+  exit 0
+fi
+
+# 6. échec : retour automatique
+journal "santé du 443 KO après démarrage de $nouveau : retour arrière"
+docker logs --tail 15 fws-caddy-1 2>&1 | logger -t fws-caddy-deployer || true
+echo "$digest" > "$ECHEC"
+if docker image inspect fws-caddy:precedent >/dev/null 2>&1; then
+  docker tag fws-caddy:precedent fws-caddy:actuel
+  compose up -d --no-deps --force-recreate caddy >/dev/null 2>&1
+  if attendre_sante "$SANTE_SECONDES"; then
+    alerte "⚠️ Installation de Caddy $version ÉCHOUÉE (443 hors service) : retour automatique à la version précédente, site en service."
+  else
+    alerte "🚨 Installation de Caddy $version échouée ET version précédente sans santé du 443 : intervention nécessaire."
+  fi
+else
+  alerte "🚨 Installation de Caddy $version échouée (aucune version précédente) : intervention nécessaire."
+fi
+exit 1

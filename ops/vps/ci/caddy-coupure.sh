@@ -2,12 +2,12 @@
 # caddy-coupure.sh — mesure de la coupure lors du changement d'image de Caddy (CADDY-1), sur un runner Linux,
 # avec le VRAI compose-fws.yml (network_mode: host, mêmes montages), un faux site sur 127.0.0.1:3000 et des
 # certificats fabriqués. Mesure : installation (ancienne -> nouvelle image) puis retour arrière (nouvelle -> ancienne).
-#   bash caddy-coupure.sh <image ancienne>
+#   bash caddy-coupure.sh <image ancienne> [image nouvelle]
 # Nécessite sudo (dossiers /etc/fidwastafid et /srv/fidwastafid) et Docker. Ne tourne que dans la CI.
 set -euo pipefail
 ANCIENNE="${1:?image ancienne manquante}"
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-NOUVELLE="$(bash "$RACINE/ops/vps/ci/caddy-image.sh")"
+NOUVELLE="${2:-$(bash "$RACINE/ops/vps/ci/caddy-image.sh")}"   # par défaut : l'image officielle épinglée (version.env)
 T="$(mktemp -d)"
 FAUX=""; BOUCLE=""
 nettoyer() {
@@ -33,9 +33,12 @@ sudo install -m 0644 origine.pem /etc/fidwastafid/secrets/origine-cert
 sudo install -m 0644 origine.key /etc/fidwastafid/secrets/origine-cle
 sudo install -m 0644 ca.pem /etc/fidwastafid/cloudflare-aop-ca.pem
 sudo install -m 0644 "$RACINE/ops/vps/etc/compose-fws.yml" /etc/fidwastafid/compose.yml
-# compose de l'ancienne version : le même fichier, seule la ligne de l'image change
-sed -e "s#^\\(    image: \\)caddy:.*#\\1$ANCIENNE#" "$RACINE/ops/vps/etc/compose-fws.yml" > "$T/compose-ancien.yml"
-grep -q "image: $ANCIENNE" "$T/compose-ancien.yml"
+# l'image en service est l'étiquette locale fws-caddy:actuel (déplacée par fws-caddy-deployer)
+grep -q 'image: fws-caddy:actuel' "$RACINE/ops/vps/etc/compose-fws.yml"
+installer_image() { # référence : déplace l'étiquette puis recrée le conteneur (comme fws-caddy-deployer)
+  docker tag "$1" fws-caddy:actuel
+  docker compose -f /etc/fidwastafid/compose.yml up -d --no-deps --force-recreate caddy >/dev/null 2>&1
+}
 
 python3 "$RACINE/ops/vps/ci/caddy-faux-site.py" &
 FAUX=$!
@@ -54,7 +57,8 @@ demande() {
 }
 
 echo "== Départ : $ANCIENNE"
-docker compose -f "$T/compose-ancien.yml" up -d --no-deps caddy >/dev/null 2>&1
+docker pull -q "$ANCIENNE" >/dev/null
+installer_image "$ANCIENNE"
 attendre
 
 # boucle de requêtes toutes les ~20 ms pendant toute la mesure
@@ -64,21 +68,29 @@ BOUCLE=$!
 sleep 2
 
 echo "== Installation : validation de la nouvelle configuration AVANT de toucher à l'ancien conteneur, puis recréation"
-docker compose -f /etc/fidwastafid/compose.yml pull caddy >/dev/null 2>&1   # téléchargement hors coupure
+docker image inspect "$NOUVELLE" >/dev/null 2>&1 || docker pull -q "$NOUVELLE" >/dev/null   # téléchargement hors coupure (une image locale n'a rien à tirer)
+# configuration INVALIDE : refusée par la validation, sans toucher à l'ancien conteneur (aucune requête en échec attendue)
+printf 'fidwastafid.com {\n\tcette_directive_n_existe_pas\n}\n' > "$T/Caddyfile-invalide"
+tb0="$(maintenant)"
+if docker run --rm -v "$T/Caddyfile-invalide:/etc/caddy/Caddyfile:ro" "$NOUVELLE" caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+  echo "ECHEC : une configuration invalide a été acceptée" >&2; exit 1
+fi
+tb1="$(maintenant)"
+sleep 1
 docker run --rm -v /etc/fidwastafid/Caddyfile:/etc/caddy/Caddyfile:ro -v /etc/fidwastafid/secrets/origine-cert:/certs/origine.pem:ro \
   -v /etc/fidwastafid/secrets/origine-cle:/certs/origine.key:ro -v /etc/fidwastafid/cloudflare-aop-ca.pem:/certs/cloudflare-aop-ca.pem:ro \
   -v /etc/fidwastafid/maintenance:/maint:ro -v /srv/fidwastafid/sauvegardes:/sauvegardes:ro "$NOUVELLE" \
   caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1
 t0="$(maintenant)"
-docker compose -f /etc/fidwastafid/compose.yml up -d --no-deps caddy >/dev/null 2>&1
+installer_image "$NOUVELLE"
 attendre
 t1="$(maintenant)"
 sleep 2
-[ "$(docker inspect -f '{{.Config.Image}}' fws-caddy-1)" = "$NOUVELLE" ]
+[ "$(docker inspect -f '{{.Image}}' fws-caddy-1)" = "$(docker image inspect -f '{{.Id}}' "$NOUVELLE")" ]
 
 echo "== Retour arrière : ancienne image"
 t2="$(maintenant)"
-docker compose -f "$T/compose-ancien.yml" up -d --no-deps caddy >/dev/null 2>&1
+installer_image "$ANCIENNE"
 attendre
 t3="$(maintenant)"
 sleep 2
@@ -91,14 +103,17 @@ plage() { # début fin
 }
 read -r gap1 ko1 <<<"$(plage "$t0" "$t1")"
 read -r gap2 ko2 <<<"$(plage "$t2" "$t3")"
+read -r gap0 ko0 <<<"$(plage "$tb0" "$tb1")"
 {
   echo "### Coupure mesurée lors du changement d'image de Caddy (runner GitHub, boucle de requêtes toutes les ~20 ms)"
   echo
   echo "| Opération | Commande | Durée de la commande | Plus long silence entre deux réponses 200 | Requêtes en échec |"
   echo "|---|---|---|---|---|"
-  echo "| Installation (\`$ANCIENNE\` → \`$NOUVELLE\`) | \`docker compose up -d --no-deps caddy\` | $((t1 - t0)) ms | ${gap1} ms | $ko1 |"
-  echo "| Retour arrière (nouvelle → ancienne) | \`docker compose up -d --no-deps caddy\` | $((t3 - t2)) ms | ${gap2} ms | $ko2 |"
+  echo "| Configuration invalide refusée (validation avant l'arrêt) | \`caddy validate\` | $((tb1 - tb0)) ms | ${gap0} ms | $ko0 |"
+  echo "| Installation (\`$ANCIENNE\` → \`$NOUVELLE\`) | \`docker tag\` + \`docker compose up -d --no-deps --force-recreate caddy\` | $((t1 - t0)) ms | ${gap1} ms | $ko1 |"
+  echo "| Retour arrière (nouvelle → ancienne) | idem | $((t3 - t2)) ms | ${gap2} ms | $ko2 |"
   echo
 } | tee "$T/coupure.md"
+[ "$ko0" -eq 0 ] || { echo "ECHEC : requêtes en échec pendant le refus d'une configuration invalide ($ko0)" >&2; exit 1; }
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$T/coupure.md" >> "$GITHUB_STEP_SUMMARY"
 echo "boucle : $(wc -l < "$T/boucle.log") requêtes"

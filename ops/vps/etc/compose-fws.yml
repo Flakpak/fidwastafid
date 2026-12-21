@@ -1,7 +1,7 @@
 # Production du site (SITE-1) — installé dans /etc/fidwastafid/compose.yml.
 # Lancé par provision.sh (caddy) et fws-deployer (web) ; image du web : WEB_IMAGE (image.env, par digest).
-# Image de Caddy (CADDY-1) : épinglée par version ET condensat, UNE seule définition : la ligne « image: caddy:… »
-# du service caddy ci-dessous. La CI la lit avec ops/vps/ci/caddy-image.sh (aucune autre copie du numéro de version).
+# Image de Caddy (CADDY-1, SEC-AUTO-1) : la version vit dans ops/caddy/version.env (une seule définition, lue par la
+# construction de l'image et par la CI) ; l'image en service est installée par fws-caddy-deployer (signature vérifiée).
 name: fws
 services:
   web:
@@ -37,7 +37,10 @@ services:
       options: { max-size: "10m", max-file: "3" }
 
   caddy:
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # Étiquette LOCALE déplacée par fws-caddy-deployer (image à nous, signée, par condensat) ; jamais tirée d'un registre.
+    # Au premier démarrage, provision.sh la crée à partir de l'image officielle épinglée (ops/caddy/version.env).
+    image: fws-caddy:actuel
+    pull_policy: never
     restart: unless-stopped
     network_mode: host
     read_only: true

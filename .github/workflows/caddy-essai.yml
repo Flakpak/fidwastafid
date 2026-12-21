@@ -11,6 +11,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "ops/caddy/**"
       - "ops/vps/verifier.sh"
       - "ops/vps/provision.sh"
       - "ops/vps/etc/Caddyfile-fws"
@@ -20,6 +21,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "ops/caddy/**"
       - "ops/vps/verifier.sh"
       - "ops/vps/provision.sh"
       - "ops/vps/etc/Caddyfile-fws"

@@ -186,6 +186,25 @@ verifier_caddy_version() {
   id="$(docker inspect -f '{{.Image}}' "$c" 2>/dev/null)"
   repod="$(docker image inspect -f '{{join .RepoDigests " "}}' "$id" 2>/dev/null)"
   ver="$(docker exec "$c" caddy version 2>/dev/null | head -n1)"
+  if [ "$prevu" = "fws-caddy:actuel" ]; then
+    # SEC-AUTO-1 : le Compose désigne l'étiquette locale déplacée par fws-caddy-deployer. Le conteneur doit tourner sur l'image
+    # qui la porte, et la version doit être de la série en service (ops/caddy/version.env).
+    local actuel serie
+    actuel="$(docker image inspect -f '{{.Id}}' fws-caddy:actuel 2>/dev/null)"
+    serie="$(sed -n 's/^CADDY_SERIE=//p' "${FWS_CADDY_VERSION_ENV:-/etc/fidwastafid/caddy-version.env}" 2>/dev/null)"
+    if [ -n "$actuel" ] && [ "$id" = "$actuel" ]; then
+      preuve site_caddy_image OK "image fws-caddy:actuel $actuel ; condensats ${repod:-aucun}"
+    else
+      preuve site_caddy_image KO "conteneur sur '${id:-absent}', fws-caddy:actuel = '${actuel:-absente}'"
+    fi
+    num="${ver%% *}"; num="${num#v}"
+    if [ -n "$serie" ] && [[ "$num" == "$serie".* ]]; then
+      preuve site_caddy_version OK "caddy version : $ver (série $serie)"
+    else
+      preuve site_caddy_version KO "caddy version : '${ver:-illisible}' (série attendue ${serie:-inconnue})"
+    fi
+    return 0
+  fi
   if [ -z "$prevu" ] || [ -z "$ref_ec" ]; then
     preuve site_caddy_image KO "image du Compose '${prevu:-absente}', conteneur '${ref_ec:-absent}'"
   elif [ "$ref_ec" != "$prevu" ]; then
@@ -260,10 +279,29 @@ verifier_site() {
   systemctl is-enabled --quiet fws-deployer.timer && systemctl is-active --quiet fws-deployer.timer && preuve site_deployer_timer OK "déploiement toutes les 2 minutes" || preuve site_deployer_timer KO ""
   local image; image="$(grep -m1 '^WEB_IMAGE=' /var/lib/fidwastafid/image.env 2>/dev/null | cut -d= -f2-)"
   if [ -n "$image" ] && cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/web-image\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image" >/dev/null 2>&1; then preuve site_image_signee OK "cosign verify : image en service signée par le workflow de main"; else preuve site_image_signee KO "image non vérifiable"; fi
+  # SEC-AUTO-1 : version de Caddy en service, série attendue, signature de l'image à nous (installée par fws-caddy-deployer)
+  local caddy_ref caddy_img caddy_amorcage caddy_repod
+  caddy_ref="$(grep -m1 '^CADDY_IMAGE=' /var/lib/fidwastafid/caddy-image.env 2>/dev/null | cut -d= -f2-)"
+  caddy_img="$(docker inspect -f '{{.Image}}' "$caddy" 2>/dev/null)"
+  if [ -z "$caddy_ref" ]; then
+    # image à nous pas encore installée : le conteneur doit tourner sur l'image officielle d'amorçage, épinglée par condensat
+    caddy_amorcage="$(sed -n 's/^CADDY_AMORCAGE=//p' /etc/fidwastafid/caddy-version.env 2>/dev/null)"
+    caddy_repod="$(docker image inspect -f '{{join .RepoDigests " "}}' "$caddy_img" 2>/dev/null)"
+    if [ -n "$caddy_amorcage" ] && [[ " $caddy_repod " == *"@${caddy_amorcage#*@}"* ]]; then
+      preuve site_caddy_image_signee OK "image à nous pas encore installée par fws-caddy-deployer : image officielle d'amorçage ${caddy_amorcage%%@*} en service, condensat conforme"
+    else
+      preuve site_caddy_image_signee KO "ni image à nous installée, ni image d'amorçage conforme (condensats : ${caddy_repod:-aucun})"
+    fi
+  elif [ "$(docker image inspect -f '{{.Id}}' "$caddy_ref" 2>/dev/null)" != "$caddy_img" ]; then
+    preuve site_caddy_image_signee KO "le conteneur Caddy ne tourne pas sur l'image notée ($caddy_ref)"
+  elif cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/caddy-image\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$caddy_ref" >/dev/null 2>&1; then
+    preuve site_caddy_image_signee OK "cosign verify : image Caddy en service signée par le workflow caddy-image.yml de main"
+  else preuve site_caddy_image_signee KO "image Caddy non vérifiable"; fi
+  systemctl is-enabled --quiet fws-caddy-deployer.timer && systemctl is-active --quiet fws-caddy-deployer.timer && preuve site_caddy_deployer_timer OK "installation de Caddy : un passage toutes les 10 minutes" || preuve site_caddy_deployer_timer KO ""
   local fin; fin="$(openssl x509 -in "$s/origine-cert" -noout -enddate 2>/dev/null | cut -d= -f2)"
   if [ -n "$fin" ] && [ "$(date -d "$fin" +%s)" -gt $(( $(date +%s) + 30*86400 )) ] && openssl x509 -in "$s/origine-cert" -noout -ext subjectAltName 2>/dev/null | grep -q 'fidwastafid.com'; then preuve site_certificat_origine OK "certificat d'origine pour fidwastafid.com, fin $fin"; else preuve site_certificat_origine KO ""; fi
   local u
-  for u in fws-sante fws-derive fws-cloudflare fws-deployer; do
+  for u in fws-sante fws-derive fws-cloudflare fws-deployer fws-caddy-deployer; do
     if [ "$(systemctl show -p ProtectSystem --value "$u.service")" = "strict" ] && [ "$(systemctl show -p NoNewPrivileges --value "$u.service")" = "yes" ] && [ "$(systemctl show -p ProtectHome --value "$u.service")" != "no" ]; then preuve "site_unite_durcie_$u" OK "ProtectSystem=strict, NoNewPrivileges, ProtectHome"; else preuve "site_unite_durcie_$u" KO ""; fi
   done
 }

@@ -30,6 +30,16 @@ jobs:
         run: bash ops/vps/ci/essai-recette-test.sh
       - name: "DATA-4b : unités systemd (verify) et calendriers (calendar) comparés à une liste"
         run: bash ops/vps/ci/unites-test.sh
+      - name: "SEC-AUTO-1 : décisions de sécurité (failles, KEV, KEV injoignable, rebuild inutile, 24 h, rappels, fin, 47 h/49 h)"
+        run: node --test ops/securite/tests/securite.test.mjs
+      - name: "SEC-AUTO-1 : fenêtres interdites (démarrage en retard dans la fenêtre, run du pipeline)"
+        run: bash ops/securite/tests/attendre-fenetre-test.sh
+      - name: "SEC-AUTO-1 : fws-caddy-deployer (signature invalide, configuration invalide, santé en échec = retour arrière)"
+        run: bash ops/vps/ci/caddy-deployer-test.sh
+      - name: "SEC-AUTO-1 : dernière version de la série (publications simulées)"
+        run: bash ops/caddy/tests/derniere-version-test.sh
+      - name: "SEC-AUTO-1 : bibliothèques relevées seulement à une version publiée depuis au moins 48 h"
+        run: bash ops/caddy/tests/choisir-versions-test.sh
       - name: "SECRETS-1 : fws-verifier --secrets et --github (verdicts, aucune valeur affichée, un seul GET, aucun POST)"
         run: bash ops/vps/ci/verifier-secrets-test.sh
       - name: shellcheck sur ops/

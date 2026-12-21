@@ -47,6 +47,19 @@ compose "$TMP/etiquette.yml" "caddy:${NUM%.*}-alpine"
 rc="$(lire "$C" "$TMP/etiquette.yml")"
 attendre "étiquette ${NUM%.*}-alpine seule : version conforme (préfixe), image différente donc en échec" 1 "$rc" "PREUVE|site_caddy_image|KO|" "PREUVE|site_caddy_version|OK|"
 
+# SEC-AUTO-1 : Compose sur l'étiquette locale fws-caddy:actuel (image installée par fws-caddy-deployer)
+docker tag "$IMAGE" fws-caddy:actuel
+compose "$TMP/etiq-locale.yml" "fws-caddy:actuel"
+printf 'CADDY_SERIE=%s\n' "${NUM%.*}" > "$TMP/serie-ok.env"
+printf 'CADDY_SERIE=9.9\n' > "$TMP/serie-autre.env"
+rc="$(FWS_CADDY_VERSION_ENV="$TMP/serie-ok.env" lire "$C" "$TMP/etiq-locale.yml")"
+attendre "étiquette fws-caddy:actuel, bonne série : image et version conformes" 0 "$rc" "PREUVE|site_caddy_image|OK|" "PREUVE|site_caddy_version|OK|"
+rc="$(FWS_CADDY_VERSION_ENV="$TMP/serie-autre.env" lire "$C" "$TMP/etiq-locale.yml")"
+attendre "étiquette fws-caddy:actuel, autre série : version en échec" 1 "$rc" "PREUVE|site_caddy_image|OK|" "PREUVE|site_caddy_version|KO|"
+docker rmi fws-caddy:actuel >/dev/null 2>&1 || true
+rc="$(FWS_CADDY_VERSION_ENV="$TMP/serie-ok.env" lire "$C" "$TMP/etiq-locale.yml")"
+attendre "étiquette fws-caddy:actuel absente : image en échec" 1 "$rc" "PREUVE|site_caddy_image|KO|"
+
 rc="$(lire "fws-caddy-absent" "$TMP/ok.yml")"
 attendre "conteneur absent : image et version en échec" 2 "$rc" "PREUVE|site_caddy_image|KO|" "PREUVE|site_caddy_version|KO|"
 
