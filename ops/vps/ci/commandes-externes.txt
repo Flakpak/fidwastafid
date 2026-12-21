@@ -83,3 +83,4 @@ gzip
 gunzip
 cmp
 seq
+tee
