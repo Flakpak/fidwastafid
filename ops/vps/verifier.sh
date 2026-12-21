@@ -19,7 +19,9 @@
 #         verifier.sh --audience-echec      démontre l'alerte d'échec (API volontairement injoignable, le jeton n'est pas touché)
 #         verifier.sh --base                preuves de la base de production et des sauvegardes (DATA-4a)
 #         verifier.sh --base-nas            dernières requêtes du NAS au point de récupération
-#         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
+#         verifier.sh --secrets             github-dispatch, discord-alerte, resend-api-key : présence, root 0600, forme (aucune valeur affichée)
+#         verifier.sh --secrets --github    idem + un seul GET en lecture (liste des workflows) avec le jeton : code HTTP, aucun POST
+#         verifier.sh --base-test          SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ECHECS=0
@@ -511,6 +513,73 @@ requetes_nas() {
     | grep -v " $(tailscale ip -4 | head -n1) " | tail -n 40 | cut -c1-220
 }
 
+# SECRETS-1 : présence, droits (root 0600) et forme des secrets d'envoi. LECTURE SEULE : aucune valeur n'est affichée, ni son début,
+# ni sa longueur ; seul le verdict sort. Le dossier et l'API GitHub ne sont remplaçables qu'en CI (essais), jamais sur le serveur.
+DIR_SECRETS=/etc/fidwastafid/secrets
+URL_GITHUB=https://api.github.com
+CA_ESSAI=""
+if [ "${CI:-}" = "true" ]; then
+  DIR_SECRETS="${FWS_SECRETS_ESSAI:-$DIR_SECRETS}"
+  URL_GITHUB="${FWS_GITHUB_API:-$URL_GITHUB}"
+  CA_ESSAI="${FWS_CA_ESSAI:-}"
+fi
+secret_motif() { # nom → expression de forme attendue (première ligne du fichier)
+  case "$1" in
+    'github-dispatch') echo '^github_pat_[A-Za-z0-9_]+$' ;;
+    'discord-alerte') echo '^https://(discord|discordapp)\.com/api/webhooks/[^[:space:]]+$' ;;
+    'resend-api-key') echo '^re_[A-Za-z0-9_]+$' ;;
+  esac
+}
+secret_forme() { # nom → étiquette de la forme attendue (publique, sans valeur)
+  case "$1" in
+    'github-dispatch') echo 'préfixe github_pat_' ;;
+    'discord-alerte') echo 'adresse de webhook Discord' ;;
+    'resend-api-key') echo 'préfixe re_' ;;
+  esac
+}
+secret_forme_ok() { # nom → 0 si la première ligne a la forme attendue (rien n'est affiché)
+  head -n1 "$DIR_SECRETS/$1" | tr -d '\r\n' | grep -Eq "$(secret_motif "$1")"
+}
+verifier_secrets() {
+  local nom f droits detail ok
+  for nom in github-dispatch discord-alerte resend-api-key; do
+    f="$DIR_SECRETS/$nom"; ok=1
+    if [ ! -e "$f" ]; then preuve "secret_$nom" KO "absent"; continue; fi
+    if [ ! -s "$f" ]; then preuve "secret_$nom" KO "présent mais vide"; continue; fi
+    detail="présent"
+    droits="$(stat -c '%a:%U' "$f")"
+    if [ "$droits" = "600:root" ]; then detail="$detail ; root 0600"; else detail="$detail ; droits ${droits%%:*} propriétaire ${droits#*:} (attendu root 0600)"; ok=0; fi
+    if secret_forme_ok "$nom"; then detail="$detail ; forme conforme ($(secret_forme "$nom"))"; else detail="$detail ; forme inattendue (attendu : $(secret_forme "$nom"))"; ok=0; fi
+    [ "$ok" -eq 1 ] && preuve "secret_$nom" OK "$detail" || preuve "secret_$nom" KO "$detail"
+  done
+}
+# Un seul GET en lecture (liste des workflows du dépôt) avec le jeton ; aucun POST, aucun dispatch. Le jeton passe par l'entrée
+# standard de curl, jamais en argument. Un 200 prouve la lecture d'Actions ; la permission d'écriture (dispatch) n'est pas éprouvée.
+verifier_secrets_github() {
+  local jeton code corps etat
+  if [ ! -s "$DIR_SECRETS/github-dispatch" ] || ! secret_forme_ok github-dispatch; then
+    preuve github_workflows KO "aucun appel : jeton absent ou de forme inattendue"; return
+  fi
+  corps="$(mktemp)"
+  jeton="$(head -n1 "$DIR_SECRETS/github-dispatch" | tr -d '\r\n')"
+  code="$({ printf 'url = "%s/repos/Flakpak/fidwastafid/actions/workflows"\n' "$URL_GITHUB"
+    [ -z "$CA_ESSAI" ] || printf 'cacert = "%s"\n' "$CA_ESSAI"
+    printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github+json"\n' "$jeton"
+    printf 'header = "X-GitHub-Api-Version: 2022-11-28"\nheader = "User-Agent: fidwastafid-serveur"\n'
+  } | curl -sS -o "$corps" -m 15 -w '%{http_code}' -K - 2>/dev/null || true)"
+  unset jeton
+  case "$code" in
+    200)
+      etat="$(jq -r '[.workflows[]? | select(.path == ".github/workflows/pipeline-quotidien.yml") | .state][0] // "absent"' "$corps" 2>/dev/null || echo illisible)"
+      preuve github_workflows OK "GET liste des workflows : HTTP 200, permission Actions (lecture) accordée ; pipeline-quotidien.yml : $etat ; écriture non éprouvée (aucun POST)" ;;
+    401) preuve github_workflows KO "GET liste des workflows : HTTP 401, jeton refusé (invalide, expiré ou révoqué)" ;;
+    403|404) preuve github_workflows KO "GET liste des workflows : HTTP $code, permission Actions absente ou dépôt non accordé au jeton" ;;
+    ''|000) preuve github_workflows KO "GET liste des workflows : aucune réponse (erreur réseau)" ;;
+    *) preuve github_workflows KO "GET liste des workflows : HTTP $code" ;;
+  esac
+  rm -f "$corps"
+}
+
 logs_site() {
   local c f
   echo "== fichiers de secrets du site (taille, lignes BEGIN/END, retours chariot ; contenu non affiché)"
@@ -553,6 +622,14 @@ case "${1:-}" in
   --base-test) base_test; exit "$ECHECS" ;;
   --base) verifier_base; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --base-nas) requetes_nas; exit 0 ;;
+  --secrets)
+    verifier_secrets
+    case "${2:-}" in
+      '') ;;
+      --github) verifier_secrets_github ;;
+      *) echo "usage : --secrets [--github]" >&2; exit 2 ;;
+    esac
+    echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
 esac
 verifier_acces
 verifier_sudo
