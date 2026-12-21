@@ -106,7 +106,7 @@ don_avant() { # après l'export : état courant sauvegardé, base courante mise 
   # http_prive (fonctions de contrôle des migrations 0037, 0049, 0050) n'est pas dans l'export de Supabase (public et analytique seulement) mais les
   # migrations du serveur en ont besoin : le schéma, sans données, est copié depuis la base en service avant sa mise de côté
   OPERATION="copie du schéma http_prive de la base en service"
-  pgb pg_dump -d "$BASE" --schema-only --no-owner --no-privileges -n http_prive | grep -vE '^(CREATE SCHEMA http_prive;|\\(un)?restrict)' > "$tmp/http_prive.sql" \
+  pgb pg_dump -d "$BASE" --schema-only --no-owner --no-privileges -n http_prive | grep -vE '^(CREATE SCHEMA http_prive;|\\(un)?restrict)' | sed 's/^CREATE FUNCTION /CREATE OR REPLACE FUNCTION /' > "$tmp/http_prive.sql" \
     || rater "copie du schéma http_prive en échec : rien n'est remplacé"
   [ -s "$tmp/http_prive.sql" ] || rater "schéma http_prive vide dans la base en service : rien n'est remplacé"
   OPERATION="mise de côté de la base en service"
