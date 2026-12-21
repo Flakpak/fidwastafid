@@ -52,7 +52,7 @@ supabase_cle() { grep -m1 '^SUPABASE_SECRET_KEY=' "$APP_ENV_IMAGES" | cut -d= -f
 ligne_ca() { if [ "${CI:-}" = "true" ] && [ -n "${FWS_CA_ESSAI:-}" ]; then printf 'cacert = "%s"\n' "$FWS_CA_ESSAI"; fi; }
 
 # clés référencées par un deal, lues en LECTURE SEULE dans la production actuelle. Le schéma public est volontairement retiré de
-# l'API Data de Supabase (docs/INCIDENTS.md, décisions 0008, 0011, 0021) : /rest/v1/deals répond 404 par construction. La lecture
+# l'API Data de Supabase (docs/INCIDENTS.md, décisions 0008, 0011, 0021) : une requête REST sur deals répond 404 par construction. La lecture
 # passe donc par la connexion SQL de la production (DATABASE_URL, port 5432), comme fws-ingestion base-derivee : conteneur jetable
 # sans capacité, session en lecture seule, un seul SELECT.
 cles_supabase() {

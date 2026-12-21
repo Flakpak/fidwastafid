@@ -52,7 +52,7 @@ tmpu="$(mktemp -d)"; : > "$tmpu/installes"; : > "$tmpu/actives"
 (
   OPS="$ops"
   installer() { [ -f "$OPS/$2" ] || { echo "fichier source absent : $2" >&2; exit 1; }; echo "$3" >> "$tmpu/installes"; }
-  journal() { :; }; nettoyer_unites_orphelines() { :; }; install() { :; }
+  journal() { :; }; nettoyer_unites_orphelines() { :; }; eval 'install() { :; }'   # eval : la fonction simulée ne concerne pas « sudo install » plus haut
   systemctl() { echo "$*" >> "$tmpu/actives"; }
   # shellcheck disable=SC1090
   source <(awk '/^socle_supervision\(\)/,/^}/' "$ops/provision.sh")
