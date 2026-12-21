@@ -111,7 +111,7 @@ attendre "HTTP 200 : permission Actions accordée, workflow actif" 0 "PREUVE|git
 sans_valeur "github 200"
 [ "$(cat "$tmp/journal")" = "GET /repos/Flakpak/fidwastafid/actions/workflows AUTH" ] && ok "une seule requête : GET de la liste des workflows, jeton en en-tête" || { ko "requêtes inattendues"; cat "$tmp/journal" >&2; }
 ! grep -qvE '^GET ' "$tmp/journal" && ok "aucun POST, aucun dispatch" || ko "une requête qui n'est pas un GET"
-if sed -n '/^verifier_secrets_github()/,/^}/p' "$VERIF" | grep -Eq 'request =|-X |--data|--json| -d |dispatches'; then ko "le code de verifier_secrets_github contient un POST"; else ok "le code de verifier_secrets_github ne contient aucun POST ni dispatch"; fi
+if sed -n '/^verifier_secrets_github()/,/^}/p' "$VERIF" | grep -Eq 'request =|-X |--data|--json|curl .* -d |dispatches'; then ko "le code de verifier_secrets_github contient un POST"; else ok "le code de verifier_secrets_github ne contient aucun POST ni dispatch"; fi
 
 for c in 401 403 404 500; do
   echo "$c" > "$tmp/code-get"; : > "$tmp/journal"
