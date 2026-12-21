@@ -196,6 +196,8 @@ e_sauvegarde() { # 7
   pgexec pg_dump -U postgres --format=custom -n public -n analytique -n auth_app -d "$BASE_R" > "$t/recette.dump" || { rm -rf "$t"; echo "pg_dump de la base de recette en échec"; return 1; }
   psqlsu -d postgres -c "drop database if exists fidwastafid_repetition_essai with (force)" >/dev/null || { rm -rf "$t"; return 1; }
   psqlsu -d postgres -c "create database fidwastafid_repetition_essai template template0" >/dev/null || { rm -rf "$t"; return 1; }
+  # le dump de « -n public » porte son propre CREATE SCHEMA public : le schéma vide de template0 est retiré avant
+  psqlsu -d fidwastafid_repetition_essai -c "drop schema public" >/dev/null || { rm -rf "$t"; return 1; }
   if ! pgexec pg_restore -U postgres -d fidwastafid_repetition_essai --no-owner --no-privileges --exit-on-error < "$t/recette.dump" >/dev/null 2>"$t/restauration.err"; then
     head -n 5 "$t/restauration.err"; psqlsu -d postgres -c "drop database if exists fidwastafid_repetition_essai with (force)" >/dev/null || true
     rm -rf "$t"; echo "restauration d'essai en échec"; return 1
