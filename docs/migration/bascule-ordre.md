@@ -17,7 +17,7 @@ Répétition générale : 26/12/2026 avec le script unique `ops/vps/ci/bascule-e
 | # | Action | Durée | Contrôle | Retour arrière |
 |---|---|---|---|---|
 | A1 | Prérequis : DATA-4b fusionnée et déployée ; secrets `github-dispatch`, `discord-alerte`, `resend-api-key` posés ; `fws-verifier` sans échec | — | BILAN échecs=0 | — |
-| A2 | Copie préparatoire des images, site en ligne : `fws-appliquer --images copier production --cles supabase` (lit les clés dans Supabase, lecture seule) | ≈ 6 min (estimée sur 500 images réelles, 8 en parallèle : 22,45 s, soit ≈ 346 s pour 7 701) | attendues = copiées ; manquantes et échecs vides | effacer le dossier d'images |
+| A2 | Copie préparatoire des images, site en ligne : `fws-appliquer --images copier production --cles supabase` (lit les clés dans Supabase, lecture seule) | **701 s (≈ 11 min 41 s), mesurée le 21/12 sur le serveur : 7 992 images, 290 Mo** (l'estimation de ≈ 6 min, faite sur 500 images, était trop basse) | attendues = copiées ; manquantes et échecs vides | effacer le dossier d'images |
 
 ## Fenêtre de bascule
 
