@@ -282,6 +282,9 @@ socle_supervision() {
   for u in pipeline controle resume purges espace; do
     installer 0644 "systemd/fws-taches-$u.timer" "/etc/systemd/system/fws-taches-$u.timer"
   done
+  for u in purges-images purges-lignes; do
+    installer 0644 "systemd/fws-$u.timer" "/etc/systemd/system/fws-$u.timer"
+  done
   installer 0644 "systemd/fws-images-sauvegarde.service" "/etc/systemd/system/fws-images-sauvegarde.service"
   installer 0644 "systemd/fws-images-sauvegarde.timer" "/etc/systemd/system/fws-images-sauvegarde.timer"
   systemctl daemon-reload
