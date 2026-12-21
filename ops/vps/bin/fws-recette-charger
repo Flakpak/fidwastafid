@@ -66,6 +66,7 @@ trap nettoyer EXIT
 # les erreurs sont classées (seules les « attendues » sont admises), comptages, séquences. Seule différence avec la production : les
 # crochets ci-dessous (droits, anonymisation, migrations de la recette) et les tables vidées exprès, exclues du comptage.
 export FWS_IMAGE_PG_CLIENT=""
+# shellcheck disable=SC2034  # variables lues par donnees_copier (fws-donnees-commun)
 DON_URL="$url_prod"; DON_TMP="$tmp"; DON_ETC="$RECETTE_OPS"; DON_JOURNAL="$RECETTE_ETAT/restauration-$horodatage"
 DON_RESTORE=(pgexec pg_restore -U postgres -d fidwastafid_recette --no-owner --no-privileges --role=fws_proprietaire_recette)
 DON_PSQL=(pgexec psql -X -q -At -F "$(printf '\t')" -v ON_ERROR_STOP=1 -U postgres -d fidwastafid_recette)
