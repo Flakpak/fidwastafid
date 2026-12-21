@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# fws-bascule — bascule de la production sur la base, l'authentification et les images du serveur (DATA-4b, amendement 58). Root.
+#   fws-appliquer --bascule etat        état réel : base, authentification, stockage, ingestion, écritures depuis la bascule
+#   fws-appliquer --bascule preparer    vérifie TOUT, n'écrit RIEN (ni app-env, ni état, ni conteneur)
+#   fws-appliquer --bascule serveur     UNE opération : DATABASE_URL (fws_web), INGESTION_DATABASE_URL (fws_ingestion, jamais dérivée
+#                                       de Supabase), AUTH_MODE=local avec ses secrets et l'envoi d'e-mails, STOCKAGE_IMAGES=disque ;
+#                                       copie root 0600 de l'état précédent ; contrôle /api/sante ; retour AUTOMATIQUE en cas d'échec
+#   fws-appliquer --bascule rouvrir     RÉOUVERTURE du site aux écritures = POINT DE NON-RETOUR : la référence d'écritures est
+#                                       reprise à cet instant et la maintenance est levée
+#   fws-appliquer --bascule supabase [--perte-des-ecritures-du-serveur]
+#                                       retour à l'état précédent. Avant la réouverture (site en maintenance) : toujours possible.
+#                                       Après la réouverture : REFUSÉ si des écritures ont eu lieu sur le serveur depuis, sauf avec
+#                                       l'option qui nomme la perte
+# Le site doit être en maintenance (fws-maintenance on) pour « serveur » : aucune écriture ne passe pendant le changement.
+# Aucune valeur secrète n'est affichée, journalisée ni passée en argument.
+set -euo pipefail
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-base-commun
+# shellcheck disable=SC2034  # lu par journal() de fws-base-commun
+FWS_JOURNAL=fws-bascule
+[ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --bascule ...)"
+umask 077
+
+APP_ENV="$SECRETS/app-env"
+ETAT_BASCULE="$ETAT/bascule"
+SANTE=http://127.0.0.1:3000/api/sante
+TEMOIN_MAINTENANCE=/etc/fidwastafid/maintenance/actif
+HOTE_BASE=172.30.21.10
+if [ "${CI:-}" = "true" ]; then   # essais CI seulement : chemins et commandes remplaçables, jamais en production
+  APP_ENV="${FWS_APP_ENV:-$APP_ENV}"; ETAT_BASCULE="${FWS_BASCULE_ETAT:-$ETAT_BASCULE}"; SANTE="${FWS_SANTE_URL:-$SANTE}"
+  TEMOIN_MAINTENANCE="${FWS_BASCULE_MAINTENANCE:-$TEMOIN_MAINTENANCE}"; SECRETS="${FWS_BASCULE_SECRETS:-$SECRETS}"
+fi
+PRECEDENT="$ETAT_BASCULE/app-env-precedent"
+REFERENCE="$ETAT_BASCULE/ecritures-reference"
+ETAT_FICHIER="$ETAT_BASCULE/etat"
+CMD="${1:-}"
+
+app_env_lire() { grep -m1 "^$1=" "$APP_ENV" 2>/dev/null | cut -d= -f2- || true; }
+valeur_ou() { local v; v="$(app_env_lire "$1")"; echo "${v:-$2}"; }
+
+# nature de la base d'une URL, sans jamais la montrer : serveur | supabase | autre
+nature_url() {
+  local hote
+  hote="$(sed -nE 's#^postgres(ql)?://[^@]+@([^:/?]+).*#\2#p' <<<"$1")"
+  case "$hote" in
+    "$HOTE_BASE") echo serveur ;;
+    *.supabase.co|*.supabase.com) echo supabase ;;
+    *) echo autre ;;
+  esac
+}
+
+web_recreer() {
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_BASCULE_WEB_RECREER:-}" ]; then "$FWS_BASCULE_WEB_RECREER"; return; fi
+  docker compose -f /etc/fidwastafid/compose.yml --env-file /var/lib/fidwastafid/image.env up -d --force-recreate web >/dev/null 2>&1
+}
+
+# attend que /api/sante réponde ok ET décrive la configuration attendue : base_utilisee auth_mode stockage_images
+sante_attendue() { # base auth stockage
+  local _
+  for _ in {1..30}; do
+    if curl -fsS --max-time 5 "$SANTE" 2>/dev/null \
+      | jq -e --arg b "$1" --arg a "$2" --arg s "$3" '.ok == true and .base == "ok" and .base_utilisee == $b and .auth_mode == $a and .stockage_images == $s' >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep "${FWS_BASCULE_ATTENTE:-3}"
+  done
+  return 1
+}
+
+app_env_ecrire() { # fichier source → installe en root 0600, atomiquement
+  local tmp
+  tmp="$(umask 077; mktemp -p "$(dirname "$APP_ENV")" .tmp.XXXXXX)"
+  cat "$1" > "$tmp"; chmod 0600 "$tmp"; chown root:root "$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$APP_ENV"
+}
+
+# compteur d'écritures des tables d'usage (hors tables techniques) : sert à savoir si le serveur a reçu des écritures depuis la bascule
+SQL_DEALS='select count(*) from public.deals'
+SQL_MIGRATIONS='select count(*) from public.schema_migrations'
+SQL_MIGRATIONS_SERVEUR='select count(*) from public.schema_migrations_serveur'
+SQL_JETONS='select count(*) from public.ingestion_jetons where actif'
+SQL_FLUSH='select pg_stat_force_next_flush()'
+SQL_ECRITURES='select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) from pg_stat_user_tables where schemaname in ($a$public$a$, $b$auth_app$b$) and relname not in ($c$ingestion_nonces$c$, $d$declenchements$d$, $e$pipeline_ecartes$e$, $f$schema_migrations$f$, $g$schema_migrations_serveur$g$)'
+ecritures() {
+  psqlb -At -c "$SQL_FLUSH" >/dev/null 2>&1 || true
+  psqlb -At -c "$SQL_ECRITURES"
+}
+
+# ── contrôles de « preparer » (aucune écriture) ─────────────────────────────────────────────────────────────────────
+KO=0
+verif() { # nom ok|ko détail
+  printf 'BASCULE|%s|%s|%s\n' "$1" "$2" "$3"
+  [ "$2" = ok ] || KO=1
+}
+
+preparer() {
+  local n m jetons manquantes ing
+  verif base-demarree "$([ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" = healthy ] && echo ok || echo ko)" "conteneur de la base en bonne santé"
+  if [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" != healthy ]; then
+    KO=1; echo "BASCULE|résultat|ko|base arrêtée : aucun autre contrôle possible"; return 1
+  fi
+  n="$(psqlb -At -c "$SQL_DEALS")"
+  verif donnees-importees "$([ "${n:-0}" -gt 0 ] && echo ok || echo ko)" "$n deal(s) dans la base du serveur"
+  m="$(psqlb -At -c "$SQL_MIGRATIONS" 2>/dev/null || echo 0)"
+  verif migrations "$([ "${m:-0}" -gt 0 ] && echo ok || echo ko)" "$m migration(s) appliquée(s)"
+  verif migrations-serveur "$([ "$(psqlb -At -c "$SQL_MIGRATIONS_SERVEUR" 2>/dev/null || echo 0)" -gt 0 ] && echo ok || echo ko)" "migrations du serveur appliquées"
+  jetons="$(psqlb -At -c "$SQL_JETONS" 2>/dev/null || echo 0)"
+  verif jeton-ingestion "$([ "${jetons:-0}" -gt 0 ] && echo ok || echo ko)" "$jetons jeton(s) d'ingestion actif(s) dans la base du serveur"
+  verif cle-signature "$([ -n "$(app_env_lire INGESTION_CLE_SIGNATURE)" ] && echo ok || echo ko)" "INGESTION_CLE_SIGNATURE présente dans app-env"
+  local s
+  for s in base-pg-web base-pg-ingestion resend-api-key; do
+    verif "secret-$s" "$([ -s "$SECRETS/$s" ] && echo ok || echo ko)" "secret $s présent"
+  done
+  verif role-web "$(PGPASSWORD="$(cat "$SECRETS/base-pg-web" 2>/dev/null)" docker exec -i -e PGPASSWORD "$CONTENEUR_PG" psql -X -q -At -U fws_web -d "$BASE" -c 'select 1' >/dev/null 2>&1 && echo ok || echo ko)" "connexion de fws_web"
+  verif role-ingestion "$(PGPASSWORD="$(cat "$SECRETS/base-pg-ingestion" 2>/dev/null)" docker exec -i -e PGPASSWORD "$CONTENEUR_PG" psql -X -q -At -U fws_ingestion -d "$BASE" -c 'select 1' >/dev/null 2>&1 && echo ok || echo ko)" "connexion de fws_ingestion"
+  verif maintenance "$([ -e "$TEMOIN_MAINTENANCE" ] && echo ok || echo ko)" "site en maintenance (fws-maintenance on)"
+  ing="$(app_env_lire INGESTION_ACTIVE)"
+  verif ingestion-coupee "$([ "$ing" = off ] || [ -z "$ing" ] && echo ok || echo ko)" "INGESTION_ACTIVE=off pendant le gel"
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_BASCULE_IMAGES_CMD:-}" ]; then
+    manquantes="$("$FWS_BASCULE_IMAGES_CMD")"
+  else
+    manquantes="$(/usr/local/sbin/fws-images copier production --cles serveur --verifier 2>/dev/null | awk -F'|' '$2 == "manquantes" {print $3}' | cut -d' ' -f1)"
+  fi
+  verif images "$([ "${manquantes:-x}" = "0" ] && echo ok || echo ko)" "images référencées absentes du disque : ${manquantes:-inconnu}"
+  verif reseau-web "$([ "${CI:-}" = "true" ] || docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' fws-web-1 2>/dev/null | grep -qw fws-data && echo ok || echo ko)" "conteneur web relié au réseau fws-data"
+  verif etat-actuel "$([ "$(nature_url "$(app_env_lire DATABASE_URL)")" = supabase ] && echo ok || echo ko)" "production actuellement sur Supabase (DATABASE_URL)"
+  if [ "$KO" -eq 0 ]; then echo "BASCULE|résultat|ok|tout est prêt : rien n'a été écrit"; return 0; fi
+  echo "BASCULE|résultat|ko|au moins un contrôle en échec : rien n'a été écrit"; return 1
+}
+
+etat() {
+  local d u courant
+  d="$(nature_url "$(app_env_lire DATABASE_URL)")"
+  u="$(nature_url "$(app_env_lire INGESTION_DATABASE_URL)")"
+  courant="supabase"; [ "$d" = serveur ] && courant="serveur"
+  echo "BASCULE|base de production|$courant"
+  echo "BASCULE|base de l'ingestion|$u"
+  echo "BASCULE|AUTH_MODE|$(valeur_ou AUTH_MODE 'supabase (absent)')"
+  echo "BASCULE|STOCKAGE_IMAGES|$(valeur_ou STOCKAGE_IMAGES 'supabase (absent)')"
+  echo "BASCULE|état enregistré|$(cat "$ETAT_FICHIER" 2>/dev/null || echo aucun)"
+  if [ -s "$PRECEDENT" ]; then echo "BASCULE|état précédent|copie conservée (root 0600)"; else echo "BASCULE|état précédent|aucune copie"; fi
+  if [ "$courant" = "serveur" ] && [ -s "$REFERENCE" ]; then
+    echo "BASCULE|écritures depuis la référence|$(( $(ecritures) - $(cat "$REFERENCE") ))"
+  fi
+  curl -fsS --max-time 5 "$SANTE" 2>/dev/null | jq -r '"BASCULE|/api/sante|base_utilisee=\(.base_utilisee) auth_mode=\(.auth_mode) stockage_images=\(.stockage_images) ok=\(.ok)"' || echo "BASCULE|/api/sante|injoignable"
+}
+
+# retour automatique : l'état précédent est réinstallé, le web recréé, la santé contrôlée
+retour_automatique() {
+  journal "RETOUR AUTOMATIQUE : app-env précédent réinstallé"
+  app_env_ecrire "$PRECEDENT"
+  web_recreer || true
+  if sante_attendue supabase "$(valeur_ou AUTH_MODE supabase)" "$(valeur_ou STOCKAGE_IMAGES supabase)"; then
+    journal "retour automatique réussi : le site est revenu à l'état précédent"
+    rm -f "$ETAT_FICHIER"
+    [ "${CI:-}" = "true" ] || /usr/local/sbin/fws-alerte "⚠️ Bascule en échec : retour automatique à l'état précédent réussi." || true
+  else
+    journal "ECHEC du retour automatique : état précédent conservé dans $PRECEDENT (DEX, bascule)"
+    [ "${CI:-}" = "true" ] || /usr/local/sbin/fws-alerte "❌ Bascule en échec ET retour automatique en échec : intervention requise." || true
+  fi
+}
+
+serveur() {
+  [ "$(nature_url "$(app_env_lire DATABASE_URL)")" = supabase ] || echec "la production n'est pas sur Supabase (déjà basculée ?) : rien n'est écrit"
+  preparer >"${TMPDIR:-/tmp}/.bascule-prep.$$" || { cat "${TMPDIR:-/tmp}/.bascule-prep.$$"; rm -f "${TMPDIR:-/tmp}/.bascule-prep.$$"; echec "contrôles préalables en échec : rien n'est écrit"; }
+  rm -f "${TMPDIR:-/tmp}/.bascule-prep.$$"
+  install -d -m 0700 -o root -g root "$ETAT_BASCULE"
+  # copie root 0600 de l'état précédent, avant toute écriture
+  install -m 0600 "$APP_ENV" "$PRECEDENT"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$ETAT_BASCULE/precedent-date"
+  # secret de Better Auth : créé une fois, jamais affiché
+  if [ ! -s "$SECRETS/auth-better-secret" ]; then
+    local tmp
+    tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+    head -c 32 /dev/urandom | base64 -w0 > "$tmp"; chmod 0600 "$tmp"; mv -f "$tmp" "$SECRETS/auth-better-secret"
+  fi
+  local nouveau
+  nouveau="$(umask 077; mktemp -p "$(dirname "$APP_ENV")" .tmp.XXXXXX)"
+  {
+    grep -vE '^(DATABASE_URL|INGESTION_DATABASE_URL|AUTH_MODE|BETTER_AUTH_SECRET|RESEND_API_KEY|STOCKAGE_IMAGES|STOCKAGE_IMAGES_DOSSIER)=' "$APP_ENV" | sed -e '$a\' || true
+    printf 'DATABASE_URL=postgres://fws_web:%s@%s:5432/%s\n' "$(cat "$SECRETS/base-pg-web")" "$HOTE_BASE" "$BASE"
+    printf 'INGESTION_DATABASE_URL=postgres://fws_ingestion:%s@%s:5432/%s\n' "$(cat "$SECRETS/base-pg-ingestion")" "$HOTE_BASE" "$BASE"
+    printf 'AUTH_MODE=local\nBETTER_AUTH_SECRET=%s\nRESEND_API_KEY=%s\n' "$(cat "$SECRETS/auth-better-secret")" "$(cat "$SECRETS/resend-api-key")"
+    printf 'STOCKAGE_IMAGES=disque\n'
+  } > "$nouveau"
+  app_env_ecrire "$nouveau"; rm -f "$nouveau"
+  journal "app-env réécrit pour la base du serveur (valeurs non journalisées)"
+  if ! web_recreer || ! sante_attendue serveur local disque; then
+    journal "ECHEC : le site ne répond pas comme attendu après la bascule"
+    retour_automatique
+    exit 1
+  fi
+  ecritures > "$REFERENCE"
+  echo serveur-gele > "$ETAT_FICHIER"
+  journal "BASCULE sur le serveur effectuée : base, authentification locale, images sur disque (écritures de référence : $(cat "$REFERENCE"))"
+  etat
+}
+
+rouvrir() {
+  [ "$(cat "$ETAT_FICHIER" 2>/dev/null)" = "serveur-gele" ] || echec "la réouverture suit la bascule (état « serveur-gele » attendu, trouvé « $(cat "$ETAT_FICHIER" 2>/dev/null || echo aucun) »)"
+  sante_attendue serveur local disque || echec "/api/sante ne décrit pas l'état attendu : réouverture refusée"
+  ecritures > "$REFERENCE"
+  echo serveur-ouvert > "$ETAT_FICHIER"
+  rm -f "$TEMOIN_MAINTENANCE"
+  journal "RÉOUVERTURE aux écritures : point de non-retour (référence d'écritures : $(cat "$REFERENCE"))"
+  etat
+}
+
+supabase() {
+  local perte="${1:-}" depuis=0 gele=0
+  [ "$(nature_url "$(app_env_lire DATABASE_URL)")" = serveur ] || echec "la production n'est pas sur le serveur : rien à défaire"
+  [ -s "$PRECEDENT" ] || echec "aucune copie de l'état précédent ($PRECEDENT) : retour impossible"
+  [ -s "$REFERENCE" ] || echec "aucune référence d'écritures : retour refusé par prudence"
+  # avant la réouverture : le site est en maintenance, rien n'a été écrit par des visiteurs ; le retour est libre
+  if [ "$(cat "$ETAT_FICHIER" 2>/dev/null)" = "serveur-gele" ] && [ -e "$TEMOIN_MAINTENANCE" ]; then gele=1; fi
+  if [ "$gele" -eq 0 ]; then depuis=$(( $(ecritures) - $(cat "$REFERENCE") )); fi
+  if [ "$depuis" -gt 0 ]; then
+    if [ "$perte" != "--perte-des-ecritures-du-serveur" ]; then
+      echo "REFUSÉ : $depuis écriture(s) ont eu lieu sur le serveur depuis la bascule (comptes, votes, commentaires, deals…)." >&2
+      echo "Revenir à Supabase les ferait PERDRE. Si c'est voulu : --perte-des-ecritures-du-serveur" >&2
+      exit 3
+    fi
+    journal "retour à Supabase AVEC PERTE ASSUMÉE de $depuis écriture(s) du serveur (option explicite)"
+  fi
+  install -m 0600 "$APP_ENV" "$ETAT_BASCULE/app-env-serveur"   # conservé pour l'audit, root 0600
+  app_env_ecrire "$PRECEDENT"
+  if ! web_recreer || ! sante_attendue supabase "$(valeur_ou AUTH_MODE supabase)" "$(valeur_ou STOCKAGE_IMAGES supabase)"; then
+    app_env_ecrire "$ETAT_BASCULE/app-env-serveur"; web_recreer || true
+    echec "le site ne répond pas comme attendu après le retour à Supabase : état du serveur remis"
+  fi
+  echo supabase > "$ETAT_FICHIER"
+  journal "retour à Supabase effectué ($depuis écriture(s) du serveur depuis la bascule)"
+  etat
+}
+
+case "$CMD" in
+  'etat') etat ;;
+  'preparer') preparer ;;
+  'serveur') serveur ;;
+  'rouvrir') rouvrir ;;
+  'supabase') supabase "${2:-}" ;;
+  *) echo "usage : fws-appliquer --bascule etat|preparer|serveur|rouvrir|supabase [--perte-des-ecritures-du-serveur]" >&2; exit 2 ;;
+esac

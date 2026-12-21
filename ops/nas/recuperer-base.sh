@@ -45,7 +45,7 @@ manifeste="$(curl -sS -f -m 60 "$FWS_SOURCE/MANIFESTE")" || echec "lecture du ma
 recues=0
 while read -r sha chemin; do
   # chemins d'une forme fermée : rien d'autre n'est écrit sur le NAS
-  [[ "$sha" =~ ^[0-9a-f]{64}$ && "$chemin" =~ ^(dump|wal|base)/(dump|wal|base)-[0-9]{8}T[0-9]{6}Z\.tar\.age$ ]] || echec "ligne inattendue dans le manifeste"
+  [[ "$sha" =~ ^[0-9a-f]{64}$ && "$chemin" =~ ^((dump|wal|base)/(dump|wal|base)-|images/images-n[01]-)[0-9]{8}T[0-9]{6}Z\.tar\.age$ ]] || echec "ligne inattendue dans le manifeste"
   dest="$CIBLE/$chemin"
   [ -f "$dest" ] && continue
   # une archive sortie de la rétention du NAS n'est pas retéléchargée
@@ -68,6 +68,14 @@ dernier="$(find "$CIBLE/dump" -name 'dump-*.tar.age' 2>/dev/null | sort | tail -
 h="${dernier##*-}"; h="${h%%.*}"
 [[ "$h" > "$(date -u -d "@$((MAINTENANT - 13 * 3600))" +%Y%m%dT%H%M%SZ)" ]] || echec "dernier dump trop ancien ($h)"
 
+# images (DATA-4b) : la dernière sauvegarde complète antérieure à 30 jours et tout ce qui la suit restent (chaîne complète)
+pleine_images=""
+for f in "$CIBLE"/images/images-n0-*.tar.age; do
+  [ -f "$f" ] || continue
+  h="${f##*-}"; h="${h%%.*}"
+  [[ "$h" > "$(date -u -d "@$((MAINTENANT - 30 * 86400))" +%Y%m%dT%H%M%SZ)" ]] || pleine_images="$h"
+done
+
 # un dump par mois, gardé 12 mois
 for f in "$CIBLE"/dump/dump-*.tar.age; do
   [ -f "$f" ] || continue
@@ -83,6 +91,13 @@ for f in "$CIBLE"/dump/*.tar.age "$CIBLE"/wal/*.tar.age "$CIBLE"/base/*.tar.age;
   h="${f##*-}"; h="${h%%.*}"
   if [[ "$h" < "$limite" ]] && [ "$f" != "$derniere_base" ]; then rm -f "${f:?}" "${f:?}.sha256" && journal "Supprimée (rotation) : $(basename "$f")"; fi
 done
+if [ -n "$pleine_images" ]; then
+  for f in "$CIBLE"/images/images-*.tar.age; do
+    [ -f "$f" ] || continue
+    h="${f##*-}"; h="${h%%.*}"
+    if [[ "$h" < "$pleine_images" ]]; then rm -f "${f:?}" "${f:?}.sha256" && journal "Supprimée (rotation images) : $(basename "$f")"; fi
+  done
+fi
 find "$MENSUEL" -maxdepth 1 -name 'dump-*.tar.age' | sort | head -n -12 | while read -r f; do rm -f "${f:?}" "${f:?}.sha256"; done
 
 # le NAS ne doit joindre aucun autre port du serveur (liste de contrôle Tailscale)

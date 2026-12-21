@@ -95,11 +95,17 @@ dit "base d'avant la restauration remise en service"
 comptages | diff "$t/avant" - || ko "retour arrière : la base a changé"
 
 echo "== --remplacer : sauvegarde préalable, contenu de l'archive, audience"
+# DATA-4b : tâches internes actives avant la restauration (le réglage fws.taches_actives vit dans la base recréée)
+install -d /var/lib/fidwastafid/taches; : > /var/lib/fidwastafid/taches/active
+sql "select public.activer_taches_internes()" >/dev/null
 echo '{"apres":true}' >"$audience/apres.json"
 n="$(nb_dumps)"
 sleep 1
 restaurer 0 "$t/dump.tar" production --remplacer
 dit "comptages identiques"
+[ "$(sql "select count(*) from cron.job")" = "6" ] && [ "$(sql "select current_setting('fws.taches_actives', true)")" = "on" ] || ko "tâches internes non reposées après la restauration"
+dit "tâches internes reposées après la restauration : 6 tâches pg_cron actives"
+sql "select public.desactiver_taches_internes()" >/dev/null; rm -f /var/lib/fidwastafid/taches/active
 [ "$(nb_dumps)" -gt "$n" ] || ko "aucune sauvegarde préalable"
 dechiffrer "$(dernier dump)" | tar -xOf - comptages.tsv | tr '\t' '|' | diff "$t/avant" - || ko "la sauvegarde préalable ne contient pas l'état d'avant"
 comptages | diff "$t/avec" - || ko "comptages après restauration"

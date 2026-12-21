@@ -1,0 +1,11 @@
+[Unit]
+Description=Tâches du serveur : purges des nonces d'ingestion et du journal des écartés (inactive tant que fws-taches activer n'a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* *:17:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-taches@purges.service
+
+[Install]
+WantedBy=timers.target

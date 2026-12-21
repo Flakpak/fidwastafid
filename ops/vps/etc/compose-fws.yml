@@ -21,6 +21,15 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - /srv/fidwastafid/cache/web:/app/apps/web/.next/cache
+      # DATA-4b : images de deals sur disque (utilisées seulement si STOCKAGE_IMAGES=disque ; sinon sans effet)
+      - /srv/fidwastafid/images:/images
+    environment:
+      STOCKAGE_IMAGES_DOSSIER: /images
+    # DATA-4b : réseau de la base du serveur (interne : sans Internet, aucun port publié). Le réseau par défaut reste celui de la sortie
+    # vers Internet du site (Supabase avant la BASCULE, e-mails, Cloudflare).
+    networks:
+      - default
+      - data
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -52,3 +61,8 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+networks:
+  data:
+    name: fws-data
+    external: true

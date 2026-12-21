@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query } from "@fidwastafid/db";
 import { modeAuth } from "@fidwastafid/auth/mode";
 import { ingestionActive, ingestionConfigOk } from "../v1/_lib/ingestion/config.js";
+import { baseUtilisee, stockageUtilise } from "../../../lib/etatSante.js";
 
 /**
  * GET /api/sante — contrôle de santé (SITE-1), hors /api/v1 (route d'infrastructure,
@@ -30,6 +31,9 @@ export async function GET(): Promise<NextResponse> {
       node: process.version,
       base,
       auth_mode: modeAuth(),
+      // DATA-4b : configuration réellement utilisée (jamais d'adresse ni de secret)
+      base_utilisee: baseUtilisee(process.env.DATABASE_URL),
+      stockage_images: stockageUtilise(),
       ingestion,
     },
     { status: sain ? 200 : 503, headers: { "Cache-Control": "no-store" } }

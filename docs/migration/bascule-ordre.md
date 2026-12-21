@@ -1,0 +1,66 @@
+# Bascule des données — ordre des actions (nuit du 27 au 28/12/2026)
+
+Répétition générale : 26/12/2026 avec le script unique `ops/vps/ci/bascule-essai-complet.sh` (même enchaînement que ci-dessous, sur machine jetable en CI) puis sur la recette. Aucune étape, fusion ou déploiement entre 17:50–18:15 et 21:50–22:15 (heure de Paris). Les durées sont **estimées** sauf mention « mesurée ». Le run du pipeline du 28/12 à 05:07 UTC doit être déclenché **par le serveur**.
+
+## Ce que deviennent les comptes, votes et commentaires (état de la production au 20/12/2026, lecture seule)
+
+| Donnée | Volume | Après la bascule |
+|---|---|---|
+| `public.users` (profils) | 5 | migrés avec la base ; aucun compte d'authentification ne leur correspond |
+| Comptes Supabase Auth (`auth.users`) | 6 | **non migrés** (amendement 58) : personne ne peut se reconnecter avec son ancien compte |
+| `public.votes` | 16 | migrés, restent rattachés à leur profil ; plus modifiables par leur auteur tant qu'il n'a pas de compte |
+| `public.commentaires` | 0 | rien à migrer |
+| Compte administrateur | 1 | recréé sur le serveur avec double authentification (action de Kamel) |
+
+## Avant la fenêtre (la veille)
+
+| # | Action | Durée | Contrôle | Retour arrière |
+|---|---|---|---|---|
+| A1 | Prérequis : DATA-4b fusionnée et déployée ; secrets `github-dispatch`, `discord-alerte`, `resend-api-key` posés ; `fws-verifier` sans échec | — | BILAN échecs=0 | — |
+| A2 | Copie préparatoire des images, site en ligne : `fws-appliquer --images copier production --cles supabase` (lit les clés dans Supabase, lecture seule) | ≈ 6 min (estimée sur 500 images réelles, 8 en parallèle : 22,45 s, soit ≈ 346 s pour 7 701) | attendues = copiées ; manquantes et échecs vides | effacer le dossier d'images |
+
+## Fenêtre de bascule
+
+| # | Action | Durée | Contrôle après l'étape | Retour arrière |
+|---|---|---|---|---|
+| 1 | **Geler avant d'exporter** : `fws-maintenance on` ; `INGESTION_ACTIVE=off` (`fws-appliquer --variable`) | 5 min | page de maintenance servie ; `/api/sante` ingestion « off » | `fws-maintenance off`, `INGESTION_ACTIVE=on` |
+| 2 | Désactiver **toutes** les tâches pg_cron de Supabase (liste notée avant, gardée pour le retour : noms, horaires, commandes) | 5 min | `select count(*) from cron.job where active` = 0 chez Supabase | réactiver la liste gardée |
+| 3 | Export final de la production Supabase (`public`, `analytique`), seulement après 1 et 2 | 10 min | comptages relevés | — |
+| 4 | Restauration dans la base du serveur (`fws-base-restaurer production --remplacer`), migrations du serveur rejouées automatiquement | 20 min | comptages égaux à l'export ; schéma `vault` absent ; 0 tâche pg_cron | base du serveur vidée ; production Supabase intacte |
+| 5 | Rattrapage des images pendant la maintenance : `--images copier production --cles supabase`, puis `--cles serveur --verifier` | ≈ 1 min si peu de changements (estimée) | 0 manquante, 0 échec | idem A2 |
+| 6 | Jeton d'ingestion actif dans la **nouvelle** base (`fws-appliquer --ingestion jeton production <nom>`) ; clé de signature présente dans `app-env` | 5 min | `fws-bascule preparer` : jeton ok | — |
+| 7 | **Workflow `db-backup` désactivé** (GitHub) ; sauvegarde du serveur prise (`fws-sauvegarde dump`) puis **restaurée en base jetable** (`fws-base-restaurer essai`) | 15 min | restauration d'essai réussie | réactiver `db-backup` |
+| 8 | `fws-appliquer --bascule preparer` : vérifie tout, **n'écrit rien** | 2 min | résultat ok | corriger puis relancer |
+| 9 | `fws-appliquer --bascule serveur` : en une opération `DATABASE_URL` (rôle `fws_web`), `INGESTION_DATABASE_URL` (rôle `fws_ingestion`), `AUTH_MODE=local` avec ses secrets et l'envoi d'e-mails, `STOCKAGE_IMAGES=disque` ; copie root 0600 de l'état précédent ; contrôle `/api/sante` | 5 min | `/api/sante` : `base_utilisee` serveur, `auth_mode` local, `stockage_images` disque | **retour automatique** si le site ne répond pas comme attendu ; `--bascule supabase` ensuite |
+| 10 | Compte administrateur recréé avec double authentification | 10 min | connexion admin réussie | — |
+| 11 | Essai signé sur l'API d'ingestion (`INGESTION_ACTIVE=on` le temps de l'essai, maintenance maintenue) puis **preuve** : la ligne écrite est dans la base du serveur et pas chez Supabase | 10 min | HTTP 200 ; `select` sur la base du serveur trouve la ligne ; rien chez Supabase | `--bascule supabase` |
+| 12 | `fws-taches activer --supabase-desactive` (6 tâches pg_cron, 8 minuteries) ; `fws-verifier` | 5 min | 6 tâches actives ; aucune anomalie dans `fws-sante` | `fws-taches desactiver`, puis `--bascule supabase` |
+| 13 | Parcours de contrôle (accueil, `/ar`, une fiche, une page rayon avec photos) | 10 min | pages 200, photos affichées depuis le disque | `--bascule supabase` |
+| 14 | **RÉOUVERTURE** : `fws-appliquer --bascule rouvrir` (lève la maintenance), puis `INGESTION_ACTIVE=on` | 5 min | site 200 ; essai signé 200 | **point de non-retour** |
+
+Durée de la fenêtre (estimée) : environ 2 h 10, dont environ 1 h 40 de maintenance.
+
+## Point de non-retour et retour arrière
+
+| Moment | Retour possible | Comment |
+|---|---|---|
+| Avant l'étape 14 (site en maintenance, aucune écriture de visiteur) | Oui, libre | `fws-appliquer --bascule supabase` : app-env précédent réinstallé depuis la copie root 0600, web recréé, `/api/sante` contrôlé ; réactiver la liste des tâches pg_cron de Supabase gardée à l'étape 2 et `db-backup` |
+| À partir de l'étape 14 (**réouverture aux écritures**) | Non | `--bascule supabase` est **refusé** dès qu'une écriture a eu lieu sur le serveur depuis la réouverture ; il n'est accepté qu'avec `--perte-des-ecritures-du-serveur`, qui nomme la perte. Sinon on corrige **en avant** (restauration depuis la dernière sauvegarde) |
+
+Le point de non-retour n'est donc **pas** l'arrêt de pg_cron : c'est la réouverture du site aux écritures. Supabase reste intact 30 jours.
+
+## Ce que fera Kamel lui-même
+
+| Action | Durée (estimée) |
+|---|---|
+| Créer le jeton GitHub à grain fin `fws-serveur-dispatch` (dépôt Flakpak/fidwastafid, Actions lecture/écriture) et le poser (`fws-appliquer --secret github-dispatch`) | 10 min |
+| Créer le webhook Discord `discord-alerte` et le poser | 5 min |
+| Créer le compte administrateur avec double authentification (étape 10) | 10 min |
+
+## Premiers contrôles
+
+| Quand | Quoi |
+|---|---|
+| 28/12 05:07 UTC | pipeline quotidien déclenché **par le serveur** (HTTP 204 journalisé par `fws-taches pipeline`) |
+| 28/12 06:00 UTC | contrôle du jour reçu sur Discord |
+| Dimanche suivant 04:00 et 04:30 UTC | rapports à blanc des purges (rien n'est supprimé : aucune suppression armée) |
