@@ -27,6 +27,7 @@ poser() { # nom contenu mode propriétaire
 }
 tout_poser() { poser github-dispatch "$GH"; poser discord-alerte "$DC"; poser resend-api-key "$RS"; }
 lancer() { # [arguments de verifier.sh] → sortie dans $tmp/out, code dans $rc
+  # shellcheck disable=SC2024  # les redirections se font volontairement en tant que runner (le dossier $tmp lui appartient)
   sudo env CI=true FWS_SECRETS_ESSAI="$D" FWS_GITHUB_API="${API:-https://localhost:1}" FWS_CA_ESSAI="${CA:-}" bash "$VERIF" "$@" > "$tmp/out" 2> "$tmp/err"
   rc=$?
 }
@@ -87,6 +88,7 @@ sans_valeur "formes"
 tout_poser
 
 echo "== dossier d'essai refusé hors CI : le vrai dossier est lu"
+# shellcheck disable=SC2024  # redirections en tant que runner, voulu
 sudo env -u CI FWS_SECRETS_ESSAI="$D" bash "$VERIF" --secrets > "$tmp/out" 2> "$tmp/err"; rc=$?
 if grep -q 'forme conforme' "$tmp/out"; then ko "FWS_SECRETS_ESSAI pris en compte hors CI"; else ok "hors CI, FWS_SECRETS_ESSAI est ignoré (code $rc)"; fi
 
