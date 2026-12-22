@@ -39,7 +39,7 @@ check("plus de surveillance de db-backup (désactivé) ni de reste (seuil_heures
 
 // ───── 2. arrêt avant toute requête : première étape du premier job, et aucun autre job sans mode « api »
 const jobs = Object.fromEntries(
-  sansCommentaires.split(/^jobs:\n/m)[1].split(/^(?=  [a-z][a-z-]*:\s*$)/m).filter((t) => /^  [a-z]/.test(t)).map((t) => [t.match(/^  ([a-z-]+):/)[1], t]),
+  sansCommentaires.split(/^jobs:\n/m)[1].split(/^(?= {2}[a-z][a-z-]*:\s*$)/m).filter((t) => /^ {2}[a-z]/.test(t)).map((t) => [t.match(/^ {2}([a-z-]+):/)[1], t]),
 );
 const etapesVerrou = jobs.verrou.split(/^ {6}- /m).slice(1);
 check("jobs du workflow : verrou, pipeline, verification-sources, alerte-sources", Object.keys(jobs).join() === "verrou,pipeline,verification-sources,alerte-sources", Object.keys(jobs));
