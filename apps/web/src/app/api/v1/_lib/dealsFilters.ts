@@ -114,6 +114,15 @@ export async function resoudreFiltres(f: FiltresDeals, niveau?: Niveau): Promise
 }
 
 /**
+ * `true` si la recherche sera comparée en SQL, titre par titre (statut autre
+ * que « publie ») : c'est le seul chemin lent, limité par adresse dans les
+ * deux routes publiques.
+ */
+export function rechercheLente(f: FiltresDeals): boolean {
+  return f.q !== null && f.statut !== "publie";
+}
+
+/**
  * Jointures de la recherche à placer après `deals d left join enseignes e`.
  * Vide quand la recherche arrive en identifiants (corpus en mémoire, offres
  * publiées) ou sans recherche ; présentes seulement pour la comparaison SQL

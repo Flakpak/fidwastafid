@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query } from "@fidwastafid/db";
-import { lireFiltres, resoudreFiltres } from "../../_lib/dealsFilters.js";
+import { lireFiltres, rechercheLente, resoudreFiltres } from "../../_lib/dealsFilters.js";
+import { apiError } from "../../_lib/errors.js";
+import { isRateLimitedByIp } from "../../_lib/rateLimit.js";
 import { requeteTotal, type TotalDeals } from "../../_lib/dealsTotal.js";
 
 export const runtime = "nodejs";
@@ -24,7 +26,12 @@ export const runtime = "nodejs";
  */
 export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
-  const filtres = await resoudreFiltres(lireFiltres(searchParams));
+  const filtresLus = lireFiltres(searchParams);
+  // Même compteur que la liste : 20 par minute et par adresse, les deux routes confondues.
+  if (rechercheLente(filtresLus) && (await isRateLimitedByIp("recherche_expirees", request))) {
+    return apiError("RATE_LIMITED", "Trop de requêtes.");
+  }
+  const filtres = await resoudreFiltres(filtresLus);
 
   const { text, values } = requeteTotal(filtres);
   const rows = await query<TotalDeals>(text, values);

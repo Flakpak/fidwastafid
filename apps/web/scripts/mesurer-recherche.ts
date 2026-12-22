@@ -157,20 +157,23 @@ async function mesurer(suffixe = ""): Promise<void> {
   const { GET: getListe } = await import("../src/app/api/v1/deals/route.js");
   const { GET: getCompte } = await import("../src/app/api/v1/deals/compte/route.js");
   const extra = suffixe === "" ? "" : `&${suffixe}`;
+  // une adresse d'essai différente par requête : on mesure la recherche, pas sa limite par adresse
+  let adresse = 0;
+  const requete = (url: string): Request => new Request(url, { headers: { "x-forwarded-for": `essai-${process.pid}-${adresse++}` } });
   for (const q of ["tv", "machine", "samsung tv", "réfrig", "aspirrateur", "zzzzzz"]) {
     const liste: number[] = [];
     const total: number[] = [];
     const e = encodeURIComponent(q);
-    await getListe(new Request(`http://localhost/api/v1/deals?q=${e}${extra}`));
+    await getListe(requete(`http://localhost/api/v1/deals?q=${e}${extra}`));
     for (let i = 0; i < 20; i++) {
       let t = performance.now();
-      await getListe(new Request(`http://localhost/api/v1/deals?q=${e}${extra}`));
+      await getListe(requete(`http://localhost/api/v1/deals?q=${e}${extra}`));
       liste.push(performance.now() - t);
       t = performance.now();
-      await getCompte(new Request(`http://localhost/api/v1/deals/compte?q=${e}${extra}`));
+      await getCompte(requete(`http://localhost/api/v1/deals/compte?q=${e}${extra}`));
       total.push(performance.now() - t);
     }
-    const n = ((await (await getCompte(new Request(`http://localhost/api/v1/deals/compte?q=${e}${extra}`))).json()) as { total: number }).total;
+    const n = ((await (await getCompte(requete(`http://localhost/api/v1/deals/compte?q=${e}${extra}`))).json()) as { total: number }).total;
     console.log(`« ${q} » (${n} offres) — liste : ${stats(liste)} ; total : ${stats(total)}`);
   }
 }

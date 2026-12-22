@@ -4,7 +4,7 @@ import { requireUser } from "@fidwastafid/auth";
 import { dealInputSchema, generatePublicId, type DealInput } from "@fidwastafid/schemas";
 import { apiError, withAuthErrors } from "../_lib/errors.js";
 import { parseJsonBody, parseCandidate } from "../_lib/validation.js";
-import { isRateLimited, getClientIp } from "../_lib/rateLimit.js";
+import { isRateLimited, isRateLimitedByIp, getClientIp } from "../_lib/rateLimit.js";
 import { verifierTurnstile, TurnstileIndisponibleError } from "../_lib/turnstile.js";
 import { decodeCursor, encodeCursor, isDealsCursor, type TriDeals } from "../_lib/pagination.js";
 import { aujourdhuiMaroc, fetchListeEvenement } from "../_lib/hubs.js";
@@ -17,6 +17,7 @@ import {
   conditionsBase,
   jointureFiltres,
   lireFiltres,
+  rechercheLente,
   resoudreFiltres,
   signatureFiltres,
   type Lieur,
@@ -156,6 +157,10 @@ export async function GET(request: Request): Promise<NextResponse> {
     if (cursor.filtres !== signature) {
       return apiError("VALIDATION_ERROR", "Curseur invalide pour ces filtres.");
     }
+  }
+
+  if (rechercheLente(filtresLus) && (await isRateLimitedByIp("recherche_expirees", request))) {
+    return apiError("RATE_LIMITED", "Trop de requêtes.");
   }
 
   // Recherche par mots (amendement 61) : niveau et mots décidés une fois, ou repris du curseur.
