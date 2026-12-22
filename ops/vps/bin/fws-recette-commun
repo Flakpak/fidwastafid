@@ -99,6 +99,10 @@ postgres_image_preparer() {
 pgexec() { docker exec -i "$CONTENEUR_PG" sh -c 'export PGPASSWORD="$(cat /run/secrets/pg_super)"; exec "$@"' sh "$@"; }
 psqlsu() { pgexec psql -X -q -U postgres -v ON_ERROR_STOP=1 "$@"; }
 
+# supabase_client (connexion à Supabase, lecture seule prouvée) et comparer_comptages : fws-donnees-commun, code COMMUN à la répétition et à la bascule
+# Tables que la recette vide EXPRÈS (recette-anonymiser.sql) : elles sont exclues du comptage « production = recette » ; on vérifie
+# seulement qu'elles sont bien vides dans la recette. ingestion_jetons n'y figure pas : elle est vidée puis recréée avec UN jeton.
+EXCLUES_RECETTE=" public.admins public.journal_audit public.rate_limits public.declenchements public.ingestion_depots public.ingestion_nonces "
 attendre_sante_web() { # secondes
   local fin=$((SECONDS + $1))
   while [ "$SECONDS" -lt "$fin" ]; do
@@ -150,6 +154,8 @@ recette_env_ecrire() {
     echo "INGESTION_ACTIVE=$ingestion"
     echo "INGESTION_DATABASE_URL=postgres://fws_ingestion_recette:$(cat "$SECRETS/recette-pg-ingestion")@postgres:5432/fidwastafid_recette"
     echo "INGESTION_CLE_SIGNATURE=$(cat "$SECRETS/recette-ingestion-cle")"
+    # DATA-4b : moteur des images de la recette (« disque » une fois le dossier copié par fws-images ; absent = « supabase »)
+    if [ -f "$ETAT/recette-stockage-images" ] && [ "$(cat "$ETAT/recette-stockage-images")" = "disque" ]; then echo "STOCKAGE_IMAGES=disque"; echo "STOCKAGE_IMAGES_DOSSIER=/images"; fi
   } > "$tmp"
   chmod 0600 "$tmp"; chown root:root "$tmp"
   mv -f "$tmp" "$SECRETS/recette-env"
@@ -218,3 +224,7 @@ SQL
   unset empreinte
   journal "recette : API d'ingestion préparée (rôle fws_ingestion_recette, jeton « recette », empreinte seulement en base)"
 }
+
+# code commun répétition / bascule (BASCULE-CHEMIN)
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-donnees-commun

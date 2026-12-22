@@ -33,6 +33,8 @@ age-keygen -pq -o "$tmp/cle-essai.txt" 2>/dev/null
 age-keygen -y "$tmp/cle-essai.txt" > "$ETC/sauvegardes-age.pub"
 echo '{"essai":true}' > /srv/fidwastafid/audience/essai.json
 
+echo "== serveur installé avec les rôles du 16/12/2026 (options changées ensuite)"
+bash ops/vps/ci/roles-anciens-test.sh "$image"
 echo "== démarrage sur une base vierge"
 /usr/local/sbin/fws-base demarrer
 echo "== second démarrage : rien à rejouer"
@@ -77,7 +79,17 @@ touch "$faux/base/base-$vieux.tar.age" "$faux/base/base-$moyen.tar.age" "$faux/w
 reste="$(cd "$faux" && find . -type f | sort | tr '\n' ' ')"
 attendu="./base/base-$moyen.tar.age ./dump/dump-$neuf.tar.age ./wal/wal-$moyen.tar.age "
 [ "$reste" = "$attendu" ] || { echo "KO rotation : $reste (attendu $attendu)"; exit 1; }
+echo "== tâches du serveur (DATA-4b)"
+bash ops/vps/ci/taches-test.sh
+echo "== images sur disque (DATA-4b)"
+bash ops/vps/ci/images-test.sh "$tmp/cle-essai.txt"
 echo "== restauration (DATA-4r)"
 bash ops/vps/ci/restaurer-test.sh "$tmp/cle-essai.txt"
+echo "== essai complet de la bascule (DATA-4b)"
+bash ops/vps/ci/bascule-essai-complet.sh "$tmp/cle-essai.txt"
+echo "== répétition de la bascule sur la recette (REPET-1)"
+bash ops/vps/ci/repetition-essai.sh "$tmp/cle-essai.txt"
+echo "== copie de Supabase vers la base du serveur (BASCULE-CHEMIN)"
+bash ops/vps/ci/donnees-essai.sh
 rm -rf "${tmp:?}"
 echo "BASE|essai complet réussi"

@@ -1,3 +1,5 @@
+import { creerStockage } from "@fidwastafid/ingestion/lib/stockageImages.mjs";
+
 /**
  * Lecture des octets bruts d'une image de deal depuis Supabase Storage —
  * partagée par la route proxy (apps/web/src/app/img/deals/[publicId]/route.ts)
@@ -14,18 +16,6 @@
  * simplement absente (null), jamais une erreur. Aucun effet en production (clé présente).
  */
 export async function fetchDealImageBytes(imageKey: string): Promise<Buffer | null> {
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  if (!secretKey && process.env.APP_ENV !== "recette") throw new Error("SUPABASE_SECRET_KEY manquant.");
-
-  try {
-    const base = process.env.SUPABASE_URL;
-    if (!base) return null;
-    const response = secretKey
-      ? await fetch(`${base}/storage/v1/object/deals-images/${imageKey}`, { headers: { apikey: secretKey } })
-      : await fetch(`${base}/storage/v1/object/public/deals-images/${imageKey}`);
-    if (!response.ok) return null;
-    return Buffer.from(await response.arrayBuffer());
-  } catch {
-    return null;
-  }
+  // DATA-4b : un seul module d'accès (moteur choisi par STOCKAGE_IMAGES) ; comportement Supabase inchangé.
+  return creerStockage().lire(imageKey);
 }

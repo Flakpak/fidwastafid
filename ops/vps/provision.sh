@@ -78,7 +78,7 @@ socle_scripts() {
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
     fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin \
-    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion; do
+    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule fws-repetition fws-donnees fws-donnees-commun fws-caddy-deployer; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -269,6 +269,7 @@ socle_supervision() {
   installer 0644 bin/fws-sante-memoire /usr/local/sbin/fws-sante-memoire
   journal "mises à jour automatiques : délai de 30 min sur apt-daily (MAJ-AUTO)"
   installer 0644 bin/fws-sante-apt /usr/local/sbin/fws-sante-apt
+  installer 0644 bin/fws-sante-images /usr/local/sbin/fws-sante-images
   install -d -m 0755 /etc/systemd/system/apt-daily.service.d
   installer 0644 etc/apt-daily-delai.conf /etc/systemd/system/apt-daily.service.d/fws-delai.conf
   installer 0644 "systemd/fws-redemarrage.service" "/etc/systemd/system/fws-redemarrage.service"
@@ -276,6 +277,16 @@ socle_supervision() {
   journal "historique d'audience quotidien (MESURE-1)"
   installer 0644 "systemd/fws-audience.service" "/etc/systemd/system/fws-audience.service"
   installer 0644 "systemd/fws-audience.timer" "/etc/systemd/system/fws-audience.timer"
+  journal "tâches du serveur (DATA-4b) : unités installées, JAMAIS activées ici (fws-taches activer)"
+  installer 0644 "systemd/fws-taches@.service" "/etc/systemd/system/fws-taches@.service"
+  for u in pipeline controle resume purges espace; do
+    installer 0644 "systemd/fws-taches-$u.timer" "/etc/systemd/system/fws-taches-$u.timer"
+  done
+  for u in purges-images purges-lignes; do
+    installer 0644 "systemd/fws-$u.timer" "/etc/systemd/system/fws-$u.timer"
+  done
+  installer 0644 "systemd/fws-images-sauvegarde.service" "/etc/systemd/system/fws-images-sauvegarde.service"
+  installer 0644 "systemd/fws-images-sauvegarde.timer" "/etc/systemd/system/fws-images-sauvegarde.timer"
   systemctl daemon-reload
   systemctl enable --now fws-sante.timer fws-derive.timer fws-cloudflare.timer fws-audience.timer fws-redemarrage.timer
 }
@@ -352,8 +363,8 @@ site_fichiers() {
   install -d -m 0755 -o root -g root "$ETC/maintenance"
   install -d -m 0750 -o root -g root "$ETAT/deployer-home" "$ETAT/deployer-home/.docker"
   install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid/cache/web
-  installer 0644 etc/compose-fws.yml "$ETC/compose.yml"
-  installer 0644 etc/cloudflare-aop-ca.pem "$ETC/cloudflare-aop-ca.pem"
+  # DATA-4b : images de deals sur disque (propriété de l'utilisateur du conteneur web)
+  install -d -m 0750 -o 1001 -g 1001 /srv/fidwastafid/images
   local ip4 dns tmp
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
   [ -n "$ip4" ] || echec "adresse Tailscale introuvable (Caddy écoute l'administration dessus)"
@@ -361,11 +372,61 @@ site_fichiers() {
   [ -n "$dns" ] || echec "nom Tailscale (MagicDNS) introuvable (Caddy sert la recette dessus)"
   tmp="$(mktemp)"
   sed -e "s/@@TAILSCALE_IP@@/$ip4/g" -e "s/@@TAILSCALE_DNS@@/$dns/g" "$OPS/etc/Caddyfile-fws" > "$tmp"
+  # CADDY-2 : la configuration est validée avec l'image PRÉVUE avant d'installer le moindre fichier ; en cas d'échec,
+  # rien n'est écrit dans /etc/fidwastafid et le Caddy en service n'est pas touché
+  if ! site_valider_caddy "$OPS/etc/compose-fws.yml" "$tmp" "$OPS/etc/cloudflare-aop-ca.pem"; then
+    rm -f "$tmp"
+    echec "configuration de Caddy invalide avec l'image prévue : rien n'est installé, le Caddy en service est inchangé"
+  fi
+  installer 0644 etc/compose-fws.yml "$ETC/compose.yml"
+  installer 0644 etc/cloudflare-aop-ca.pem "$ETC/cloudflare-aop-ca.pem"
   install -m 0644 -o root -g root "$tmp" "$ETC/Caddyfile"
   rm -f "$tmp"
   installer 0644 systemd/fws-deployer.service /etc/systemd/system/fws-deployer.service
   installer 0644 systemd/fws-deployer.timer /etc/systemd/system/fws-deployer.timer
+  # SEC-AUTO-1 : version de Caddy (une seule définition), fenêtres interdites, installation automatique de Caddy
+  installer 0644 ../caddy/version.env "$ETC/caddy-version.env"
+  install -d -m 0755 -o root -g root /usr/local/lib
+  installer 0755 ../securite/fenetres.sh /usr/local/lib/fws-fenetres
+  installer 0644 systemd/fws-caddy-deployer.service /etc/systemd/system/fws-caddy-deployer.service
+  installer 0644 systemd/fws-caddy-deployer.timer /etc/systemd/system/fws-caddy-deployer.timer
   systemctl daemon-reload
+}
+
+# CADDY-2 : « caddy validate » avec l'image prévue (celle du Compose à installer), dans un conteneur jetable, avec le
+# Caddyfile et les certificats qui seront ceux du service, montés en lecture seule. Ne touche à rien d'installé.
+#   site_valider_caddy [compose] [Caddyfile] [autorité Cloudflare]   (par défaut : les fichiers déjà installés)
+site_valider_caddy() {
+  local compose="${1:-$ETC/compose.yml}" caddyfile="${2:-$ETC/Caddyfile}" ca="${3:-$ETC/cloudflare-aop-ca.pem}" image
+  if [ ! -s "$ETC/secrets/origine-cert" ] || [ ! -s "$ETC/secrets/origine-cle" ]; then
+    journal "AVERTISSEMENT : certificat d'origine absent, Caddy non démarré : configuration non validée"
+    return 0
+  fi
+  image="$(awk '/^  caddy:/ {dans=1; next} dans && /^  [a-z]/ {dans=0} dans && $1 == "image:" {print $2; exit}' "$compose")"
+  # SEC-AUTO-1 : le Compose désigne l'étiquette locale fws-caddy:actuel. L'image prévue est celle qui porte cette étiquette ;
+  # tant qu'elle n'existe pas (premier passage), c'est l'image officielle d'amorçage épinglée de ops/caddy/version.env.
+  if [ "$image" = "fws-caddy:actuel" ]; then
+    if docker image inspect fws-caddy:actuel >/dev/null 2>&1; then
+      image="$(docker image inspect -f '{{.Id}}' fws-caddy:actuel)"
+      [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || { journal "identifiant de fws-caddy:actuel illisible : '$image'"; return 1; }
+    else
+      image="$(sed -n 's/^CADDY_AMORCAGE=//p' "$OPS/../caddy/version.env")"
+    fi
+  fi
+  [[ "$image" =~ ^caddy:[0-9]+\.[0-9]+\.[0-9]+-alpine@sha256:[0-9a-f]{64}$ || "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || { journal "image Caddy non épinglée dans $compose : '$image'"; return 1; }
+  journal "caddy : validation de la configuration avec $image"
+  if [[ "$image" != sha256:* ]]; then
+    docker pull --quiet "$image" >/dev/null || { journal "téléchargement de $image impossible"; return 1; }
+  fi
+  # mêmes montages, mêmes droits et même absence de variables d'environnement que le service (compose-fws.yml)
+  docker run --rm --read-only --tmpfs /tmp --tmpfs /data --tmpfs /config --cap-drop ALL --cap-add NET_BIND_SERVICE \
+    --security-opt no-new-privileges --network none \
+    -v "$caddyfile:/etc/caddy/Caddyfile:ro" \
+    -v "$ETC/secrets/origine-cert:/certs/origine.pem:ro" -v "$ETC/secrets/origine-cle:/certs/origine.key:ro" \
+    -v "$ca:/certs/cloudflare-aop-ca.pem:ro" \
+    -v "$ETC/maintenance:/maint:ro" -v /srv/fidwastafid/sauvegardes:/sauvegardes:ro \
+    "$image" caddy validate --config /etc/caddy/Caddyfile >&2 || { journal "caddy validate a échoué avec $image"; return 1; }
+  journal "caddy : configuration valide avec l'image prévue"
 }
 
 site_demarrer() {
@@ -374,12 +435,27 @@ site_demarrer() {
     return 0
   fi
   chmod 0600 "$ETC/secrets/origine-cert" "$ETC/secrets/origine-cle"
+  # image en service : l'étiquette locale fws-caddy:actuel (déplacée ensuite par fws-caddy-deployer, jamais ici) ;
+  # absente (premier passage) : image officielle épinglée par condensat dans ops/caddy/version.env
+  if ! docker image inspect fws-caddy:actuel >/dev/null 2>&1; then
+    amorcage="$(sed -n 's/^CADDY_AMORCAGE=//p' "$ETC/caddy-version.env")"
+    [[ "$amorcage" =~ ^caddy:[0-9.]+-alpine@sha256:[0-9a-f]{64}$ ]] || echec "CADDY_AMORCAGE invalide dans caddy-version.env"
+    docker pull -q "$amorcage" >/dev/null
+    docker tag "$amorcage" fws-caddy:actuel
+  fi
+  local avant apres
+  avant="$(docker compose -f "$ETC/compose.yml" ps -q caddy 2>/dev/null || true)"
   docker compose -f "$ETC/compose.yml" up -d --no-deps caddy
-  docker compose -f "$ETC/compose.yml" exec -T caddy caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 || journal "AVERTISSEMENT : la configuration Caddy ne se valide pas"
-  # le fichier de configuration n'est lu qu'au démarrage
-  docker compose -f "$ETC/compose.yml" restart caddy
+  apres="$(docker compose -f "$ETC/compose.yml" ps -q caddy)"
+  # La configuration a été validée avant l'installation (site_valider_caddy). Le fichier de configuration n'est lu qu'au
+  # démarrage : un conteneur que « up » n'a pas recréé (même image, même Compose) est redémarré ; un conteneur recréé
+  # vient de démarrer avec la nouvelle configuration, sans second redémarrage (une seule coupure).
+  if [ -n "$avant" ] && [ "$avant" = "$apres" ]; then
+    docker compose -f "$ETC/compose.yml" restart caddy
+  fi
   if [ -s "$ETC/secrets/app-env" ]; then
     systemctl enable --now fws-deployer.timer
+    systemctl enable --now fws-caddy-deployer.timer
   else
     journal "AVERTISSEMENT : app-env absent, déploiement automatique non activé"
   fi
@@ -461,7 +537,7 @@ case "${1:-}" in
   --fonction)
     fonction="${2:-}"
     case "$fonction" in
-      socle_*|site|site_*|recette|recette_*|base|base_*) "$fonction" ;;
+      socle_*|site|site_*|recette|recette_*|base|base_*) "$fonction" "${@:3}" ;;
       *) echec "fonction inconnue : $fonction" ;;
     esac ;;
   --retirer-initial) retirer_utilisateur_initial ;;

@@ -1,47 +1,80 @@
 #!/usr/bin/env bash
-# fws-recette-admin — comptes admin de la RECETTE (DATA-2b). Root, appelée par fws-appliquer :
-#   fws-appliquer --recette-admin <email>                ajoute le compte à la table admins de la recette
-#   fws-appliquer --admin-totp-reinit <email> recette    secours : TOTP perdu (enrôlement à refaire)
-# Le compte doit déjà exister (inscription faite sur la recette). L'adresse n'est jamais journalisée en clair.
-# La production n'a pas encore de base locale : la commande de secours sera étendue à la BASCULE.
+# fws-recette-admin — comptes admin de la RECETTE (DATA-2b) et de la PRODUCTION du serveur (PREP-BASCULE). Root, appelée par
+# fws-appliquer :
+#   fws-appliquer --recette-admin <email>                   ajoute le compte à la table admins de la recette
+#   fws-appliquer --admin production <email>                ajoute le compte à la table admins de la production
+#   fws-appliquer --admin-totp-reinit <email> recette       secours : TOTP perdu (enrôlement à refaire)
+#   fws-appliquer --admin-totp-reinit <email> production
+# Le compte doit déjà exister (inscription faite sur le site) ; en production, son adresse doit être confirmée et DATABASE_URL
+# doit être la base du serveur. L'adresse n'est jamais journalisée en clair par ce script.
 set -euo pipefail
-# shellcheck source=/dev/null
-. "${FWS_RECETTE_COMMUN:-/usr/local/sbin/fws-recette-commun}"
 
+cible=recette
 action=promouvoir
+if [ "${1:-}" = "--production" ]; then cible=production; shift; fi
 if [ "${1:-}" = "--totp-reinit" ]; then action=reinitialiser; shift; fi
 email="${1:-}"
-usage() { echo "usage : fws-appliquer --recette-admin <email> | --admin-totp-reinit <email> recette" >&2; exit 2; }
+usage() { echo "usage : fws-appliquer --recette-admin <email> | --admin production <email> | --admin-totp-reinit <email> recette|production" >&2; exit 2; }
 [[ "$email" =~ ^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$ ]] || usage
 if [ "$action" = "reinitialiser" ]; then
-  [ "${2:-}" = "recette" ] || usage
+  case "${2:-}" in
+    'recette') [ "$cible" = recette ] || usage ;;
+    'production') cible=production ;;
+    *) usage ;;
+  esac
 fi
-[ -n "${FWS_RECETTE_COMMUN:-}" ] || [ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer)"
-verrouiller
 
 # l'adresse passe par une variable psql (:'email'), jamais dans le texte SQL
-base() { psqlsu -At -d fidwastafid_recette -v email="$email" -f -; }
+if [ "$cible" = production ]; then
+  # shellcheck source=/dev/null
+  . "${FWS_BASE_COMMUN:-/usr/local/sbin/fws-base-commun}"
+  # shellcheck disable=SC2034  # lu par journal() de fws-base-commun
+  FWS_JOURNAL=fws-admin
+  [ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer)"
+  APP_ENV="$SECRETS/app-env"
+  if [ "${CI:-}" = "true" ]; then APP_ENV="${FWS_APP_ENV:-$APP_ENV}"; fi   # essais CI seulement
+  grep -qE '^DATABASE_URL=postgres(ql)?://[^@]+@172\.30\.21\.10:5432/' "$APP_ENV" 2>/dev/null \
+    || echec "refusé : DATABASE_URL n'est pas la base du serveur (production pas encore basculée). Rien n'est écrit"
+  exec 9>/run/fws-admin.lock
+  flock -n 9 || echec "une autre opération sur les comptes admin est en cours"
+  base() { psqlb -At -v email="$email" -f -; }
+  lieu="en production"; de="de la production"; etiquette=production
+else
+  # shellcheck source=/dev/null
+  . "${FWS_RECETTE_COMMUN:-/usr/local/sbin/fws-recette-commun}"
+  [ -n "${FWS_RECETTE_COMMUN:-}" ] || [ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer)"
+  verrouiller
+  base() { psqlsu -At -d fidwastafid_recette -v email="$email" -f -; }
+  lieu="sur la recette"; de="de la recette"; etiquette=recette
+fi
 masquee="${email:0:2}***@${email#*@}"
 
 compte="$(base <<'SQL'
 select count(*) from public.users u join auth_app."user" c on c.id = u.id where c.email = lower(:'email');
 SQL
-)" || echec "base de recette injoignable"
-[ "$compte" = "1" ] || echec "aucun compte $masquee sur la recette (inscription et confirmation d'abord)"
+)" || echec "base $de injoignable"
+[ "$compte" = "1" ] || echec "aucun compte $masquee $lieu (inscription et confirmation d'abord)"
+if [ "$cible" = production ]; then
+  confirme="$(base <<'SQL'
+select count(*) from auth_app."user" where email = lower(:'email') and "emailVerified";
+SQL
+)" || echec "base $de injoignable"
+  [ "$confirme" = "1" ] || echec "l'adresse du compte $masquee n'est pas confirmée $lieu. Rien n'est écrit"
+fi
 
 if [ "$action" = "promouvoir" ]; then
   base >/dev/null <<'SQL' || echec "écriture refusée"
 insert into public.admins (id) select id from auth_app."user" where email = lower(:'email') on conflict do nothing;
 SQL
-  journal "recette : compte $masquee admin (TOTP demandé à sa prochaine visite de /admin)"
+  journal "$etiquette : compte $masquee admin (TOTP demandé à sa prochaine visite de /admin)"
   exit 0
 fi
 
 admin="$(base <<'SQL'
 select count(*) from public.admins a join auth_app."user" c on c.id = a.id where c.email = lower(:'email');
 SQL
-)" || echec "base de recette injoignable"
-[ "$admin" = "1" ] || echec "le compte $masquee n'est pas admin de la recette"
+)" || echec "base $de injoignable"
+[ "$admin" = "1" ] || echec "le compte $masquee n'est pas admin $de"
 # TOTP et codes de secours effacés, toutes les sessions fermées, trace au journal d'audit
 base >/dev/null <<'SQL' || echec "réinitialisation refusée"
 begin;
@@ -52,4 +85,4 @@ insert into public.journal_audit (admin_id, action, cible_type, cible_id)
     from public.users u join auth_app."user" c on c.id = u.id where c.email = lower(:'email');
 commit;
 SQL
-journal "recette : TOTP réinitialisé pour $masquee (enrôlement à refaire à la prochaine visite de /admin)"
+journal "$etiquette : TOTP réinitialisé pour $masquee (enrôlement à refaire à la prochaine visite de /admin)"

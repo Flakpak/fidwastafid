@@ -1,0 +1,10 @@
+[Unit]
+Description=Sauvegarde chiffrée incrémentale des images de deals (inactive tant que fws-taches activer n'a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* 02:40:00
+Persistent=true
+Unit=fws-images-sauvegarde.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# fws-donnees-commun — CODE COMMUN à la répétition (cible recette, fws-recette-charger) et à la vraie bascule (cible production,
+# fws-donnees) : export de Supabase en lecture seule, restauration classée, comptages, séquences (BASCULE-CHEMIN). Sourcé ; jamais
+# lancé seul. Aucun secret ici : l'adresse de Supabase passe par l'environnement du client jetable.
+# shellcheck disable=SC2034  # variables lues par les scripts qui sourcent cette bibliothèque
+# Fonctions attendues de l'appelant : journal, echec. Image du client : FWS_IMAGE_PG_CLIENT, sinon images_lire PG_IMAGE (recette).
+
+# Seul chemin de connexion à Supabase : client jetable, lecture seule PROUVÉE au début de chaque session.
+# Chaque session psql ouvre par « set session characteristics as transaction read only » puis « show transaction_read_only » :
+# si la réponse n'est pas « on », la session s'arrête (code 3) avant toute lecture. PGOPTIONS (default_transaction_read_only=on)
+# reste en doublure, seul pg_dump l'utilise : il est donc précédé d'une session psql_ro de contrôle. L'adresse passe par l'environnement.
+# La commande reçue dispose de psql_ro (même commande que psql, session contrôlée), à utiliser pour toute lecture SQL.
+# Usage : supabase_client <adresse> <commande sh -c> [options docker supplémentaires]
+# FWS_SUPABASE_RESEAU : réseau docker du client (« bridge » par défaut) ; ne sert qu'à l'essai CI, sur une base jetable.
+read -r -d '' PRELUDE_LECTURE_SEULE <<'FIN' || true
+cat > /tmp/ro.sql <<'SQLRO'
+set session characteristics as transaction read only;
+show transaction_read_only \gset
+select (:'transaction_read_only' = 'on') as ro \gset
+\if :ro
+\else
+\echo SESSION SUPABASE PAS EN LECTURE SEULE : ARRÊT
+select 1/0;
+\endif
+SQLRO
+psql_ro() { psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f /tmp/ro.sql "$@"; }
+FIN
+supabase_client() {
+  local url="$1" commande="$2" image
+  shift 2
+  image="${FWS_IMAGE_PG_CLIENT:-$(images_lire PG_IMAGE)}"
+  DATABASE_URL="$url" docker run --rm -i --network "${FWS_SUPABASE_RESEAU:-bridge}" --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges:true --cpus 1 --pids-limit 128 --user 999:999 \
+    -e DATABASE_URL -e "PGOPTIONS=-c default_transaction_read_only=on" "$@" \
+    --entrypoint sh "$image" -c "${PRELUDE_LECTURE_SEULE}
+$commande"
+}
+
+# comparer_comptages <comptages-supabase.tsv> <comptages-cible.tsv> [tables exclues, entourées d'espaces] : une ligne COMPTAGE par
+# table, puis le total ; COMPTAGE_ECARTS. Une table exclue (vidée exprès par la recette) est seulement vérifiée vide.
+comparer_comptages() {
+  local table prod rec statut exclues="${3:-}"
+  COMPTAGE_ECARTS=0
+  while IFS=$'\t' read -r table prod; do
+    rec="$(awk -F'\t' -v t="$table" '$1 == t {print $2}' "$2")"
+    rec="${rec:-absente}"
+    statut=OK
+    if [[ -n "$exclues" && "$exclues" == *" $table "* ]]; then
+      if [ "$rec" = "0" ]; then statut="exclue (recette)"; else statut="ECART"; COMPTAGE_ECARTS=$((COMPTAGE_ECARTS + 1)); fi
+    elif [ "$rec" != "$prod" ]; then statut="ECART"; COMPTAGE_ECARTS=$((COMPTAGE_ECARTS + 1)); fi
+    echo "COMPTAGE|$table|production=$prod|recette=$rec|$statut"
+  done < "$1"
+  echo "COMPTAGE|écarts=$COMPTAGE_ECARTS"
+}
+
+# donnees_exporter <adresse> <dossier tmpfs (propriété 999)> <dossier des SQL> : prod.dump et comptages-prod.tsv
+donnees_exporter() {
+  local taille
+  journal "export de Supabase (pg_dump, schémas public et analytique, lecture seule prouvée à chaque session)"
+  supabase_client "$1" 'psql_ro -c "select 1" >/dev/null && pg_dump -d "$DATABASE_URL" --format=custom --no-owner --no-privileges -n public -n analytique --lock-wait-timeout=60000 -f /dump/prod.dump' \
+    --memory 512m -v "$2:/dump" || echec "pg_dump de Supabase en échec (rien n'est restauré)"
+  taille="$(stat -c %s "$2/prod.dump")"
+  [ "$taille" -gt 100000 ] || echec "export anormalement petit ($taille octets)"
+  journal "export terminé : $((taille / 1048576)) Mo (mémoire, supprimé à la fin)"
+  supabase_client "$1" 'psql_ro -F "$(printf "\t")" -f - > /dump/comptages-prod.tsv' --memory 256m -v "$2:/dump" \
+    < "$3/recette-comptages.sql" || echec "comptages de Supabase en échec"
+}
+
+# donnees_restaurer <dump> <journal d'erreurs .log> <classeur .awk> <commande pg_restore...> : le dump arrive sur l'entrée standard de la
+# commande. Les erreurs sont classées ; celles qui sont « attendue (...) » sont admises (ex. schema "public" already exists, car la
+# base neuve possède déjà son schéma public) ; TOUTE autre erreur, ou un pg_restore qui échoue sans erreur classée, arrête l'étape.
+donnees_restaurer() {
+  local dump="$1" jr="$2" classeur="$3" code=0 tsv inattendues
+  shift 3
+  tsv="${jr%.log}.erreurs.tsv"
+  set +e
+  "$@" < "$dump" 2> "$jr"
+  code=$?
+  set -e
+  chmod 0600 "$jr"
+  awk -f "$classeur" "$jr" | cut -c1-300 > "$tsv" || true
+  chmod 0600 "$tsv"
+  echo "ERREURS_RESTAURATION|total|$(wc -l < "$tsv")"
+  cut -c1-230 "$tsv" | sed 's/Command was:.*//; s/^/ERREUR|/' | tr '\t' '|'
+  cut -f1 "$tsv" | sort | uniq -c | awk '{c=$1; $1=""; sub(/^ /,""); printf "ERREURS_RESTAURATION|%s|%s\n", $0, c}'
+  inattendues="$(cut -f1 "$tsv" | { grep -vc '^attendue' || true; })"
+  journal "pg_restore terminé (code $code), erreurs inattendues : $inattendues"
+  if [ "$inattendues" != "0" ]; then echo "ERREURS_RESTAURATION|inattendues|$inattendues : étape arrêtée"; return 1; fi
+  if [ "$code" -gt 1 ] || { [ "$code" -ne 0 ] && [ ! -s "$tsv" ]; }; then echo "ERREURS_RESTAURATION|pg_restore code $code sans erreur classée : étape arrêtée"; return 1; fi
+  return 0
+}
+
+# donnees_sequences <commande psql (superutilisateur, -At -F tab compris)...> : chaque séquence liée à une colonne est remise au niveau
+# max(colonne) (1, non appelée, pour une table vide), puis CONTRÔLÉE : niveau >= max. Une ligne SEQUENCE par séquence ; échec si l'une est basse.
+donnees_sequences() {
+  local sortie ko lignes
+  sortie="$("$@" -f - <<'SQL'
+create temp view pg_temp.seq_liees as
+select quote_ident(sn.nspname) || '.' || quote_ident(s.relname) as seq, sn.nspname as sch, s.relname as rel,
+       quote_ident(tn.nspname) || '.' || quote_ident(t.relname) as tab, quote_ident(a.attname) as col
+  from pg_class s
+  join pg_namespace sn on sn.oid = s.relnamespace
+  join pg_depend d on d.objid = s.oid and d.classid = 'pg_class'::regclass and d.refclassid = 'pg_class'::regclass and d.deptype in ('a', 'i')
+  join pg_class t on t.oid = d.refobjid
+  join pg_namespace tn on tn.oid = t.relnamespace
+  join pg_attribute a on a.attrelid = t.oid and a.attnum = d.refobjsubid
+ where s.relkind = 'S' and tn.nspname in ('public', 'analytique', 'auth_app');
+select format('select setval(%L, coalesce((select max(%s) from %s), 1), exists (select 1 from %s))', seq, col, tab, tab) from pg_temp.seq_liees order by seq \gexec
+select format('select %L, (select max(%s) from %s), (select last_value from pg_sequences where schemaname = %L and sequencename = %L)', seq, col, tab, sch, rel) from pg_temp.seq_liees order by seq \gexec
+SQL
+)" || sortie="ECHEC"
+  if [ "$sortie" = "ECHEC" ]; then echo "SEQUENCE|lecture ou remise au niveau en échec"; return 1; fi
+  # les lignes de setval (un nombre seul) précèdent les lignes de contrôle (séquence, max, niveau)
+  lignes="$(awk -F'\t' 'NF >= 3 { bon = ($2 == "" || ($3 != "" && $3 + 0 >= $2 + 0)); printf "SEQUENCE|%s|max=%s|niveau=%s|%s\n", $1, ($2 == "" ? "vide" : $2), ($3 == "" ? "jamais appelée" : $3), (bon ? "OK" : "BAS") }' <<<"$sortie")"
+  if [ -n "$lignes" ]; then echo "$lignes"; fi
+  ko="$(grep -c '|BAS$' <<<"$lignes" || true)"
+  echo "SEQUENCE|total|$(grep -c '^SEQUENCE|' <<<"$lignes" || true) séquence(s), basses après remise : $ko"
+  [ "$ko" = "0" ]
+}
+
+# donnees_copier : le déroulé commun. Variables de l'appelant : DON_URL (adresse de Supabase), DON_TMP (tmpfs, propriété 999),
+# DON_ETC (dossier des SQL), DON_JOURNAL (préfixe du journal d'erreurs), DON_RESTORE (tableau : commande pg_restore),
+# DON_PSQL (tableau : psql superutilisateur de la cible, -At -F tab), DON_EXCLUES (tables exclues du comptage, vide en production).
+# Crochets facultatifs définis par l'appelant : don_avant (avant la restauration), don_apres_restauration (avant les comptages),
+# don_apres_comptages (avant les séquences). Toute étape en échec arrête l'ensemble (echec).
+donnees_copier() {
+  donnees_exporter "$DON_URL" "$DON_TMP" "$DON_ETC"
+  if declare -F don_avant >/dev/null; then don_avant; fi
+  journal "restauration (erreurs classées : seules les « attendues » sont admises)"
+  donnees_restaurer "$DON_TMP/prod.dump" "$DON_JOURNAL.log" "$DON_ETC/recette-classer-erreurs.awk" "${DON_RESTORE[@]}" \
+    || echec "restauration : erreur inattendue ou pg_restore en échec"
+  if declare -F don_apres_restauration >/dev/null; then don_apres_restauration; fi
+  "${DON_PSQL[@]}" -f - < "$DON_ETC/recette-comptages.sql" > "$DON_TMP/comptages-cible.tsv"
+  comparer_comptages "$DON_TMP/comptages-prod.tsv" "$DON_TMP/comptages-cible.tsv" "${DON_EXCLUES:-}"
+  [ "$COMPTAGE_ECARTS" = "0" ] || echec "comptages différents de Supabase : $COMPTAGE_ECARTS écart(s) réel(s)"
+  if declare -F don_apres_comptages >/dev/null; then don_apres_comptages; fi
+  donnees_sequences "${DON_PSQL[@]}" || echec "séquences : au moins une est restée sous le max de sa colonne"
+}

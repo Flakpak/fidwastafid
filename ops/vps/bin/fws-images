@@ -1,0 +1,407 @@
+#!/usr/bin/env bash
+# fws-images — images de deals sur le disque du serveur (DATA-4b, amendement 58). Root.
+#   fws-images copier <production|recette> --cles <supabase|serveur> [--verifier]
+#        Supabase → disque. La source des clés est un CHOIX EXPLICITE : « supabase » = la production actuelle (lecture seule),
+#        « serveur » = la base du serveur (après la BASCULE). Zéro clé est une erreur. Seules les images référencées par un deal
+#        sont copiées ; relançable ; une image remplacée à la source est recopiée (requête conditionnelle sur sa date de
+#        modification) ; 8 téléchargements au plus en parallèle, connexions réutilisées, nouvel essai sur 429, 5xx et coupure ;
+#        aucune suppression à la source.
+#   fws-images sauvegarde                       sauvegarde chiffrée incrémentale (age) déposée dans le dépôt lu par le NAS, avec
+#                                               essai de restauration avant le dépôt
+#   fws-images chaine                           les archives à restaurer, dans l'ordre (dernière complète, puis incrémentales)
+#   fws-images restaurer <dossier> <tar...>     restaure une chaîne DÉCHIFFRÉE (suppressions comprises) dans un dossier vide
+#   fws-images rotation [dossier]               garde 14 jours et la chaîne de la dernière complète
+#   fws-images etat <production|recette>        comptages et espace
+#   fws-images recette-moteur <disque|supabase> moteur d'images de la recette
+# Disque : /srv/fidwastafid/images (production), /srv/fidwastafid-recette/images (recette) ; sous-dossier par deux premiers
+# caractères de l'identifiant ; image_key inchangée en base. La clé de Supabase n'est lue que dans app-env et passe par l'entrée
+# standard de curl (jamais en argument).
+set -euo pipefail
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# shellcheck source=/dev/null
+. /usr/local/sbin/fws-base-commun
+# shellcheck disable=SC2034  # lu par journal() de fws-base-commun
+FWS_JOURNAL=fws-images
+echec() { logger -t fws-images -- "ECHEC : $*"; echo "ECHEC : $*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || echec "à lancer en root"
+umask 027
+
+RACINE_IMAGES="${FWS_IMAGES_RACINE:-/srv/fidwastafid}"
+DEPOT="${FWS_DEPOT:-/srv/fidwastafid/sauvegardes}"
+ETAT_IMAGES="${FWS_IMAGES_ETAT:-/var/lib/fidwastafid/images}"
+TRAVAIL_RACINE="${FWS_IMAGES_TRAVAIL:-$RACINE_IMAGES/images-travail}"   # sur disque, jamais dans /run ni /tmp (mémoire)
+CLE_AGE="${FWS_CLE_AGE:-/etc/fidwastafid/sauvegardes-age.pub}"
+AGE="${FWS_AGE:-/usr/local/bin/age}"
+UID_WEB=1001   # utilisateur « nextjs » du conteneur web
+MOTIF_CLE='^deals/[A-Za-z0-9][A-Za-z0-9_-]{1,63}\.webp$'
+PARALLELE=8
+LOT=400
+CMD="${1:-}"
+
+dossier_cible() { # production|recette
+  case "$1" in
+    'production') echo "$RACINE_IMAGES/images" ;;
+    'recette')
+      # REPET-1 : la recette n'écrit jamais dans le dossier d'images de la production
+      case "${FWS_IMAGES_RECETTE:-/srv/fidwastafid-recette/images}" in
+        '/srv/fidwastafid/'*|"$RACINE_IMAGES/images"|"$RACINE_IMAGES/images/"*) echec "cible recette : dossier d'images de la production refusé" ;;
+      esac
+      echo "${FWS_IMAGES_RECETTE:-/srv/fidwastafid-recette/images}" ;;
+    *) echec "cible inconnue : $1 (production ou recette)" ;;
+  esac
+}
+
+APP_ENV_IMAGES="${FWS_APP_ENV:-/etc/fidwastafid/secrets/app-env}"
+# REPET-1 : pour la cible « recette », ni app-env ni aucun secret de la production n'est lu. L'adresse vient de recette-env ;
+# la clé de LECTURE du stockage Supabase vient d'un secret propre à la recette (recette-supabase-cle), posé par Kamel.
+RECETTE_ENV_IMAGES="${FWS_RECETTE_ENV:-/etc/fidwastafid/secrets/recette-env}"
+CLE_RECETTE_IMAGES="${FWS_CLE_RECETTE:-/etc/fidwastafid/secrets/recette-supabase-cle}"
+CIBLE_COPIE=production
+supabase_url() {
+  if [ "$CIBLE_COPIE" = recette ]; then grep -m1 '^SUPABASE_URL=' "$RECETTE_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'; return; fi
+  grep -m1 '^SUPABASE_URL=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'
+}
+supabase_cle() {
+  if [ "$CIBLE_COPIE" = recette ]; then
+    [ -s "$CLE_RECETTE_IMAGES" ] || return 0
+    head -n1 "$CLE_RECETTE_IMAGES" | tr -d '\r\n'; return
+  fi
+  grep -m1 '^SUPABASE_SECRET_KEY=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n'
+}
+ligne_ca() { if [ "${CI:-}" = "true" ] && [ -n "${FWS_CA_ESSAI:-}" ]; then printf 'cacert = "%s"\n' "$FWS_CA_ESSAI"; fi; }
+
+# clés référencées par un deal, lues en LECTURE SEULE dans la production actuelle. Le schéma public est volontairement retiré de
+# l'API Data de Supabase (docs/INCIDENTS.md, décisions 0008, 0011, 0021) : une requête REST sur deals répond 404 par construction. La lecture
+# passe donc par la connexion SQL de la production (DATABASE_URL, port 5432), comme fws-ingestion base-derivee : conteneur jetable
+# sans capacité, session en lecture seule, un seul SELECT.
+cles_supabase() {
+  local requete="select distinct image_key from deals where length(image_key) > 0 order by 1" url image
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_IMAGES_CLES_SUPABASE:-}" ]; then cat "$FWS_IMAGES_CLES_SUPABASE"; return; fi
+  url="$(grep -m1 '^DATABASE_URL=' "$APP_ENV_IMAGES" | cut -d= -f2- | tr -d '\r\n')"
+  [ -n "$url" ] || echec "DATABASE_URL absente d'app-env"
+  [[ ! "$url" =~ @172\.30\.21\.[0-9]+: ]] || echec "DATABASE_URL est celle du serveur : utiliser --cles serveur"
+  image="$(image_base)"; [ -n "$image" ] || echec "image PostgreSQL inconnue (base du serveur jamais démarrée)"
+  # session ouverte par « set session characteristics as transaction read only » puis « show transaction_read_only » : arrêt si ce n'est pas « on »
+  local sql_ro
+  read -r -d '' sql_ro <<'FIN' || true
+set session characteristics as transaction read only;
+show transaction_read_only \gset
+select (:'transaction_read_only' = 'on') as ro \gset
+\if :ro
+\else
+\echo SESSION SUPABASE PAS EN LECTURE SEULE : ARRÊT
+select 1/0;
+\endif
+FIN
+  DATABASE_URL="$url" SQL_RO="$sql_ro" docker run --rm -i --network bridge --read-only --tmpfs /tmp --cap-drop ALL \
+    --security-opt no-new-privileges:true --memory 256m --cpus 1 --pids-limit 64 --user 999:999 \
+    -e DATABASE_URL -e SQL_RO --entrypoint sh "$image" \
+    -c 'printf "%s\n" "$SQL_RO" > /tmp/ro.sql && psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f /tmp/ro.sql -c "$1"' sh "$requete" \
+    || echec "lecture des clés dans la production (connexion SQL, lecture seule) en échec"
+}
+
+cles_serveur() { # cible
+  local requete="select distinct image_key from deals where length(image_key) > 0 order by 1"
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_IMAGES_CLES:-}" ]; then cat "$FWS_IMAGES_CLES"; return; fi
+  case "$1" in
+    'production') psqlb -At -c "$requete" ;;
+    'recette')
+      # shellcheck source=/dev/null
+      . /usr/local/sbin/fws-recette-commun; pgexec psql -X -q -At -U postgres -d fidwastafid_recette -v ON_ERROR_STOP=1 -c "$requete" ;;
+  esac
+}
+
+webp_valide() { # fichier : premiers octets RIFF....WEBP
+  [ "$(head -c 4 "$1")" = "RIFF" ] && [ "$(dd if="$1" bs=1 skip=8 count=4 2>/dev/null)" = "WEBP" ]
+}
+
+copier() {
+  local cible="${1:-}" cles_src="" verifier="" dest url="" cle="" debut rapport tmp k id i lm
+  local attendues=0 copiees=0 presentes=0 manquantes=0 invalides=0 echecs=0
+  shift || true
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      '--cles') cles_src="${2:-}"; shift 2 || true ;;
+      '--verifier') verifier=1; shift ;;
+      *) echec "option inconnue : $1" ;;
+    esac
+  done
+  case "$cles_src" in
+    'supabase'|'serveur') ;;
+    *) echec "choisir explicitement la source des clés : --cles supabase (production actuelle, lecture seule) ou --cles serveur (base du serveur)" ;;
+  esac
+  dest="$(dossier_cible "$cible")"
+  CIBLE_COPIE="$cible"
+  rapport="$ETAT_IMAGES/$cible"
+  install -d -m 0750 "$rapport"
+  install -d -m 0750 -o "$UID_WEB" -g "$UID_WEB" "$dest"
+  tmp="$(mktemp -d "$dest/.copie.XXXXXX")"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$tmp'" EXIT
+  # le stockage Supabase est la source des fichiers dans tous les cas (sauf --verifier, qui ne télécharge rien)
+  if [ -z "$verifier" ]; then
+    url="${FWS_SUPABASE_URL:-$(supabase_url)}"; cle="${FWS_SUPABASE_CLE:-$(supabase_cle)}"
+    [[ "$url" =~ ^https:// ]] || echec "SUPABASE_URL absente ou sans https"
+    if [ "$cible" = recette ]; then
+      [ -n "$cle" ] || echec "recette-supabase-cle absente : la clé de lecture du stockage Supabase de la recette n'est pas posée"
+    else
+      [ -n "$cle" ] || echec "SUPABASE_SECRET_KEY absente d'app-env"
+    fi
+  fi
+  if [ "$cles_src" = "supabase" ]; then
+    cles_supabase | sort -u > "$tmp/cles.txt"
+  else
+    cles_serveur "$cible" | sort -u > "$tmp/cles.txt"
+  fi
+  [ -s "$tmp/cles.txt" ] || echec "aucune clé d'image référencée (source : $cles_src) : zéro image attendue est une erreur"
+  : > "$rapport/manquantes.txt"; : > "$rapport/invalides.txt"; : > "$rapport/echecs.txt"
+  # date de modification connue à la source de chaque copie (en-tête Last-Modified), pour ne recopier que ce qui a changé
+  declare -A LM=()
+  if [ -f "$rapport/source.tsv" ]; then
+    while IFS=$'\t' read -r k lm; do
+      if [ -n "$k" ]; then LM["$k"]="$lm"; fi
+    done < "$rapport/source.tsv"
+  fi
+  debut="$(date +%s)"
+  lot=()
+  while IFS= read -r k; do
+    [ -n "$k" ] || continue
+    attendues=$((attendues + 1))
+    if ! [[ "$k" =~ $MOTIF_CLE ]]; then echo "$k" >> "$rapport/invalides.txt"; invalides=$((invalides + 1)); continue; fi
+    id="${k#deals/}"; id="${id%.webp}"
+    if [ -n "$verifier" ]; then
+      if [ -s "$dest/${id:0:2}/$id.webp" ]; then presentes=$((presentes + 1)); else echo "$k" >> "$rapport/manquantes.txt"; manquantes=$((manquantes + 1)); fi
+      continue
+    fi
+    lot+=("$k")
+    if [ "${#lot[@]}" -ge "$LOT" ]; then traiter_lot; fi
+  done < "$tmp/cles.txt"
+  traiter_lot
+  if [ -z "$verifier" ]; then
+    : > "$tmp/source.tsv"
+    for i in "${!LM[@]}"; do printf '%s\t%s\n' "$i" "${LM[$i]}" >> "$tmp/source.tsv"; done
+    sort "$tmp/source.tsv" > "$rapport/source.tsv"
+  fi
+  # empreintes SHA-256 de tout ce qui est référencé et présent
+  : > "$rapport/empreintes.tsv"
+  while IFS= read -r k; do
+    [[ "$k" =~ $MOTIF_CLE ]] || continue
+    id="${k#deals/}"; id="${id%.webp}"
+    [ -s "$dest/${id:0:2}/$id.webp" ] || continue
+    printf '%s\t%s\t%s\n' "$k" "$(sha256sum "$dest/${id:0:2}/$id.webp" | cut -d' ' -f1)" "$(stat -c %s "$dest/${id:0:2}/$id.webp")" >> "$rapport/empreintes.tsv"
+  done < "$tmp/cles.txt"
+  journal "copie $cible (clés : $cles_src) : attendues $attendues, copiées $copiees, inchangées $presentes, manquantes $manquantes, invalides $invalides, échecs $echecs, $(( $(date +%s) - debut )) s"
+  echo "IMAGES|cible|$cible"
+  echo "IMAGES|source des clés|$cles_src"
+  echo "IMAGES|attendues|$attendues"
+  echo "IMAGES|copiées|$copiees"
+  echo "IMAGES|déjà présentes|$presentes"
+  echo "IMAGES|manquantes|$manquantes (liste : $rapport/manquantes.txt)"
+  echo "IMAGES|invalides|$invalides (liste : $rapport/invalides.txt)"
+  echo "IMAGES|échecs|$echecs (liste : $rapport/echecs.txt)"
+  echo "IMAGES|durée|$(( $(date +%s) - debut )) s"
+  echo "IMAGES|empreintes|$(wc -l < "$rapport/empreintes.tsv") lignes, taille $(awk -F'\t' '{s += $3} END {print s + 0}' "$rapport/empreintes.tsv") octets, condensat $(sha256sum "$rapport/empreintes.tsv" | cut -c1-16)"
+  [ "$echecs" -eq 0 ] && [ "$invalides" -eq 0 ] || exit 1
+  # recette : une copie complète fait passer son site sur le disque (au prochain déploiement ou rechargement de la recette)
+  if [ "$cible" = "recette" ] && [ -z "$verifier" ]; then moteur_recette disque; fi
+}
+
+# entrée de configuration curl pour une image (lue sur l'entrée standard de curl : la clé ne touche jamais le disque)
+entree_curl() { # clé numéro
+  local id="${1#deals/}"
+  id="${id%.webp}"
+  printf 'url = "%s/storage/v1/object/deals-images/%s"\noutput = "%s/dl/%d"\ndump-header = "%s/dl/%d.h"\n' "$url" "$1" "$tmp" "$2" "$tmp" "$2"
+  printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$cle" "$cle"
+  printf 'retry = 4\nretry-connrefused\nconnect-timeout = 15\nmax-time = 120\nwrite-out = "%%{http_code} %d\\n"\n' "$2"
+  if [ -n "${LM[$1]:-}" ] && [ -s "$dest/${id:0:2}/$id.webp" ]; then printf 'header = "If-Modified-Since: %s"\n' "${LM[$1]}"; fi
+  ligne_ca
+  echo next
+}
+
+# télécharge le lot courant (variables de copier, visibles par portée dynamique) : 8 curl en parallèle, chacun réutilise sa
+# connexion pour toutes ses images ; la configuration (clé comprise) passe par un tube, jamais par un fichier
+traiter_lot() {
+  [ "${#lot[@]}" -gt 0 ] || return 0
+  local n=0 i code cle_lot id sous c
+  local -a cfg=()
+  rm -rf "$tmp/dl" "$tmp/codes"; mkdir "$tmp/dl" "$tmp/codes"
+  for i in $(seq 0 $((PARALLELE - 1))); do cfg[i]=""; done
+  for cle_lot in "${lot[@]}"; do
+    n=$((n + 1))
+    cfg[n % PARALLELE]+="$(entree_curl "$cle_lot" "$n")"$'\n'
+  done
+  for i in $(seq 0 $((PARALLELE - 1))); do
+    c="${cfg[i]}"
+    [ -n "$c" ] || continue
+    c="${c%next$'\n'}"   # pas de « next » final
+    ( printf '%s' "$c" | curl -sS -K - > "$tmp/codes/$i" 2> "$tmp/codes/$i.err" || true ) &
+  done
+  wait
+  cat "$tmp/codes/"[0-9]* > "$tmp/codes.txt" 2>/dev/null || : > "$tmp/codes.txt"
+  n=0
+  for cle_lot in "${lot[@]}"; do
+    n=$((n + 1))
+    code="$(awk -v n="$n" '$2 == n {print $1}' "$tmp/codes.txt")"
+    id="${cle_lot#deals/}"; id="${id%.webp}"; sous="$dest/${id:0:2}"
+    case "$code" in
+      200)
+        if [ -s "$tmp/dl/$n" ] && webp_valide "$tmp/dl/$n"; then
+          install -d -m 0750 -o "$UID_WEB" -g "$UID_WEB" "$sous"
+          install -m 0640 -o "$UID_WEB" -g "$UID_WEB" "$tmp/dl/$n" "$sous/.tmp-$id"
+          mv -f "$sous/.tmp-$id" "$sous/$id.webp"
+          LM["$cle_lot"]="$(grep -i '^last-modified:' "$tmp/dl/$n.h" | tail -n1 | cut -d' ' -f2- | tr -d '\r')"
+          copiees=$((copiees + 1))
+        else echo "$cle_lot" >> "$rapport/invalides.txt"; invalides=$((invalides + 1)); fi ;;
+      304) presentes=$((presentes + 1)) ;;
+      400|404) echo "$cle_lot" >> "$rapport/manquantes.txt"; manquantes=$((manquantes + 1)) ;;
+      *) echo "$cle_lot HTTP ${code:-absent}" >> "$rapport/echecs.txt"; echecs=$((echecs + 1)) ;;
+    esac
+  done
+  lot=()
+}
+
+moteur_recette() { # disque|supabase
+  case "${1:-}" in
+    'disque') install -d -m 0755 /var/lib/fidwastafid; printf disque > /var/lib/fidwastafid/recette-stockage-images ;;
+    'supabase') rm -f /var/lib/fidwastafid/recette-stockage-images ;;
+    *) echec "moteur inconnu : ${1:-} (disque ou supabase)" ;;
+  esac
+  journal "moteur d'images de la recette : ${1} (pris en compte au prochain déploiement ou rechargement de la recette)"
+}
+
+etat() {
+  local dest; dest="$(dossier_cible "${1:-}")"
+  echo "IMAGES|dossier|$dest"
+  echo "IMAGES|fichiers|$(find "$dest" -type f -name '*.webp' 2>/dev/null | wc -l)"
+  echo "IMAGES|taille|$(du -sb "$dest" 2>/dev/null | cut -f1 || echo 0) octets"
+  echo "IMAGES|disque|$(df -h "$RACINE_IMAGES" | awk 'NR==2 {print "utilisé " $3 " sur " $2 " (" $5 ")"}')"
+  echo "IMAGES|dernière sauvegarde|$( [ -s "$ETAT_IMAGES/derniere-sauvegarde" ] && date -u -d "@$(cat "$ETAT_IMAGES/derniere-sauvegarde")" '+%Y-%m-%d %H:%M UTC' || echo aucune)"
+}
+
+# ---------- sauvegarde chiffrée, incrémentale, avec essai de restauration ----------
+horodatage() { date -u +%Y%m%dT%H%M%SZ; }
+
+sauvegarde() {
+  local images="${FWS_IMAGES_SOURCE:-$RACINE_IMAGES/images}" h niveau travail plein taille libre besoin n=0 f ref rc=0
+  [ -d "$images" ] || echec "dossier d'images absent : $images"
+  [ -s "$CLE_AGE" ] || echec "clé publique age absente"
+  install -d -m 0700 "$TRAVAIL_RACINE" "$DEPOT/images" "$ETAT_IMAGES"
+  exec 9>"${FWS_IMAGES_VERROU:-/run/fws-images.lock}"
+  flock -n 9 || echec "une sauvegarde d'images est déjà en cours"
+  # restes d'une exécution interrompue (le verrou est pris : aucune autre sauvegarde ne tourne)
+  find "$TRAVAIL_RACINE" -mindepth 1 -maxdepth 1 -name 'fws-images.*' -exec rm -rf {} +
+  # espace libre : l'archive, la copie de contrôle et l'archive chiffrée tiennent sur le même disque
+  taille="$(du -sb "$images" | cut -f1)"
+  libre="${FWS_IMAGES_ESPACE_LIBRE:-$(df --output=avail -B1 "$TRAVAIL_RACINE" | tail -n1 | tr -dc '0-9')}"
+  besoin=$((taille * 3 + 100 * 1024 * 1024))
+  [ "$libre" -ge "$besoin" ] || echec "espace libre insuffisant pour la sauvegarde : $libre octets disponibles, $besoin nécessaires"
+  h="$(horodatage)"
+  travail="$(mktemp -d "$TRAVAIL_RACINE/fws-images.XXXXXX")"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$travail'" EXIT
+  local snar="$ETAT_IMAGES/instantane.snar"
+  # une sauvegarde complète (niveau 0) au plus tard tous les 7 jours, sinon incrémentale (niveau 1)
+  plein="$(find "$DEPOT/images" -maxdepth 1 -name 'images-n0-*.tar.age' -mtime -7 2>/dev/null | head -n1)"
+  if [ -z "$plein" ] || [ ! -s "$snar" ]; then niveau=n0; rm -f "$snar"; else niveau=n1; fi
+  cp -a "$snar" "$travail/instantane.snar" 2>/dev/null || true
+  ref="$travail/debut"; : > "$ref"   # les fichiers plus récents que ce repère peuvent avoir changé pendant la sauvegarde
+  tar --create --file "$travail/archive.tar" --listed-incremental="$travail/instantane.snar" --sort=name \
+    --exclude='./.copie.*' --exclude='*/.tmp-*' -C "$images" . || rc=$?
+  # code 1 = « fichier modifié ou retiré pendant la lecture » : toléré (repris à la sauvegarde suivante)
+  [ "$rc" -le 1 ] || echec "tar de $images (code $rc)"
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_IMAGES_HOOK_PENDANT:-}" ]; then "$FWS_IMAGES_HOOK_PENDANT" || echec "crochet d'essai en échec"; fi
+  # essai de restauration : l'archive claire est extraite dans un dossier jetable et comparée à la source (fichiers stables)
+  mkdir "$travail/restaure"
+  tar --extract --file "$travail/archive.tar" --listed-incremental=/dev/null -C "$travail/restaure"
+  while IFS= read -r -d '' f; do
+    if [ -e "$images/$f" ] && [ ! "$images/$f" -nt "$ref" ]; then
+      cmp -s "$travail/restaure/$f" "$images/$f" || echec "essai de restauration : $f diffère de la source"
+      n=$((n + 1))
+    fi   # modifié ou retiré depuis le début : repris la prochaine fois
+  done < <(cd "$travail/restaure" && find . -type f -print0)
+  if [ "$niveau" = "n0" ]; then
+    while IFS= read -r -d '' f; do
+      [ -e "$travail/restaure/$f" ] || echec "essai de restauration : $f absent de l'archive complète"
+    done < <(cd "$images" && find . -type f ! -newer "$ref" ! -name '.tmp-*' ! -path './.copie.*' -print0)
+  fi
+  "$AGE" -R "$CLE_AGE" -o "$DEPOT/images/images-$niveau-$h.tar.age.tmp" "$travail/archive.tar" || echec "chiffrement"
+  [ "$(head -c 21 "$DEPOT/images/images-$niveau-$h.tar.age.tmp")" = "age-encryption.org/v1" ] || echec "chiffrement : sortie inattendue"
+  mv -f "$DEPOT/images/images-$niveau-$h.tar.age.tmp" "$DEPOT/images/images-$niveau-$h.tar.age"
+  chmod 0640 "$DEPOT/images/images-$niveau-$h.tar.age"
+  printf '%s  %s\n' "$(sha256sum "$DEPOT/images/images-$niveau-$h.tar.age" | cut -d' ' -f1)" "images/images-$niveau-$h.tar.age" \
+    > "$DEPOT/images/images-$niveau-$h.tar.age.sha256"
+  mv -f "$travail/instantane.snar" "$snar"   # l'instantané n'avance qu'une fois l'archive déposée
+  rotation "$DEPOT"
+  manifeste_images
+  date +%s > "$ETAT_IMAGES/derniere-sauvegarde"
+  journal "images : sauvegarde $niveau déposée (images-$niveau-$h.tar.age, $n fichier(s) restauré(s) et comparé(s))"
+  echo "IMAGES|sauvegarde|$niveau|$n fichiers comparés|$(stat -c %s "$DEPOT/images/images-$niveau-$h.tar.age") octets"
+}
+
+# les lignes des archives d'images rejoignent le MANIFESTE lu par le NAS (même chemin que dump, wal et base)
+manifeste_images() {
+  local tmp="$DEPOT/.MANIFESTE-images.tmp" base="$DEPOT/MANIFESTE"
+  { [ ! -f "$base" ] || grep -v ' images/' "$base" || true
+    find "$DEPOT/images" -maxdepth 1 -name 'images-*.age.sha256' -print0 2>/dev/null | sort -z | xargs -0 -r cat
+  } > "$tmp"
+  chmod 0640 "$tmp"; mv -f "$tmp" "$base"
+}
+
+horo() { grep -oE '[0-9]{8}T[0-9]{6}Z' <<<"${1##*/}" || true; }
+
+rotation() { # dossier : 14 jours, et la dernière complète avec tout ce qui la suit
+  local d="${1:-$DEPOT}" limite derniere_pleine h f n=0
+  limite="$(date -u -d '14 days ago' +%Y%m%dT%H%M%SZ)"
+  derniere_pleine=""
+  for f in $(find "$d/images" -maxdepth 1 -name 'images-n0-*.tar.age' 2>/dev/null | sort); do
+    h="$(horo "$f")"; [[ "$h" > "$limite" ]] || derniere_pleine="$h"
+  done
+  [ -n "$derniere_pleine" ] || { journal "rotation images : aucune complète au-delà de 14 jours, rien à retirer"; return 0; }
+  for f in "$d"/images/images-*.tar.age; do
+    [ -e "$f" ] || continue
+    h="$(horo "$f")"
+    if [[ "$h" < "$derniere_pleine" ]]; then rm -f "${f:?}" "${f:?}.sha256"; n=$((n + 1)); fi
+  done
+  journal "rotation images : $n archive(s) supprimée(s)"
+}
+
+chaine() { # chemins relatifs au dépôt : dernière complète, puis incrémentales qui la suivent
+  local f derniere="" h
+  for f in $(find "$DEPOT/images" -maxdepth 1 -name 'images-n0-*.tar.age' | sort); do derniere="$f"; done
+  [ -n "$derniere" ] || echec "aucune sauvegarde complète d'images"
+  h="$(horo "$derniere")"
+  echo "images/${derniere##*/}"
+  for f in $(find "$DEPOT/images" -maxdepth 1 -name 'images-n1-*.tar.age' | sort); do
+    if [[ "$(horo "$f")" > "$h" ]]; then echo "images/${f##*/}"; fi
+  done
+  return 0
+}
+
+restaurer() { # dossier archive... (déchiffrées, dans l'ordre)
+  local dest="${1:-}" a prec="" h n=0
+  shift || true
+  [ -n "$dest" ] && [ "$#" -ge 1 ] || echec "usage : fws-images restaurer <dossier> <archive.tar>..."
+  if [ -e "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then echec "dossier de destination non vide : $dest (refusé)"; fi
+  case "$(basename "$1")" in *images-n0-*) ;; *) echec "la chaîne doit commencer par une sauvegarde complète (images-n0-...)" ;; esac
+  for a in "$@"; do
+    h="$(horo "$a")"
+    [ -n "$h" ] && [ -f "$a" ] || echec "archive illisible ou nom inattendu : $a"
+    [[ -z "$prec" || "$h" > "$prec" || "$h" = "$prec" ]] || echec "archives dans le désordre : $a"
+    case "$(basename "$a")" in *images-n0-*) [ -z "$prec" ] || echec "deux sauvegardes complètes dans la chaîne" ;; esac
+    prec="$h"
+  done
+  install -d -m 0750 "$dest"
+  for a in "$@"; do tar --extract --file "$a" --listed-incremental=/dev/null -C "$dest" || echec "extraction de $a"; n=$((n + 1)); done
+  echo "IMAGES|restauration|$n archive(s), $(find "$dest" -type f | wc -l) fichier(s)"
+}
+
+case "$CMD" in
+  'copier') shift; copier "$@" ;;
+  'etat') etat "${2:-}" ;;
+  'sauvegarde') sauvegarde ;;
+  'chaine') chaine ;;
+  'restaurer') shift; restaurer "$@" ;;
+  'rotation') rotation "${2:-$DEPOT}" ;;
+  'recette-moteur') moteur_recette "${2:-}" ;;
+  *) echo "usage : fws-images copier <production|recette> --cles <supabase|serveur> [--verifier]|sauvegarde|chaine|restaurer <dossier> <tar>...|rotation [dossier]|etat <production|recette>|recette-moteur <disque|supabase>" >&2; exit 2 ;;
+esac

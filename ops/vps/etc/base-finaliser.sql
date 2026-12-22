@@ -35,8 +35,13 @@ begin
   end loop;
 end $$;
 
--- tâches pg_cron : les migrations en planifient ; aucune ne tourne avant DATA-4b
-select cron.unschedule(jobid) from cron.job;
+-- tâches pg_cron : les migrations en planifient ; aucune ne tourne tant que fws-taches activer n'a pas posé fws.taches_actives
+-- (DATA-4b). Une fois activées, elles sont conservées : une migration ultérieure ne les arrête jamais en silence.
+do $$ begin
+  if coalesce(current_setting('fws.taches_actives', true), '') <> 'on' then
+    perform cron.unschedule(jobid) from cron.job;
+  end if;
+end $$;
 
 alter database fidwastafid owner to fws_proprietaire;
 alter database fidwastafid set search_path = public, extensions;

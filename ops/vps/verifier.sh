@@ -10,6 +10,7 @@
 #         verifier.sh --deployer [--etiquette x]  lance un déploiement tout de suite et affiche son déroulement
 #         verifier.sh --logs-site           dernières lignes des journaux des conteneurs web et caddy
 #         verifier.sh --site                preuves du site seulement
+#         verifier.sh --caddy-version [conteneur] [compose]   image, condensat et version de Caddy en service (CADDY-3)
 #         verifier.sh --recette             preuves de la recette seulement (REC-1) + ressources (mémoire, CPU, disque)
 #         verifier.sh --recette-pages       compare les pages principales de la recette et de la production (codes et contenu)
 #         verifier.sh --audience            fichier d'audience de la veille et totaux des 7 derniers jours (agrégats)
@@ -18,7 +19,9 @@
 #         verifier.sh --audience-echec      démontre l'alerte d'échec (API volontairement injoignable, le jeton n'est pas touché)
 #         verifier.sh --base                preuves de la base de production et des sauvegardes (DATA-4a)
 #         verifier.sh --base-nas            dernières requêtes du NAS au point de récupération
-#         verifier.sh --base-test           SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
+#         verifier.sh --secrets             github-dispatch, discord-alerte, resend-api-key : présence, root 0600, forme (aucune valeur affichée)
+#         verifier.sh --secrets --github    idem + un seul GET en lecture (liste des workflows) avec le jeton : code HTTP, aucun POST
+#         verifier.sh --base-test          SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ECHECS=0
@@ -173,6 +176,53 @@ verifier_audience() {
   systemctl is-enabled fws-audience.timer >/dev/null 2>&1 && preuve audience_minuterie OK "minuterie fws-audience activée" || preuve audience_minuterie KO "minuterie fws-audience non activée"
 }
 
+# CADDY-3 : image, condensat et version de Caddy en service, lus sans rien modifier (docker inspect, caddy version).
+# KO si l'image ou son condensat, ou la version, ne correspondent pas à ce que le Compose installé épingle pour Caddy.
+#   verifier_caddy_version [conteneur] [compose]
+verifier_caddy_version() {
+  local c="${1:-fws-caddy-1}" compose="${2:-/etc/fidwastafid/compose.yml}" prevu ref_ec id repod ver attendu num
+  prevu="$(awk '/^  caddy:/ {dans=1; next} dans && /^  [a-z]/ {dans=0} dans && $1 == "image:" {print $2; exit}' "$compose" 2>/dev/null)"
+  ref_ec="$(docker inspect -f '{{.Config.Image}}' "$c" 2>/dev/null)"
+  id="$(docker inspect -f '{{.Image}}' "$c" 2>/dev/null)"
+  repod="$(docker image inspect -f '{{join .RepoDigests " "}}' "$id" 2>/dev/null)"
+  ver="$(docker exec "$c" caddy version 2>/dev/null | head -n1)"
+  if [ "$prevu" = "fws-caddy:actuel" ]; then
+    # SEC-AUTO-1 : le Compose désigne l'étiquette locale déplacée par fws-caddy-deployer. Le conteneur doit tourner sur l'image
+    # qui la porte, et la version doit être de la série en service (ops/caddy/version.env).
+    local actuel serie
+    actuel="$(docker image inspect -f '{{.Id}}' fws-caddy:actuel 2>/dev/null)"
+    serie="$(sed -n 's/^CADDY_SERIE=//p' "${FWS_CADDY_VERSION_ENV:-/etc/fidwastafid/caddy-version.env}" 2>/dev/null)"
+    if [ -n "$actuel" ] && [ "$id" = "$actuel" ]; then
+      preuve site_caddy_image OK "image fws-caddy:actuel $actuel ; condensats ${repod:-aucun}"
+    else
+      preuve site_caddy_image KO "conteneur sur '${id:-absent}', fws-caddy:actuel = '${actuel:-absente}'"
+    fi
+    num="${ver%% *}"; num="${num#v}"
+    if [ -n "$serie" ] && [[ "$num" == "$serie".* ]]; then
+      preuve site_caddy_version OK "caddy version : $ver (série $serie)"
+    else
+      preuve site_caddy_version KO "caddy version : '${ver:-illisible}' (série attendue ${serie:-inconnue})"
+    fi
+    return 0
+  fi
+  if [ -z "$prevu" ] || [ -z "$ref_ec" ]; then
+    preuve site_caddy_image KO "image du Compose '${prevu:-absente}', conteneur '${ref_ec:-absent}'"
+  elif [ "$ref_ec" != "$prevu" ]; then
+    preuve site_caddy_image KO "en service : $ref_ec ; épinglée dans compose.yml : $prevu"
+  elif [[ "$prevu" == *@sha256:* ]] && [[ " $repod " != *"${prevu#*@}"* ]]; then
+    preuve site_caddy_image KO "condensat attendu ${prevu#*@} absent de l'image du conteneur ($repod)"
+  else
+    preuve site_caddy_image OK "image $ref_ec ; identifiant $id ; condensats ${repod:-aucun}"
+  fi
+  attendu="${prevu#caddy:}"; attendu="${attendu%%-*}"
+  num="${ver%% *}"; num="${num#v}"
+  if [ -n "$attendu" ] && [ -n "$num" ] && { [ "$num" = "$attendu" ] || [[ "$num" == "$attendu".* ]]; }; then
+    preuve site_caddy_version OK "caddy version : $ver (attendu $attendu)"
+  else
+    preuve site_caddy_version KO "caddy version : '${ver:-illisible}' (attendu ${attendu:-inconnu})"
+  fi
+}
+
 verifier_site() {
   local s=/etc/fidwastafid/secrets web=fws-web-1 caddy=fws-caddy-1 ip4
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
@@ -180,7 +230,24 @@ verifier_site() {
   [ "$(stat -c '%a %U' "$s/app-env" 2>/dev/null)" = "600 root" ] && preuve site_app_env_0600 OK "app-env root 0600" || preuve site_app_env_0600 KO ""
   if grep -q '^VERCEL' "$s/app-env" 2>/dev/null; then preuve site_app_env_sans_vercel KO "variable VERCEL_* présente"; else preuve site_app_env_sans_vercel OK "aucune variable VERCEL_*"; fi
   grep -q '^APP_ENV=production$' "$s/app-env" 2>/dev/null && preuve site_app_env_production OK "APP_ENV=production" || preuve site_app_env_production KO ""
-  if grep -q '^AUTH_MODE=local' "$s/app-env" 2>/dev/null; then preuve site_auth_mode_supabase KO "AUTH_MODE=local en production avant la BASCULE"; else preuve site_auth_mode_supabase OK "AUTH_MODE absent ou supabase : authentification de production inchangée"; fi
+  # DATA-4b : l'état attendu dépend de la BASCULE. Avant : tout est chez Supabase (AUTH_MODE absent ou supabase, stockage supabase).
+  # Après (DATABASE_URL vers la base du serveur) : AUTH_MODE=local avec ses secrets, STOCKAGE_IMAGES=disque et INGESTION_DATABASE_URL
+  # vers le rôle fws_ingestion de la base du serveur. Un mélange des deux états est toujours un échec.
+  local ae="$s/app-env" bdd bing bmode bsto
+  bdd="$(grep -m1 '^DATABASE_URL=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bing="$(grep -m1 '^INGESTION_DATABASE_URL=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bmode="$(grep -m1 '^AUTH_MODE=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  bsto="$(grep -m1 '^STOCKAGE_IMAGES=' "$ae" 2>/dev/null | cut -d= -f2- || true)"
+  if [[ "$bdd" =~ @172\.30\.21\.10:5432/ ]]; then
+    if [ "$bmode" = "local" ] && [ "$bsto" = "disque" ] && [[ "$bing" =~ ^postgres://fws_ingestion:[^@]+@172\.30\.21\.10:5432/ ]] \
+       && grep -q '^BETTER_AUTH_SECRET=.' "$ae" && grep -q '^RESEND_API_KEY=.' "$ae"; then
+      preuve site_bascule_etat OK "après la BASCULE : base du serveur, AUTH_MODE=local avec ses secrets, images sur disque, ingestion par fws_ingestion"
+    else preuve site_bascule_etat KO "base du serveur mais configuration incomplète ou mélangée (AUTH_MODE=${bmode:-absent}, STOCKAGE_IMAGES=${bsto:-absent})"; fi
+  else
+    if [ "$bmode" != "local" ] && [ "$bsto" != "disque" ] && [[ ! "$bing" =~ @172\.30\.21\. ]]; then
+      preuve site_bascule_etat OK "avant la BASCULE : Supabase pour la base, l'authentification et les images"
+    else preuve site_bascule_etat KO "base de Supabase mais éléments du serveur présents (AUTH_MODE=${bmode:-absent}, STOCKAGE_IMAGES=${bsto:-absent})"; fi
+  fi
   if grep -q '^TELEGRAM_CHAT_ID=.' "$s/app-env" 2>/dev/null && docker exec "$web" printenv TELEGRAM_CHAT_ID >/dev/null 2>&1; then preuve site_telegram_chat_id OK "TELEGRAM_CHAT_ID présent dans app-env et dans le conteneur web (valeur non affichée)"; else preuve site_telegram_chat_id KO "TELEGRAM_CHAT_ID absent : la diffusion Telegram est refusée"; fi
   local web_etat; web_etat="$(docker inspect -f '{{.State.Running}}|{{.Config.User}}|{{.HostConfig.ReadonlyRootfs}}|{{.HostConfig.CapDrop}}|{{.HostConfig.SecurityOpt}}|{{.HostConfig.Memory}}' "$web" 2>/dev/null)"
   if grep -Eq "^true[|]nextjs[|]true[|].*ALL.*[|].*no-new-privileges.*[|][1-9][0-9]*$" <<<"$web_etat"; then preuve site_web_durci OK "non root (nextjs), système de fichiers en lecture seule, capacités retirées, no-new-privileges, mémoire plafonnée"
@@ -200,6 +267,7 @@ verifier_site() {
   local ecoute3000; ecoute3000="$(ss -tlnH 'sport = :3000' | awk '{print $4}' | sort -u)"
   [ "$ecoute3000" = "127.0.0.1:3000" ] && preuve site_web_port_local OK "port 3000 sur 127.0.0.1 seulement" || preuve site_web_port_local KO "écoutes : $ecoute3000"
   [ "$(docker inspect -f '{{.State.Running}}' "$caddy" 2>/dev/null)" = "true" ] && ss -tlnH 'sport = :443' | grep -q . && preuve site_caddy_443 OK "Caddy en service, 443 en écoute" || preuve site_caddy_443 KO ""
+  verifier_caddy_version "$caddy"
   # sans certificat client Cloudflare, la négociation TLS (ou la première requête) est refusée : aucune réponse HTTP
   local corps
   corps="$(curl -sk --max-time 8 --resolve fidwastafid.com:443:127.0.0.1 https://fidwastafid.com/ 2>&1; echo "rc=$?")"
@@ -211,10 +279,29 @@ verifier_site() {
   systemctl is-enabled --quiet fws-deployer.timer && systemctl is-active --quiet fws-deployer.timer && preuve site_deployer_timer OK "déploiement toutes les 2 minutes" || preuve site_deployer_timer KO ""
   local image; image="$(grep -m1 '^WEB_IMAGE=' /var/lib/fidwastafid/image.env 2>/dev/null | cut -d= -f2-)"
   if [ -n "$image" ] && cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/web-image\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image" >/dev/null 2>&1; then preuve site_image_signee OK "cosign verify : image en service signée par le workflow de main"; else preuve site_image_signee KO "image non vérifiable"; fi
+  # SEC-AUTO-1 : version de Caddy en service, série attendue, signature de l'image à nous (installée par fws-caddy-deployer)
+  local caddy_ref caddy_img caddy_amorcage caddy_repod
+  caddy_ref="$(grep -m1 '^CADDY_IMAGE=' /var/lib/fidwastafid/caddy-image.env 2>/dev/null | cut -d= -f2-)"
+  caddy_img="$(docker inspect -f '{{.Image}}' "$caddy" 2>/dev/null)"
+  if [ -z "$caddy_ref" ]; then
+    # image à nous pas encore installée : le conteneur doit tourner sur l'image officielle d'amorçage, épinglée par condensat
+    caddy_amorcage="$(sed -n 's/^CADDY_AMORCAGE=//p' /etc/fidwastafid/caddy-version.env 2>/dev/null)"
+    caddy_repod="$(docker image inspect -f '{{join .RepoDigests " "}}' "$caddy_img" 2>/dev/null)"
+    if [ -n "$caddy_amorcage" ] && [[ " $caddy_repod " == *"@${caddy_amorcage#*@}"* ]]; then
+      preuve site_caddy_image_signee OK "image à nous pas encore installée par fws-caddy-deployer : image officielle d'amorçage ${caddy_amorcage%%@*} en service, condensat conforme"
+    else
+      preuve site_caddy_image_signee KO "ni image à nous installée, ni image d'amorçage conforme (condensats : ${caddy_repod:-aucun})"
+    fi
+  elif [ "$(docker image inspect -f '{{.Id}}' "$caddy_ref" 2>/dev/null)" != "$caddy_img" ]; then
+    preuve site_caddy_image_signee KO "le conteneur Caddy ne tourne pas sur l'image notée ($caddy_ref)"
+  elif cosign verify --certificate-identity-regexp '^https://github\.com/Flakpak/fidwastafid/\.github/workflows/caddy-image\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$caddy_ref" >/dev/null 2>&1; then
+    preuve site_caddy_image_signee OK "cosign verify : image Caddy en service signée par le workflow caddy-image.yml de main"
+  else preuve site_caddy_image_signee KO "image Caddy non vérifiable"; fi
+  systemctl is-enabled --quiet fws-caddy-deployer.timer && systemctl is-active --quiet fws-caddy-deployer.timer && preuve site_caddy_deployer_timer OK "installation de Caddy : un passage toutes les 10 minutes" || preuve site_caddy_deployer_timer KO ""
   local fin; fin="$(openssl x509 -in "$s/origine-cert" -noout -enddate 2>/dev/null | cut -d= -f2)"
   if [ -n "$fin" ] && [ "$(date -d "$fin" +%s)" -gt $(( $(date +%s) + 30*86400 )) ] && openssl x509 -in "$s/origine-cert" -noout -ext subjectAltName 2>/dev/null | grep -q 'fidwastafid.com'; then preuve site_certificat_origine OK "certificat d'origine pour fidwastafid.com, fin $fin"; else preuve site_certificat_origine KO ""; fi
   local u
-  for u in fws-sante fws-derive fws-cloudflare fws-deployer; do
+  for u in fws-sante fws-derive fws-cloudflare fws-deployer fws-caddy-deployer; do
     if [ "$(systemctl show -p ProtectSystem --value "$u.service")" = "strict" ] && [ "$(systemctl show -p NoNewPrivileges --value "$u.service")" = "yes" ] && [ "$(systemctl show -p ProtectHome --value "$u.service")" != "no" ]; then preuve "site_unite_durcie_$u" OK "ProtectSystem=strict, NoNewPrivileges, ProtectHome"; else preuve "site_unite_durcie_$u" KO ""; fi
   done
 }
@@ -405,19 +492,33 @@ verifier_base() {
     [ "$(essai fws-data "fws_$r" "$(cat "$SECRETS/base-pg-$r")")" = "1" ] \
       && preuve "base_connexion_fws_$r" OK "depuis le réseau data, scram" || preuve "base_connexion_fws_$r" KO ""
   done
-  local roles definer taches
-  roles=$(psqlb -At -c "select count(*) from pg_roles where (rolname in ('fws_proprietaire','fws_taches') and rolcanlogin) or (rolname like 'fws\\_%' and rolsuper)")
+  local roles definer taches actives
+  local SQL_TACHES_ACTIVES="select coalesce(current_setting('fws.taches_actives', true), '')"
+  roles=$(psqlb -At -c "select count(*) from pg_roles where (rolname = 'fws_proprietaire' and rolcanlogin) or (rolname = 'fws_taches' and exists (select 1 from pg_authid a where a.rolname = 'fws_taches' and a.rolpassword is not null)) or (rolname like 'fws\\_%' and rolsuper)")
   [ "$roles" = "0" ] \
-    && preuve base_roles_sans_connexion OK "fws_proprietaire et fws_taches sans connexion ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""
+    && preuve base_roles_sans_connexion OK "fws_proprietaire sans connexion, fws_taches sans mot de passe ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""
+  # options posées après la création de ces rôles : base-roles.sql doit les avoir remises au niveau sur un serveur déjà installé
+  local SQL_ROLE_TACHES="select rolcanlogin and rolconnlimit = 5 from pg_roles where rolname = 'fws_taches'"
+  local SQL_ROLE_PROPRIETAIRE="select rolbypassrls and not rolcanlogin from pg_roles where rolname = 'fws_proprietaire'"
+  [ "$(psqlb -At -c "$SQL_ROLE_TACHES")" = "t" ] \
+    && preuve base_role_fws_taches OK "LOGIN (exigé par pg_cron), 5 connexions au plus" || preuve base_role_fws_taches KO "LOGIN ou limite de 5 connexions absent : pg_cron refuserait les tâches"
+  [ "$(psqlb -At -c "$SQL_ROLE_PROPRIETAIRE")" = "t" ] \
+    && preuve base_role_fws_proprietaire OK "BYPASSRLS, sans connexion" || preuve base_role_fws_proprietaire KO "BYPASSRLS absent ou connexion possible : les contrôles ne verraient pas les tâches pg_cron"
   definer=$(psqlb -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosecdef and n.nspname in ('public','analytique','auth_app','http_prive') and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%') or has_function_privilege('public', p.oid, 'execute'))")
   [ "$definer" = "0" ] \
     && preuve base_fonctions_definer OK "SECURITY DEFINER : search_path fixé, aucune exécutable par PUBLIC" || preuve base_fonctions_definer KO ""
+  # DATA-4b : 0 tâche tant que fws-taches activer n'a pas été lancé ; ensuite exactement les 6 tâches internes
   taches=$(psqlb -At -c "select count(*) from cron.job where active")
-  [ "$taches" = "0" ] && preuve base_aucune_tache_cron OK "aucune tâche pg_cron (DATA-4b)" || preuve base_aucune_tache_cron KO ""
+  actives="$(psqlb -At -c "$SQL_TACHES_ACTIVES")"
+  if [ "$actives" = "on" ]; then
+    [ "$taches" = "6" ] && preuve base_taches_cron OK "tâches activées : 6 tâches internes pg_cron" || preuve base_taches_cron KO "$taches tâches au lieu de 6"
+  else
+    [ "$taches" = "0" ] && preuve base_aucune_tache_cron OK "tâches non activées : aucune tâche pg_cron (fws-taches activer)" || preuve base_aucune_tache_cron KO "$taches tâche(s) alors que les tâches ne sont pas activées"
+  fi
   local attendues faites commit
   commit="$(cat "$OPS/COMMIT")"
-  attendues="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" packages/db/migrations/ packages/db/migrations-auth/ | grep -c '\.sql$')"
-  faites=$(psqlb -At -c "select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth)")
+  attendues="$(git -C "$ETAT/depot.git" ls-tree --name-only "$commit" packages/db/migrations/ packages/db/migrations-auth/ packages/db/migrations-serveur/ | grep -c '\.sql$')"
+  faites=$(psqlb -At -c "select (select count(*) from schema_migrations) + (select count(*) from schema_migrations_auth) + (select count(*) from schema_migrations_serveur)")
   [ "$attendues" = "$faites" ] && preuve base_migrations OK "$faites migrations appliquées" || preuve base_migrations KO "$faites sur $attendues"
   for r in dump wal base; do
     systemctl is-active --quiet "fws-sauvegarde-$r.timer" && preuve "base_minuterie_$r" OK "active" || preuve "base_minuterie_$r" KO "inactive"
@@ -457,6 +558,73 @@ requetes_nas() {
     | grep -v " $(tailscale ip -4 | head -n1) " | tail -n 40 | cut -c1-220
 }
 
+# SECRETS-1 : présence, droits (root 0600) et forme des secrets d'envoi. LECTURE SEULE : aucune valeur n'est affichée, ni son début,
+# ni sa longueur ; seul le verdict sort. Le dossier et l'API GitHub ne sont remplaçables qu'en CI (essais), jamais sur le serveur.
+DIR_SECRETS=/etc/fidwastafid/secrets
+URL_GITHUB=https://api.github.com
+CA_ESSAI=""
+if [ "${CI:-}" = "true" ]; then
+  DIR_SECRETS="${FWS_SECRETS_ESSAI:-$DIR_SECRETS}"
+  URL_GITHUB="${FWS_GITHUB_API:-$URL_GITHUB}"
+  CA_ESSAI="${FWS_CA_ESSAI:-}"
+fi
+secret_motif() { # nom → expression de forme attendue (première ligne du fichier)
+  case "$1" in
+    'github-dispatch') echo '^github_pat_[A-Za-z0-9_]+$' ;;
+    'discord-alerte') echo '^https://(discord|discordapp)\.com/api/webhooks/[^[:space:]]+$' ;;
+    'resend-api-key') echo '^re_[A-Za-z0-9_]+$' ;;
+  esac
+}
+secret_forme() { # nom → étiquette de la forme attendue (publique, sans valeur)
+  case "$1" in
+    'github-dispatch') echo 'préfixe github_pat_' ;;
+    'discord-alerte') echo 'adresse de webhook Discord' ;;
+    'resend-api-key') echo 'préfixe re_' ;;
+  esac
+}
+secret_forme_ok() { # nom → 0 si la première ligne a la forme attendue (rien n'est affiché)
+  head -n1 "$DIR_SECRETS/$1" | tr -d '\r\n' | grep -Eq "$(secret_motif "$1")"
+}
+verifier_secrets() {
+  local nom f droits detail ok
+  for nom in github-dispatch discord-alerte resend-api-key; do
+    f="$DIR_SECRETS/$nom"; ok=1
+    if [ ! -e "$f" ]; then preuve "secret_$nom" KO "absent"; continue; fi
+    if [ ! -s "$f" ]; then preuve "secret_$nom" KO "présent mais vide"; continue; fi
+    detail="présent"
+    droits="$(stat -c '%a:%U' "$f")"
+    if [ "$droits" = "600:root" ]; then detail="$detail ; root 0600"; else detail="$detail ; droits ${droits%%:*} propriétaire ${droits#*:} (attendu root 0600)"; ok=0; fi
+    if secret_forme_ok "$nom"; then detail="$detail ; forme conforme ($(secret_forme "$nom"))"; else detail="$detail ; forme inattendue (attendu : $(secret_forme "$nom"))"; ok=0; fi
+    [ "$ok" -eq 1 ] && preuve "secret_$nom" OK "$detail" || preuve "secret_$nom" KO "$detail"
+  done
+}
+# Un seul GET en lecture (liste des workflows du dépôt) avec le jeton ; aucun POST, aucun dispatch. Le jeton passe par l'entrée
+# standard de curl, jamais en argument. Un 200 prouve la lecture d'Actions ; la permission d'écriture (dispatch) n'est pas éprouvée.
+verifier_secrets_github() {
+  local jeton code corps etat
+  if [ ! -s "$DIR_SECRETS/github-dispatch" ] || ! secret_forme_ok github-dispatch; then
+    preuve github_workflows KO "aucun appel : jeton absent ou de forme inattendue"; return
+  fi
+  corps="$(mktemp)"
+  jeton="$(head -n1 "$DIR_SECRETS/github-dispatch" | tr -d '\r\n')"
+  code="$({ printf 'url = "%s/repos/Flakpak/fidwastafid/actions/workflows"\n' "$URL_GITHUB"
+    [ -z "$CA_ESSAI" ] || printf 'cacert = "%s"\n' "$CA_ESSAI"
+    printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github+json"\n' "$jeton"
+    printf 'header = "X-GitHub-Api-Version: 2022-11-28"\nheader = "User-Agent: fidwastafid-serveur"\n'
+  } | curl -sS -o "$corps" -m 15 -w '%{http_code}' -K - 2>/dev/null || true)"
+  unset jeton
+  case "$code" in
+    200)
+      etat="$(jq -r '[.workflows[]? | select(.path == ".github/workflows/pipeline-quotidien.yml") | .state][0] // "absent"' "$corps" 2>/dev/null || echo illisible)"
+      preuve github_workflows OK "GET liste des workflows : HTTP 200, permission Actions (lecture) accordée ; pipeline-quotidien.yml : $etat ; écriture non éprouvée (aucun POST)" ;;
+    401) preuve github_workflows KO "GET liste des workflows : HTTP 401, jeton refusé (invalide, expiré ou révoqué)" ;;
+    403|404) preuve github_workflows KO "GET liste des workflows : HTTP $code, permission Actions absente ou dépôt non accordé au jeton" ;;
+    ''|000) preuve github_workflows KO "GET liste des workflows : aucune réponse (erreur réseau)" ;;
+    *) preuve github_workflows KO "GET liste des workflows : HTTP $code" ;;
+  esac
+  rm -f "$corps"
+}
+
 logs_site() {
   local c f
   echo "== fichiers de secrets du site (taille, lignes BEGIN/END, retours chariot ; contenu non affiché)"
@@ -487,6 +655,7 @@ case "${1:-}" in
   --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
   --derive) exec /usr/local/sbin/fws-derive ;;
   --site) verifier_site; exit "$ECHECS" ;;
+  --caddy-version) shift; verifier_caddy_version "$@"; exit "$ECHECS" ;;
   --recette) verifier_recette; ressources_recette; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --recette-pages) shift; pages_recette "$@"; exit 0 ;;
   --audience-lancer) /usr/bin/systemctl start fws-audience.service; code=$?; /usr/bin/journalctl -u fws-audience.service --no-pager -n 12 -o cat 2>&1 | cut -c1-220; exit "$code" ;;
@@ -498,6 +667,14 @@ case "${1:-}" in
   --base-test) base_test; exit "$ECHECS" ;;
   --base) verifier_base; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --base-nas) requetes_nas; exit 0 ;;
+  --secrets)
+    verifier_secrets
+    case "${2:-}" in
+      '') ;;
+      --github) verifier_secrets_github ;;
+      *) echo "usage : --secrets [--github]" >&2; exit 2 ;;
+    esac
+    echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
 esac
 verifier_acces
 verifier_sudo

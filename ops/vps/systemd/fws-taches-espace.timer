@@ -1,0 +1,11 @@
+[Unit]
+Description=Tâches du serveur : surveillance de l'espace de la base et des images (inactive tant que fws-taches activer n'a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* *:00,30:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-taches@espace.service
+
+[Install]
+WantedBy=timers.target

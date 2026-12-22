@@ -9,8 +9,9 @@
 #   fws-appliquer --recette-deployer <branche>   déploie une branche sur la recette (image signée vérifiée)
 #   fws-appliquer --recette-arreter              arrête la recette (la production n'est pas touchée)
 #   fws-appliquer --recette-admin <email>        ajoute un compte de la recette à sa table admins (DATA-2b)
-#   fws-appliquer --admin-totp-reinit <email> recette   secours : réinitialise le TOTP d'un admin (DATA-2b)
-#   fws-appliquer --ingestion <base-derivee|jeton|revoquer|rotation|rotation-fin|etat|essai-recette|essai-recette-fin> ...
+#   fws-appliquer --admin production <email>            ajoute un compte confirmé de la production du serveur à sa table admins
+#   fws-appliquer --admin-totp-reinit <email> recette|production   secours : réinitialise le TOTP d'un admin (DATA-2b)
+#   fws-appliquer --ingestion <base-derivee|jeton|revoquer|rotation|rotation-fin|etat|essai-recette|essai-recette-fin|essai-production> ...
 #                                           secrets et jetons de l'API d'ingestion (DATA-3b) : voir fws-ingestion
 #   fws-appliquer --base <demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider>
 #                                           base de production (DATA-4a, DATA-4r)
@@ -18,6 +19,12 @@
 #                                           restaure l'archive déchiffrée lue sur l'entrée standard (DATA-4r)
 #   fws-appliquer --sauvegarde <dump|wal|base|rotation|essai-echec>                     sauvegarde tout de suite
 #   fws-appliquer --sauvegarde-lire <liste|type/nom.tar.age>   liste, ou envoie une archive CHIFFRÉE (DATA-4r)
+#   fws-appliquer --taches <activer --supabase-desactive|desactiver|etat>   tâches planifiées du serveur (DATA-4b) : voir fws-taches
+#   fws-appliquer --bascule <etat|preparer|serveur|rouvrir|supabase> [--cible recette]   bascule de la production (défaut) ou de la RECETTE
+#                                           sur la base du serveur (DATA-4b, REPET-1) : voir fws-bascule
+#   fws-appliquer --donnees production --remplacer   étapes 3 et 4 de la vraie bascule : export de Supabase puis restauration dans la base du serveur (BASCULE-CHEMIN) : voir fws-donnees
+#   fws-appliquer --repetition              répétition complète de la bascule sur la recette, chronométrée, avec retour arrière (REPET-1) : voir fws-repetition
+#   fws-appliquer --images <copier <production|recette> --cles <supabase|serveur> [--verifier]|etat <production|recette>|sauvegarde>   images sur disque (DATA-4b) : voir fws-images
 #   fws-appliquer --redemarrer <etat|maintenant|si-necessaire>   redémarrage du serveur (REDEM-1)
 set -euo pipefail
 DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
@@ -101,10 +108,37 @@ case "${1:-}" in
   --recette-arreter) shift; exec /usr/local/sbin/fws-recette-arreter "$@" ;;
   --recette-admin) shift; exec /usr/local/sbin/fws-recette-admin "$@" ;;
   --admin-totp-reinit) shift; exec /usr/local/sbin/fws-recette-admin --totp-reinit "$@" ;;
+  --admin)
+    [ "${2:-}" = "production" ] && [ "$#" -eq 3 ] || { echo "usage : fws-appliquer --admin production <email>" >&2; exit 2; }
+    exec /usr/local/sbin/fws-recette-admin --production "$3" ;;
   --ingestion)
     case "${2:-}" in
-      'base-derivee'|'jeton'|'revoquer'|'rotation'|'rotation-fin'|'etat'|'essai-recette'|'essai-recette-fin') journal "ingestion : $2"; shift; exec /usr/local/sbin/fws-ingestion "$@" ;;
-      *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat|essai-recette|essai-recette-fin" >&2; exit 2 ;;
+      'base-derivee'|'jeton'|'revoquer'|'rotation'|'rotation-fin'|'etat'|'essai-recette'|'essai-recette-fin'|'essai-production') journal "ingestion : $2"; shift; exec /usr/local/sbin/fws-ingestion "$@" ;;
+      *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat|essai-recette|essai-recette-fin|essai-production" >&2; exit 2 ;;
+    esac ;;
+  --bascule)
+    case "${2:-}" in
+      'etat'|'preparer'|'serveur'|'rouvrir') journal "bascule : $2 ${*:3}"; shift; exec /usr/local/sbin/fws-bascule "$@" ;;
+      'supabase') journal "bascule : supabase ${*:3}"; shift; exec /usr/local/sbin/fws-bascule "$@" ;;
+      *) echo "usage : fws-appliquer --bascule etat|preparer|serveur|rouvrir|supabase [--perte-des-ecritures-du-serveur] [--cible recette]" >&2; exit 2 ;;
+    esac ;;
+  --donnees)
+    # BASCULE-CHEMIN : copie de Supabase vers la base de PRODUCTION du serveur (étapes 3 et 4), après gel, base remplacée après sauvegarde
+    [ "${2:-}" = "production" ] && [ "${3:-}" = "--remplacer" ] && [ "$#" -eq 3 ] || { echo "usage : fws-appliquer --donnees production --remplacer" >&2; exit 2; }
+    journal "données : copie de Supabase vers la base du serveur"; shift; exec /usr/local/sbin/fws-donnees "$@" ;;
+  --repetition)
+    # REPET-1 : répétition de la bascule sur la RECETTE, sans argument (rien d'interactif)
+    [ "$#" -eq 1 ] || { echo "usage : fws-appliquer --repetition (aucun argument)" >&2; exit 2; }
+    journal "répétition de la bascule sur la recette"; exec /usr/local/sbin/fws-repetition ;;
+  --taches)
+    case "${2:-}" in
+      'activer'|'desactiver'|'etat') journal "tâches : $2"; shift; exec /usr/local/sbin/fws-taches "$@" ;;
+      *) echo "usage : fws-appliquer --taches activer --supabase-desactive|desactiver|etat" >&2; exit 2 ;;
+    esac ;;
+  --images)
+    case "${2:-}" in
+      'copier'|'etat'|'sauvegarde'|'recette-moteur') journal "images : $2 ${3:-}"; shift; exec /usr/local/sbin/fws-images "$@" ;;
+      *) echo "usage : fws-appliquer --images copier <production|recette> --cles <supabase|serveur> [--verifier]|etat <production|recette>|sauvegarde" >&2; exit 2 ;;
     esac ;;
   --base)
     case "${2:-}" in
@@ -158,7 +192,7 @@ case "${1:-}" in
 esac
 
 commit="${1:-}"
-[[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "usage : fws-appliquer <commit sur main> | --secret <nom> | --variable <NOM> | --recette-charger | --recette-deployer <branche> | --recette-arreter | --recette-admin <email> | --admin-totp-reinit <email> recette" >&2; exit 2; }
+[[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "usage : fws-appliquer <commit sur main> | --secret <nom> | --variable <NOM> | --recette-charger | --recette-deployer <branche> | --recette-arreter | --recette-admin <email> | --admin production <email> | --admin-totp-reinit <email> recette|production" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || { echo "à lancer par sudo" >&2; exit 2; }
 
 install -d -m 0755 "$DEST" /var/lib/fidwastafid

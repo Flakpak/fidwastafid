@@ -36,6 +36,10 @@ on:
         description: "Publier l'image défaillante test-echec (démonstration du retour arrière)"
         type: boolean
         default: false
+      reconstruire_commit:
+        description: "SEC-AUTO-1 : reconstruire l'image du MÊME commit (celui de :main) avec la base rafraîchie et les correctifs du jour ; lancé par securite-quotidienne.yml"
+        type: string
+        default: ""
 
 concurrency:
   group: web-image-${{ github.ref }}
@@ -43,6 +47,8 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/flakpak/fidwastafid-web
+  # Commit construit : celui de l'événement, ou (reconstruction quotidienne) celui de l'image en service.
+  SOURCE_SHA: ${{ inputs.reconstruire_commit || github.sha }}
   # Valeurs publiques (présentes dans le HTML servi) : aucune n'est un secret.
   NEXT_PUBLIC_SITE_URL: https://fidwastafid.com
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAD1S8tPLIFj7PSov
@@ -57,7 +63,18 @@ jobs:
       packages: write
       id-token: write
     steps:
+      - name: Reconstruction (SEC-AUTO-1) — commit valide, lancée depuis main
+        if: ${{ inputs.reconstruire_commit != '' }}
+        env:
+          COMMIT: ${{ inputs.reconstruire_commit }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit invalide"; exit 1; }
+          [ "${GITHUB_REF}" = "refs/heads/main" ] || { echo "reconstruction : seulement depuis main (la signature a l'identité de main)"; exit 1; }
+
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.reconstruire_commit }}
 
       - name: "Date des correctifs Alpine (calculée une seule fois, la même pour l'analyse et la publication)"
         id: correctifs
@@ -74,12 +91,15 @@ jobs:
           load: true
           push: false
           tags: ${{ env.IMAGE }}:analyse
+          # reconstruction (SEC-AUTO-1) : image de base tirée à neuf, aucun cache ; la publication réutilise ces couches
+          pull: ${{ inputs.reconstruire_commit != '' }}
+          no-cache: ${{ inputs.reconstruire_commit != '' }}
           build-args: |
             NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ env.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
             NEXT_PUBLIC_CF_ANALYTICS_TOKEN=${{ env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN }}
-            APP_VERSION=${{ github.sha }}
-            APP_COMMIT=${{ github.sha }}
+            APP_VERSION=${{ env.SOURCE_SHA }}
+            APP_COMMIT=${{ env.SOURCE_SHA }}
             CORRECTIFS_DU=${{ steps.correctifs.outputs.du }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -112,9 +132,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Reconstruction (SEC-AUTO-1) — :main n'a pas avancé depuis le commit reconstruit
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.reconstruire_commit != '' }}
+        run: |
+          set -euo pipefail
+          docker pull -q "$IMAGE:main" >/dev/null
+          en_service="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE:main" | sed -n 's/^APP_COMMIT=//p')"
+          if [ "$en_service" != "$SOURCE_SHA" ]; then
+            echo "main a avancé ($en_service) : la reconstruction de $SOURCE_SHA est abandonnée, la construction du nouveau commit contient déjà les correctifs du jour"
+            exit 1
+          fi
+
       - name: Publier l'image web
         id: publier
-        if: ${{ github.event_name == 'push' && !inputs.echec }}
+        if: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.reconstruire_commit != '')) && !inputs.echec }}
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -122,13 +153,13 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE }}:main
-            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:${{ env.SOURCE_SHA }}
           build-args: |
             NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ env.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
             NEXT_PUBLIC_CF_ANALYTICS_TOKEN=${{ env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN }}
-            APP_VERSION=${{ github.sha }}
-            APP_COMMIT=${{ github.sha }}
+            APP_VERSION=${{ env.SOURCE_SHA }}
+            APP_COMMIT=${{ env.SOURCE_SHA }}
             CORRECTIFS_DU=${{ steps.correctifs.outputs.du }}
           cache-from: type=gha
 
@@ -154,3 +185,13 @@ jobs:
           [ -n "$DIGEST" ] || { echo "aucun digest à signer"; exit 1; }
           cosign sign --yes "${IMAGE}@${DIGEST}"
           echo "signé : ${IMAGE}@${DIGEST}"
+
+      - name: Alerte Discord (reconstruction en échec)
+        if: ${{ failure() && github.event_name == 'workflow_dispatch' && inputs.reconstruire_commit != '' }}
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: |
+          set -uo pipefail
+          [ -n "$WEBHOOK" ] || { echo "webhook absent : alerte non envoyée"; exit 1; }
+          printf 'url = "%s"\n' "$WEBHOOK" | curl -sS -o /dev/null -K - -H 'Content-Type: application/json' \
+            --data "{\"content\":\"❌ Reconstruction de l'image du site en échec (analyse, contrôles ou publication) : la version en service est conservée. Voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\",\"allowed_mentions\":{\"parse\":[]}}"

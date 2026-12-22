@@ -60,7 +60,7 @@ migrations_rejouer() { # dossier table
 
 demarrer() {
   local s
-  for s in postgres web ingestion migration sauvegarde lecture; do secret_creer "base-pg-$s"; done
+  for s in postgres web ingestion migration sauvegarde lecture planif; do secret_creer "base-pg-$s"; done
   install -d -m 0750 -o root -g root "$RACINE/sauvegardes" "$ETAT"
   # données et WAL : propriété de l'utilisateur du conteneur (999) ; jamais re-propriétarisées ensuite
   [ -d "$RACINE/postgres" ] || install -d -m 0700 -o root -g root "$RACINE/postgres"
@@ -77,13 +77,15 @@ demarrer() {
   fi
   migrations_rejouer packages/db/migrations schema_migrations
   migrations_rejouer packages/db/migrations-auth schema_migrations_auth
+  # DATA-4b : migrations propres à la base du serveur (jamais vues par Supabase ni par migrations-check)
+  migrations_rejouer packages/db/migrations-serveur schema_migrations_serveur
   if [ "$APPLIQUEES" -gt 0 ]; then
     psqlb -f - < "$OPS/vps/etc/base-finaliser.sql" >/dev/null || echec "finalisation en échec"
     journal "$APPLIQUEES migration(s) appliquée(s)"
   fi
   psqlb -f - < "$OPS/vps/etc/base-droits.sql" >/dev/null || echec "droits en échec"
   # mots de passe : par l'entrée standard, jamais en argument ni dans le journal de la base
-  for s in web ingestion migration sauvegarde lecture; do
+  for s in web ingestion migration sauvegarde lecture planif; do
     printf "set log_min_error_statement = panic; set log_min_duration_statement = -1; alter role fws_%s password '%s';\n" \
       "$s" "$(cat "$SECRETS/base-pg-$s")" | psqlb -f - >/dev/null || echec "mot de passe du rôle fws_$s non posé"
   done
@@ -122,7 +124,7 @@ etat() {
   local taille publiques auth connexions taches archivage
   taille=$(psqlb -At -c "select pg_size_pretty(pg_database_size('$BASE'))")
   publiques=$(psqlb -At -c "select count(*) from schema_migrations")
-  auth=$(psqlb -At -c "select count(*) from schema_migrations_auth")
+  auth=$(psqlb -At -c "select (select count(*) from schema_migrations_auth) + (select count(*) from schema_migrations_serveur)")
   connexions=$(psqlb -At -c "select count(*) from pg_stat_activity where datname = '$BASE'")
   taches=$(psqlb -At -c "select count(*) from cron.job")
   archivage=$(psqlb -At -c "select 'archivés=' || archived_count || ' échecs=' || failed_count from pg_stat_archiver")
@@ -141,9 +143,9 @@ etat() {
 # nouveaux mots de passe des rôles applicatifs : les fichiers sont recréés, puis posés dans la base
 rotation_mdp() {
   local s
-  for s in web ingestion migration sauvegarde lecture; do rm -f "/etc/fidwastafid/secrets/base-pg-${s:?}"; done
+  for s in web ingestion migration sauvegarde lecture planif; do rm -f "/etc/fidwastafid/secrets/base-pg-${s:?}"; done
   demarrer
-  journal "mots de passe des rôles fws_web, fws_ingestion, fws_migration, fws_sauvegarde et fws_lecture renouvelés"
+  journal "mots de passe des rôles fws_web, fws_ingestion, fws_migration, fws_sauvegarde, fws_lecture et fws_planif renouvelés"
 }
 
 essai_donnees() {
