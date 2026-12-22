@@ -146,6 +146,7 @@ github_image() { # web|caddy|postgres [anciens|nouveaux]
   if [ "$noms" = "nouveaux" ]; then echo "$GITHUB_REGISTRE/flakpak/fws-$1"; else echo "$GITHUB_REGISTRE/flakpak/fidwastafid-$1"; fi
 }
 
+# shellcheck disable=SC2120  # argument donné par fws-paquets et verifier.sh
 github_images_suivies() { # [anciens|nouveaux] : « image référence » des étiquettes que le serveur lit
   local serie noms="${1:-$(github_paquets)}"
   serie="$(sed -n 's/^CADDY_SERIE=//p' "$GITHUB_ETC/caddy-version.env" 2>/dev/null || true)"
