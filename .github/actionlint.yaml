@@ -1,0 +1,6 @@
+# actionlint 1.7.7 ne connaît pas encore cette machine de GitHub (Linux à un cœur) :
+# https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+# Ce n'est PAS un exécuteur auto-hébergé : le projet n'en a aucun.
+self-hosted-runner:
+  labels:
+    - ubuntu-slim

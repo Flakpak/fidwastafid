@@ -1,15 +1,12 @@
 # base-donnees.yml — base du serveur (DATA-4a) sur un PostgreSQL jetable : image construite sur place,
 # migrations rejouées sur base vierge, droits de chaque rôle, sauvegardes chiffrées et restaurées, rotation,
 # récupération par le script du NAS. Aucun secret, aucune base réelle.
+# Appelé par ci.yml (CI-ECO) quand ops/ ou les migrations changent : la règle est dans .github/scripts/choisir-essais.mjs.
 name: base-donnees
 
 on:
-  pull_request:
-    branches: [main]
-    paths: ['ops/**', 'docs/migration/bascule-ordre.md', 'packages/db/migrations*/**', '.github/workflows/base-donnees.yml']
-  push:
-    branches: [main]
-    paths: ['ops/**', 'docs/migration/bascule-ordre.md', 'packages/db/migrations*/**', '.github/workflows/base-donnees.yml']
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
