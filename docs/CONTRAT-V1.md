@@ -1538,7 +1538,7 @@ risque déguisé en garde-fou.**
     premiers octets (jamais le Content-Type déclaré), 5 Mo max, seul le WebP ré-encodé par sharp
     est stocké — jamais le fichier original reçu. Traitement + stockage factorisés dans
     `_lib/dealImage.ts`, partagés avec `image-depuis-lien`.
-- Rate limiting (Phase 3) ciblé sur les écritures non-admin (`POST votes/commentaires/deals`).
+- Rate limiting (Phase 3) ciblé sur les écritures non-admin (`POST votes/commentaires/deals`) et sur la recherche dans les offres expirées.
 - Vote et commentaire modélisés comme **sous-ressources** de deal (pas de ressources de premier
   niveau `/votes`, `/commentaires`) — un vote n'existe jamais sans son deal.
 - **Routes d'ingestion** (amendement 57), toutes sous `/api/v1/ingestion`, réservées à la collecte (jeton,
