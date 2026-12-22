@@ -53,6 +53,11 @@ jobs:
       - name: Caddyfile (adaptation) et Compose de production
         run: |
           set -euo pipefail
+          # « ! grep » seul sur sa ligne serait ignoré par « set -e » ; grep rend 1 si rien n'est trouvé, 2 si le fichier est illisible
+          aucun_port() {
+            if grep -nE "$1" "$2"; then echo "::error file=$2::port publié : interdit ici"; exit 1
+            elif [ $? -ne 1 ]; then echo "::error file=$2::fichier illisible, ports non contrôlés"; exit 1; fi
+          }
           sed -e 's/@@TAILSCALE_IP@@/100.64.0.1/g' -e 's/@@TAILSCALE_DNS@@/fws-app.exemple.ts.net/g' ops/vps/etc/Caddyfile-fws > /tmp/Caddyfile
           # version de Caddy : une seule définition (compose-fws.yml), lue par ops/vps/ci/caddy-image.sh
           docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro "$(bash ops/vps/ci/caddy-image.sh)" caddy adapt --config /etc/caddy/Caddyfile >/dev/null
@@ -62,11 +67,11 @@ jobs:
           # le conteneur web : lecture seule, capacités retirées, port sur 127.0.0.1 seulement
           grep -q 'read_only: true' ops/vps/etc/compose-fws.yml
           grep -q '127.0.0.1:3000:3000' ops/vps/etc/compose-fws.yml
-          ! grep -E '^\s*- "?[0-9]+:[0-9]+' ops/vps/etc/compose-fws.yml
+          aucun_port '^\s*- "?([0-9]+:[0-9]+|0\.0\.0\.0:|\[::\]:)' ops/vps/etc/compose-fws.yml
           # recette (REC-1) : Compose valide, aucun port publié, réseau data interne, ressources plafonnées
           sudo mkdir -p /etc/fidwastafid/secrets && sudo touch /etc/fidwastafid/secrets/recette-env /etc/fidwastafid/secrets/recette-pg-postgres
           PG_IMAGE=x WEB_IMAGE=y docker compose -f ops/vps/etc/compose-recette.yml config -q
-          ! grep -E '^\s*ports:' ops/vps/etc/compose-recette.yml
+          aucun_port '^\s*ports:' ops/vps/etc/compose-recette.yml
           grep -q 'internal: true' ops/vps/etc/compose-recette.yml
           test "$(grep -c 'mem_limit' ops/vps/etc/compose-recette.yml)" -eq 2
           test "$(grep -c 'cpus:' ops/vps/etc/compose-recette.yml)" -eq 2
