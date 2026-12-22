@@ -15,12 +15,15 @@ ALERTE=/usr/local/sbin/fws-alerte
 if [ "${CI:-}" = "true" ]; then   # essais CI seulement : chemins et commandes remplaçables, jamais en production
   PATH="${FWS_PATH:-$PATH}"; ETC="${FWS_ETC:-$ETC}"; ETAT="${FWS_ETAT:-$ETAT}"; VERROU="${FWS_VERROU:-$VERROU}"; ALERTE="${FWS_ALERTE:-$ALERTE}"
 fi
-IMAGE=ghcr.io/flakpak/fidwastafid-web
 IDENTITE='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/web-image\.yml@refs/heads/main$'
 EMETTEUR=https://token.actions.githubusercontent.com
 COMPOSE=("docker" "compose" "-f" "$ETC/compose.yml" "--env-file" "$ETAT/image.env")
 dc() { "${COMPOSE[@]}" "$@"; }
 COURANT="$ETAT/image.env"
+# PRIVE-1 : lecture des images avec une clé (bibliothèque installée à côté de ce script)
+# shellcheck source=ops/vps/bin/fws-github-commun
+. "$(dirname "$0")/fws-github-commun" || { echo "fws-github-commun absent : rien n'est fait" >&2; exit 1; }
+IMAGE="$(github_image web)"
 PRECEDENT="$ETAT/image-precedente.env"
 ECHEC="$ETAT/image-echec"
 SANTE=http://127.0.0.1:3000/api/sante
@@ -54,15 +57,20 @@ attendre_sante() { # secondes
   return 1
 }
 
+# 0. clé de lecture des images (forme inattendue : refus noté, rien n'est touché)
+github_images_connecter || exit 3
+
 # 1. signature
 erreurs="$(mktemp)"
 sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE:$etiquette" 2>"$erreurs")" || {
   journal "signature NON vérifiée pour $IMAGE:$etiquette : rien n'est déployé"
   tail -n 3 "$erreurs" | cut -c1-200
   rm -f "$erreurs"
-  exit 1
+  acces=0; github_image_expliquer "$IMAGE" "$etiquette" || acces=$?
+  exit "$acces"   # 3 : accès refusé (alerte par fws-sante) ; 1 : autre cause
 }
 rm -f "$erreurs"
+github_retabli "images-${IMAGE##*-}"
 digest="$(jq -r '.[0].critical.image["docker-manifest-digest"] // empty' <<<"$sortie")"
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { journal "digest introuvable dans la sortie cosign"; exit 1; }
 nouveau="$IMAGE@$digest"
@@ -73,12 +81,23 @@ if [ "$actuel" = "$nouveau" ]; then
   dc up -d --no-recreate web >/dev/null 2>&1 || true
   exit 0
 fi
+if [ "${actuel#*@}" = "$digest" ] && docker pull -q "$nouveau" >/dev/null; then
+  # même image sous un autre nom de paquet (fws-paquets) : le nom est noté, le conteneur n'est pas touché
+  printf 'WEB_IMAGE=%s\n' "$nouveau" > "$COURANT.tmp" && mv -f "$COURANT.tmp" "$COURANT"
+  journal "même image, nouveau nom : $nouveau (aucun redémarrage)"
+  exit 0
+fi
 if [ -s "$ECHEC" ] && [ "$(cat "$ECHEC")" = "$digest" ]; then
   exit 0   # ce digest a déjà échoué : alerte déjà envoyée, pas de nouvelle tentative tant qu'il ne change pas
 fi
 
 journal "déploiement de $nouveau"
-docker pull -q "$nouveau" >/dev/null || { journal "docker pull en échec pour $nouveau"; alerte "❌ Déploiement : téléchargement de l'image en échec (version précédente conservée)."; echo "$digest" > "$ECHEC"; exit 1; }
+docker pull -q "$nouveau" >/dev/null || {
+  journal "docker pull en échec pour $nouveau"
+  # accès refusé : le condensat n'est PAS noté comme échoué, il sera repris dès que la clé est rétablie
+  acces=0; github_image_expliquer "$IMAGE" "$digest" || acces=$?
+  [ "$acces" -ne 3 ] || exit 3
+  alerte "❌ Déploiement : téléchargement de l'image en échec (version précédente conservée)."; echo "$digest" > "$ECHEC"; exit 1; }
 
 [ -s "$COURANT" ] && cp -f "$COURANT" "$PRECEDENT"
 printf 'WEB_IMAGE=%s\n' "$nouveau" > "$COURANT.tmp" && mv -f "$COURANT.tmp" "$COURANT"

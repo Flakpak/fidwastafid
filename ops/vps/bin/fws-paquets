@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# fws-paquets — noms des paquets d'images lus par le serveur (PRIVE-1). Root, appelée par fws-appliquer --paquets :
+#   etat       paquets utilisés, et preuve de lecture et de signature des nouveaux ; rien n'est modifié
+#   nouveaux   passe à fws-web, fws-caddy, fws-postgres (privés), SEULEMENT si les trois se lisent avec la clé, ont une signature valide
+#              et sont refusés sans clé
+#   anciens    revient à fidwastafid-web, -caddy, -postgres, SEULEMENT s'ils se lisent et ont une signature valide
+# Le choix est noté dans /var/lib/fidwastafid/paquets. Aucun conteneur n'est touché ici : les déploiements suivants lisent le nouveau nom,
+# et une image de même condensat est seulement renommée, sans redémarrage. Codes : 0, 1 (preuve manquante), 2 (usage), 3 (clé).
+set -euo pipefail
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/var/lib/fidwastafid/deployer-home
+export DOCKER_CONFIG=$HOME/.docker
+export TUF_ROOT=$HOME/.sigstore
+[ "$(id -u)" -eq 0 ] || { echo "à lancer par sudo (fws-appliquer --paquets)" >&2; exit 2; }
+# shellcheck source=ops/vps/bin/fws-github-commun
+. /usr/local/sbin/fws-github-commun
+demande="${1:-}"
+case "$demande" in 'etat'|'nouveaux'|'anciens') ;; *) echo "usage : fws-appliquer --paquets etat|nouveaux|anciens" >&2; exit 2 ;; esac
+actuels="$(github_paquets)"
+echo "PAQUETS|utilisés : $actuels"
+vises="$demande"; [ "$demande" != "etat" ] || vises=nouveaux
+if [ "$vises" = "nouveaux" ] && ! github_cle_presente images-lecture; then
+  echo "PAQUETS|clé images-lecture absente : les paquets privés sont illisibles, rien n'est changé" >&2; exit 3
+fi
+github_images_connecter || exit 3
+mode=sans; if github_cle_presente images-lecture; then mode=avec; fi
+manques=0
+while read -r image ref; do
+  nom="${image##*-}"
+  etat="$(github_image_etat "$mode" "$image" "$ref")"
+  if [ "$etat" != "ok" ]; then echo "PAQUET|${image##*/}:$ref|KO|lecture $mode clé : $etat"; manques=$((manques + 1)); continue; fi
+  if ! condensat="$(cosign verify --certificate-identity-regexp "^https://github\\.com/Flakpak/fidwastafid/\\.github/workflows/$nom-image\\.yml@refs/heads/main\$" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com -o json "$image:$ref" 2>/dev/null | jq -er '.[0].critical.image["docker-manifest-digest"]')"; then
+    echo "PAQUET|${image##*/}:$ref|KO|signature non vérifiée"; manques=$((manques + 1)); continue
+  fi
+  if [ "$vises" = "nouveaux" ]; then
+    anonyme="$(github_image_etat sans "$image" "$ref")"
+    if [ "$anonyme" != "refus" ]; then echo "PAQUET|${image##*/}:$ref|KO|lecture sans clé : $anonyme (attendu : refusée)"; manques=$((manques + 1)); continue; fi
+  fi
+  echo "PAQUET|${image##*/}:$ref|OK|lue $mode clé, signée par $nom-image.yml de main, ${condensat:0:19}"
+done < <(github_images_suivies "$vises")
+if [ "$manques" -ne 0 ]; then echo "PAQUETS|$manques preuve(s) manquante(s) : rien n'est changé" >&2; exit 1; fi
+[ "$demande" != "etat" ] || exit 0
+if [ "$demande" = "$actuels" ]; then echo "PAQUETS|déjà en place"; exit 0; fi
+printf '%s\n' "$demande" > "$GITHUB_VAR/paquets.tmp" && mv -f "$GITHUB_VAR/paquets.tmp" "$GITHUB_VAR/paquets"
+github_journal "paquets d'images : $actuels -> $demande"
+echo "PAQUETS|le serveur lit maintenant les paquets $demande ; aucun conteneur touché"

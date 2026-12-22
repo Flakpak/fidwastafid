@@ -3,6 +3,8 @@
 #   fws-appliquer <commit>                  applique ops/ au commit donné (doit être sur main) puis lance provision.sh
 #   fws-appliquer --secret <nom>            installe le secret lu sur l'entrée standard (root 0600) sans l'afficher
 #                                           ni le journaliser (valeur jamais en argument)
+#   fws-appliquer --secret-retirer <depot-lecture|images-lecture>   retire une clé de lecture GitHub (PRIVE-1) : retour à la lecture sans clé
+#   fws-appliquer --paquets <etat|nouveaux|anciens>   noms des paquets d'images lus par le serveur (PRIVE-1) : voir fws-paquets
 #   fws-appliquer --variable <NOM>          ajoute ou remplace UNE variable de app-env (liste fermée variables-autorisees,
 #                                           valeur lue sur l'entrée standard, validée), puis recrée le conteneur web
 #   fws-appliquer --recette-charger [--forcer]   (re)charge la recette depuis la production, anonymisée (REC-1)
@@ -27,13 +29,15 @@
 #   fws-appliquer --images <copier <production|recette> --cles <supabase|serveur> [--verifier]|etat <production|recette>|sauvegarde>   images sur disque (DATA-4b) : voir fws-images
 #   fws-appliquer --redemarrer <etat|maintenant|si-necessaire>   redémarrage du serveur (REDEM-1)
 set -euo pipefail
-DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
 DEPOT=/var/lib/fidwastafid/depot.git
 DEST=/opt/fidwastafid
 SECRETS=/etc/fidwastafid/secrets
 umask 022
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export LC_ALL=C.UTF-8
+# PRIVE-1 : lecture du dépôt et des images avec une clé
+# shellcheck source=ops/vps/bin/fws-github-commun
+. /usr/local/sbin/fws-github-commun
 
 utilisateur="${SUDO_USER:-root}"
 journal() { logger -t fws-appliquer -- "($utilisateur) $*"; echo "$*"; }
@@ -57,12 +61,29 @@ if [ "${1:-}" = "--secret" ]; then
   # retire les retours à la ligne finaux
   while [[ "$valeur" == *$'\n' || "$valeur" == *$'\r' ]]; do valeur="${valeur%?}"; done
   [ -n "$valeur" ] || { echo "aucune valeur reçue" >&2; exit 2; }
+  # PRIVE-1 : une clé de lecture GitHub d'une autre forme (clés interverties, copie incomplète) n'est jamais installée
+  case "$nom" in
+    'depot-lecture'|'images-lecture')
+      [[ "$valeur" =~ $(github_cle_motif "$nom") ]] || { echo "forme inattendue pour $nom : rien n'est installé" >&2; exit 2; } ;;
+  esac
   printf '%s' "$valeur" > "$tmp"
   unset valeur
   chown root:root "$tmp"
   mv -f "$tmp" "$SECRETS/$nom"
   trap - EXIT
   journal "secret $nom installé (valeur non journalisée)"
+  exit 0
+fi
+
+if [ "${1:-}" = "--secret-retirer" ]; then
+  # liste fermée : seules les deux clés de lecture GitHub se retirent (retour arrière de PRIVE-1)
+  case "${2:-}" in
+    'depot-lecture'|'images-lecture') ;;
+    *) echo "usage : fws-appliquer --secret-retirer depot-lecture|images-lecture" >&2; exit 2 ;;
+  esac
+  rm -f "${SECRETS:?}/${2:?}"
+  if [ "$2" = "images-lecture" ]; then github_images_connecter; fi
+  journal "secret $2 retiré"
   exit 0
 fi
 
@@ -103,6 +124,11 @@ if [ "${1:-}" = "--variable" ]; then
 fi
 
 case "${1:-}" in
+  --paquets)
+    case "${2:-}" in
+      'etat'|'nouveaux'|'anciens') journal "paquets d'images : $2"; exec /usr/local/sbin/fws-paquets "$2" ;;
+      *) echo "usage : fws-appliquer --paquets etat|nouveaux|anciens" >&2; exit 2 ;;
+    esac ;;
   --recette-charger) shift; exec /usr/local/sbin/fws-recette-charger "$@" ;;
   --recette-deployer) shift; exec /usr/local/sbin/fws-recette-deployer "$@" ;;
   --recette-arreter) shift; exec /usr/local/sbin/fws-recette-arreter "$@" ;;
@@ -192,12 +218,15 @@ case "${1:-}" in
 esac
 
 commit="${1:-}"
-[[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "usage : fws-appliquer <commit sur main> | --secret <nom> | --variable <NOM> | --recette-charger | --recette-deployer <branche> | --recette-arreter | --recette-admin <email> | --admin production <email> | --admin-totp-reinit <email> recette|production" >&2; exit 2; }
+[[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "usage : fws-appliquer <commit sur main> | --secret <nom> | --secret-retirer <nom> | --variable <NOM> | --recette-charger | --recette-deployer <branche> | --recette-arreter | --recette-admin <email> | --admin production <email> | --admin-totp-reinit <email> recette|production" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || { echo "à lancer par sudo" >&2; exit 2; }
 
 install -d -m 0755 "$DEST" /var/lib/fidwastafid
 [ -d "$DEPOT" ] || git init --bare -q "$DEPOT"
-git -C "$DEPOT" fetch --quiet --prune --no-tags "$DEPOT_URL" '+refs/heads/main:refs/remotes/origin/main'
+# PRIVE-1 : avec la clé depot-lecture si elle est posée ; refusée ou nécessaire et absente : arrêt ici, avant toute écriture
+lecture=0
+github_depot_lire -C "$DEPOT" fetch --quiet --prune --no-tags "$GITHUB_URL_DEPOT" '+refs/heads/main:refs/remotes/origin/main' || lecture=$?
+[ "$lecture" -eq 0 ] || { journal "dépôt non lu : rien n'est appliqué, le serveur est inchangé"; exit "$lecture"; }
 reference="${commit}^{commit}"
 complet="$(git -C "$DEPOT" rev-parse --verify --quiet "$reference")" || { echo "commit introuvable sur main : $commit" >&2; exit 1; }
 git -C "$DEPOT" merge-base --is-ancestor "$complet" refs/remotes/origin/main || { echo "le commit $complet n'est pas sur main : refusé" >&2; exit 1; }

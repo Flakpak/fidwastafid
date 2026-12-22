@@ -13,6 +13,7 @@ mkdir -p "$T/bin" "$T/etc" "$T/etat"
 for c in cosign docker; do
   printf '#!/usr/bin/env bash\necho "%s $*" >> "$FWS_T/appels"\nexit 1\n' "$c" > "$T/bin/$c"
 done
+printf '#!/bin/sh\nexit 7\n' > "$T/bin/curl"   # PRIVE-1 : aucun appel réseau pour expliquer l'échec simulé
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/flock"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/logger"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$FWS_T/alertes"\n' > "$T/alerte"

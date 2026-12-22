@@ -1,5 +1,5 @@
 # Image de production du site (SITE-1) : construction, analyse Trivy bloquante,
-# publication sur ghcr.io (paquet public tant que le dépôt est public) et signature cosign
+# publication sur ghcr.io (paquet lu avec GITHUB_TOKEN, public ou privé) et signature cosign
 # sans clé (OIDC GitHub). Le serveur ne déploie que ce qui est signé par CE workflow sur main
 # (identité vérifiée par cosign dans fws-deployer).
 #
@@ -47,6 +47,8 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/flakpak/fidwastafid-web
+  # PRIVE-1 : nouveau paquet, privé dès sa création. Les deux reçoivent la même image (même condensat) le temps de la bascule du serveur.
+  NOUVELLE: ghcr.io/flakpak/fws-web
   # Commit construit : celui de l'événement, ou (reconstruction quotidienne) celui de l'image en service.
   SOURCE_SHA: ${{ inputs.reconstruire_commit || github.sha }}
   # Valeurs publiques (présentes dans le HTML servi) : aucune n'est un secret.
@@ -143,6 +145,13 @@ jobs:
             exit 1
           fi
 
+      # paquet créé vide et vérifié privé AVANT d'y envoyer une vraie image ; sinon seul l'ancien paquet est publié et le job finit en échec
+      - name: "PRIVE-1 : nouveau paquet privé dès sa création"
+        id: prive
+        if: ${{ github.event_name != 'pull_request' }}
+        continue-on-error: true
+        run: bash ops/images/paquet-prive.sh "$NOUVELLE"
+
       - name: Publier l'image web
         id: publier
         if: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.reconstruire_commit != '')) && !inputs.echec }}
@@ -154,6 +163,8 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:main
             ${{ env.IMAGE }}:${{ env.SOURCE_SHA }}
+            ${{ steps.prive.outputs.prive == 'oui' && format('{0}:{1}', env.NOUVELLE, 'main') || '' }}
+            ${{ steps.prive.outputs.prive == 'oui' && format('{0}:{1}', env.NOUVELLE, env.SOURCE_SHA) || '' }}
           build-args: |
             NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ env.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
@@ -171,7 +182,9 @@ jobs:
           context: ops/site
           file: ops/site/Dockerfile.echec
           push: true
-          tags: ${{ env.IMAGE }}:test-echec
+          tags: |
+            ${{ env.IMAGE }}:test-echec
+            ${{ steps.prive.outputs.prive == 'oui' && format('{0}:{1}', env.NOUVELLE, 'test-echec') || '' }}
 
       - uses: sigstore/cosign-installer@v4.1.4
         if: ${{ github.event_name != 'pull_request' }}
@@ -180,11 +193,12 @@ jobs:
         if: ${{ github.event_name != 'pull_request' }}
         env:
           DIGEST: ${{ steps.publier.outputs.digest || steps.publier-echec.outputs.digest }}
+          PRIVE: ${{ steps.prive.outputs.prive }}
         run: |
           set -euo pipefail
           [ -n "$DIGEST" ] || { echo "aucun digest à signer"; exit 1; }
-          cosign sign --yes "${IMAGE}@${DIGEST}"
-          echo "signé : ${IMAGE}@${DIGEST}"
+          images=("$IMAGE"); if [ "$PRIVE" = "oui" ]; then images+=("$NOUVELLE"); fi
+          for image in "${images[@]}"; do cosign sign --yes "$image@$DIGEST"; echo "signé : $image@$DIGEST"; done
 
       - name: Alerte Discord (reconstruction en échec)
         if: ${{ failure() && github.event_name == 'workflow_dispatch' && inputs.reconstruire_commit != '' }}
@@ -195,3 +209,9 @@ jobs:
           [ -n "$WEBHOOK" ] || { echo "webhook absent : alerte non envoyée"; exit 1; }
           printf 'url = "%s"\n' "$WEBHOOK" | curl -sS -o /dev/null -K - -H 'Content-Type: application/json' \
             --data "{\"content\":\"❌ Reconstruction de l'image du site en échec (analyse, contrôles ou publication) : la version en service est conservée. Voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\",\"allowed_mentions\":{\"parse\":[]}}"
+
+      - name: "PRIVE-1 : nouveau paquet non privé ou illisible, rien n'y a été publié"
+        if: ${{ steps.prive.outcome == 'failure' }}
+        run: |
+          echo "nouveau paquet : voir l'étape « nouveau paquet privé dès sa création » ; l'ancien paquet est publié et signé"
+          exit 1

@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# fws-github-commun — lecture du dépôt et des images avec une clé (PRIVE-1). Bibliothèque sourcée par fws-appliquer,
+# fws-deployer, fws-caddy-deployer, fws-base-commun, fws-recette-commun, fws-sante et verifier.sh ; jamais lancée seule.
+#   depot-lecture    jeton à grain fin, « Contents : lecture » : git fetch (par fws-github-askpass)
+#   images-lecture   jeton classique, read:packages : docker et cosign (config.json du DOCKER_CONFIG de deployer-home, root 0600)
+# Clé absente : lecture sans clé, comme quand tout est public. Clé refusée : échec clair, JAMAIS de repli sans clé.
+# Un refus est noté dans /var/lib/fidwastafid/acces-github (un fichier par accès, sans aucune valeur) : fws-sante en fait UNE
+# alerte Discord, un rappel par jour et un message de fin. Aucune fonction ne touche au site en service.
+# Les clés passent par des tubes (entrée standard de curl, de base64) ou par fws-github-askpass, jamais en argument.
+GITHUB_URL_DEPOT=https://github.com/Flakpak/fidwastafid.git
+GITHUB_API=https://api.github.com
+GITHUB_REGISTRE=ghcr.io
+GITHUB_ASKPASS=/usr/local/sbin/fws-github-askpass
+GITHUB_SECRETS="${ETC:-/etc/fidwastafid}/secrets"
+GITHUB_ETC="${ETC:-/etc/fidwastafid}"
+GITHUB_VAR="${ETAT:-/var/lib/fidwastafid}"
+GITHUB_MARQUES="$GITHUB_VAR/acces-github"
+GITHUB_DOCKER="$GITHUB_VAR/deployer-home/.docker"
+GITHUB_SEUIL_JOURS=30
+
+# messages sur la sortie d'erreur : plusieurs fonctions sont appelées dans une substitution $(…)
+github_journal() { logger -t fws-github -- "$*" 2>/dev/null || true; echo "$*" >&2; }
+
+github_cle_motif() { # nom → forme attendue
+  case "$1" in
+    'depot-lecture') echo '^github_pat_[A-Za-z0-9_]{20,}$' ;;
+    'images-lecture') echo '^ghp_[A-Za-z0-9]{20,}$' ;;
+  esac
+}
+github_cle_presente() { [ -s "$GITHUB_SECRETS/$1" ]; }
+github_cle() { head -n1 "$GITHUB_SECRETS/$1" | tr -d '\r\n'; }
+github_cle_forme_ok() { github_cle "$1" | grep -Eq "$(github_cle_motif "$1")"; }
+
+github_refus() { # accès (depot, images-web…) texte : note le refus
+  install -d -m 0750 "$GITHUB_MARQUES"
+  printf '%s\n' "$2" > "$GITHUB_MARQUES/refus-$1.tmp" && mv -f "$GITHUB_MARQUES/refus-$1.tmp" "$GITHUB_MARQUES/refus-$1"
+  github_journal "ACCÈS GITHUB REFUSÉ : $2"
+}
+github_retabli() { rm -f "${GITHUB_MARQUES:?}/refus-${1:?}"; }
+
+# --- dépôt -------------------------------------------------------------------------------------------------------
+# git, sans aucune configuration de la machine, sans question au terminal, sans suivre de redirection
+github_git() { # arguments de git (les options -c d'abord)
+  local -a options=(-c credential.helper= -c http.followRedirects=false)
+  local askpass=""
+  if github_cle_presente depot-lecture; then
+    # la clé est envoyée dès la première requête : elle est donc éprouvée même quand le dépôt est public
+    askpass="$GITHUB_ASKPASS"; options+=(-c http.proactiveAuth=basic)
+  fi
+  env -u GIT_TRACE -u GIT_TRACE_CURL -u GIT_CURL_VERBOSE LC_ALL=C GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$askpass" SSH_ASKPASS="" \
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git "${options[@]}" "$@"
+}
+
+# exécute une commande git de lecture ; code 0, 3 (accès refusé, noté) ou 1 (autre échec : réseau, branche absente)
+github_depot_lire() { # arguments de git
+  local erreurs rc=0
+  if github_cle_presente depot-lecture && ! github_cle_forme_ok depot-lecture; then
+    github_refus depot "dépôt : la clé depot-lecture n'a pas la forme d'un jeton à grain fin (github_pat_), rien n'est lu"
+    return 3
+  fi
+  erreurs="$(mktemp)"
+  github_git "$@" 2>"$erreurs" || rc=$?
+  if [ "$rc" -eq 0 ]; then rm -f "$erreurs"; github_retabli depot; return 0; fi
+  if grep -Eqi "Authentication failed|could not read (Username|Password)|returned error: (401|403)|repository '?[^ ]*'? ?not found" "$erreurs"; then
+    rm -f "$erreurs"
+    if github_cle_presente depot-lecture; then github_refus depot "dépôt : la clé depot-lecture est refusée par GitHub (expirée, révoquée ou sans droit sur le dépôt)"
+    else github_refus depot "dépôt : illisible sans clé, et la clé depot-lecture est absente (fws-appliquer --secret depot-lecture)"; fi
+    return 3
+  fi
+  github_journal "lecture du dépôt en échec : $(tail -n 2 "$erreurs" | tr '\n' ' ' | cut -c1-200)"
+  rm -f "$erreurs"
+  return 1
+}
+
+# --- images ------------------------------------------------------------------------------------------------------
+# écrit (ou retire) la connexion à ghcr.io dans le config.json lu par docker et cosign. Rien n'est réécrit si rien ne change.
+# Code 3 si la clé n'a pas la forme attendue.
+github_images_connecter() {
+  local f="$GITHUB_DOCKER/config.json" tmp avant=/dev/null filtre
+  if github_cle_presente images-lecture; then
+    if ! github_cle_forme_ok images-lecture; then
+      github_refus images-cle "images : la clé images-lecture n'a pas la forme d'un jeton classique (ghp_), rien n'est téléchargé"
+      return 3
+    fi
+    # shellcheck disable=SC2016  # variables de jq
+    filtre='($avant[0] // {}) * {auths: {($registre): {auth: .}}}'
+  else
+    if [ ! -s "$f" ]; then github_retabli images-cle; return 0; fi
+    # shellcheck disable=SC2016  # variables de jq
+    filtre='($avant[0] // {}) | if .auths then del(.auths[$registre]) else . end'
+  fi
+  github_retabli images-cle
+  install -d -m 0750 "$GITHUB_DOCKER"
+  if [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1; then avant="$f"; fi
+  tmp="$(umask 077; mktemp -p "$GITHUB_DOCKER" .config.XXXXXX)"
+  if ! { if github_cle_presente images-lecture; then { printf 'fidwastafid:'; github_cle images-lecture; } | base64 -w0; fi; } \
+      | jq -Rs --slurpfile avant "$avant" --arg registre "$GITHUB_REGISTRE" "$filtre" > "$tmp"; then
+    rm -f "$tmp"; github_journal "connexion à $GITHUB_REGISTRE non écrite"; return 1
+  fi
+  chmod 0600 "$tmp"
+  if [ "$(stat -c %a "$f" 2>/dev/null)" = "600" ] && cmp -s "$tmp" "$f"; then rm -f "$tmp"; else mv -f "$tmp" "$f"; fi
+}
+
+# état d'une image vue du registre, sans rien télécharger : ok, refus, absente ou reseau
+github_image_etat() { # avec|sans image référence
+  local chemin="${2#*/}" corps code jeton
+  [ "${2%%/*}" = "$GITHUB_REGISTRE" ] || { echo refus; return 0; }   # la clé ne part que vers ghcr.io
+  corps="$(mktemp)"
+  code="$({ printf 'url = "https://%s/token?service=%s&scope=repository:%s:pull"\n' "$GITHUB_REGISTRE" "$GITHUB_REGISTRE" "$chemin"
+    if [ "$1" = "avec" ]; then printf 'user = "fidwastafid:'; github_cle images-lecture; printf '"\n'; fi
+  } | curl -sS --proto '=https' -m 20 -o "$corps" -w '%{http_code}' -K - 2>/dev/null)" || code=000
+  jeton="$(jq -r '.token // .access_token // empty' "$corps" 2>/dev/null || true)"
+  rm -f "$corps"
+  case "$code" in
+    200) ;;
+    401|403|404) echo refus; return 0 ;;
+    *) echo reseau; return 0 ;;
+  esac
+  code="$({ printf 'url = "https://%s/v2/%s/manifests/%s"\n' "$GITHUB_REGISTRE" "$chemin" "$3"
+    printf 'header = "Authorization: Bearer %s"\n' "$jeton"
+    printf 'header = "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"\n'
+  } | curl -sS --proto '=https' -I -m 20 -o /dev/null -w '%{http_code}' -K - 2>/dev/null)" || code=000
+  case "$code" in 200) echo ok ;; 401|403) echo refus ;; 404) echo absente ;; *) echo reseau ;; esac
+}
+
+# après un échec de cosign ou de docker : est-ce l'accès ? Code 3 (refus, noté) ou 1 (autre cause)
+github_image_expliquer() { # image référence
+  local mode=sans nom="images-${1##*-}"
+  if github_cle_presente images-lecture; then mode=avec; fi
+  case "$(github_image_etat "$mode" "$1" "$2")" in
+    'refus')
+      if [ "$mode" = "avec" ]; then github_refus "$nom" "images : la clé images-lecture est refusée pour ${1##*/} (expirée, révoquée ou sans read:packages)"
+      else github_refus "$nom" "images : ${1##*/} illisible sans clé, et la clé images-lecture est absente (fws-appliquer --secret images-lecture)"; fi
+      return 3 ;;
+    'ok') github_retabli "$nom"; github_journal "l'accès à ${1##*/} fonctionne : la cause est ailleurs (signature ou contenu)" ;;
+    'absente') github_journal "${1##*/}:$2 introuvable sur $GITHUB_REGISTRE" ;;
+    *) github_journal "$GITHUB_REGISTRE injoignable" ;;
+  esac
+  return 1
+}
+
+# noms des paquets : « anciens » (fidwastafid-*, publics) tant que fws-paquets n'a pas noté « nouveaux » (fws-*, privés)
+github_paquets() { if [ "$(cat "$GITHUB_VAR/paquets" 2>/dev/null)" = "nouveaux" ]; then echo nouveaux; else echo anciens; fi; }
+github_image() { # web|caddy|postgres [anciens|nouveaux]
+  local noms="${2:-$(github_paquets)}"
+  if [ "$noms" = "nouveaux" ]; then echo "$GITHUB_REGISTRE/flakpak/fws-$1"; else echo "$GITHUB_REGISTRE/flakpak/fidwastafid-$1"; fi
+}
+
+github_images_suivies() { # [anciens|nouveaux] : « image référence » des étiquettes que le serveur lit
+  local serie noms="${1:-$(github_paquets)}"
+  serie="$(sed -n 's/^CADDY_SERIE=//p' "$GITHUB_ETC/caddy-version.env" 2>/dev/null || true)"
+  echo "$(github_image web "$noms") main"
+  [ -z "$serie" ] || echo "$(github_image caddy "$noms") $serie"
+  echo "$(github_image postgres "$noms") 17"
+}
+
+# --- échéances ---------------------------------------------------------------------------------------------------
+# un GET avec la clé ; affiche « code|échéance en secondes (vide si GitHub n'en donne pas)|portées (jeton classique) »
+github_cle_api() { # nom
+  local entetes code chemin=/user date="" portees
+  [ "$1" != "depot-lecture" ] || chemin=/repos/Flakpak/fidwastafid
+  entetes="$(mktemp)"
+  code="$({ printf 'url = "%s%s"\nheader = "Authorization: Bearer ' "$GITHUB_API" "$chemin"; github_cle "$1"; printf '"\n'
+    printf 'header = "Accept: application/vnd.github+json"\nheader = "User-Agent: fidwastafid-serveur"\n'
+  } | curl -sS --proto '=https' -m 20 -o /dev/null -D "$entetes" -w '%{http_code}' -K - 2>/dev/null)" || code=000
+  date="$(tr -d '\r' < "$entetes" | sed -n 's/^github-authentication-token-expiration: *//Ip' | tail -n1)"
+  portees="$(tr -d '\r' < "$entetes" | sed -n 's/^x-oauth-scopes: *//Ip' | tail -n1)"
+  rm -f "$entetes"
+  [ -z "$date" ] || date="$(date -u -d "$date" +%s 2>/dev/null || true)"
+  echo "$code|$date|$portees"
+}
+
+# --- surveillance (fws-sante) --------------------------------------------------------------------------------------
+# contrôle quotidien : le dépôt, chaque image suivie, l'échéance de chaque clé. Une panne de réseau ne change aucun constat.
+github_controler() { # heure en secondes
+  local image ref cle code echeance mode=sans etat
+  install -d -m 0750 "$GITHUB_MARQUES"
+  github_depot_lire ls-remote --exit-code "$GITHUB_URL_DEPOT" refs/heads/main >/dev/null || true
+  if github_images_connecter; then
+    if github_cle_presente images-lecture; then mode=avec; fi
+    while read -r image ref; do
+      etat="$(github_image_etat "$mode" "$image" "$ref")"
+      case "$etat" in 'ok') github_retabli "images-${image##*-}" ;; 'refus') github_image_expliquer "$image" "$ref" || true ;; esac
+    done < <(github_images_suivies)
+  fi
+  for cle in depot-lecture images-lecture; do
+    if ! github_cle_presente "$cle"; then rm -f "${GITHUB_MARQUES:?}/echeance-$cle"; continue; fi
+    IFS='|' read -r code echeance _ <<<"$(github_cle_api "$cle")"
+    [ "$code" = "200" ] || continue
+    if [ -n "$echeance" ]; then echo "$echeance" > "$GITHUB_MARQUES/echeance-$cle"; else rm -f "${GITHUB_MARQUES:?}/echeance-$cle"; fi
+  done
+  echo "$1" > "$GITHUB_MARQUES/controle"
+}
+
+# remplit ANOM (fws-sante-memoire) : une anomalie pour le dépôt, une pour toutes les images, une par échéance proche
+# shellcheck disable=SC2034
+github_anomalies() { # heure en secondes
+  local dernier cle fin reste textes
+  dernier="$(cat "$GITHUB_MARQUES/controle" 2>/dev/null || true)"
+  if ! [[ "$dernier" =~ ^[0-9]+$ ]] || [ $(($1 - dernier)) -ge 86400 ]; then github_controler "$1" 2>/dev/null; fi
+  if [ -s "$GITHUB_MARQUES/refus-depot" ]; then ANOM["github-depot"]="$(cat "$GITHUB_MARQUES/refus-depot")"; fi
+  textes="$(cat "$GITHUB_MARQUES"/refus-images-* 2>/dev/null | sort -u | awk 'NR > 1 {printf " ; "} {printf "%s", $0}' || true)"
+  if [ -n "$textes" ]; then ANOM["github-images"]="$textes (le site en service n'est pas touché, aucune nouvelle version ne s'installe)"; fi
+  for cle in depot-lecture images-lecture; do
+    fin="$(cat "$GITHUB_MARQUES/echeance-$cle" 2>/dev/null || true)"
+    [[ "$fin" =~ ^[0-9]+$ ]] || continue
+    reste=$((fin - $1)); reste=$((reste / 86400))
+    if [ "$reste" -lt "$GITHUB_SEUIL_JOURS" ]; then ANOM["github-echeance:$cle"]="clé GitHub $cle : échéance le $(date -u -d "@$fin" +%d/%m/%Y)"; fi
+  done
+}
+
+# unité en échec déjà expliquée par un refus d'accès aux images : pas de seconde alerte pour la même cause
+github_unite_expliquee() { # unité
+  case "$1" in 'fws-deployer.service'|'fws-caddy-deployer.service') compgen -G "$GITHUB_MARQUES/refus-images-*" >/dev/null ;; *) return 1 ;; esac
+}

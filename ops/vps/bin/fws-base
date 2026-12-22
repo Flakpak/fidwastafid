@@ -21,8 +21,10 @@ image_preparer() {
     local_ci="$(cat "$ETC/ci-essai")"
     printf 'PG_IMAGE=%s\n' "$local_ci" > "$BASE_IMAGES"; return 0
   fi
-  if ! sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE_PG" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE_PG:17" 2>/dev/null)"; then
-    # sans réseau : l'image déjà vérifiée reste en service
+  # PRIVE-1 : clé de forme inattendue = refus déjà noté et affiché ; la suite garde l'image en service
+  if ! github_images_connecter || ! sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE_PG" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE_PG:17" 2>/dev/null)"; then
+    github_image_expliquer "$IMAGE_PG" 17 || true
+    # sans réseau ou sans accès : l'image déjà vérifiée reste en service
     [ -n "$(image_base)" ] && { journal "AVERTISSEMENT : signature non vérifiable maintenant, image déjà vérifiée conservée"; return 0; }
     echec "signature de $IMAGE_PG:17 non vérifiée"
   fi
