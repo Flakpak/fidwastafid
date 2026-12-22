@@ -64,9 +64,9 @@ socle_sudoers() {
   local tmp
   tmp="$(mktemp)"
   install -m 0440 -o root -g root "$OPS/etc/sudoers-fws-kamel" "$tmp"
-  visudo -cf "$tmp" >/dev/null || { rm -f "$tmp"; echec "sudoers invalide"; }
+  visudo -cf "${tmp:?}" >/dev/null || { rm -f "${tmp:?}"; echec "sudoers invalide"; }
   install -m 0440 -o root -g root "$tmp" /etc/sudoers.d/fws-kamel
-  rm -f "$tmp"
+  rm -f "${tmp:?}"
   visudo -c >/dev/null || echec "sudoers global invalide"
 }
 
@@ -78,7 +78,7 @@ socle_scripts() {
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
     fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin \
-    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule fws-repetition fws-donnees fws-donnees-commun fws-caddy-deployer; do
+    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule fws-repetition fws-donnees fws-donnees-commun fws-caddy-deployer fws-sonde-site; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -279,7 +279,7 @@ socle_supervision() {
   installer 0644 "systemd/fws-audience.timer" "/etc/systemd/system/fws-audience.timer"
   journal "tâches du serveur (DATA-4b) : unités installées, JAMAIS activées ici (fws-taches activer)"
   installer 0644 "systemd/fws-taches@.service" "/etc/systemd/system/fws-taches@.service"
-  for u in pipeline controle resume purges espace; do
+  for u in pipeline controle resume purges espace securite surveillance; do
     installer 0644 "systemd/fws-taches-$u.timer" "/etc/systemd/system/fws-taches-$u.timer"
   done
   for u in purges-images purges-lignes; do
@@ -287,6 +287,8 @@ socle_supervision() {
   done
   installer 0644 "systemd/fws-images-sauvegarde.service" "/etc/systemd/system/fws-images-sauvegarde.service"
   installer 0644 "systemd/fws-images-sauvegarde.timer" "/etc/systemd/system/fws-images-sauvegarde.timer"
+  installer 0644 "systemd/fws-sonde-site.service" "/etc/systemd/system/fws-sonde-site.service"
+  installer 0644 "systemd/fws-sonde-site.timer" "/etc/systemd/system/fws-sonde-site.timer"
   systemctl daemon-reload
   systemctl enable --now fws-sante.timer fws-derive.timer fws-cloudflare.timer fws-audience.timer fws-redemarrage.timer
 }
@@ -336,7 +338,7 @@ retirer_utilisateur_initial() {
     userdel -r "$initial" || true
   fi
   nettoyer_unites_orphelines
-  rm -f "/etc/sudoers.d/90-cloud-init-users" "/etc/sudoers.d/$initial"
+  rm -f "/etc/sudoers.d/90-cloud-init-users" "/etc/sudoers.d/${initial:?}"
   install -d -m 0755 /etc/cloud/cloud.cfg.d
   # cloud-init ne doit pas recréer l'utilisateur ni réécrire les clés
   printf 'users: []\nssh_pwauth: false\n' > /etc/cloud/cloud.cfg.d/99-fws.cfg
@@ -353,9 +355,9 @@ site_cosign() {
   journal "cosign $COSIGN_VERSION (somme de contrôle figée dans le dépôt)"
   local tmp; tmp="$(mktemp)"
   curl -fsSL --max-time 120 "https://github.com/sigstore/cosign/releases/download/$COSIGN_VERSION/cosign-linux-amd64" -o "$tmp"
-  if [ "$(sha256sum "$tmp" | cut -d' ' -f1)" != "$COSIGN_SHA256" ]; then rm -f "$tmp"; echec "somme de contrôle de cosign inattendue"; fi
+  if [ "$(sha256sum "${tmp:?}" | cut -d' ' -f1)" != "$COSIGN_SHA256" ]; then rm -f "${tmp:?}"; echec "somme de contrôle de cosign inattendue"; fi
   install -m 0755 -o root -g root "$tmp" /usr/local/bin/cosign
-  rm -f "$tmp"
+  rm -f "${tmp:?}"
 }
 
 site_fichiers() {
@@ -375,13 +377,13 @@ site_fichiers() {
   # CADDY-2 : la configuration est validée avec l'image PRÉVUE avant d'installer le moindre fichier ; en cas d'échec,
   # rien n'est écrit dans /etc/fidwastafid et le Caddy en service n'est pas touché
   if ! site_valider_caddy "$OPS/etc/compose-fws.yml" "$tmp" "$OPS/etc/cloudflare-aop-ca.pem"; then
-    rm -f "$tmp"
+    rm -f "${tmp:?}"
     echec "configuration de Caddy invalide avec l'image prévue : rien n'est installé, le Caddy en service est inchangé"
   fi
   installer 0644 etc/compose-fws.yml "$ETC/compose.yml"
   installer 0644 etc/cloudflare-aop-ca.pem "$ETC/cloudflare-aop-ca.pem"
   install -m 0644 -o root -g root "$tmp" "$ETC/Caddyfile"
-  rm -f "$tmp"
+  rm -f "${tmp:?}"
   installer 0644 systemd/fws-deployer.service /etc/systemd/system/fws-deployer.service
   installer 0644 systemd/fws-deployer.timer /etc/systemd/system/fws-deployer.timer
   # SEC-AUTO-1 : version de Caddy (une seule définition), fenêtres interdites, installation automatique de Caddy

@@ -60,8 +60,6 @@ console.log("garde-fou — clé de signature dans les workflows de collecte et d
   // Exceptions : workflows qui lancent du code du pipeline sans jamais joindre une enseigne.
   const SANS_ENSEIGNE = new Map([
     ["ci.yml", "tests sans réseau vers les enseignes, base jetable"],
-    ["purge-images.yml", "purger-images : Supabase Storage seulement"],
-    ["purge-lignes.yml", "purger-lignes : base Postgres seulement"],
   ]);
   const CLE = /^env:\n(?:[ \t]*#.*\n|[ \t]*\n|[ \t]+\S.*\n)*?[ \t]+WEB_BOT_AUTH_PRIVATE_KEY: \$\{\{ secrets\.WEB_BOT_AUTH_PRIVATE_KEY \}\}$/m;
   const dossier = join(RACINE, ".github", "workflows");

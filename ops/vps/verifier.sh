@@ -74,7 +74,7 @@ verifier_acces() {
   local opts=(-o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -o "UserKnownHostsFile=$tmpkh" -o PubkeyAuthentication=no -o PreferredAuthentications=password -o NumberOfPasswordPrompts=0)
   if ssh "${opts[@]}" "root@$ip4" true 2>&1 | grep -q 'Permission denied'; then preuve connexion_root_refusee OK "root@Tailscale : Permission denied"; else preuve connexion_root_refusee KO ""; fi
   if ssh "${opts[@]}" "kamel@$ip4" true 2>&1 | grep -q 'Permission denied'; then preuve connexion_mot_de_passe_refusee OK "kamel par mot de passe : Permission denied"; else preuve connexion_mot_de_passe_refusee KO ""; fi
-  rm -f "$tmpkh"
+  rm -f "${tmpkh:?}"
   local sortie; sortie="$(ssh-audit -n "$ip4" 2>&1)"
   local alertes; alertes="$(grep -Ec '^\(fail\)|^\(warn\)|^\(rec\)' <<<"$sortie")"
   [ "$alertes" -eq 0 ] && preuve ssh_audit OK "aucune alerte (fail, warn, rec)" || preuve ssh_audit KO "$alertes alerte(s) : $(grep -E '^\((fail|warn|rec)\)' <<<"$sortie" | head -n 5 | tr '\n' ' ')"
@@ -301,9 +301,27 @@ verifier_site() {
   local fin; fin="$(openssl x509 -in "$s/origine-cert" -noout -enddate 2>/dev/null | cut -d= -f2)"
   if [ -n "$fin" ] && [ "$(date -d "$fin" +%s)" -gt $(( $(date +%s) + 30*86400 )) ] && openssl x509 -in "$s/origine-cert" -noout -ext subjectAltName 2>/dev/null | grep -q 'fidwastafid.com'; then preuve site_certificat_origine OK "certificat d'origine pour fidwastafid.com, fin $fin"; else preuve site_certificat_origine KO ""; fi
   local u
-  for u in fws-sante fws-derive fws-cloudflare fws-deployer fws-caddy-deployer; do
+  verifier_sonde
+  for u in fws-sante fws-derive fws-cloudflare fws-deployer fws-caddy-deployer fws-sonde-site; do
     if [ "$(systemctl show -p ProtectSystem --value "$u.service")" = "strict" ] && [ "$(systemctl show -p NoNewPrivileges --value "$u.service")" = "yes" ] && [ "$(systemctl show -p ProtectHome --value "$u.service")" != "no" ]; then preuve "site_unite_durcie_$u" OK "ProtectSystem=strict, NoNewPrivileges, ProtectHome"; else preuve "site_unite_durcie_$u" KO ""; fi
   done
+}
+
+# APRES-BASCULE-1 : la sonde du site a-t-elle son secret, tourne-t-elle, et avec quel résultat ? (chemins remplaçables en CI seulement)
+verifier_sonde() {
+  local s=/etc/fidwastafid/secrets etat=/var/lib/fidwastafid epoque resultat age
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_VERIF_ESSAI:-}" ]; then s="$FWS_VERIF_ESSAI/secrets"; etat="$FWS_VERIF_ESSAI"; fi
+  if [ ! -f "$etat/taches/active" ]; then preuve site_sonde OK "tâches non activées : sonde inactive (fws-taches activer)"; return; fi
+  if [ ! -s "$s/hc-site" ]; then preuve site_sonde KO "secret hc-site ABSENT : la sonde ne fait rien, personne n'est prévenu si le site tombe"; return; fi
+  read -r epoque resultat 2>/dev/null < "$etat/sonde/dernier" || true
+  if ! [[ "${epoque:-}" =~ ^[0-9]+$ ]]; then preuve site_sonde KO "aucun passage enregistré (minuterie toutes les 5 minutes)"; return; fi
+  age=$(($(date +%s) - epoque))
+  if [ "$age" -gt 720 ]; then preuve site_sonde KO "dernier passage il y a $((age / 60)) min (12 au plus) ; résultat : $resultat"; return; fi
+  case "$resultat" in
+    'ok') preuve site_sonde OK "dernier passage il y a $age s : site conforme par Cloudflare, signal reçu par Healthchecks.io" ;;
+    'maintenance') preuve site_sonde OK "dernier passage il y a $age s : maintenance de moins de 2 h, signal « maintenance » envoyé" ;;
+    *) preuve site_sonde KO "dernier passage il y a $age s : $resultat (journalctl -t fws-sonde-site)" ;;
+  esac
 }
 
 # --- Recette (REC-1) ------------------------------------------------------------------------------------
@@ -457,6 +475,20 @@ base_test() {
     || preuve base_connexion KO "$(head -n1 <<<"$sortie" | sed -E 's/"[^"]*"/"…"/g; s/[A-Za-z0-9._-]+\.supabase\.[a-z]+/…/g' | cut -c1-120)"
 }
 
+# APRES-BASCULE-1 : toutes les minuteries attendues (liste de fws-sante-images, la même que fws-taches) activées ET actives
+verifier_minuteries() {
+  local t n=0 manquantes=""
+  local -a TACHES_MINUTERIES=()
+  # shellcheck source=/dev/null
+  . "${FWS_SANTE_IMAGES:-/usr/local/sbin/fws-sante-images}"
+  for t in "${TACHES_MINUTERIES[@]}"; do
+    n=$((n + 1))
+    systemctl is-enabled --quiet "$t.timer" 2>/dev/null && systemctl is-active --quiet "$t.timer" 2>/dev/null || manquantes="$manquantes $t"
+  done
+  if [ "$n" -gt 0 ] && [ -z "$manquantes" ]; then preuve base_minuteries_taches OK "$n minuteries activées et actives"
+  else preuve base_minuteries_taches KO "sur $n, absentes ou arrêtées :${manquantes:- liste vide} (relancer fws-taches activer)"; fi
+}
+
 # --- DATA-4a : base de production du serveur et sauvegardes -----------------------------------
 verifier_base() {
   # shellcheck source=/dev/null
@@ -512,6 +544,7 @@ verifier_base() {
   actives="$(psqlb -At -c "$SQL_TACHES_ACTIVES")"
   if [ "$actives" = "on" ]; then
     [ "$taches" = "6" ] && preuve base_taches_cron OK "tâches activées : 6 tâches internes pg_cron" || preuve base_taches_cron KO "$taches tâches au lieu de 6"
+    verifier_minuteries
   else
     [ "$taches" = "0" ] && preuve base_aucune_tache_cron OK "tâches non activées : aucune tâche pg_cron (fws-taches activer)" || preuve base_aucune_tache_cron KO "$taches tâche(s) alors que les tâches ne sont pas activées"
   fi
@@ -573,6 +606,7 @@ secret_motif() { # nom → expression de forme attendue (première ligne du fich
     'github-dispatch') echo '^github_pat_[A-Za-z0-9_]+$' ;;
     'discord-alerte') echo '^https://(discord|discordapp)\.com/api/webhooks/[^[:space:]]+$' ;;
     'resend-api-key') echo '^re_[A-Za-z0-9_]+$' ;;
+    'hc-site') echo '^https://hc-ping\.com/[A-Za-z0-9/_-]+$' ;;
   esac
 }
 secret_forme() { # nom → étiquette de la forme attendue (publique, sans valeur)
@@ -580,6 +614,7 @@ secret_forme() { # nom → étiquette de la forme attendue (publique, sans valeu
     'github-dispatch') echo 'préfixe github_pat_' ;;
     'discord-alerte') echo 'adresse de webhook Discord' ;;
     'resend-api-key') echo 'préfixe re_' ;;
+    'hc-site') echo 'adresse de signal Healthchecks.io' ;;
   esac
 }
 secret_forme_ok() { # nom → 0 si la première ligne a la forme attendue (rien n'est affiché)
@@ -587,7 +622,7 @@ secret_forme_ok() { # nom → 0 si la première ligne a la forme attendue (rien 
 }
 verifier_secrets() {
   local nom f droits detail ok
-  for nom in github-dispatch discord-alerte resend-api-key; do
+  for nom in github-dispatch discord-alerte resend-api-key hc-site; do
     f="$DIR_SECRETS/$nom"; ok=1
     if [ ! -e "$f" ]; then preuve "secret_$nom" KO "absent"; continue; fi
     if [ ! -s "$f" ]; then preuve "secret_$nom" KO "présent mais vide"; continue; fi
@@ -622,7 +657,7 @@ verifier_secrets_github() {
     ''|000) preuve github_workflows KO "GET liste des workflows : aucune réponse (erreur réseau)" ;;
     *) preuve github_workflows KO "GET liste des workflows : HTTP $code" ;;
   esac
-  rm -f "$corps"
+  rm -f "${corps:?}"
 }
 
 logs_site() {

@@ -26,7 +26,9 @@
 // le Storage, ne pose AUCUNE date sur image_purgee_le, n'écrit AUCUNE ligne
 // au journal d'audit. L'activation est une décision séparée, portée par le
 // paramètre `actif` du déclenchement manuel du workflow (jamais par un
-// cron qui tournerait déjà) — voir .github/workflows/purge-images.yml.
+// cron qui tournerait déjà). Workflow GitHub retiré après la BASCULE
+// (22/12/2026) : le serveur produit le rapport à blanc (fws-taches
+// purge-images) ; ce script reste la référence de l'essai de parité.
 //
 // PURGE_IMAGES_DELAI_JOURS permet de simuler un autre délai (ex. 0, pour
 // « qu'est-ce que je supprimerais aujourd'hui si le délai était nul ») sans

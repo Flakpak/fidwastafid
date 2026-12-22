@@ -14,7 +14,8 @@ name: Sécurité quotidienne
 
 on:
   schedule:
-    - cron: "17 9 * * *"
+    # secours seulement : le serveur déclenche à 09:17 UTC (fws-taches securite)
+    - cron: "47 13 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -24,7 +25,34 @@ concurrency:
 permissions: {}
 
 jobs:
+  # Déclenchement GitHub de SECOURS (APRES-BASCULE-1) : le serveur lance ce workflow (chaque jour à 09:17 UTC) ; le cron de GitHub, trop
+  # irrégulier, ne sert plus qu'une fois par jour et s'arrête ici si une exécution lancée par le serveur (ou à la main) a
+  # déjà réussi aujourd'hui (UTC). Historique illisible : l'exécution a lieu, avec un avertissement.
+  garde:
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      deja: ${{ steps.deja.outputs.deja }}
+    steps:
+      - name: Déjà réussi aujourd'hui ?
+        id: deja
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          if ! n="$(gh run list --workflow securite-quotidienne.yml --event workflow_dispatch --status success --created ">=$(date -u +%Y-%m-%d)" --limit 1 --json databaseId --jq length)"; then
+            echo "::warning::historique des exécutions illisible : l'exécution de secours a lieu"; n=0
+          fi
+          if [ "$n" -gt 0 ]; then echo "deja=oui" >> "$GITHUB_OUTPUT"; echo "déjà réussi aujourd'hui : arrêt"
+          else echo "deja=non" >> "$GITHUB_OUTPUT"; echo "::notice::aucune réussite aujourd'hui : exécution de secours"; fi
+
   analyse:
+    needs: garde
+    if: ${{ !cancelled() && needs.garde.outputs.deja != 'oui' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

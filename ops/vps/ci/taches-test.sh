@@ -28,11 +28,11 @@ ok "aucune tâche pg_cron avant activation"
 
 echo "== refus avant activation"
 rm -rf /var/lib/fidwastafid/taches
-for t in pipeline controle resume purges espace; do
+for t in pipeline controle resume purges espace securite surveillance; do
   if /usr/local/sbin/fws-taches "$t" >"$tmp/refus" 2>&1; then ko "$t accepté avant activation"; fi
   grep -q "non activées" "$tmp/refus" || ko "$t : message de refus inattendu"
 done
-ok "5 tâches refusées avant activation"
+ok "7 tâches refusées avant activation"
 if /usr/local/sbin/fws-taches activer >"$tmp/refus" 2>&1; then ko "activer sans --supabase-desactive accepté"; fi
 grep -q "deux planificateurs" "$tmp/refus" || ko "refus d'activation : message inattendu"
 ok "activation refusée sans confirmation de la désactivation de pg_cron Supabase"
@@ -62,6 +62,32 @@ if /usr/local/sbin/fws-taches pipeline 2>/dev/null; then ko "un refus GitHub (40
 [ "$(sql "select count(*) from public.declenchements where workflow='pipeline-quotidien.yml' and status_code=401")" = "1" ] || ko "échec non noté"
 ok "refus GitHub (401) : tâche en échec et demande notée"
 echo 204 > "$tmp/code"
+
+echo "== securite et surveillance : liste fermée, hors fenêtres interdites, sans noter dans la base (APRES-BASCULE-1)"
+install -d /usr/local/lib && install -m 0755 "$ici/../../securite/fenetres.sh" /usr/local/lib/fws-fenetres
+avant="$(sql "select count(*) from public.declenchements")"
+permis="$(date -u -d '2026-12-23 09:17 UTC' +%s)"; interdit="$(date -u -d '2026-12-23 05:07 UTC' +%s)"
+for couple in securite:securite-quotidienne.yml surveillance:surveillance-site.yml; do
+  t="${couple%%:*}"; w="${couple#*:}"
+  : > "$tmp/journal"
+  FWS_MAINTENANT="$permis" /usr/local/sbin/fws-taches "$t" >/dev/null || ko "$t : refusé à une heure permise"
+  [ "$(cat "$tmp/journal")" = "/repos/Flakpak/fidwastafid/actions/workflows/$w/dispatches AUTH {\"ref\":\"main\"}" ] || { cat "$tmp/journal"; ko "$t : requête inattendue"; }
+  : > "$tmp/journal"
+  FWS_MAINTENANT="$interdit" /usr/local/sbin/fws-taches "$t" > "$tmp/refus" || ko "$t : une fenêtre interdite ne doit pas mettre l'unité en échec"
+  [ ! -s "$tmp/journal" ] && grep -q "non déclenché : fenêtre interdite" "$tmp/refus" || ko "$t : déclenché dans une fenêtre interdite"
+  echo 422 > "$tmp/code"
+  if FWS_MAINTENANT="$permis" /usr/local/sbin/fws-taches "$t" >/dev/null 2>&1; then ko "$t : une réponse autre que 204 n'a pas fait échouer la tâche"; fi
+  echo 204 > "$tmp/code"
+done
+: > "$tmp/journal"; mv "$SECRETS/github-dispatch" "$tmp/jeton-ecarte"
+for t in pipeline securite surveillance; do
+  if FWS_MAINTENANT="$permis" /usr/local/sbin/fws-taches "$t" >/dev/null 2>&1; then ko "$t : jeton absent, la tâche devait échouer"; fi
+done
+mv "$tmp/jeton-ecarte" "$SECRETS/github-dispatch"
+[ ! -s "$tmp/journal" ] || ko "une requête est partie sans jeton"
+if FWS_MAINTENANT=illisible /usr/local/sbin/fws-taches securite >/dev/null 2>&1; then ko "fenêtres illisibles : déclenchement accepté"; fi
+[ "$(sql "select count(*) from public.declenchements")" = "$avant" ] || ko "un déclenchement a été noté dans la base"
+ok "les deux workflows sont déclenchés aux heures permises seulement ; 422, jeton absent (aucune requête) et fenêtres illisibles : tâche en échec ; rien de noté en base"
 
 echo "== pg_cron en processus de fond : un échec de tâche remonte au contrôle"
 sql "select cron.schedule_in_database('fws-essai-echec', '* * * * *', 'select 1/0', 'fidwastafid', 'fws_taches')" >/dev/null
@@ -168,7 +194,7 @@ export FWS_TACHES_ACTIVE
 declare -A ANOM=()
 taches_minuterie_active() { [ "$1" != "fws-purges-lignes" ]; }
 taches_nb_cron_actives() { echo 6; }
-rm -f "$FWS_TACHES_ACTIVE"; ANOM=(); taches_anomalies; [ "${#ANOM[@]}" -eq 0 ] || ko "alerte alors que les tâches ne sont pas déclarées actives"
+rm -f "${FWS_TACHES_ACTIVE:?}"; ANOM=(); taches_anomalies; [ "${#ANOM[@]}" -eq 0 ] || ko "alerte alors que les tâches ne sont pas déclarées actives"
 : > "$FWS_TACHES_ACTIVE"
 ANOM=(); taches_anomalies
 [ "${#ANOM[@]}" -eq 1 ] && [ -n "${ANOM[taches-minuterie:fws-purges-lignes]:-}" ] || ko "minuterie manquante non signalée (${!ANOM[*]})"
@@ -184,7 +210,7 @@ ANOM=(); taches_anomalies; [ "${#ANOM[@]}" -eq 0 ] || ko "alerte avec 6 tâches 
 sql "select cron.unschedule(jobid) from cron.job where jobname = 'fws-indicateurs'" >/dev/null
 ANOM=(); taches_anomalies; [ -n "${ANOM[taches-pgcron]:-}" ] || ko "5 tâches pg_cron sur 6 non signalées"
 sql "select public.desactiver_taches_internes()" >/dev/null
-ok "alerte si tâches déclarées actives sans leurs 6 tâches pg_cron ou sans l'une des 8 minuteries ; aucune fausse alerte"
+ok "alerte si tâches déclarées actives sans leurs 6 tâches pg_cron ou sans l'une des 11 minuteries ; aucune fausse alerte"
 unset -f taches_minuterie_active taches_nb_cron_actives
 
 echo "== activation par la commande (systemctl simulé) : la sauvegarde des images est activée, arrêtée et listée"
@@ -231,5 +257,5 @@ sql "select public.desactiver_taches_internes()" >/dev/null
 ok "6 tâches planifiées à l'activation, conservées au redémarrage, retirées à la désactivation"
 sql "delete from public.declenchements" >/dev/null
 sql "delete from cron.job_run_details" >/dev/null
-rm -rf /var/lib/fidwastafid/taches /etc/fidwastafid/espace.conf "$SECRETS/github-dispatch" "$SECRETS/discord-alerte"
+rm -rf /var/lib/fidwastafid/taches /etc/fidwastafid/espace.conf "${SECRETS:?}/github-dispatch" "${SECRETS:?}/discord-alerte"
 echo "TACHES|essai complet réussi"

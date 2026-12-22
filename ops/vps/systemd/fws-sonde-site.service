@@ -1,0 +1,28 @@
+[Unit]
+Description=Sonde du site public, surveillée par Healthchecks.io (APRES-BASCULE-1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# « - » : une sonde en échec n'est jamais une unité en échec (Healthchecks.io alerte seul, pas de double alerte)
+ExecStart=-/usr/local/sbin/fws-sonde-site
+TimeoutStartSec=240
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+# seul dossier où la sonde peut écrire
+StateDirectory=fidwastafid/sonde
+StateDirectoryMode=0750
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=

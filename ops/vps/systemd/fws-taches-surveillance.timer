@@ -1,0 +1,11 @@
+[Unit]
+Description=Tâches du serveur : déclenchement de la surveillance externe du site (GitHub) (inactive tant que fws-taches activer n'a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* 03,09,15,21:30:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-taches@surveillance.service
+
+[Install]
+WantedBy=timers.target

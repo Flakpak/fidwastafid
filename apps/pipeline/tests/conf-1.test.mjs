@@ -192,7 +192,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
 // ------------------------------------------------------------------
 console.log("workflow — isolement des sources et étapes aval");
 const debutJob = WORKFLOW.indexOf("\n  pipeline:\n");
-const finJob = WORKFLOW.indexOf("\n  surveillance-backup:\n");
+const finJob = WORKFLOW.indexOf("\n  verification-sources:\n");
 const corps = WORKFLOW.slice(debutJob, finJob);
 // Étapes : { nom, id, si, continuer, commande }, lues par blocs « - name: » / « - uses: » / « - run: ».
 const etapes = [];

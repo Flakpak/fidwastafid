@@ -77,8 +77,8 @@ on:
   # permanent), migration 0036. pg_cron était à l'heure les 02/12 et 03/12 ;
   # le 03/12, le cron de secours GitHub est parti à 04:38, AVANT pg_cron, et le
   # pipeline a tourné deux fois. Un déclenchement manquant reste signalé par
-  # public.verifier_declenchements() (06:00 UTC) et par db-backup.yml
-  # (surveillance du pipeline).
+  # le contrôle du jour (06:00 UTC). Depuis la BASCULE du 22/12/2026, c'est le
+  # serveur qui déclenche (fws-taches pipeline) et qui contrôle, plus pg_cron.
   workflow_dispatch:
     inputs:
       forcer:
@@ -89,10 +89,6 @@ on:
         description: "Éprouver le chemin d'alerte : fait échouer le run exprès, AVANT tout scraping ou écriture en base"
         type: boolean
         default: false
-      seuil_heures:
-        description: "Seuil de fraîcheur du backup, en heures (30 par défaut). Mettre 0 pour éprouver l'alerte d'absence d'exécution."
-        type: string
-        required: false
 
 concurrency:
   # File d'attente, jamais d'annulation brutale : interrompre un run en
@@ -103,22 +99,14 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Mode d'accès aux données (lot DATA-3b, amendement 57) : variable de dépôt INGESTION_MODE, « base » si elle est
-  # absente. « base » : connexion directe (secrets Supabase). « api » : API d'ingestion signée. Les deux jeux de
-  # secrets ne sont JAMAIS donnés ensemble : en mode « api », DATABASE_URL, SUPABASE_URL et SUPABASE_SECRET_KEY sont
-  # vides ; en mode « base », les trois variables d'ingestion sont vides. Jamais de bascule automatique : un secret
-  # manquant est une erreur nommée (apps/pipeline/_lib/acces.mjs), pas un retour à l'autre mode.
-  # (a && b || '' : b est un secret non vide, l'expression rend donc b si a, sinon une chaîne vide.)
-  INGESTION_MODE: ${{ vars.INGESTION_MODE || 'base' }}
-  INGESTION_URL: ${{ (vars.INGESTION_MODE || 'base') == 'api' && vars.INGESTION_URL || '' }}
-  INGESTION_JETON: ${{ (vars.INGESTION_MODE || 'base') == 'api' && secrets.INGESTION_JETON || '' }}
-  INGESTION_CLE_SIGNATURE: ${{ (vars.INGESTION_MODE || 'base') == 'api' && secrets.INGESTION_CLE_SIGNATURE || '' }}
-  # SUPABASE_DB_URL (secret GitHub) -> DATABASE_URL (nom attendu par
-  # apps/pipeline, packages/db) : mapping explicite, les deux noms ne sont
-  # pas censés coïncider.
-  DATABASE_URL: ${{ (vars.INGESTION_MODE || 'base') != 'api' && secrets.SUPABASE_DB_URL || '' }}
-  SUPABASE_URL: ${{ (vars.INGESTION_MODE || 'base') != 'api' && secrets.SUPABASE_URL || '' }}
-  SUPABASE_SECRET_KEY: ${{ (vars.INGESTION_MODE || 'base') != 'api' && secrets.SUPABASE_SECRET_KEY || '' }}
+  # Accès aux données : API d'ingestion signée, et rien d'autre (APRES-BASCULE-1). Depuis la BASCULE du 22/12/2026, la
+  # base de production est sur le serveur : l'ancien mode « base » écrirait dans Supabase, que le site ne lit plus.
+  # INGESTION_MODE n'a donc AUCUNE valeur par défaut : si elle n'est pas exactement « api », le job « verrou » s'arrête
+  # avant toute requête (.github/scripts/exiger-mode-api.sh) et prévient Discord. Aucun secret Supabase n'est transmis ici.
+  INGESTION_MODE: ${{ vars.INGESTION_MODE }}
+  INGESTION_URL: ${{ vars.INGESTION_URL }}
+  INGESTION_JETON: ${{ secrets.INGESTION_JETON }}
+  INGESTION_CLE_SIGNATURE: ${{ secrets.INGESTION_CLE_SIGNATURE }}
   # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
   # client unique apps/pipeline/robots.mjs, jamais affichée.
   WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
@@ -154,9 +142,16 @@ jobs:
     permissions:
       contents: read
     outputs:
-      executer: ${{ steps.verrou.outputs.executer }}
+      executer: ${{ steps.mode.outputs.executer || steps.verrou.outputs.executer }}
     steps:
       - uses: actions/checkout@v7
+      # APRES-BASCULE-1 : première étape, avant toute installation et toute requête. En échec, elle écrit
+      # « executer=non » : les jobs suivants (collecte comprise) ne démarrent pas.
+      - name: Mode « api » exigé (arrêt immédiat sinon)
+        id: mode
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: bash .github/scripts/exiger-mode-api.sh
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -171,7 +166,8 @@ jobs:
 
   pipeline:
     needs: verrou
-    if: ${{ !cancelled() && needs.verrou.outputs.executer != 'non' }}
+    # vars.INGESTION_MODE : seconde barrière, indépendante des sorties du job « verrou »
+    if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -1413,81 +1409,8 @@ jobs:
             d'une étape commune (expiration initiale, publication, expirations, revalidation,
             message de fin de run) ou de l'installation.
 
-            Cause déjà rencontrée : le secret `SUPABASE_DB_URL` périmé après une rotation
-            du mot de passe de la base (il alimente **aussi** ce workflow, pas seulement le
-            backup) — voir `docs/RUNBOOK-securite.md`, section « Rotation du mot de passe
-            de la base ».
-
-  # ----------------------------------------------------------------------
-  # SURVEILLANCE CROISÉE — le cas « aucune exécution » (voir la justification
-  # complète en tête du job équivalent dans db-backup.yml). Ici c'est le
-  # pipeline qui veille sur le backup ; là-bas, l'inverse.
-  # ----------------------------------------------------------------------
-  surveillance-backup:
-    needs: verrou
-    if: ${{ !cancelled() && needs.verrou.outputs.executer != 'non' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Fraîcheur du dernier succès du backup quotidien
-        id: fraicheur
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DEPOT: ${{ github.repository }}
-          SEUIL_HEURES: ${{ inputs.seuil_heures || 30 }}
-        run: |
-          set -euo pipefail
-
-          DERNIER=$(gh run list -R "$DEPOT" --workflow db-backup.yml \
-            --status success --limit 1 --json createdAt --jq '.[0].createdAt // empty')
-
-          if [ -z "$DERNIER" ]; then
-            echo "alerte=oui" >> "$GITHUB_OUTPUT"
-            echo "detail=aucun run réussi trouvé dans l'historique consultable" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          AGE=$(( ( $(date -u +%s) - $(date -u -d "$DERNIER" +%s) ) / 3600 ))
-          echo "Dernier succès du backup : $DERNIER (il y a ${AGE} h, seuil ${SEUIL_HEURES} h)"
-
-          if [ "$AGE" -gt "$SEUIL_HEURES" ]; then
-            echo "alerte=oui" >> "$GITHUB_OUTPUT"
-            echo "detail=dernier succès il y a ${AGE} h (seuil ${SEUIL_HEURES} h), le ${DERNIER}" >> "$GITHUB_OUTPUT"
-          else
-            echo "alerte=non" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Alerte — le backup quotidien ne tourne plus
-        if: steps.fraicheur.outputs.alerte == 'oui'
-        uses: ./.github/actions/alerte-issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
-        with:
-          label: alerte-backup
-          depot: ${{ github.repository }}
-          titre: "Backup de la base : aucune exécution récente"
-          corps: |
-            Le workflow **Backup base de données** n'a **pas tourné** dans la fenêtre attendue.
-
-            | | |
-            |---|---|
-            | Constat | ${{ steps.fraicheur.outputs.detail }} |
-            | Vu depuis | run [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) du pipeline |
-
-            **Tant que cette issue est ouverte, la production n'a pas de backup vérifié
-            récent.** Ce cas ne produit aucun échec à observer : c'est une **absence**,
-            détectée par surveillance croisée.
-
-            À vérifier dans l'ordre : le workflow est-il encore `active` (GitHub désactive
-            un workflow planifié après 60 jours d'inactivité du dépôt) ? Le cron a-t-il été
-            supprimé ou modifié ?
+            La collecte dépose ses résultats par l'API d'ingestion du site : vérifier aussi
+            `/api/sante` (`ingestion` doit valoir « ok ») et les secrets `INGESTION_*`.
 
   # ----------------------------------------------------------------------
   # SUPERVISION DES SOURCES (lot du 12/08/2026) — lit pipeline_runs (écrite
@@ -1502,7 +1425,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [verrou, pipeline]
-    if: ${{ always() && needs.verrou.outputs.executer != 'non' }}
+    if: ${{ always() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
     outputs:
       alertes: ${{ steps.verifier.outputs.alertes }}
     steps:

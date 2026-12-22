@@ -1,0 +1,11 @@
+[Unit]
+Description=Sonde du site public toutes les 5 minutes (inactive tant que fws-taches activer n'a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* *:02/5:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-sonde-site.service
+
+[Install]
+WantedBy=timers.target

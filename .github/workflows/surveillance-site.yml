@@ -1,4 +1,6 @@
-# Surveillance externe du site (SITE-1) : toutes les 15 minutes depuis un runner GitHub.
+# Surveillance externe du site (SITE-1) depuis un runner GitHub : toutes les 6 heures, déclenchée par le serveur
+# (fws-taches surveillance, APRES-BASCULE-1). La sonde rapprochée (5 minutes) est fws-sonde-site, sur le serveur,
+# surveillée par Healthchecks.io.
 # Pages clés, /api/sante, temps de réponse, administration invisible, redirection www.
 # En cas d'échec : message Discord (webhook DISCORD_ALERTE_WEBHOOK). Aucune adresse du serveur
 # n'est écrite dans les journaux. Déclenchement manuel avec `bascule` : ajoute les contrôles
@@ -8,7 +10,8 @@ name: Surveillance du site
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # secours seulement : le serveur déclenche à 03:30, 09:30, 15:30 et 21:30 UTC
+    - cron: "23 14 * * *"
   workflow_dispatch:
     inputs:
       bascule:
@@ -22,7 +25,34 @@ permissions:
   issues: write # « alerte ouverte » : une demande avec l'étiquette analyse-securite-muette
 
 jobs:
+  # Déclenchement GitHub de SECOURS (APRES-BASCULE-1) : le serveur lance ce workflow (toutes les 6 heures) ; le cron de GitHub, trop
+  # irrégulier, ne sert plus qu'une fois par jour et s'arrête ici si une exécution lancée par le serveur (ou à la main) a
+  # déjà réussi aujourd'hui (UTC). Historique illisible : l'exécution a lieu, avec un avertissement.
+  garde:
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      deja: ${{ steps.deja.outputs.deja }}
+    steps:
+      - name: Déjà réussi aujourd'hui ?
+        id: deja
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          if ! n="$(gh run list --workflow surveillance-site.yml --event workflow_dispatch --status success --created ">=$(date -u +%Y-%m-%d)" --limit 1 --json databaseId --jq length)"; then
+            echo "::warning::historique des exécutions illisible : l'exécution de secours a lieu"; n=0
+          fi
+          if [ "$n" -gt 0 ]; then echo "deja=oui" >> "$GITHUB_OUTPUT"; echo "déjà réussi aujourd'hui : arrêt"
+          else echo "deja=non" >> "$GITHUB_OUTPUT"; echo "::notice::aucune réussite aujourd'hui : exécution de secours"; fi
+
   surveillance:
+    needs: garde
+    if: ${{ !cancelled() && needs.garde.outputs.deja != 'oui' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -75,7 +105,8 @@ jobs:
           if grep -qiE 'cloudflare|google trust|let.s encrypt|ssl.com' <<<"$emetteur"; then echo "ok   certificat public émis par Cloudflare (pas le certificat d'origine)"; else echo "ECHEC certificat inattendu"; exit 1; fi
 
       - name: Alerte Discord
-        if: ${{ failure() && github.event_name == 'schedule' }}
+        # toute exécution (serveur, secours, main), sauf les contrôles de bascule lancés à la main
+        if: ${{ failure() && !inputs.bascule }}
         env:
           WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         run: |
@@ -87,14 +118,14 @@ jobs:
       # SEC-AUTO-1 (amendement 62) : l'analyse de sécurité quotidienne est elle-même surveillée. Dans CE job (aucune minute
       # facturée en plus) : si la dernière analyse réussie a plus de 48 h, alerte Discord ; message de fin à la reprise.
       - name: Analyse de sécurité — extraction du script de décision
-        if: ${{ always() && github.event_name == 'schedule' }}
+        if: ${{ !cancelled() && !inputs.bascule }}
         uses: actions/checkout@v7
         with:
           sparse-checkout: ops/securite
           sparse-checkout-cone-mode: true
 
       - name: Analyse de sécurité muette depuis plus de 48 h ?
-        if: ${{ always() && github.event_name == 'schedule' }}
+        if: ${{ !cancelled() && !inputs.bascule }}
         env:
           GH_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
