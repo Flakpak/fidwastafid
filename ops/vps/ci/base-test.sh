@@ -33,6 +33,8 @@ age-keygen -pq -o "$tmp/cle-essai.txt" 2>/dev/null
 age-keygen -y "$tmp/cle-essai.txt" > "$ETC/sauvegardes-age.pub"
 echo '{"essai":true}' > /srv/fidwastafid/audience/essai.json
 
+echo "== serveur installé avec les rôles du 16/12/2026 (options changées ensuite)"
+bash ops/vps/ci/roles-anciens-test.sh "$image"
 echo "== démarrage sur une base vierge"
 /usr/local/sbin/fws-base demarrer
 echo "== second démarrage : rien à rejouer"

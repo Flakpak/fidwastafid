@@ -497,6 +497,13 @@ verifier_base() {
   roles=$(psqlb -At -c "select count(*) from pg_roles where (rolname = 'fws_proprietaire' and rolcanlogin) or (rolname = 'fws_taches' and exists (select 1 from pg_authid a where a.rolname = 'fws_taches' and a.rolpassword is not null)) or (rolname like 'fws\\_%' and rolsuper)")
   [ "$roles" = "0" ] \
     && preuve base_roles_sans_connexion OK "fws_proprietaire sans connexion, fws_taches sans mot de passe ; aucun rôle fws superutilisateur" || preuve base_roles_sans_connexion KO ""
+  # options posées après la création de ces rôles : base-roles.sql doit les avoir remises au niveau sur un serveur déjà installé
+  local SQL_ROLE_TACHES="select rolcanlogin and rolconnlimit = 5 from pg_roles where rolname = 'fws_taches'"
+  local SQL_ROLE_PROPRIETAIRE="select rolbypassrls and not rolcanlogin from pg_roles where rolname = 'fws_proprietaire'"
+  [ "$(psqlb -At -c "$SQL_ROLE_TACHES")" = "t" ] \
+    && preuve base_role_fws_taches OK "LOGIN (exigé par pg_cron), 5 connexions au plus" || preuve base_role_fws_taches KO "LOGIN ou limite de 5 connexions absent : pg_cron refuserait les tâches"
+  [ "$(psqlb -At -c "$SQL_ROLE_PROPRIETAIRE")" = "t" ] \
+    && preuve base_role_fws_proprietaire OK "BYPASSRLS, sans connexion" || preuve base_role_fws_proprietaire KO "BYPASSRLS absent ou connexion possible : les contrôles ne verraient pas les tâches pg_cron"
   definer=$(psqlb -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.prosecdef and n.nspname in ('public','analytique','auth_app','http_prive') and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%') or has_function_privilege('public', p.oid, 'execute'))")
   [ "$definer" = "0" ] \
     && preuve base_fonctions_definer OK "SECURITY DEFINER : search_path fixé, aucune exécutable par PUBLIC" || preuve base_fonctions_definer KO ""
