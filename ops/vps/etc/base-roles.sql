@@ -34,6 +34,11 @@ begin
   end loop;
 end $$;
 
+-- La boucle ne crée que les rôles absents : une option changée après la création d'un rôle n'atteint jamais un serveur déjà installé.
+-- Les deux rôles dont les options ont changé depuis le 16/12/2026 sont donc remis au niveau à chaque passage (sans effet s'ils y sont déjà).
+alter role fws_taches login connection limit 5 password null;
+alter role fws_proprietaire nologin bypassrls;
+
 grant fws_proprietaire to fws_migration;
 -- DATA-4b : les fonctions des tâches (SECURITY DEFINER, propriétaire fws_proprietaire) lisent cron.timezone
 grant pg_read_all_settings to fws_proprietaire;
