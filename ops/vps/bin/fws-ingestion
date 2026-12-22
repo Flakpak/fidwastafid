@@ -10,6 +10,9 @@
 #   fws-appliquer --ingestion essai-recette                      RECETTE SEULEMENT : clé (ligne 1, 64 hexadécimaux) et jeton (ligne 2, 43 caractères)
 #                                                                temporaires, lus sur l'entrée standard, remplacent ceux de la recette
 #   fws-appliquer --ingestion essai-recette-fin                  la recette reprend des secrets neufs, générés sur le serveur
+#   fws-appliquer --ingestion essai-production                   PRODUCTION du serveur, site en maintenance : GET signé sur
+#                                                                /api/v1/ingestion/runs/jour avec un jeton temporaire « essai-bascule »,
+#                                                                révoqué ensuite ; INGESTION_ACTIVE=on le temps de l'essai, puis off
 # Jusqu'à la BASCULE, la base de production est celle de Supabase : INGESTION_DATABASE_URL en dérive (le rôle dédié
 # fws_ingestion n'arrive qu'avec la base locale). Aucune valeur secrète n'est affichée, journalisée ni passée en argument.
 set -euo pipefail
@@ -18,12 +21,16 @@ set -euo pipefail
 [ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --ingestion ...)"
 
 APP_ENV="$SECRETS/app-env"
+TEMOIN_MAINTENANCE=/etc/fidwastafid/maintenance/actif
+if [ "${CI:-}" = "true" ]; then   # essais CI seulement : chemins et commandes remplaçables, jamais en production
+  APP_ENV="${FWS_APP_ENV:-$APP_ENV}"; TEMOIN_MAINTENANCE="${FWS_BASCULE_MAINTENANCE:-$TEMOIN_MAINTENANCE}"
+fi
 [ -s "$APP_ENV" ] || echec "app-env absent"
 
 # écrit (ou remplace) NOM=valeur dans app-env (root 0600), sans rien afficher
 app_env_definir() { # nom valeur
   local tmp
-  tmp="$(umask 077; mktemp -p "$SECRETS" .tmp.XXXXXX)"
+  tmp="$(umask 077; mktemp -p "$(dirname "$APP_ENV")" .tmp.XXXXXX)"
   { grep -v "^$1=" "$APP_ENV" || true; } | sed -e '$a\' > "$tmp"
   printf '%s=%s\n' "$1" "$2" >> "$tmp"
   chmod 0600 "$tmp"; chown root:root "$tmp"
@@ -40,8 +47,12 @@ app_env_lire() { grep -m1 "^$1=" "$APP_ENV" | cut -d= -f2- || true; }
 
 # recrée le conteneur web de production, contrôle /api/sante
 recreer_web() {
-  docker compose -f /etc/fidwastafid/compose.yml --env-file /var/lib/fidwastafid/image.env up -d --force-recreate web >/dev/null 2>&1 \
-    || echec "recréation du conteneur web en échec"
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_ESSAI_WEB_RECREER:-}" ]; then
+    "$FWS_ESSAI_WEB_RECREER" || echec "recréation du conteneur web en échec"
+  else
+    docker compose -f /etc/fidwastafid/compose.yml --env-file /var/lib/fidwastafid/image.env up -d --force-recreate web >/dev/null 2>&1 \
+      || echec "recréation du conteneur web en échec"
+  fi
   local _
   for _ in {1..30}; do
     if curl -fsS --max-time 5 http://127.0.0.1:3000/api/sante 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then
@@ -105,8 +116,77 @@ SQL
   attendre_sante_web 90 || echec "/api/sante de la recette ne répond pas après la recréation"
 }
 
+# --- essai signé de la PRODUCTION du serveur (PREP-BASCULE, étape 11 de la bascule) ---
+JETON_ESSAI=essai-bascule
+nonces_essai() {
+  docker exec -i -u postgres fws-base-postgres-1 psql -X -q -At -v ON_ERROR_STOP=1 -d fidwastafid \
+    -c "select count(*) from public.ingestion_nonces n join public.ingestion_jetons j on j.id = n.jeton_id where j.nom = 'essai-bascule'" </dev/null
+}
+# toujours exécutée à la sortie, réussie ou non : interrupteur coupé, jeton révoqué, web recréé
+essai_production_fin() {
+  local code=$? rate=0
+  trap - EXIT
+  trap '' HUP INT TERM PIPE
+  set +e
+  app_env_definir INGESTION_ACTIVE off || rate=1
+  sql_cible production "$JETON_ESSAI" "" <<'SQL' || rate=1
+update public.ingestion_jetons set actif = false where nom = :'nom';
+SQL
+  ( recreer_web ) || rate=1
+  if [ "$rate" -ne 0 ]; then
+    journal "ECHEC : remise en état incomplète. Vérifier INGESTION_ACTIVE (fws-appliquer --ingestion etat) et révoquer : fws-appliquer --ingestion revoquer production $JETON_ESSAI"
+    exit 1
+  fi
+  journal "essai de production : INGESTION_ACTIVE=off, jeton « $JETON_ESSAI » révoqué"
+  exit "$code"
+}
+essai_production() {
+  local v url cle jeton empreinte avant apres code js
+  for v in DATABASE_URL INGESTION_DATABASE_URL; do
+    url="$(app_env_lire "$v")"
+    [[ "$url" =~ @172\.30\.21\.10:5432/ ]] || echec "refusé : $v n'est pas la base du serveur. Rien n'est écrit"
+  done
+  unset url
+  [ -e "$TEMOIN_MAINTENANCE" ] || echec "refusé : le site n'est pas en maintenance (fws-maintenance on). Rien n'est écrit"
+  cle="$(app_env_lire INGESTION_CLE_SIGNATURE)"
+  [ -n "$cle" ] || echec "INGESTION_CLE_SIGNATURE absente de app-env. Rien n'est écrit"
+  verrouiller
+  jeton="$(head -c 32 /dev/urandom | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+  empreinte="$(printf '%s' "$jeton" | sha256sum | cut -d' ' -f1)"
+  trap essai_production_fin EXIT
+  trap 'exit 1' HUP INT TERM PIPE
+  sql_cible production "$JETON_ESSAI" "$empreinte" <<'SQL' || echec "création du jeton temporaire refusée"
+insert into public.ingestion_jetons (nom, empreinte) values (:'nom', :'empreinte')
+on conflict (nom) do update set empreinte = excluded.empreinte, actif = true;
+SQL
+  app_env_definir INGESTION_ACTIVE on
+  recreer_web
+  curl -fsS --max-time 5 http://127.0.0.1:3000/api/sante | jq -e '.ingestion == "ok"' >/dev/null || echec "/api/sante : ingestion non « ok »"
+  avant="$(nonces_essai)" || echec "base du serveur injoignable"
+  # GET signé sur /runs/jour, exécuté DANS le conteneur web ; la clé et le jeton passent par l'entrée standard
+  read -r -d '' js <<'JS' || true
+const c = require("node:crypto"), [cle, jeton] = require("node:fs").readFileSync(0, "utf8").split("\n");
+const chemin = "/api/v1/ingestion/runs/jour", h = String(Math.floor(Date.now() / 1000)), n = c.randomBytes(18).toString("base64url");
+const corps = c.createHash("sha256").update(Buffer.alloc(0)).digest("hex");
+const s = c.createHmac("sha256", cle).update(["GET", chemin, h, n, corps].join("\n")).digest("hex");
+fetch("http://127.0.0.1:3000" + chemin, { headers: { Authorization: "Bearer " + jeton, "X-FWS-Horodatage": h, "X-FWS-Nonce": n, "X-FWS-Signature": s } })
+  .then((r) => console.log(r.status)).catch(() => console.log("erreur"));
+JS
+  local -a noeud=(docker exec -i fws-web-1 node)
+  if [ "${CI:-}" = "true" ] && [ -n "${FWS_ESSAI_NODE:-}" ]; then noeud=("$FWS_ESSAI_NODE"); fi
+  code="$(printf '%s\n%s\n' "$cle" "$jeton" | "${noeud[@]}" -e "$js")" || code=erreur
+  unset cle jeton
+  apres="$(nonces_essai)" || echec "base du serveur injoignable"
+  [ "$code" = "200" ] || echec "appel signé : HTTP $code au lieu de 200"
+  [ "$apres" -eq $((avant + 1)) ] || echec "ingestion_nonces : $avant → $apres pour « $JETON_ESSAI », une ligne de plus attendue"
+  journal "appel signé : HTTP $code ; une ligne de plus dans ingestion_nonces de la base du serveur ($avant → $apres)"
+}
+
 cmd="${1:-}"
 case "$cmd" in
+  'essai-production')
+    [ -z "${2:-}" ] || echec "essai-production n'accepte aucun argument"
+    essai_production ;;
   'essai-recette')
     [ -z "${2:-}" ] || echec "essai-recette n'accepte aucune cible : la recette seulement"
     # l'entrée est lue AVANT toute commande docker (docker exec -i consommerait l'entrée standard)
@@ -177,5 +257,5 @@ SQL
     echo "variables INGESTION_* de app-env (noms seulement) :"
     { grep -oE '^INGESTION_[A-Z_]+' "$APP_ENV" || true; } | sort | sed 's/^/  /'
     echo "interrupteur : $(app_env_lire INGESTION_ACTIVE)" ;;
-  *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat|essai-recette|essai-recette-fin" >&2; exit 2 ;;
+  *) echo "usage : fws-appliquer --ingestion base-derivee|jeton <production|recette> <nom>|revoquer <production|recette> <nom>|rotation|rotation-fin|etat|essai-recette|essai-recette-fin|essai-production" >&2; exit 2 ;;
 esac

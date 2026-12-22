@@ -152,6 +152,9 @@ docker run --rm --network fws-data -e PGPASSWORD="$mdp_ing" "$image_pg" psql -X 
 [ "$(sql "select count(*) from public.ingestion_jetons where actif")" -ge 1 ] || ko "jeton d'ingestion absent de la base du serveur"
 ok "écriture par fws_ingestion (adresse et rôle de app-env, réseau fws-data) présente dans la base du serveur ; jeton actif présent"
 
+# ── 8 bis. PREP-BASCULE : compte admin de la production et essai signé (refus compris) ─────────────────────────────────
+bash "$ici/prep-bascule-essai.sh" || ko "essais PREP-BASCULE en échec"
+
 # ── 9. Vague publiée PAR pg_cron ─────────────────────────────────────────────────────────────────────────────────────
 mkdir -p /var/lib/fidwastafid/taches; : > /var/lib/fidwastafid/taches/active
 sql "select public.activer_taches_internes()" >/dev/null
