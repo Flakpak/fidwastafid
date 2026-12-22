@@ -61,7 +61,7 @@ install -m 0755 "$ici/../bin/fws-taches" /usr/local/sbin/fws-taches
 ( umask 077; printf 'ghp_essai_ci_0000\n' > "$SECRETS/github-dispatch"; printf 'https://localhost:1/api/webhooks/1/essai\n' > "$SECRETS/discord-alerte" )
 printf '#!/usr/bin/env bash\nexit 0\n' > /usr/local/bin/systemctl
 chmod +x /usr/local/bin/systemctl
-/usr/local/sbin/fws-taches activer --supabase-desactive >"$tmp/activer" 2>&1 || { cat "$tmp/activer"; ko "activation en échec"; }
+FWS_CA_ESSAI=essai /usr/local/sbin/fws-taches activer --supabase-desactive >"$tmp/activer" 2>&1 || { cat "$tmp/activer"; ko "activation en échec"; }
 [ "$(sql "select count(*) from cron.job where active and username = 'fws_taches'")" = "6" ] || ko "6 tâches de fws_taches attendues"
 ok "activation réussie : 6 tâches pg_cron actives, toutes en tant que fws_taches"
 sql "select cron.schedule_in_database('essai-role', '* * * * *', 'select public.purger_ingestion_nonces()', 'fidwastafid', 'fws_taches')" >/dev/null
