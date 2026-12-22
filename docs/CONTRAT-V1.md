@@ -565,10 +565,7 @@ parti à 04:38 UTC, avant pg_cron (05:07), et le pipeline a tourné deux fois.
 - **Fin du cron GitHub du pipeline** (modifie le vingt-neuvième amendement) : `pipeline-quotidien.yml`
   n'est plus déclenché que par pg_cron (05:07 UTC) ou à la main (`workflow_dispatch`). La garde
   anti-doublon de CRON-1 est retirée.
-- **Secours de la sauvegarde décalé à 10:07 UTC**, avec verrou : `db-backup.yml` garde un cron GitHub
-  de secours, bien après pg_cron (03:07), parce qu'une sauvegarde en double est sans effet sur les
-  données. Si une sauvegarde a déjà réussi le jour marocain, le run s'arrête ; sinon il sauvegarde et
-  le signale dans son résumé (« sauvegarde faite par le secours de 10:07 »).
+- **Secours de la sauvegarde** : retiré depuis la bascule du 22/12/2026. La base de production est sauvegardée par le serveur (fws-sauvegarde). db-backup.yml, qui sauvegardait Supabase, est désactivé et n'a plus de déclenchement planifié.
 - **Verrou de run quotidien du pipeline** : au démarrage, si `pipeline_runs` porte déjà un run complet
   réussi pour le jour marocain (`public.jour_maroc()` ; une ligne pour chaque source attendue, aucune
   injoignable ni interrompue), le run s'arrête sans rien écrire (« run complet déjà effectué
@@ -898,12 +895,7 @@ Script `apps/pipeline/purger-images.mjs`, double garde-fou :
 
 **Désarmé par défaut** : `PURGE_IMAGES_ACTIF` absent (ou différent de `"true"`) → le job rapporte
 (nombre de fichiers, volume) sans effacer un seul octet de Storage, sans poser `image_purgee_le`,
-sans écrire au `journal_audit`. `.github/workflows/purge-images.yml` n'a **aucun déclencheur
-`schedule:`**, volontairement — contrairement au backup et au pipeline quotidien, ce job ne doit
-jamais tourner tout seul avant que l'activation ait été une décision explicite et nommée ;
-`workflow_dispatch` uniquement, avec `actif` (faux par défaut) et `delai_jours` (permet de simuler
-un autre délai, ex. `0` pour « qu'est-ce qui serait purgé aujourd'hui » — ce réglage ne touche que la
-sélection des candidats, jamais `actif`). Vérifié en lecture seule sur la production le 05/08/2026 :
+sans écrire au `journal_audit`. Depuis la bascule du 22/12/2026, le serveur produit ce rapport chaque dimanche (`fws-taches purge-images`), sans jamais rien supprimer ; le workflow GitHub `purge-images.yml` est retiré. Armer la purge reste une décision explicite et nommée. Vérifié en lecture seule sur la production le 05/08/2026 :
 0 ligne actuellement en suppression douce, donc 0 fichier candidat quel que soit le délai simulé —
 attendu, aucune ligne n'a encore atteint le seuil.
 
@@ -979,8 +971,7 @@ migration pour l'ajouter à la liste fermée (repli protecteur sinon, lot 3), sa
 même fait côté domaine, qu'un humain ait cliqué ou qu'un cron ait tourné.
 
 **Désarmé par défaut**, mêmes conventions que le lot 4 : `PURGE_LIGNES_ACTIF` absent/faux → rapporte
-(nombre de lignes, par statut) sans écrire. `.github/workflows/purge-lignes.yml`, `workflow_dispatch`
-uniquement, aucun `schedule:`. Alerte réutilisée (`.github/actions/alerte-issue`).
+(nombre de lignes, par statut) sans écrire. Depuis la bascule du 22/12/2026, le serveur produit ce rapport chaque dimanche (`fws-taches purge-lignes`), sans jamais rien supprimer ; le workflow GitHub `purge-lignes.yml` est retiré.
 
 **Chiffres mesurés en lecture seule sur la production le 05/08/2026** — c'est ce qui décide de
 l'armement :
