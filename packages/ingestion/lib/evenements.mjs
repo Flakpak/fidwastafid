@@ -33,6 +33,8 @@ export const SOURCES_MARQUABLES = {
 /**
  * Événements. `actif: false` : les règles de libellé sont prêtes, mais sans fenêtre validée rien n'est lu ni marqué.
  * `annees(e)` : écritures de l'année acceptées pour l'édition `e` (« 2027 », « 2026-2027 »).
+ * `anneesGeneriques(e)` : années qui ne nomment pas l'édition sans l'exclure. Des soldes d'hiver lancées fin décembre
+ * 2026 peuvent s'écrire « 2026 » : le libellé est générique, la baisse des prix décide (cas 2 seulement).
  */
 export const EVENEMENTS = {
   "soldes-hiver": {
@@ -45,6 +47,7 @@ export const EVENEMENTS = {
     famille: "soldes",
     saison: "hiver",
     annees: (e) => [[e], [e - 1, e]],
+    anneesGeneriques: (e) => [[e - 1]],
   },
   "soldes-ete": { nom: "Soldes d'été", actif: false, famille: "soldes", saison: "ete", annees: (e) => [[e]] },
   "black-friday": { nom: "Black Friday", actif: false, famille: "black-friday", annees: (e) => [[e]] },
@@ -102,7 +105,7 @@ const memes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
  * Ce que dit un libellé pour l'édition d'un événement :
  *  - « edition »   : il nomme l'édition (soldes avec 2027, ou hiver 2026-2027) ;
  *  - « saison »    : il nomme l'événement, sans année (« Soldes d'hiver ») ;
- *  - « generique » : il parle de soldes sans saison ni année (« SOLDES ») ;
+ *  - « generique » : il parle de soldes sans saison ni année (« SOLDES »), ou avec l'année précédente (soldes d'hiver) ;
  *  - null          : il ne concerne pas cet événement, ou une autre année.
  * @returns {"edition" | "saison" | "generique" | null}
  */
@@ -114,8 +117,11 @@ export function classerLibelle(texte, evenement, edition) {
 
   const annees = anneesDe(t);
   const acceptees = regle.annees(Number(edition));
-  if (annees.some((a) => !acceptees.some((b) => memes(a, b)))) return null; // datée d'une autre édition
+  const generiques = regle.anneesGeneriques?.(Number(edition)) ?? [];
+  const parmi = (a, liste) => liste.some((b) => memes(a, b));
+  if (annees.some((a) => !parmi(a, acceptees) && !parmi(a, generiques))) return null; // datée d'une autre édition
   const datee = annees.length > 0;
+  const anneePrecedente = annees.some((a) => parmi(a, generiques));
 
   // Un libellé qui nomme un autre événement ne compte pour aucun des deux.
   if (Object.entries(FAMILLES).some(([famille, motif]) => famille !== regle.famille && motif.test(t))) return null;
@@ -131,6 +137,7 @@ export function classerLibelle(texte, evenement, edition) {
   const saison = SAISONS[regle.saison].test(t);
   // « solde » au singulier (reste, solde de compte) n'est un signal qu'avec la saison ou l'année.
   if (!SOLDES.test(t) && !(SOLDE.test(t) && (saison || datee))) return null;
+  if (anneePrecedente) return "generique"; // jamais le cas 1, même sur une page récente
   if (datee) return "edition";
   return saison ? "saison" : "generique";
 }

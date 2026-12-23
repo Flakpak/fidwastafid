@@ -18,7 +18,7 @@ test("libellés de saison et libellés génériques (titres réels de l'audit du
 test("pièges : aucun signal", () => {
   for (const t of [
     "Soldé", "Produit soldé", "Articles soldés", "Prix soldé", "prix soldes", "Déstockage", "Promo", "Promotions", "Vente flash", "Outlet", "Hors soldes",
-    "Soldes d'été", "Solde d'été -50%", "SOLDES ETE", "Soldes de printemps", "Soldes 2025", "Soldes d'hiver 2025", "Soldes d'hiver 2026", "Soldes hiver 2025-2026",
+    "Soldes d'été", "Solde d'été -50%", "SOLDES ETE", "Soldes de printemps", "Soldes 2025", "Soldes d'hiver 2025", "Soldes 2028", "Soldes hiver 2025-2026", "Soldes 2025-2026", "Soldes d'été 2026", "Prix soldé 2026",
     "Black Friday", "Soldes Black Friday", "Solde", "Solde de tout compte", "Collection hiver 2027", "Artciles pour femmes à 100 DH!", "", null,
   ]) assert.equal(nature(t), null, String(t));
 });
@@ -106,8 +106,28 @@ test("« Soldes d'hiver » sans année : cas 1 si la page date du 23/12 ou aprè
   assert.equal(cas({ titre: "Soldes", publieLe: "2027-01-02T00:00:00Z" }).enSoldes, false); // générique : jamais cas 1
 });
 
+test("année précédente (« Soldes d'hiver 2026 », « Soldes 2026 ») : générique, donc cas 2 seulement", () => {
+  for (const titre of ["Soldes d'hiver 2026", "Soldes 2026"]) {
+    assert.equal(nature(titre), "generique", titre);
+    const baisse = cas({ titre, baisses: 90, offres: 10 });
+    assert.deepEqual([baisse.enSoldes, baisse.cas, baisse.compares, baisse.enBaisse, baisse.offres], [true, 2, 100, 90, 10], titre);
+    assert.equal(cas({ titre, baisses: 0 }).enSoldes, false, titre);
+    // Page publiée après le 23/12 : toujours cas 2, jamais cas 1.
+    const recente = { titre, publieLe: "2026-12-27T10:00:00Z" };
+    assert.equal(cas(recente).enSoldes, false, titre);
+    assert.equal(cas({ ...recente, baisses: 90 }).cas, 2, titre);
+    // Même règle pour une étiquette et pour des titres de produits.
+    for (const origine of ["etiquette", "titre"]) assert.equal(cas({ titre: null, etiquettes: [{ origine, libelle: titre }], baisses: 90 }).cas, 2, origine);
+    // Une seule enseigne ainsi : l'édition n'ouvre pas.
+    assert.equal(decider("surveillee", "2027-01-05", [c("2027-01-05", "a", baisse.cas)]).action, null, titre);
+  }
+  assert.equal(nature("Soldes 2026-2027"), "edition");
+  assert.equal(nature("Soldes 2026", "soldes-ete"), null); // les autres événements ne changent pas
+  assert.equal(nature("Black Friday 2026", "black-friday"), null);
+});
+
 test("page datée de 2025, soldes d'été, « prix soldé », collection vide : rien, même avec une forte baisse", () => {
-  for (const titre of ["Soldes 2025", "Soldes d'été", "Prix soldé"]) assert.equal(cas({ titre, baisses: 100 }).signaux.length, 0, titre);
+  for (const titre of ["Soldes 2025", "Soldes d'hiver 2025", "Soldes 2025-2026", "Soldes d'été", "Soldes d'été 2026", "Prix soldé"]) assert.equal(cas({ titre, baisses: 100 }).signaux.length, 0, titre);
   assert.equal(cas({ pages: [{ titre: "Soldes 2027", url: "https://exemple.test/x", produits: [] }] }).signaux.length, 0);
 });
 
