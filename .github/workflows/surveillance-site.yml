@@ -30,7 +30,7 @@ jobs:
   # déjà réussi aujourd'hui (UTC). Historique illisible : l'exécution a lieu, avec un avertissement.
   garde:
     if: ${{ github.event_name == 'schedule' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       actions: read

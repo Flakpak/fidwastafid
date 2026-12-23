@@ -1206,6 +1206,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Trop de recherches dans les offres expirées (q avec statut=expire)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
@@ -1352,6 +1362,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CompteDeals"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de recherches dans les offres expirées (q avec statut=expire)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }

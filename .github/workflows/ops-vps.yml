@@ -2,13 +2,10 @@
 # Aucun secret, aucune adresse du serveur.
 name: ops-vps
 
+# Appelé par ci.yml (CI-ECO) quand ops/ ou les migrations changent : la règle est dans .github/scripts/choisir-essais.mjs.
 on:
-  pull_request:
-    branches: [main]
-    paths: ['ops/**', '.github/workflows/ops-vps.yml']
-  push:
-    branches: [main]
-    paths: ['ops/**', '.github/workflows/ops-vps.yml']
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -56,6 +53,11 @@ jobs:
       - name: Caddyfile (adaptation) et Compose de production
         run: |
           set -euo pipefail
+          # « ! grep » seul sur sa ligne serait ignoré par « set -e » ; grep rend 1 si rien n'est trouvé, 2 si le fichier est illisible
+          aucun_port() {
+            if grep -nE "$1" "$2"; then echo "::error file=$2::port publié : interdit ici"; exit 1
+            elif [ $? -ne 1 ]; then echo "::error file=$2::fichier illisible, ports non contrôlés"; exit 1; fi
+          }
           sed -e 's/@@TAILSCALE_IP@@/100.64.0.1/g' -e 's/@@TAILSCALE_DNS@@/fws-app.exemple.ts.net/g' ops/vps/etc/Caddyfile-fws > /tmp/Caddyfile
           # version de Caddy : une seule définition (compose-fws.yml), lue par ops/vps/ci/caddy-image.sh
           docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro "$(bash ops/vps/ci/caddy-image.sh)" caddy adapt --config /etc/caddy/Caddyfile >/dev/null
@@ -65,11 +67,11 @@ jobs:
           # le conteneur web : lecture seule, capacités retirées, port sur 127.0.0.1 seulement
           grep -q 'read_only: true' ops/vps/etc/compose-fws.yml
           grep -q '127.0.0.1:3000:3000' ops/vps/etc/compose-fws.yml
-          ! grep -E '^\s*- "?[0-9]+:[0-9]+' ops/vps/etc/compose-fws.yml
+          aucun_port '^\s*- "?([0-9]+:[0-9]+|0\.0\.0\.0:|\[::\]:)' ops/vps/etc/compose-fws.yml
           # recette (REC-1) : Compose valide, aucun port publié, réseau data interne, ressources plafonnées
           sudo mkdir -p /etc/fidwastafid/secrets && sudo touch /etc/fidwastafid/secrets/recette-env /etc/fidwastafid/secrets/recette-pg-postgres
           PG_IMAGE=x WEB_IMAGE=y docker compose -f ops/vps/etc/compose-recette.yml config -q
-          ! grep -E '^\s*ports:' ops/vps/etc/compose-recette.yml
+          aucun_port '^\s*ports:' ops/vps/etc/compose-recette.yml
           grep -q 'internal: true' ops/vps/etc/compose-recette.yml
           test "$(grep -c 'mem_limit' ops/vps/etc/compose-recette.yml)" -eq 2
           test "$(grep -c 'cpus:' ops/vps/etc/compose-recette.yml)" -eq 2
@@ -77,6 +79,10 @@ jobs:
           grep -q 'bind @@TAILSCALE_IP@@' ops/vps/etc/Caddyfile-fws
           grep -q 'iifname "tailscale0" tcp dport { 22, 8443, 8444, 8445 } accept' ops/vps/etc/nftables-fws.conf
           test "$(grep -c '8444' ops/vps/etc/nftables-fws.conf)" -eq 2
+
+      # dans le même job (CI-ECO) : deux jobs de moins de 30 secondes étaient facturés une minute chacun
+      - name: "Configuration sur Debian 13 : nftables, sudoers, sshd, démon Docker, unités, aucun secret dans ops/"
+        run: docker run --rm --cap-add=NET_ADMIN -v "$PWD:/depot:ro" -w /depot debian:trixie bash ops/vps/ci/debian-13-test.sh
 
   acces-github:
     runs-on: ubuntu-latest
@@ -87,61 +93,3 @@ jobs:
           fetch-depth: 0 # l'essai part des scripts installés par la PR 422 (commit figé), puis installe ceux de cette version
       - name: "PRIVE-1 : lecture du dépôt et des images avec une clé (absente, refusée, expirée, valide), site en service inchangé"
         run: bash ops/vps/ci/acces-github-lancer.sh
-
-  configuration-debian-13:
-    runs-on: ubuntu-latest
-    container:
-      image: debian:trixie
-      options: --cap-add=NET_ADMIN
-    steps:
-      - name: Paquets
-        run: |
-          apt-get update -q
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends nftables netbase sudo openssh-server jq git ca-certificates
-      - uses: actions/checkout@v4
-      - name: Syntaxe nftables (table fws)
-        run: |
-          set -euo pipefail
-          mkdir -p /etc/fidwastafid
-          printf '# test\n' > /etc/fidwastafid/cloudflare-sets.nft
-          nft -c -f ops/vps/etc/nftables-fws.conf
-          # avec des plages réalistes (même transaction que fws-cloudflare-maj)
-          printf 'flush set inet fws cf4\nadd element inet fws cf4 { 173.245.48.0/20, 103.21.244.0/22 }\nflush set inet fws cf6\nadd element inet fws cf6 { 2400:cb00::/32, 2606:4700::/32 }\n' > /tmp/sets.nft
-          nft -f ops/vps/etc/nftables-fws.conf
-          nft -c -f /tmp/sets.nft
-          nft -f /tmp/sets.nft
-          nft list table inet fws
-      - name: Pas de « flush ruleset » dans les règles
-        run: |
-          if grep -rnE '^\s*flush ruleset|nft +[^#\"]*flush ruleset' ops/ --include='*.conf' --include='*.sh' --include='*.service' --include='fws-*'; then echo "flush ruleset interdit"; exit 1; fi
-      - name: sudoers (visudo -c)
-        run: |
-          set -euo pipefail
-          visudo -cf ops/vps/etc/sudoers-fws-kamel
-          # kamel ne reçoit que fws-appliquer, fws-verifier et fws-maintenance
-          test "$(grep -c '^kamel ' ops/vps/etc/sudoers-fws-kamel)" -eq 1
-          grep -q 'FWS_COMMANDES = /usr/local/sbin/fws-appliquer, /usr/local/sbin/fws-verifier, /usr/local/sbin/fws-maintenance$' ops/vps/etc/sudoers-fws-kamel
-      - name: sshd (sshd -t avec la configuration du dépôt)
-        run: |
-          set -euo pipefail
-          ssh-keygen -A
-          useradd -m kamel
-          mkdir -p /run/sshd /etc/ssh/sshd_config.d
-          { cat ops/vps/etc/sshd-fws.conf; echo 'ListenAddress 127.0.0.1'; } > /etc/ssh/sshd_config.d/10-fws.conf
-          touch /etc/issue.net
-          sshd -t
-          sshd -T | grep -E '^(allowusers kamel|permitrootlogin no|passwordauthentication no|maxauthtries 3)$'
-      - name: Démon Docker (JSON)
-        run: |
-          jq -e '."live-restore" == true and ."no-new-privileges" == true and ."userland-proxy" == false and ."log-opts"."max-size" == "10m" and ."log-opts"."max-file" == "3"' ops/vps/etc/docker-daemon.json
-      - name: Unités systemd et fichiers sans secret
-        run: |
-          set -euo pipefail
-          for f in ops/vps/systemd/*; do grep -q '^\[' "$f"; done
-          # REDEM-1 : 03:30 heure de Paris, sans rattrapage ; le redémarrage d'unattended-upgrades est désactivé
-          grep -q "^OnCalendar=\*-\*-\* 03:30:00 Europe/Paris\$" ops/vps/systemd/fws-redemarrage.timer
-          grep -q '^Persistent=false' ops/vps/systemd/fws-redemarrage.timer
-          grep -q 'Automatic-Reboot "false"' ops/vps/etc/apt-52fws-unattended
-          if grep -rEn 'AGE-SECRET-KEY-1[A-Z0-9]{20,}|discord(app)?\.com/api/webhooks/[0-9]|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY' ops/; then echo "secret détecté"; exit 1; fi
-          # aucune adresse IPv4 publique figée dans ops/ (hors plages Cloudflare de test et réseaux privés)
-          if grep -rEn '\b57\.131\.' ops/; then echo "adresse du serveur dans ops/"; exit 1; fi

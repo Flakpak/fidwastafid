@@ -37,8 +37,9 @@ pas une : ce gabarit sert à rendre une omission visible, pas à faire cocher.
 - [ ] **Les quatre checks bloquants sont verts** : `quality`, `docker`, `openapi-check`,
       **`Vercel`**. Le check `Vercel` est le seul garde-fou réel sur le chemin de build
       (`docs/INCIDENTS.md`, 27/07/2026) — **un check imprimé mais non lu est un check
-      absent.** `integration` et `migrations-check` sont consultatifs faute de secrets sur
-      Dependabot : un échec réel y reste un échec réel, il se lit et se justifie.
+      absent.** `openapi-check` est le verdict de tous les essais utiles (`integration`, serveur,
+      base, Caddy compris) ; il manque tant que la PR est en brouillon. `migrations-check` reste
+      consultatif : un échec réel y reste un échec réel, il se lit et se justifie.
 - [ ] **Le CONTRAT-V1 est respecté, ou amendé explicitement.** Tout ajout à la liste fermée
       des endpoints (§4), toute évolution du modèle de domaine (§3) ou de la charte (§8) est
       un **amendement conscient, numéroté et daté** dans `docs/CONTRAT-V1.md` — jamais une

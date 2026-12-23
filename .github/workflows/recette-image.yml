@@ -2,8 +2,8 @@
 # ghcr.io sous l'étiquette recette-<branche>-<commit court> et signature cosign sans clé (identité de CE workflow
 # sur la branche). Le serveur ne déploie sur la recette que ce qui porte cette signature (fws-recette-deployer).
 #
-# - push d'une branche DU DÉPÔT (jamais une pull_request, donc jamais une branche d'un fork) ;
-# - workflow_dispatch : à lancer sur la branche voulue (« Use workflow from »), main comprise.
+# À la demande seulement (CI-ECO) : gh workflow run recette-image.yml --ref <branche du dépôt>, main comprise. Jamais une pull_request,
+# donc jamais une branche d'un fork.
 # Différences avec l'image de production (web-image.yml) : clés Turnstile de TEST officielles de Cloudflare
 # (toujours valides), URL du site = adresse de la recette, aucune balise de mesure d'audience.
 # Aucun secret n'entre dans l'image ; la production ne déploie jamais ces étiquettes (identité différente).
@@ -11,20 +11,11 @@
 name: Image web de recette
 
 on:
-  push:
-    branches: ["**", "!dependabot/**"]
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - "pnpm-lock.yaml"
-      - "package.json"
-      - "pnpm-workspace.yaml"
-      - ".github/workflows/recette-image.yml"
   workflow_dispatch:
 
 concurrency:
   group: recette-image-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false # jamais pendant une publication ou une signature
 
 env:
   IMAGE: ghcr.io/flakpak/fidwastafid-web

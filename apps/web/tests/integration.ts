@@ -27,6 +27,7 @@ import { annuler, diffuser } from "../src/app/api/v1/_lib/diffusion.js";
 import { PUBLIC_IDS_FIXTURES, PUBLIC_ID_INEXISTANT } from "./fixtures.js";
 import { POST as postDeal, GET as getDealsList } from "../src/app/api/v1/deals/route.js";
 import { GET as getCompte } from "../src/app/api/v1/deals/compte/route.js";
+import { reglerDureeCorpus } from "../src/lib/recherche/corpus.js";
 import { GET as getDeal } from "../src/app/api/v1/deals/[publicId]/route.js";
 import { POST as postVote, DELETE as deleteVote } from "../src/app/api/v1/deals/[publicId]/votes/route.js";
 import { GET as getMesVotes } from "../src/app/api/v1/deals/mes-votes/route.js";
@@ -282,6 +283,9 @@ async function seedFixtures(userId: string): Promise<void> {
 }
 
 async function main() {
+  // Recherche en mémoire (RECH-1b) : ces tests insèrent des offres puis les cherchent aussitôt ;
+  // le corpus est donc relu à chaque recherche (en production : au plus toutes les 60 secondes).
+  reglerDureeCorpus(0);
   const { token, userId } = await getRealAccessToken();
   console.log(`JWT Supabase dev obtenu (user ${userId}).`);
 

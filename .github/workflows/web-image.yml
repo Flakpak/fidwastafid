@@ -3,8 +3,8 @@
 # sans clé (OIDC GitHub). Le serveur ne déploie que ce qui est signé par CE workflow sur main
 # (identité vérifiée par cosign dans fws-deployer).
 #
-# - pull_request : construit et analyse (aucune publication) ;
-# - push sur main : construit, analyse, publie `:main` + `:<commit>`, signe ;
+# - pull_request : plus ici (CI-ECO) ; même construction, même analyse Trivy bloquante et démarrage réel dans ci.yml (docker) ;
+# - push sur main : construit, analyse, attend que ci.yml ait réussi pour ce commit, publie `:main` + `:<commit>`, signe ;
 # - workflow_dispatch (echec=true) : publie l'image défaillante `:test-echec` (démonstration
 #   du retour automatique), signée de la même façon.
 
@@ -20,16 +20,6 @@ on:
       - "package.json"
       - "pnpm-workspace.yaml"
       - ".github/workflows/web-image.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - "pnpm-lock.yaml"
-      - "package.json"
-      - "pnpm-workspace.yaml"
-      - ".github/workflows/web-image.yml"
-      - "ops/site/**"
   workflow_dispatch:
     inputs:
       echec:
@@ -62,6 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read # résultat de ci.yml pour ce commit
       packages: write
       id-token: write
     steps:
@@ -125,6 +116,12 @@ jobs:
           scanners: secret
           exit-code: "1"
           format: table
+
+      - name: "Essais de ce commit réussis (ci.yml), sinon rien n'est publié"
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/attendre-ci.mjs
 
       - name: Connexion à ghcr.io
         if: ${{ github.event_name != 'pull_request' }}
