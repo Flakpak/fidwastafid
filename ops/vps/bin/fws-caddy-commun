@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# fws-caddy-commun — empreinte de ce que Caddy a lu à son dernier démarrage (CADDY-4). Bibliothèque sourcée par provision.sh
+# et fws-caddy-deployer ; jamais lancée seule. L'appelant fournit ETC, ETAT et journal().
+# Caddy ne lit l'image, le Compose, le Caddyfile, le certificat, sa clé et l'autorité Cloudflare qu'à son démarrage. Celui qui le
+# démarre note leurs empreintes dans caddy-empreinte (root, 0600) avec l'identité du conteneur et l'heure de son démarrage.
+# provision.sh ne redémarre Caddy que si l'une d'elles a changé ; au moindre doute, il redémarre.
+# Aucun contenu n'est jamais affiché, ni les empreintes : seulement le nom de ce qui a changé.
+# shellcheck disable=SC2034  # CADDY_RAISON est lue par provision.sh
+CADDY_CONTENEUR=fws-caddy-1
+CADDY_EMPREINTE="$ETAT/caddy-empreinte"
+CADDY_RAISON=""
+
+# une ligne « nom empreinte » par fichier lu au démarrage ; échec si l'un d'eux est absent, vide ou illisible
+caddy_fichiers() {
+  local nom fichier somme
+  while read -r nom fichier; do
+    [ -s "$ETC/$fichier" ] || return 1
+    somme="$(sha256sum < "$ETC/$fichier")" || return 1
+    printf '%s %s\n' "$nom" "${somme%% *}"
+  done <<'LISTE'
+compose compose.yml
+caddyfile Caddyfile
+certificat secrets/origine-cert
+cle secrets/origine-cle
+autorite cloudflare-aop-ca.pem
+LISTE
+}
+
+# « identifiant heure-de-démarrage état » du conteneur, quel que soit son état ; rien s'il n'existe pas
+caddy_demarrage() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' "$CADDY_CONTENEUR" 2>/dev/null || true; }
+
+# contenu attendu du fichier d'empreinte pour le conteneur en service ; échec s'il ne tourne pas
+caddy_releve() { # empreintes des fichiers (caddy_fichiers)
+  local conteneur image
+  conteneur="$(caddy_demarrage)"
+  [ "${conteneur##* }" = "running" ] || return 1
+  image="$(docker inspect -f '{{.Image}}' "$CADDY_CONTENEUR" 2>/dev/null)" || return 1
+  printf 'conteneur %s\nimage %s\n%s\n' "${conteneur% *}" "$image" "$1"
+}
+
+# 0 : le conteneur en service a démarré avec exactement ce qui est installé ; 1 sinon, avec la raison dans CADDY_RAISON
+caddy_a_jour() {
+  local note fichiers actuel image changes
+  CADDY_RAISON=""
+  fichiers="$(caddy_fichiers)" || { CADDY_RAISON="fichier de Caddy absent ou illisible"; return 1; }
+  actuel="$(caddy_releve "$fichiers")" || { CADDY_RAISON="conteneur absent ou arrêté"; return 1; }
+  [ -s "$CADDY_EMPREINTE" ] || { CADDY_RAISON="aucune empreinte notée"; return 1; }
+  note="$(cat "$CADDY_EMPREINTE" 2>/dev/null)" || { CADDY_RAISON="empreinte illisible"; return 1; }
+  # mêmes noms, dans le même ordre : sinon le fichier est abîmé, ou écrit par une autre version
+  [ "$(cut -d' ' -f1 <<<"$note")" = "$(cut -d' ' -f1 <<<"$actuel")" ] || { CADDY_RAISON="empreinte illisible"; return 1; }
+  [ "$(head -n 1 <<<"$note")" = "$(head -n 1 <<<"$actuel")" ] || { CADDY_RAISON="conteneur démarré depuis par autre chose, empreinte douteuse"; return 1; }
+  image="$(docker image inspect -f '{{.Id}}' fws-caddy:actuel 2>/dev/null)" || image=absente
+  changes="$(diff <(printf '%s\n' "$note") <(printf '%s\n' "$actuel") | sed -n 's/^> \([a-z]*\) .*/\1/p' | tr '\n' ' ' || true)"
+  if ! grep -qxF "image $image" <<<"$note"; then changes="image ${changes/image /}"; fi
+  [ -z "$changes" ] || { CADDY_RAISON="changé : ${changes% }"; return 1; }
+}
+
+caddy_oublier() { rm -f "${CADDY_EMPREINTE:?}"; }
+
+# après un démarrage : note l'empreinte, seulement si les fichiers sont restés les mêmes depuis AVANT ce démarrage.
+# Sinon rien n'est noté : le prochain fws-appliquer redémarrera Caddy. Ne fait jamais échouer l'appelant.
+caddy_noter() { # empreintes des fichiers relevées avant le démarrage
+  local apres releve
+  caddy_oublier
+  if [ -n "$1" ] && apres="$(caddy_fichiers)" && [ "$apres" = "$1" ] && releve="$(caddy_releve "$1")" \
+    && (umask 077; printf '%s\n' "$releve" > "$CADDY_EMPREINTE.tmp") && mv -f "$CADDY_EMPREINTE.tmp" "$CADDY_EMPREINTE"; then
+    return 0
+  fi
+  journal "caddy : empreinte non notée, le prochain fws-appliquer redémarrera Caddy"
+}

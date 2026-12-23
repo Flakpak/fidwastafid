@@ -21,7 +21,7 @@ const REGLES = [
   // ops/ : toujours les contrôles du serveur et l'essai complet de la base ; le reste s'ajoute (toutes les lignes comptent).
   [/^ops\//, ["ops", "base"]],
   [/^ops\/.*\.(mjs|js|ts)$/, ["qualite"]],
-  [/^ops\/caddy\/|^ops\/vps\/(verifier|provision)\.sh$|^ops\/vps\/etc\/(Caddyfile-fws|compose-fws\.yml)$|^ops\/vps\/ci\/caddy-/, ["caddy"]],
+  [/^ops\/caddy\/|^ops\/vps\/(verifier|provision)\.sh$|^ops\/vps\/etc\/(Caddyfile-fws|compose-fws\.yml)$|^ops\/vps\/ci\/caddy-|^ops\/vps\/bin\/fws-caddy-/, ["caddy"]],
   // « Coupure » : seulement si Caddy change réellement (image, Caddyfile, Compose), ou l'essai lui-même.
   [/^ops\/caddy\/(Dockerfile|version\.env|modules-a-relever\.txt|[\w-]+\.sh)$|^ops\/vps\/etc\/(Caddyfile-fws|compose-fws\.yml)$|^ops\/vps\/ci\/caddy-(coupure\.sh|image\.sh|faux-site\.py)$/, ["coupure"]],
   // lus par ops/vps/ci/recette-ingestion-test.sh (essai d'intégration) et par l'essai de l'image du site

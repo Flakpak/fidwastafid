@@ -28,7 +28,11 @@ echo "docker $*" >> "$FWS_T/appels"
 etat() { cat "$FWS_T/image-$1" 2>/dev/null || true; }
 case "$1" in
   pull) exit "${PULL_RC:-0}" ;;
-  run) exit "${VALIDATE_RC:-0}" ;;
+  run)
+    case "$*" in
+      *"caddy version") [ "${VERSION_RC:-0}" -eq 0 ] || echo "exec /usr/bin/caddy: operation not permitted" >&2; exit "${VERSION_RC:-0}" ;;
+      *) [ ! -e "$FWS_T/validate" ] || cat "$FWS_T/validate" >&2; exit "${VALIDATE_RC:-0}" ;;
+    esac ;;
   logs) exit 0 ;;
   tag)
     src="$2"; case "$src" in fws-caddy:*) src="$(etat "${src#fws-caddy:}")" ;; esac
@@ -85,8 +89,8 @@ SIGNATURE_RC=1 lancer && ko "signature invalide acceptée"
 etat_initial
 VALIDATE_RC=1 lancer && ko "configuration invalide acceptée"
 [ "$(n_appels COMPOSE-UP)" -eq 0 ] && [ "$(n_appels 'TAG ')" -eq 0 ] && ok "configuration invalide : refusée sans arrêter ni recréer le conteneur (aucune coupure)" || ko "configuration invalide : conteneur touché"
-grep -q 'ne se valide pas' "$T/alertes" && ok "configuration invalide : alerte envoyée" || ko "pas d'alerte"
-[ "$(cat "$T/etat/caddy-image-echec")" = "$NOUVEAU_DIGEST" ] && ok "configuration invalide : digest noté, pas de nouvelle tentative en boucle" || ko "digest non noté"
+grep -q 'la CONFIGURATION est invalide' "$T/alertes" && ok "configuration invalide : alerte envoyée, elle met la configuration en cause" || ko "pas d'alerte"
+[ "$(head -n 1 "$T/etat/caddy-image-echec")" = "$NOUVEAU_DIGEST" ] && ok "configuration invalide : digest noté, pas de nouvelle tentative en boucle" || ko "digest non noté"
 lancer || true
 [ "$(n_appels 'docker pull')" -eq 0 ] && ok "digest déjà échoué : aucune nouvelle tentative" || ko "nouvelle tentative sur un digest échoué"
 
@@ -131,5 +135,46 @@ lancer || ko "le report pour bascule ne doit pas être une erreur"
 echo reouverte > "$T/etat/bascule/etat"
 lancer || ko "installation refusée après la bascule ($(cat "$T/sortie"))"
 [ "$(n_appels 'cosign verify')" -eq 1 ] && [ "$(n_appels COMPOSE-UP)" -eq 1 ] && ok "témoin : maintenance levée et bascule terminée, l'installation reprend au passage suivant" || ko "l'installation ne reprend pas"
+
+# 8. options du conteneur de validation : NET_BIND_SERVICE obligatoire (binaire avec setcap, vu en production le 21/12/2026)
+etat_initial
+lancer || ko "installation refusée ($(cat "$T/sortie"))"
+grep -E '^docker run ' "$T/appels" | grep -q -- '--cap-drop ALL --cap-add NET_BIND_SERVICE' && ok "validation : conteneur jetable lancé avec --cap-add NET_BIND_SERVICE" || ko "validation sans NET_BIND_SERVICE"
+
+# 9. CADDY-4 : la raison d'un refus est au journal, sans secret ; le message Discord dit ce qui est en cause
+etat_initial
+VERSION_RC=255 lancer && ko "image qui ne s'exécute pas acceptée"
+grep -q "l'IMAGE ne s'exécute pas" "$T/alertes" && ! grep -q 'CONFIGURATION' "$T/alertes" && grep -q '| exec /usr/bin/caddy: operation not permitted' "$T/sortie" \
+  && [ "$(n_appels 'caddy validate')" -eq 0 ] && ok "image qui ne s'exécute pas : dit sur Discord, raison au journal" || ko "image en cause non dite"
+SENTINELLE="$(printf 'QUJD%.0s' $(seq 1 16))"
+{ echo '{"level":"info","msg":"using config from file"}'
+  printf -- '-----BEGIN PRIVATE KEY-----\n%s\nQUJDcourte=\n-----END PRIVATE KEY-----\n' "$SENTINELLE"
+  echo "{\"level\":\"error\",\"msg\":\"cle $SENTINELLE refusee\"}"
+  echo '{"level":"error","msg":"adapting config using caddyfile: /etc/caddy/Caddyfile:9: unrecognized directive: xyz"}'; } > "$T/validate"
+etat_initial
+VALIDATE_RC=1 lancer && ko "configuration invalide acceptée"
+grep -q '| .*unrecognized directive: xyz' "$T/sortie" && ok "configuration invalide : raison donnée par Caddy au journal" || ko "raison absente"
+! grep -qE 'QUJD|PRIVATE KEY|"level":"info"' "$T/sortie" "$T/alertes" && grep -q 'cle \[masqué\] refusee' "$T/sortie" && ok "aucune clé dans le journal ni dans le message" || ko "fuite dans le journal"
+etat_initial
+VALIDATE_RC=125 lancer && ko "conteneur d'essai non lancé accepté"
+grep -q "l'IMAGE ne s'exécute pas" "$T/alertes" && ok "conteneur de validation non lancé (code 125) : la configuration n'est pas accusée" || ko "configuration accusée à tort"
+
+# 10. CADDY-4 : un refus à la validation est réessayé quand sa cause a pu changer, et seulement alors
+mkdir -p "$T/etc/secrets"
+for f in compose.yml Caddyfile cloudflare-aop-ca.pem secrets/origine-cert secrets/origine-cle; do echo v1 > "$T/etc/$f"; done
+etat_initial
+VALIDATE_RC=1 lancer && ko "configuration invalide acceptée"
+lancer || ko "passage suivant en erreur"
+[ "$(n_appels 'docker pull')" -eq 0 ] && [ ! -s "$T/alertes" ] && ok "refus noté, rien de changé : ni nouvelle tentative ni nouvelle alerte" || ko "nouvelle tentative sans changement"
+echo v2 > "$T/etc/Caddyfile"
+lancer || ko "installation refusée après correction"
+[ "$(n_appels COMPOSE-UP)" -eq 1 ] && ok "Caddyfile corrigé : la même image est réessayée et installée" || ko "image jamais réessayée"
+etat_initial; printf '%s\n' "$NOUVEAU_DIGEST" > "$T/etat/caddy-image-echec"
+lancer || ko "installation refusée"
+[ "$(n_appels COMPOSE-UP)" -eq 1 ] && ok "refus noté avant CADDY-4 (état du serveur le 23/12/2026) : réessayé" || ko "l'image refusée resterait bloquée"
+etat_initial
+SANTE_KO_SUR_NOUVELLE=1 lancer && ko "installation déclarée réussie"
+echo v3 > "$T/etc/Caddyfile"; lancer || ko "passage suivant en erreur"
+[ "$(n_appels 'docker pull')" -eq 0 ] && ok "échec après installation (443 hors service) : jamais réessayé, même si la configuration change" || ko "nouvelle coupure possible"
 
 echo "caddy-deployer : tout est passé"
