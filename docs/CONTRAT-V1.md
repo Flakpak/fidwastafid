@@ -771,6 +771,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 60 — Charte de la page en arabe.** La page `/ar` a sa propre mise en page : fond vert argan, motif zellige et étoile à huit branches, jaune, terre cuite et bleu nuit en aplat, polices Alexandria et IBM Plex Sans Arabic, animations coupées pour les visiteurs qui les refusent. Le séparateur et les couleurs de l'événement suivent l'amendement 55 ; les soldes d'hiver y ont un visuel de neige. Les cartes d'offres de cette page sont verticales, sans boutons de vote. La charte du §8 reste inchangée sur toutes les autres pages.
 
+**Amendement 61 — Recherche par mots.** La recherche du site compare des mots, et non des suites de lettres : l'ordre des mots, les majuscules, les accents, les tirets et les pluriels ne changent pas le résultat. Un seul mot suffit : toutes les offres dont le titre ou l'enseigne contient ce mot apparaissent. Si plusieurs mots sont tapés, tous doivent correspondre. Des équivalents en français, en arabe et en darija, tenus dans le dépôt, donnent les mêmes offres. Le début d'un mot, puis les fautes de frappe, ne sont rapprochés que si aucune offre ne correspond. Le nombre affiché est toujours celui de la liste. Cet amendement remplace celui du 05/08/2026 sur la recherche.
+
 **Amendement 62 — Correctifs de sécurité automatiques.** Les images en service sont analysées chaque jour. Quand un correctif existe pour une faille grave ou critique, l'image du site ou du serveur web est reconstruite, testée, signée et installée automatiquement, avec retour à la version précédente si le contrôle de santé échoue. Seules les versions correctives de la série en service sont installées ainsi ; un changement de série, une mise à jour de la base de données ou une intervention manuelle est signalé et attend une décision. Toute faille critique qui ne peut pas être corrigée automatiquement, et toute faille grave déjà exploitée, déclenche une alerte rappelée chaque jour jusqu'à sa résolution.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
@@ -1527,7 +1529,7 @@ risque déguisé en garde-fou.**
     premiers octets (jamais le Content-Type déclaré), 5 Mo max, seul le WebP ré-encodé par sharp
     est stocké — jamais le fichier original reçu. Traitement + stockage factorisés dans
     `_lib/dealImage.ts`, partagés avec `image-depuis-lien`.
-- Rate limiting (Phase 3) ciblé sur les écritures non-admin (`POST votes/commentaires/deals`).
+- Rate limiting (Phase 3) ciblé sur les écritures non-admin (`POST votes/commentaires/deals`) et sur la recherche dans les offres expirées.
 - Vote et commentaire modélisés comme **sous-ressources** de deal (pas de ressources de premier
   niveau `/votes`, `/commentaires`) — un vote n'existe jamais sans son deal.
 - **Routes d'ingestion** (amendement 57), toutes sous `/api/v1/ingestion`, réservées à la collecte (jeton,

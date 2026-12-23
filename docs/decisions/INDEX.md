@@ -24,7 +24,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 12 | 05/08/2026 | Critère de protection contre la purge | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 13 | 05/08/2026 | Purge d'images | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 14 | 05/08/2026 | Purge automatique des lignes | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 15 | 05/08/2026 | Recherche insensible aux accents | Recherche | modifié par 29 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 15 | 05/08/2026 | Recherche insensible aux accents | Recherche | modifié par 29 ; remplacé par 61 dès la fusion | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 16 | 05/08/2026 | État voté persistant | Membres | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 17 | 08/08/2026 | Mode de diffusion explicite, fail-closed | Diffusion | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 18 | 12/08/2026 | Indexabilité des deals expirés liée à une publication réelle | SEO | en vigueur | [§1](../CONTRAT-V1.md#1--identité--slugs-des-deals) |
@@ -70,6 +70,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 58 | 20/12/2026 | Données, comptes et collecte | Pipeline | en brouillon (lot DATA-4b, PR en brouillon : en vigueur à sa fusion, applicable à la bascule des données ; texte fourni mot pour mot par Kamel) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 59 | 17/12/2026 | Page en arabe | SEO | en vigueur (PR #385 fusionnée le 20/12/2026, SEO-10 et SEO-11) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 60 | 17/12/2026 | Charte de la page en arabe | Site | en vigueur (PR #385 fusionnée le 20/12/2026, SEO-11) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 61 | 20/12/2026 | Recherche par mots | Recherche | en attente (PR en brouillon, RECH-1) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 62 | 20/12/2026 | Correctifs de sécurité automatiques | Sécurité / Exploitation | en brouillon (lot SEC-AUTO-1, PR en brouillon : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; le numéro 61 est réservé à une autre PR) | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 
 ## Amendements non numérotés
