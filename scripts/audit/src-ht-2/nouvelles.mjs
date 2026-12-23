@@ -255,7 +255,7 @@ export async function auditer(cfg, essai = {}) {
 
   // Approfondissement : seulement s'il reste une promotion gardée.
   if (gardees().length && !site.etat.arret) {
-    site.etendre(BUDGET_TOTAL);
+    site.etendre(essai.budgetTotal ?? BUDGET_TOTAL);
     if (r.finApi === "suite") r.finApi = await derouler(suivant, FICHES + 1);
     r.controles = [];
     for (const d of repartir(gardees(), FICHES)) {
