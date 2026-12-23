@@ -23,12 +23,13 @@ import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter, delais, creerBudgetTemps } from "./robots.mjs";
 import { SOURCES_SRC5 } from "./_lib/sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
+import { parsePresta16 } from "./_lib/collecteSrc5.mjs";
+import { termeNonNeuf } from "./_lib/produitNeuf.mjs";
 import { confirmerStock, unParModele } from "./_lib/stockFiche.mjs";
 import { lireFicheSource } from "./_lib/lecteursProduit.mjs";
 import { evaluerRemise } from "./remise.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
-import { termeNonNeuf } from "./_lib/produitNeuf.mjs";
-import { parseShopify, parseWoo, parsePrestashop, parsePresta16, parseYvesRocher } from "./_lib/collecteSrc5.mjs";
+import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher } from "./_lib/collecteSrc5.mjs";
 
 export const MAX_PAGES = { shopify: 20, woo: 30, prestashop: 40, presta16: 1, yvesrocher: 4 };
 
