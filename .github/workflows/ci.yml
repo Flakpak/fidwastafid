@@ -1,94 +1,94 @@
 # .github/workflows/ci.yml
 #
-# Phase 2 — Fondation : rien ne merge si lint/typecheck/test/build cassent.
+# Rien ne fusionne si les essais utiles cassent (Phase 2 ; CI-ECO le 22/12/2026 : seulement les essais utiles, une seule fois).
 #
-# Quatre jobs indépendants (en parallèle, aucun `needs:` entre eux) :
-#   - quality          : pnpm lint + typecheck + test sur tout le workspace.
-#                         Ne dépend JAMAIS des secrets Supabase (décision
-#                         explicite, Phase 3 morceau 9) — un souci sur le
-#                         projet Supabase de dev ne doit jamais bloquer
-#                         cette validation. Inclut check-migrations-rls
-#                         (statique, aucune connexion base) — toute table
-#                         créée par une migration doit activer RLS dans le
-#                         même fichier (docs/INCIDENTS.md, 15/08/2026).
-#   - docker           : build de l'image apps/web (ne pousse nulle part,
-#                         sert juste à vérifier que le Dockerfile reste
-#                         buildable).
-#   - integration      : tests d'intégration (soumission/validation/vote)
-#                         contre un Postgres jetable + un vrai JWT obtenu par la
-#                         connexion du compte de test auprès du projet Supabase
-#                         désigné par les secrets SUPABASE_* (il n'existe pas de
-#                         projet « dev » distinct). Le stockage d'images est simulé
-#                         en mémoire (DATA-3a) : plus aucune écriture dans le bucket
-#                         deals-images ; un appel de stockage non servi fait échouer.
-#   - migrations-check : lecture seule (CONTRAT-V1 §7) — compare
-#                         packages/db/migrations/ à schema_migrations de la
-#                         prod (aswbu), dans les deux sens. N'applique
-#                         jamais rien ; un écart fait échouer le job.
-#                         Rôle Postgres dédié `ci_migrations_check`,
-#                         SELECT sur schema_migrations uniquement.
+#   tri              : choisit les essais selon les fichiers modifiés (.github/scripts/choisir-essais.mjs, seule définition de
+#                      la règle) et retire ceux déjà réussis sur un arbre git strictement identique (tri.mjs). Fichier non
+#                      classé ou .github/ : passage complet. Tri en échec : tous les essais tournent, et le verdict échoue.
+#   quality          : lint, typecheck, tests, RLS des migrations, openapi.json. Ne dépend JAMAIS des secrets Supabase
+#                      (décision explicite, Phase 3 morceau 9).
+#   integration      : soumission/validation/vote, pipeline, ingestion, recette, authentification locale, sur des Postgres
+#                      jetables ; un vrai JWT vient de Supabase. Stockage d'images simulé en mémoire (DATA-3a).
+#   docker           : image du site construite comme en production, analyse Trivy bloquante, démarrage réel. Rien n'est publié.
+#   ops, base, caddy : ops-vps.yml, base-donnees.yml et caddy-essai.yml, appelés d'ici.
+#   migrations-check : lecture seule (CONTRAT-V1 §7) ; compare packages/db/migrations/ à schema_migrations. Consultatif.
+#   openapi-check    : VERDICT. Nom gardé parce que la protection de main l'exige : il réussit seulement si tous les essais
+#                      prévus ont réussi. La comparaison d'openapi.json elle-même est dans « quality ».
+#
+# Quand ?
+#   PR en brouillon  : essais rapides ; image, base et Caddy sont reportés. Le verdict porte alors un autre nom : le contrôle
+#                      exigé « openapi-check » manque et la fusion reste impossible, même juste après « prête à relire ».
+#   PR prête         : tout ce que les fichiers modifiés exigent.
+#   main             : rien à rejouer si l'arbre est celui que la PR a prouvé, sinon passage complet. Jamais annulé.
+#   chaque nuit      : integration et migrations-check (services extérieurs) ; le dimanche, passage complet.
+#   à la demande     : passage complet (gh workflow run ci.yml --ref <branche>).
+#
+# Avant d'envoyer : bash ops/essais/local.sh (mêmes essais, sur le poste).
 
 name: CI
 
 on:
-  # CI-1 (07/12/2026) : un push sur une branche avec PR lançait la CI deux fois
-  # (événements push et pull_request), soit environ 1 200 min sur 1 746 de push
-  # en 30 jours. La CI tourne désormais sur les PR vers main et sur main seul.
-  # Une branche sans PR n'a plus de CI : ouvrir la PR pour la lancer.
   push:
     branches: [main]
   pull_request:
     branches: [main]
-  # Exécution planifiée quotidienne — ajoutée le 24/07/2026 (docs/INCIDENTS.md).
-  #
-  # Pourquoi : une défaillance externe intermittente (API admin Supabase, projet
-  # de dev en pause, clé révoquée) ne se manifestait jusqu'ici qu'au prochain
-  # `push` — c'est-à-dire au milieu d'un lot de travail, où elle se confond avec
-  # une vraie régression. Trois runs rouges (#211-#213) ont ainsi été imputés à
-  # tort à une refonte purement cosmétique. Une exécution nocturne fait
-  # apparaître le problème pour ce qu'il est : un incident d'infrastructure,
-  # daté, sans code en cours de route.
-  #
-  # 04:20 UTC : entre la sauvegarde (03:00, db-backup.yml) et le pipeline
-  # quotidien (05:00, pipeline-quotidien.yml), et volontairement décalé de
-  # l'heure pile — les crons à `:00` sont massivement souscrits chez GitHub et
-  # partent avec un retard variable.
-  #
-  # `schedule` ne se déclenche QUE sur la branche par défaut (main) : ce
-  # déclencheur reste donc inerte tant que ce correctif n'est pas fusionné.
-  #
-  # Innocuité vérifiée avant ajout, corrigée par DATA-3a :
-  #   - `integration` tourne contre un Postgres JETABLE (service container,
-  #     DATABASE_URL=localhost) détruit à la fin du run — rien à nettoyer ;
-  #   - le stockage d'images est SIMULÉ en mémoire (tests/stockageSimule.ts) :
-  #     aucune écriture dans le bucket `deals-images`. (Avant DATA-3a, ce texte
-  #     annonçait un unique objet à clé fixe réécrit à chaque run, ce que ne
-  #     garantissait rien : les objets de 44 octets non rattachés à un deal sont
-  #     comptés, sans suppression, dans le rapport du lot.)
-  #   - côté Supabase Auth, le scénario se limite à une connexion et à la
-  #     lecture de l'e-mail ; `DELETE /api/v1/me` n'est délibérément pas testé
-  #     automatiquement (cf. fin de tests/integration.ts) ;
-  #   - `migrations-check` est en lecture seule (CONTRAT-V1 §7).
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Passage planifié (docs/INCIDENTS.md, 24/07/2026) : une panne extérieure (Supabase, clé révoquée) se voit la nuit, datée,
+  # au lieu d'être confondue avec une régression au milieu d'un lot. 04:20 UTC : entre la sauvegarde et le pipeline.
+  # Sans danger : bases jetables, stockage simulé, migrations-check en lecture seule.
   schedule:
     - cron: "20 4 * * *"
-  # Permet de rejouer la CI complète à la demande sans pousser un commit —
-  # nécessaire pour vérifier ce déclencheur planifié sans attendre la nuit.
   workflow_dispatch: {}
 
-# Jeton GITHUB_TOKEN en lecture seule (CI-1) : aucun job n'écrit sur le dépôt.
-# `contents: read` suffit à actions/checkout ; le cache pnpm et le cache Docker
-# (type=gha) passent par le jeton d'exécution des runners, pas par GITHUB_TOKEN.
+# Jeton en lecture seule (CI-1) : aucun job n'écrit sur le dépôt.
 permissions:
   contents: read
 
-# Un nouveau commit sur la même PR (ou sur main) annule le run devenu obsolète.
+# Un nouvel envoi remplace le passage précédent de la MÊME PR. Sur main (et la nuit, et à la demande), chaque passage a son
+# propre groupe : il n'est jamais annulé, même en attente.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  tri:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # dernière exécution de la PR et sa preuve
+    outputs:
+      arbre: ${{ steps.tri.outputs.arbre }}
+      prouves: ${{ steps.tri.outputs.prouves }}
+      date_preuve: ${{ steps.tri.outputs.date_preuve }}
+      reportes: ${{ steps.tri.outputs.reportes }}
+      qualite: ${{ steps.tri.outputs.qualite }}
+      integration: ${{ steps.tri.outputs.integration }}
+      migrations: ${{ steps.tri.outputs.migrations }}
+      image: ${{ steps.tri.outputs.image }}
+      ops: ${{ steps.tri.outputs.ops }}
+      base: ${{ steps.tri.outputs.base }}
+      caddy: ${{ steps.tri.outputs.caddy }}
+      coupure: ${{ steps.tri.outputs.coupure }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # différences avec le commit précédent
+          filter: blob:none
+      - name: Essais de la règle de choix
+        run: node --test .github/scripts/tests/ci-eco.test.mjs
+      - name: Choix des essais
+        id: tri
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/tri.mjs
+
+  # Conditions en « != 'non' » : sans réponse du tri, l'essai tourne.
   quality:
+    needs: tri
+    if: ${{ !cancelled() && needs.tri.outputs.qualite != 'non' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -105,35 +105,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-      # Statique, aucune connexion base, aucun secret — actif y compris sur
-      # les PR Dependabot, contrairement à `migrations-check`. Fait
-      # générateur : migration 0014 (memoire_curation) a créé une table sans
-      # activer RLS, sans qu'aucun advisor Supabase ne le signale pendant
-      # trois semaines (docs/INCIDENTS.md, 15/08/2026). Aurait bloqué 0014.
+      # Statique, aucune connexion base, aucun secret. Fait générateur : la migration 0014 a créé une table sans activer RLS
+      # (docs/INCIDENTS.md, 15/08/2026).
       - run: pnpm --filter @fidwastafid/db check-migrations-rls
 
-  # openapi.json est un artefact GÉNÉRÉ mais versionné (servi publiquement sur
-  # /openapi.json). Rien ne le vérifiait : le champ `emailIndisponible` ajouté
-  # à /me le 24/07/2026 n'y est jamais arrivé, et la spec publiée a affirmé
-  # pendant trois jours que `email` était requis. Une spec qui ment sur l'API
-  # sans que rien ne rougisse, c'est la version documentaire du fallback
-  # silencieux. Ce job régénère et compare — hors ligne, aucun secret.
-  openapi-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
+      # openapi.json est GÉNÉRÉ mais versionné (servi sur /openapi.json) : régénéré et comparé, hors ligne. Sans ce contrôle,
+      # la spec publiée a menti trois jours sur `email` (24/07/2026).
       - run: pnpm --filter @fidwastafid/web openapi:generate
-
       - name: openapi.json versionné == openapi.json régénéré
         run: |
           if ! git diff --exit-code -- apps/web/public/openapi.json; then
@@ -141,10 +119,31 @@ jobs:
             exit 1
           fi
 
+  # Mêmes arguments et mêmes analyses que web-image.yml, qui ne tourne plus sur les PR (l'image y était construite deux fois).
   docker:
+    needs: tri
+    if: ${{ !cancelled() && needs.tri.outputs.image != 'non' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: false # pas d'artefact .dockerbuild par passage
     steps:
       - uses: actions/checkout@v7
+
+      - name: Arguments de construction de la production (lus dans web-image.yml)
+        id: arguments
+        run: |
+          set -euo pipefail
+          {
+            echo "liste<<FIN"
+            for v in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_TURNSTILE_SITE_KEY NEXT_PUBLIC_CF_ANALYTICS_TOKEN; do
+              valeur="$(sed -n "s/^  $v: //p" .github/workflows/web-image.yml)"
+              [ -n "$valeur" ] || { echo "$v absent de web-image.yml" >&2; exit 1; }
+              echo "$v=$valeur"
+            done
+            echo "CORRECTIFS_DU=$(date -u +%F)"
+            echo "FIN"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -156,14 +155,37 @@ jobs:
           push: false
           load: true
           tags: fidwastafid-web:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          build-args: ${{ steps.arguments.outputs.liste }}
+          cache-from: type=gha # écrit par web-image.yml sur main ; une PR n'écrit pas de cache
 
       - name: Démarrage réel du site (STOCKAGE_IMAGES inconnu refusé ; /api/sante décrit la configuration)
         run: bash ops/vps/ci/web-demarrage-test.sh fidwastafid-web:ci
 
+      - name: Trivy — vulnérabilités CRITICAL/HIGH corrigeables (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: fidwastafid-web:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Trivy — secrets dans l'image (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: fidwastafid-web:ci
+          scanners: secret
+          exit-code: "1"
+          format: table
+
   integration:
+    needs: tri
+    if: ${{ !cancelled() && needs.tri.outputs.integration != 'non' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      complet: ${{ steps.secrets.outputs.complet }}
 
     services:
       postgres:
@@ -174,6 +196,19 @@ jobs:
           POSTGRES_PASSWORD: fidwastafid
         ports:
           - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -h localhost"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      # DATA-2a : PostgreSQL nu pour l'authentification locale (l'image Supabase porte les marqueurs que la garde des
+      # migrations auth refuse).
+      postgres-auth:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: fidwastafid
+        ports:
+          - 5433:5432
         options: >-
           --health-cmd="pg_isready -U postgres -h localhost"
           --health-interval=5s
@@ -202,6 +237,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Dependabot n'a aucun secret (docs/RUNBOOK-securite.md) : l'essai qui se connecte à Supabase y est sauté, avec un
+      # avertissement, et jamais compté comme prouvé (main le rejoue avant toute publication). Partout ailleurs, il échoue.
+      - name: Secrets de l'essai d'intégration
+        id: secrets
+        run: |
+          if [ -z "$SUPABASE_URL" ] && { [ "$GITHUB_ACTOR" = "dependabot[bot]" ] || [ "${ESSAI_LOCAL:-}" = "oui" ]; }; then
+            echo "complet=non" >> "$GITHUB_OUTPUT"
+            echo "::warning::aucun secret ici (Dependabot ou poste) : test:integration sauté, joué sur main avant la publication"
+          else
+            echo "complet=oui" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
@@ -213,6 +260,7 @@ jobs:
 
       - run: pnpm --filter @fidwastafid/db migrate
       - run: pnpm --filter @fidwastafid/web test:integration
+        if: ${{ steps.secrets.outputs.complet == 'oui' }}
       - run: pnpm --filter @fidwastafid/web test:recherche
       # Produits et relevés de prix (lot SEO-5a), couche analytique (lot DATA-1) : écritures, rétention, vues, droits.
       - run: pnpm --filter pipeline run test:db
@@ -223,44 +271,41 @@ jobs:
       # Surveillance de toutes les tâches pg_cron (lot BACKUP-1, migration 0049).
       - run: pnpm --filter @fidwastafid/db run test:surveillance
 
-  # DATA-2a : authentification auto-hébergée (AUTH_MODE=local) sur un PostgreSQL nu jetable, sans aucun secret.
-  # Image postgres ordinaire : l'image Supabase porte les marqueurs que la garde des migrations auth refuse.
-  auth-locale:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: fidwastafid
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres -h localhost"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
-    env:
-      DATABASE_URL: postgres://postgres:fidwastafid@localhost:5432/postgres
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm --filter @fidwastafid/auth test:local
-
+      # DATA-2a : authentification auto-hébergée (AUTH_MODE=local), sans aucun secret (variables Supabase retirées).
       # DATA-2b : le même PostgreSQL, vidé, pour les actions du web et la suppression de compte.
-      - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "drop schema if exists auth_app cascade" -c "drop schema public cascade" -c "create schema public"
-      - run: pnpm --filter @fidwastafid/web test:local
+      - name: Authentification locale, puis actions du web
+        env:
+          DATABASE_URL: postgres://postgres:fidwastafid@localhost:5433/postgres
+        run: |
+          unset SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY TEST_USER_EMAIL TEST_USER_PASSWORD TURNSTILE_SECRET_KEY
+          pnpm --filter @fidwastafid/auth test:local
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "drop schema if exists auth_app cascade" -c "drop schema public cascade" -c "create schema public"
+          pnpm --filter @fidwastafid/web test:local
 
+  # DATA-4a à SEC-AUTO-1 : contrôles du serveur, essai complet de la base, essais de Caddy. Aucun secret.
+  ops:
+    needs: tri
+    if: ${{ !cancelled() && needs.tri.outputs.ops != 'non' }}
+    uses: ./.github/workflows/ops-vps.yml
+
+  base:
+    needs: tri
+    if: ${{ !cancelled() && needs.tri.outputs.base != 'non' }}
+    uses: ./.github/workflows/base-donnees.yml
+
+  caddy:
+    needs: tri
+    if: ${{ !cancelled() && (needs.tri.outputs.caddy != 'non' || needs.tri.outputs.coupure != 'non') }}
+    uses: ./.github/workflows/caddy-essai.yml
+    with:
+      coupure: ${{ needs.tri.outputs.coupure != 'non' }}
+
+  # Consultatif, donc hors du verdict : une migration nouvelle est en écart tant qu'elle n'est pas appliquée.
   migrations-check:
+    needs: tri
+    if: ${{ !cancelled() && needs.tri.outputs.migrations != 'non' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     env:
       CI_MIGRATIONS_CHECK_URL: ${{ secrets.CI_MIGRATIONS_CHECK_URL }}
@@ -278,3 +323,25 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm --filter @fidwastafid/db check-migrations-sync
+
+  # VERDICT exigé par la protection de main. Des essais reportés (brouillon) changent son nom : le contrôle exigé manque.
+  openapi-check:
+    name: ${{ needs.tri.outputs.reportes != '' && 'essais rapides (brouillon, fusion impossible)' || 'openapi-check' }}
+    needs: [tri, quality, integration, docker, ops, base, caddy]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verdict
+        env:
+          BESOINS: ${{ toJSON(needs) }}
+        run: node .github/scripts/verdict.mjs
+      - name: Preuve (arbre testé, essais réussis), lue par tri.mjs
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: preuve-${{ needs.tri.outputs.arbre }}
+          path: preuve.json
+          retention-days: 7
+          overwrite: true

@@ -23,6 +23,8 @@ Les règles complètes sont dans `docs/CONTRAT-V1.md` (souverain) et dans la ski
 
 | Règle | Détail |
 |---|---|
+| Essais sur le poste d'abord | `bash ops/essais/local.sh`, puis un seul envoi quand tout est vert ; GitHub fait un passage complet, seule preuve qui autorise une fusion |
+| Brouillon, puis prête | En brouillon : essais rapides. Image du site, base et Caddy ne tournent qu'à « prête à relire » (ou `gh workflow run ci.yml --ref <branche>`) ; la fusion est impossible sans eux. Règle : `.github/scripts/choisir-essais.mjs` |
 | CI verte | Aucune fusion avec un contrôle rouge ; tout échec arrête l'enchaînement |
 | Fusion | Par commit de fusion, jamais par squash ni rebase, et seulement sur demande explicite |
 | Interfaces | Toute modification du site ou de l'admin : aperçu Vercel et contrôle visuel du propriétaire avant fusion |

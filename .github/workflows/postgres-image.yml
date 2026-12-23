@@ -15,6 +15,7 @@ on:
       - ".github/workflows/postgres-image.yml"
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "ops/postgres/**"
       - ".github/workflows/postgres-image.yml"
@@ -22,16 +23,19 @@ on:
 
 concurrency:
   group: postgres-image-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # jamais pendant une publication ou une signature
 
 env:
   IMAGE: ghcr.io/flakpak/fidwastafid-postgres
 
 jobs:
   image:
+    # brouillon : reporté jusqu'à « prête à relire » (CI-ECO)
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read # résultat de ci.yml pour ce commit
       packages: write
       id-token: write
     steps:
@@ -64,6 +68,12 @@ jobs:
           scanners: secret
           exit-code: "1"
           format: table
+
+      - name: "Essais de ce commit réussis (ci.yml), sinon rien n'est publié"
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/attendre-ci.mjs
 
       - name: Essai de démarrage (PostgreSQL 17, pg_cron)
         run: |
