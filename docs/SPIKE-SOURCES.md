@@ -1087,3 +1087,33 @@ Mises à jour des verdicts de ce document :
 Méthodes recommandées pour les A : Shopify `/products.json` (Güzelhome, Mon Jouet, Vinci Cosmétique),
 WooCommerce Store API `on_sale=true` (Ambiance Design), HTML des listes PrestaShop (Diamantine, Excellence
 Maroc, Yves Rocher). Aucun scraper n'est créé par ce lot.
+
+---
+
+## 14 — SRC-HT-2 : nouvelles enseignes, constructeurs et enseignes bloquées (23/12/2026)
+
+Détail et preuves dans `docs/audits/SRC-HT-2.md` (lecture seule, 549 requêtes par le client signé, un seul essai).
+
+| Classe | Enseignes |
+|---|---|
+| A | Le Mobilier (Maison) |
+| Société marocaine à identifier, le reste vérifié | iStyle, Chorafa Phone, Mokhtar GSM, One Store Officiel, Playstore |
+| R (prix de référence) | Samsung Maroc (clause de collecte à trancher), Iwashop (Huawei) |
+| Mis de côté, décision de Kamel | Beauty Mall, Hey Para, MGames Store, Mojaa, Sentoria |
+| Pas A en l'état | inwi, Mediazone, Teleboutique, SmartGSM, Zonetech |
+| X | Access Computer, ISSA Mobiles, Gamezone |
+
+Mises à jour des verdicts de ce document :
+
+- **lemobilier.ma** : VERT confirmé, classe A. 290 promotions sur une seule page, 10 fiches justes sur 10.
+- **beautymall.ma** : l'ancien VERT devient **mis de côté** : 100 % des 2 400 produits lus sont en promotion.
+- **mgamesstore.com** : **mis de côté** : 86 % des produits lus en promotion, société non trouvée.
+- **gamezone.ma** : **X**, l'hébergeur affiche « Account Suspended ».
+- **decathlon.ma** : répond au robot signé, page promotions comprise.
+- **digitronics.ma** : l'accueil répond ; la page promotions, bloquée le 03/12 (SRC-HT-0), n'a pas été relue.
+- **inwi.ma** : catalogue de smartphones lisible, mais 8 fiches contrôlées sur 10 en rupture de stock.
+- **Défi Cloudflare** (l'accord Cloudflare peut suffire) : kitea, ultrapc, lcwaikiki, mrbricolage, orchestra, marwa,
+  flormar, expertdusommeil.
+- **Règle propre au site** (accord de l'enseigne nécessaire) : marjanemall, electroplanet, duga, supeco, atacadao, acima, et
+  marjane.ma probablement.
+- **Akamai** (accord de l'enseigne) : defacto, zara, bershka, pullandbear, massimodutti, stradivarius, oysho, Xiaomi, Adidas.

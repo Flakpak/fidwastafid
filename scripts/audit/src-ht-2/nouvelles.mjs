@@ -292,7 +292,7 @@ export async function auditer(cfg, essai = {}) {
   if (!r.officiel && !(id.ice || id.rc || (id.forme && (id.ville || id.telephone)))) reserves.push("société marocaine non identifiée");
   if (!r.stockListe && !r.controles?.some((c) => c.stock !== null)) reserves.push("stock illisible");
   if (r.partEnPromotion > 0.8) reserves.push(`${Math.round(r.partEnPromotion * 100)} % du catalogue en promotion`);
-  if (r.controles?.some((c) => c.conditions.length)) reserves.push("conditions de prix à relire");
+  if (r.controles?.some((c) => c.conditions?.length)) reserves.push("conditions de prix à relire");
   r.reserves = reserves;
   r.proposition = g.length && !reserves.length && !site.etat.arret ? "candidat A" : g.length ? "à relire" : tous.length || r.ficheReference?.ld.some((x) => x.prix.length) ? (cfg.groupe === "constructeur" ? "candidat R" : "aucune promotion gardée") : "aucun prix lisible";
   return { ...finir({}), produits: tous };
