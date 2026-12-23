@@ -28,25 +28,51 @@ Rien n'est en service : PR en brouillon, migration 0055 non appliquée, aucune r
 | Le Mobilier | 50 | 50 |
 | Mojaa | 50 | 50 |
 
-## 3. Filtre « neuf » sur les offres déjà vues
+## 3. Filtres sur les offres déjà vues
 
-Archives des douze dernières collectes complètes ou partielles : 13 818 produits distincts, dont 7 873 offres. **Écartés : 0.** Les titres « VINTAGE » et « MEDICAL GRADE » qui s'y trouvent sont bien gardés.
+Archives des douze dernières collectes : 13 818 produits distincts, dont 7 873 offres. Rien n'est retiré de ce qui est en ligne.
 
-## 4. Durée
+| Règle | Écartés | Titres |
+|---|---|---|
+| Non neuf (occasion, usagé, comme neuf, reconditionné, remis à neuf, déballé, exposition) | 0 | aucun |
+| Piraté | 0 | aucun |
 
-| Poste | Durée |
-|---|---|
-| Collecte du 23/12 (run 51253105822), 18 sources | 17 min 06 s, mesurée |
-| Lecture des cinq sources | environ 10 min, estimée (une seconde au moins entre deux requêtes, deux entre deux pages Decathlon) ; 17 min au plus, bornée par le code |
-| Insertion du premier jour | environ 9 min, estimée d'après l'insertion de 100 offres le 15/12 (116 à 213 s) |
-| Total | environ 36 min le premier jour, puis 28 à 30 min ; limite du job : 45 min |
+Contre-contrôle par une recherche large : 41 titres approchants (31 « usage », 10 « flash » : ventes flash, clés USB, un blender), aucun à écarter.
 
-## 5. À décider par Kamel
+## 4. Vérification des offres en ligne
 
-| Sujet | Constat |
-|---|---|
-| Playstore, contenu piraté | Le site vend un « CD Blu-ray PS4 JAILBREAK » et des consoles flashées. Aujourd'hui écartés par la remise ou l'état d'occasion, pas par une règle |
-| Le Mobilier, produits d'exposition | Un titre porte « (Produits d'exposition) » : l'amendement 65 ne le vise pas, l'offre passe |
+Simulation : `scripts/audit/src-6/` (critères fixés avant la correction, code figé dans le commit 1f14822).
+Dix tirages par politique : cinq avec 4 min d'écart entre collectes, cinq avec 20 min.
+
+| Régime établi, jours 11 à 30 | Avant | Après |
+|---|---|---|
+| Offres non revues depuis plus de 4 jours, pire jour | 440 à 555 | **0** |
+| Âge maximal de la dernière lecture | 6,0 jours | 3,02 jours |
+| Offres épuisées encore en ligne, moyenne | 136 à 153 | 84 à 96 |
+| Lecture des fiches, pire jour | 2,8 min | 4,5 min |
+| Minutes GitHub par jour (arrondies par job) | 27,1 à 28,2 | 29,8 à 30,3, soit **+2 à 3** |
+
+Lignes « minutes » : tirages à 4 min d'écart.
+
+- Vérification dans son propre job (`verification-disparus`), limite de 20 min, 12 min de lecture au plus par site ; sites en parallèle, une fiche à la fois par site.
+- 600 fiches au plus **par source** au lieu de 300 pour toutes.
+- Fiche lue dès 2,5 jours. Avant 3 jours, la lecture peut seulement confirmer l'offre : jamais l'expirer ni changer son prix (31ᵉ amendement inchangé).
+- Decathlon, Le Mobilier, Playstore : la collecte ne relit plus les offres déjà en ligne au même prix. Tout son temps va aux nouvelles et aux prix changés.
+- Une source de `SOURCES_COUPEES` n'est plus vérifiée non plus.
+- Première version écartée : attendre que chaque offre ait 3 jours pile tenait les 4 jours de justesse (3,999 jours) et allongeait le job à 12 min. Les critères n'ont pas bougé.
+
+Limite de l'exercice : le taux de fin des cinq nouvelles sources (1 à 2 % par jour) et la part de Decathlon en stock sont des hypothèses.
+
+## 5. Durée des jobs
+
+| Job | Estimation | Limite | Part |
+|---|---|---|---|
+| Vérification | 5 min ; 13 min au plus si un site épuise son budget | 20 min | 25 % ; 65 % |
+| Collecte, premier jour, base du 23/12 (14 min) | 34 min | 45 min | 75 % |
+| Collecte, premier jour, base du 19/12 (32 min) | **environ 51 min** | 45 min | **dépassée** |
+
+Les douze dernières collectes varient surtout par les insertions (4 à 24 min par jour). L'estimation précédente (36 min) ne partait que du 23/12.
+Marge proposée : limite de la collecte à 70 min (73 % le pire jour). Non appliquée : décision de Kamel.
 
 ## 6. Dix offres par enseigne
 

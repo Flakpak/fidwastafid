@@ -11,4 +11,8 @@ Volumes : journaux des 12 collectes du 12 au 23/12/2026, lectures du 23/12 pour 
 Le taux de fin des sources SRC-6 (1 à 2 % par jour) et la part de Decathlon en stock (3 fiches sur 5) sont des hypothèses.
 
 Lancer depuis `apps/pipeline` : `npx tsx ../../scripts/audit/src-6/simulation-verifications.mjs <avant|apres> <graine>`.
-« avant » se rejoue sur le commit qui ajoute ce fichier : la sélection est le code de la branche.
+Variable `JITTER_MIN` : écart, en minutes, entre la collecte la plus courte et la plus longue (3 par défaut).
+« avant » se rejoue sur le commit 1f14822, qui ajoute ce fichier : la sélection est le code de la branche.
+
+« Non revue » se lit de deux façons, toutes deux mesurées : date de dernière lecture (`plusDe4j`) et `vu_le` (`plusDe4jVu`), plus stricte :
+une offre lue épuisée avant ses 3 jours garde son ancien `vu_le` jusqu'au lendemain. Résultats : `docs/audits/SRC-6.md`, section 4.
