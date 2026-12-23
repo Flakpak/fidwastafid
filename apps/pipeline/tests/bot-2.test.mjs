@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { analyserCrawlDelay, BUDGET_SOURCE_MS, creerClient, HoteSuspendu, RefusRobots, ROBOTS_VALABLE_MS, SignatureImpossible } from "@fidwastafid/robot";
+import { analyserCrawlDelay, BUDGET_SOURCE_MS, creerClient, HoteSuspendu, PLAFOND_ATTENTES_MS, RefusRobots, ROBOTS_VALABLE_MS, SignatureImpossible } from "@fidwastafid/robot";
 import { creerSignataire, empreinteJwk } from "@fidwastafid/robot/web-bot-auth";
 import { controlerCle } from "../_lib/controleCle.mjs";
 import { analyserIncidents, etapesAvalEnEchec, evaluerSources, messageFinRun } from "../_lib/messageFinRun.mjs";
@@ -166,7 +166,7 @@ for (const code of [429, 503]) {
 }
 {
   // 14 min puis 14 min : la seconde attente dépasse le budget de 15 min de la source.
-  const m = monde((url) => (url === `${H}/a` ? [429, "", { "retry-after": "840" }] : null));
+  const m = monde((url) => (url === `${H}/a` ? [429, "", { "retry-after": "840" }] : null), { plafondAttentesMs: Infinity });
   await leve(() => m.client.requeter(`${H}/a`));
   check("attentes cumulées au-delà du budget de la source : site laissé", m.vers().length === 2 && m.temps() - T0 <= BUDGET_SOURCE_MS);
 }
@@ -190,7 +190,66 @@ for (const code of [429, 503]) {
   check("delaiMs : un signal neuf à chaque tentative, jamais transmis tel quel", vus.every((o) => o.signal instanceof AbortSignal && o.delaiMs === undefined));
 }
 
+console.log("BOT-2 — plafond commun des attentes Retry-After (8 minutes pour toute la collecte)");
+const CLIENT = JSON.stringify(pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "../../../packages/robot/client.mjs")).href);
+/** Chaque site demande `s` secondes à la première lecture de /a, puis répond. */
+const demande = (s) => (url, n) => (url.endsWith("/a") && n === 1 ? [429, "", { "retry-after": String(s) }] : null);
+{
+  const m = monde((url, n) => demande(new URL(url).host === "quatre.ma" ? 180 : 300)(url, n));
+  const un = await m.client.requeter("https://un.ma/a");
+  const avant = m.temps();
+  const e = await leve(() => m.client.requeter("https://deux.ma/a"));
+  await leve(() => m.client.requeter("https://deux.ma/b"));
+  check("plafond de 8 minutes", PLAFOND_ATTENTES_MS === 480_000);
+  check("deux sites à 5 min : le premier attendu en entier, puis lu", un.status === 200 && m.vers("un.ma")[1].t - m.vers("un.ma")[0].t === 300_000);
+  check("deux sites à 5 min : le second laissé, sans attendre ni nouvelle requête", e instanceof HoteSuspendu && m.vers("deux.ma").length === 1 && m.temps() - avant < 5000, m.vers("deux.ma"));
+  check("un site sans attente reste lu ; une attente qui tient dans le reste (3 min) est respectée", (await m.client.requeter("https://trois.ma/b")).status === 200 && (await m.client.requeter("https://quatre.ma/a")).status === 200 && m.vers("quatre.ma")[1].t - m.vers("quatre.ma")[0].t === 180_000);
+}
+{
+  const m = monde(demande(300));
+  const r = await Promise.all([leve(() => m.client.requeter("https://un.ma/a")), leve(() => m.client.requeter("https://deux.ma/a"))]);
+  check("en même temps : une seule des deux attentes de 5 min est accordée", r.filter((e) => e instanceof HoteSuspendu).length === 1 && r.filter((e) => e === null).length === 1);
+}
+{
+  // Les sites à attente courte épuisent le reste au plus juste : 3 × 160 s = 8 min, puis plus rien.
+  const m = monde(demande(160 + 1)); // la première seconde est l'attente normale
+  const r = [];
+  for (const h of ["un", "deux", "trois", "quatre"]) r.push(await leve(() => m.client.requeter(`https://${h}.ma/a`)));
+  check("total exact de 8 min accordé, l'attente suivante refusée", r.slice(0, 3).every((e) => e === null) && r[3] instanceof HoteSuspendu, r.map((e) => e?.message));
+}
+{
+  const m = monde(demande(120), { robots: "User-agent: *\nCrawl-delay: 60" });
+  for (let i = 0; i < 12; i++) await m.client.requeter(`https://lent.ma/p${i}`);
+  check("Crawl-delay (plus de 8 min cumulées) : non compté, un Retry-After de 2 min reste accordé", m.temps() - T0 > PLAFOND_ATTENTES_MS && (await m.client.requeter("https://lent.ma/a")).status === 200);
+}
+{
+  const dossier = dossierNeuf();
+  const m = monde(demande(300), { dossier });
+  await m.client.requeter("https://un.ma/a");
+  // Vrai processus Node distinct, même dossier, horloge réelle : 5 min demandées, 3 min restantes.
+  const script = `
+    import { creerClient } from ${CLIENT};
+    let n = 0; const debut = Date.now();
+    const c = creerClient({ essaiSansSignature: true, dossier: process.argv[1], envoyer: async (u) => u.endsWith("/robots.txt") ? new Response("User-agent: *") : (n++, new Response("", { status: 503, headers: { "retry-after": "300" } })) });
+    let nom = null, motif = null;
+    try { await c.requeter("https://deux.ma/a"); } catch (e) { nom = e.name; motif = e.motif; }
+    try { await c.requeter("https://deux.ma/b"); } catch {}
+    console.log(JSON.stringify({ n, nom, motif, ms: Date.now() - debut }));`;
+  const p = spawnSync(process.execPath, ["--input-type=module", "-e", script, dossier], { encoding: "utf8", timeout: 30_000 });
+  const r = JSON.parse(p.stdout?.trim().split("\n").at(-1) || "{}");
+  check("plafond vu par un second processus : site laissé, 1 envoi", r.nom === "HoteSuspendu" && r.n === 1 && /plafond commun/.test(r.motif) && r.ms < 10_000, { r, err: p.stderr?.slice(0, 300) });
+  rmSync(dossier, { recursive: true });
+}
+
 console.log("BOT-2 — aucune expiration à cause d'un arrêt");
+{
+  // Plafond commun déjà entamé par un autre site : le site laissé ne perd aucun deal, même très ancien.
+  const m = monde((url) => (url.endsWith("/robots.txt") ? null : new URL(url).host === "un.ma" ? demande(300)(url, m.vers("un.ma").length) : [429, "", { "retry-after": "300" }]));
+  await m.client.requeter("https://un.ma/a");
+  const candidats = Array.from({ length: 5 }, (_, i) => ({ id: `k${i}`, source: "kiabi", lien: `https://kiabi.ma/products/p${i}`, age: JOURS_NON_REVU + 30, prix: 100, prix_normal: 200, categorie: "x" }));
+  const { verifications } = await evaluer({ candidats, actifs: new Map([["kiabi", 100]]), temoins: new Map() }, { ouvrirUrl: creerOuvreur({ envoyer: m.client.requeter, pause: async () => {} }) });
+  check("plafond commun atteint : 5 deals non revus depuis plus de 21 j, aucun expiré, 1 envoi", verifications.length === 5 && verifications.every((v) => v.decision === "inconclusif" && !expire(v.decision)) && m.vers("kiabi.ma").length === 1, [verifications.map((v) => v.decision), m.vers("kiabi.ma")]);
+}
 {
   const vieux = JOURS_NON_REVU + 30;
   const deals = (source, base) => Array.from({ length: 5 }, (_, i) => ({ id: `${source}${i}`, source, lien: `${base}${i}`, age: vieux, prix: 100, prix_normal: 200, categorie: "x" }));

@@ -22,8 +22,10 @@
 //    soit le code) : HoteSuspendu, plus aucune requête vers le site pour ce run,
 //    étapes suivantes comprises ;
 //  - 429 et 503 : Retry-After respecté en entier (10 s sans Retry-After), deux
-//    réessais au plus par requête ; attente plus longue que le budget de temps,
-//    ou réessais épuisés : le site est laissé pour ce run, de la même façon ;
+//    réessais au plus par requête ; attente plus longue que le budget de temps du site
+//    ou que le reste du plafond commun à toute la collecte (8 minutes, tous
+//    sites et toutes étapes), ou réessais épuisés : le site est laissé pour ce
+//    run, de la même façon. Une attente n'est jamais raccourcie ;
 //  - une seule requête à la fois par hôte, une par seconde au plus, Crawl-delay
 //    respecté.
 //
@@ -48,6 +50,11 @@ const MAX_REDIRECTIONS = 10;
 export const REESSAIS_MAX = 2;
 /** Attente après un 429 ou un 503 sans Retry-After lisible. */
 export const ATTENTE_SANS_RETRY_AFTER_MS = 10_000;
+/**
+ * Plafond des attentes demandées par les sites (429, 503), au total pour toute la collecte : le job
+ * GitHub s'arrête à 45 minutes. L'attente normale (une seconde, Crawl-delay) n'y compte pas.
+ */
+export const PLAFOND_ATTENTES_MS = 8 * 60 * 1000;
 /** Durée de vie maximale d'un robots.txt lu. */
 export const ROBOTS_VALABLE_MS = 24 * 60 * 60 * 1000;
 
@@ -184,6 +191,8 @@ async function suivre(url, envoyer, options, avant) {
  * de la clé en début de run) ; un motif interdit tout envoi.
  * `essaiSansSignature` : TESTS SEULEMENT, avec un envoi simulé (`envoyer`).
  * `budgetMs` : temps disponible par hôte pour respecter un Retry-After.
+ * `plafondAttentesMs` : total des attentes de ce genre, tous hôtes et tous
+ * processus du run confondus (partagé par `dossierHotes`).
  * `delaiMinMs` : délai minimal entre deux envois vers un même hôte (un délai
  * plus long s'ajoute en amont, ou dans `observateur.avant`).
  * `horloge` : { maintenant, dormir } (tests).
@@ -200,6 +209,7 @@ export function creerClient({
   arret = () => null,
   essaiSansSignature = false,
   budgetMs = BUDGET_SOURCE_MS,
+  plafondAttentesMs = PLAFOND_ATTENTES_MS,
   maintenant,
   delaiMinMs = DELAI_MIN_PAR_HOTE_MS,
   horloge = HORLOGE_REELLE,
@@ -302,7 +312,18 @@ export function creerClient({
     if (pasAvant > present && pasAvant - premierEnvoi.get(hote) > budgetMs) {
       throw suspendre(url, `HTTP ${statut}, attente demandée de ${Math.ceil((pasAvant - present) / 1000)} s`, statut);
     }
-    const t = Math.max(present, dernier + (intervalles.get(hote)?.ms ?? delaiMinMs), pasAvant);
+    const normal = Math.max(present, dernier + (intervalles.get(hote)?.ms ?? delaiMinMs));
+    if (pasAvant > normal) {
+      // Réservé avant d'attendre : deux sites qui attendent en même temps ne se partagent pas le même reste.
+      const { totalMs = 0 } = lireEtat("attentes", "run") ?? {};
+      const attente = pasAvant - normal;
+      if (totalMs + attente > plafondAttentesMs) {
+        const s = (ms) => Math.ceil(ms / 1000);
+        throw suspendre(url, `HTTP ${statut}, attente demandée de ${s(pasAvant - present)} s, plafond commun de ${s(plafondAttentesMs)} s (déjà ${s(totalMs)} s)`, statut);
+      }
+      ecrireEtat("attentes", "run", { totalMs: totalMs + attente });
+    }
+    const t = Math.max(normal, pasAvant);
     ecrireEtat("creneau", hote, { dernier: t });
     if (t > present) await horloge.dormir(t - present);
   };

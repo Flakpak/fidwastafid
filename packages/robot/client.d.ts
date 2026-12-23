@@ -6,6 +6,8 @@ export const DELAI_MIN_PAR_HOTE_MS: number;
 export const REESSAIS_MAX: number;
 export const ATTENTE_SANS_RETRY_AFTER_MS: number;
 export const ROBOTS_VALABLE_MS: number;
+/** Total des attentes demandées par les sites (429, 503) pour toute la collecte. */
+export const PLAFOND_ATTENTES_MS: number;
 export const RAISON_ABANDON: string;
 export const JETON_ROBOT: string;
 export const BUDGET_SOURCE_MS: number;
@@ -63,6 +65,8 @@ export type OptionsClient = {
   essaiSansSignature?: boolean;
   /** Temps disponible par hôte pour respecter un Retry-After. */
   budgetMs?: number;
+  /** Total des mêmes attentes, tous hôtes et tous processus du run confondus. */
+  plafondAttentesMs?: number;
   maintenant?: () => number;
   delaiMinMs?: number;
   horloge?: { maintenant: () => number; dormir: (ms: number) => Promise<void> };
