@@ -775,6 +775,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 62 — Correctifs de sécurité automatiques.** Les images en service sont analysées chaque jour. Quand un correctif existe pour une faille grave ou critique, l'image du site ou du serveur web est reconstruite, testée, signée et installée automatiquement, avec retour à la version précédente si le contrôle de santé échoue. Seules les versions correctives de la série en service sont installées ainsi ; un changement de série, une mise à jour de la base de données ou une intervention manuelle est signalé et attend une décision. Toute faille critique qui ne peut pas être corrigée automatiquement, et toute faille grave déjà exploitée, déclenche une alerte rappelée chaque jour jusqu'à sa résolution.
 
+**Amendement 64 — Robot strictement signé.** Il modifie le quarante-cinquième. Aucune requête du robot n'est envoyée sans signature valide : si la signature est impossible, la requête n'est pas envoyée, la collecte s'arrête et une alerte est émise. Un site qui répond 401, 403 ou par un défi anti-robot n'est plus sollicité jusqu'à la collecte suivante, dès la première réponse. Un délai Retry-After est respecté en entier ; s'il dépasse le temps disponible, le site est laissé jusqu'à la collecte suivante. Les réessais sont limités à deux par requête. Le répertoire de clés est signé à chaque requête, pour cinq minutes au plus, et n'est jamais mis en cache.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
