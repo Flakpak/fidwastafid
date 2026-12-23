@@ -17,7 +17,7 @@ export const FICHES_PAR_RUN = Object.freeze({ meilleures: 100, rotation: 50 });
 
 /**
  * Budget de lecture par source : 17 min au plus pour les cinq. Avec les 17 min mesurées pour les 18 autres (23/12/2026) et
- * une dizaine de minutes d'insertion le premier jour, le job reste sous ses 45 min. Budget épuisé : ce qui est lu est gardé,
+ * une dizaine de minutes d'insertion le premier jour, le job reste sous ses 70 min. Budget épuisé : ce qui est lu est gardé,
  * le reste passe les jours suivants.
  */
 const MINUTE_MS = 60_000;

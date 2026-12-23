@@ -7,7 +7,7 @@
  *   - aucun doublon : après la panne (et la reprise prévue), les tables sont identiques à celles d'un run sans panne ;
  *   - aucune perte silencieuse : tout ce qui manque est compté dans le bilan et signalé dans la sortie du script ;
  *   - les autres sources continuent ;
- *   - panne totale de l'API pendant tout un run : durée < 45 minutes ;
+ *   - panne totale de l'API pendant tout un run : durée < 70 minutes (limite du job) ;
  *   - mode « api » sans secret, et mode inconnu : erreur claire AVANT toute requête (API, enseigne, base).
  *
  * Environnement : PARITE_ARTEFACTS_REDUITS (4 sources du 15/12), PARITE_ARTEFACTS (archives complètes), PARITE_DB (une base
@@ -402,7 +402,7 @@ const tous: Record<string, () => Promise<Resultat>> = {
     const duree = Date.now() - t0;
     const rien = !(await sql("select 1 from deals limit 1")).length;
     await demarrerBackend();
-    return { scenario: "api-coupee-tout-un-run", constats: [constat("durée totale < 45 minutes", duree < 45 * 60_000, `${Math.round(duree / 1000)} s`), constat("aucune écriture sans l'API", rien), constat("chaque étape échoue avec une erreur nommée ou signale la panne (aucune ne reste muette)", etapes.filter((e) => e.code === 0).length < etapes.length)], mesures: { duree_s: Math.round(duree / 1000), sources: fichiers.length, etapes } };
+    return { scenario: "api-coupee-tout-un-run", constats: [constat("durée totale < 70 minutes", duree < 70 * 60_000, `${Math.round(duree / 1000)} s`), constat("aucune écriture sans l'API", rien), constat("chaque étape échoue avec une erreur nommée ou signale la panne (aucune ne reste muette)", etapes.filter((e) => e.code === 0).length < etapes.length)], mesures: { duree_s: Math.round(duree / 1000), sources: fichiers.length, etapes } };
   },
 
   async "mode-sans-secret-et-inconnu"() {

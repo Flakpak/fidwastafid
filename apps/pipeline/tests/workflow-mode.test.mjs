@@ -78,7 +78,7 @@ check("alerte-sources : dépend de verification-sources réussi", /needs: verifi
 
 // ───── 4. inchangé
 check("aucune étape ne redonne les secrets Supabase ou d'ingestion", !/^[ \t]{6,}(DATABASE_URL|SUPABASE_URL|SUPABASE_SECRET_KEY|INGESTION_[A-Z_]+):/m.test(sansCommentaires));
-check("délai du job pipeline inchangé : 45 minutes", /timeout-minutes: 45/.test(sansCommentaires));
+check("délai du job pipeline : 70 minutes", /^ {4}timeout-minutes: 70$/m.test(jobs.pipeline));
 check("version de Node inchangée : 22", (sansCommentaires.match(/node-version: 22/g) ?? []).length >= 3 && !/node-version: 24/.test(sansCommentaires));
 check("les secrets de la collecte (clé du robot, webhook Discord) restent donnés", /WEB_BOT_AUTH_PRIVATE_KEY: \$\{\{ secrets\.WEB_BOT_AUTH_PRIVATE_KEY \}\}/.test(env) && /DISCORD_ALERTE_WEBHOOK/.test(sansCommentaires));
 

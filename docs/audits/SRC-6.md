@@ -68,11 +68,13 @@ Limite de l'exercice : le taux de fin des cinq nouvelles sources (1 à 2 % par j
 | Job | Estimation | Limite | Part |
 |---|---|---|---|
 | Vérification | 5 min ; 13 min au plus si un site épuise son budget | 20 min | 25 % ; 65 % |
-| Collecte, premier jour, base du 23/12 (14 min) | 34 min | 45 min | 75 % |
-| Collecte, premier jour, base du 19/12 (32 min) | **environ 51 min** | 45 min | **dépassée** |
+| Collecte, premier jour, base du 23/12 (14 min) | 34 min | 70 min | 49 % |
+| Collecte, premier jour, base du 19/12 (32 min) | environ 51 min | 70 min | 73 % |
 
 Les douze dernières collectes varient surtout par les insertions (4 à 24 min par jour). L'estimation précédente (36 min) ne partait que du 23/12.
-Marge proposée : limite de la collecte à 70 min (73 % le pire jour). Non appliquée : décision de Kamel.
+Limite de la collecte portée de 45 à 70 min, accord de Kamel du 23/12/2026.
+
+Contrôle de 06:00 UTC : il part 53 minutes après la collecte (05:07 UTC). Un premier jour chargé, il peut signaler à tort des sources pas encore déposées.
 
 ## 6. Dix offres par enseigne
 
