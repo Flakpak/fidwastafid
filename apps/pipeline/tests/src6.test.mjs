@@ -119,10 +119,10 @@ console.log("SRC-6 — stock lu sur la fiche");
 {
   const d = (i, remise = 50, extra = {}) => ({ titre: `Table ${i}`, categorie: "Maison", rayon: "tables", prix_promo: 1000 - remise * 10, prix_normal: 1000, lien: `https://x.ma/${String(i).padStart(3, "0")}`, photo_url: null, disponible: null, ...extra });
   const tous = Array.from({ length: 300 }, (_, i) => d(i, 80 - Math.floor(i / 5)));
-  const j0 = choisirFiches(tous, { meilleures: 120, rotation: 60, jour: 0 });
-  const vus = new Set([0, 1, 2].flatMap((jour) => choisirFiches(tous, { meilleures: 120, rotation: 60, jour }).map((x) => x.lien)));
-  check("les 120 meilleures chaque jour, plus 60 en rotation", j0.length === 180 && j0.slice(0, 120).every((x) => tous.slice(0, 120).includes(x)));
-  check("tout le catalogue passe en trois jours", vus.size === 300);
+  const j0 = choisirFiches(tous, { ...FICHES_PAR_RUN, jour: 0 });
+  const vus = new Set([0, 1, 2, 3].flatMap((jour) => choisirFiches(tous, { ...FICHES_PAR_RUN, jour }).map((x) => x.lien)));
+  check("les 100 meilleures chaque jour, plus 50 en rotation", j0.length === 150 && j0.slice(0, 100).every((x) => tous.slice(0, 100).includes(x)));
+  check("300 offres : toutes lues en quatre jours", vus.size === 300);
   const etats = { "000": { disponible: true, prix: 500, barre: 1000, photo: "https://x.ma/g.jpg" }, "001": { disponible: false, prix: 500 }, "002": { disponible: true, prix: 450, barre: 1000 }, "003": { disponible: true, prix: 500, barre: 900 }, "004": null };
   const lus = [];
   const r = await confirmerStock([...Array.from({ length: 5 }, (_, i) => d(i)), d(5), d(6, 2), d(7, 50, { titre: "Table d'occasion" }), d(8, 50, { disponible: true })], {
@@ -196,7 +196,7 @@ console.log("SRC-6 — registre, workflow, interrupteur, migration");
   check("publication, étapes, hôtes, script npm et règle des disparus pour chacune", SLUGS_SRC6.every((s) => SOURCES_CRON.includes(s) && ETAPES_SOURCES[s] && HOTES_SOURCES[s] && pkg.scripts[`scraper-${s}`] && REGLES[s]));
   const attendues = lireSourcesAttendues(yml.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1]);
   check("les cinq sont attendues, après les 18 premières", attendues.slice(18).join() === SLUGS_SRC6.join());
-  check("budgets de lecture : 25 min au plus pour les cinq", SLUGS_SRC6.reduce((t, s) => t + SOURCES_SRC6[s].budgetMs, 0) <= 25 * 60_000);
+  check("budgets de lecture : 17 min au plus pour les cinq", SLUGS_SRC6.reduce((t, s) => t + SOURCES_SRC6[s].budgetMs, 0) <= 17 * 60_000);
   check("migration : enseignes, motif et cause", ["'iStyle'", "'Playstore'", "'Le Mobilier'", "'Mojaa'", "'non_neuf'", "'coupee'"].every((x) => sql.includes(x)));
 
   // Interrupteur : la commande RÉELLE de chaque étape est jouée par bash, avec un faux « pnpm » qui note ses arguments.

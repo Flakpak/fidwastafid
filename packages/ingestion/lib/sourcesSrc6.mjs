@@ -13,11 +13,12 @@
 // ============================================================
 
 /** Bornes de la lecture des fiches : les meilleures remises, puis une tranche des suivantes qui change chaque jour. */
-export const FICHES_PAR_RUN = Object.freeze({ meilleures: 120, rotation: 60 });
+export const FICHES_PAR_RUN = Object.freeze({ meilleures: 100, rotation: 50 });
 
 /**
- * Budget de lecture par source. Au pire des cas les cinq prennent 25 min, ce qui tient avec les 17 min mesurées pour les
- * 18 autres dans les 45 min du job. Budget épuisé : ce qui est lu est gardé, le reste passe les jours suivants.
+ * Budget de lecture par source : 17 min au plus pour les cinq. Avec les 17 min mesurées pour les 18 autres (23/12/2026) et
+ * une dizaine de minutes d'insertion le premier jour, le job reste sous ses 45 min. Budget épuisé : ce qui est lu est gardé,
+ * le reste passe les jours suivants.
  */
 const MINUTE_MS = 60_000;
 
@@ -29,21 +30,21 @@ export const SOURCES_SRC6 = {
     // Mono-domaine : tout le catalogue est du sport, la liste ne donne aucun rayon.
     rayons: [],
     entrees: ["https://www.decathlon.ma/5080-promotions"],
-    budgetMs: 8 * MINUTE_MS,
+    budgetMs: 6 * MINUTE_MS,
     stockSurFiche: true,
   },
   istyle: {
     nom: "iStyle",
     methode: "shopify",
     domaine: "istyle.ma",
-    budgetMs: 3 * MINUTE_MS,
+    budgetMs: 2 * MINUTE_MS,
     rayons: [[/^(mac|iphone|ipad|watch|airpods|homepod|apple tv|accessoires?|audio|smart home|macbook|imac)\b/, "High-Tech"]],
   },
   playstore: {
     nom: "Playstore",
     methode: "prestashop",
     domaine: "playstore.ma",
-    budgetMs: 3 * MINUTE_MS,
+    budgetMs: 2 * MINUTE_MS,
     // /fr/promo ne porte pas toutes les baisses : l'accueil et les rayons consoles en montrent d'autres (23/12/2026).
     entrees: [
       "https://playstore.ma/fr/promo",
@@ -64,7 +65,7 @@ export const SOURCES_SRC6 = {
     nom: "Le Mobilier",
     methode: "presta16",
     domaine: "lemobilier.ma",
-    budgetMs: 8 * MINUTE_MS,
+    budgetMs: 5 * MINUTE_MS,
     // Une seule requête : la page porte toutes les promotions, le paramètre de page est sans effet (SRC-HT-2).
     entrees: ["https://lemobilier.ma/399-promotions"],
     stockSurFiche: true,
@@ -79,7 +80,7 @@ export const SOURCES_SRC6 = {
     nom: "Mojaa",
     methode: "shopify",
     domaine: "ma.mojaa.com",
-    budgetMs: 3 * MINUTE_MS,
+    budgetMs: 2 * MINUTE_MS,
     unParModele: true,
     rayons: [
       [
