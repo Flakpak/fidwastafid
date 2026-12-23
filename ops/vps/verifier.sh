@@ -10,6 +10,7 @@
 #         verifier.sh --deployer [--etiquette x]  lance un déploiement tout de suite et affiche son déroulement
 #         verifier.sh --logs-site           dernières lignes des journaux des conteneurs web et caddy
 #         verifier.sh --site                preuves du site seulement
+#         verifier.sh --repertoire-cles     répertoire de clés du robot : signature fraîche, valide, hors cache (BOT-2)
 #         verifier.sh --caddy-version [conteneur] [compose]   image, condensat et version de Caddy en service (CADDY-3)
 #         verifier.sh --recette             preuves de la recette seulement (REC-1) + ressources (mémoire, CPU, disque)
 #         verifier.sh --recette-pages       compare les pages principales de la recette et de la production (codes et contenu)
@@ -223,6 +224,49 @@ verifier_caddy_version() {
   fi
 }
 
+# BOT-2 (amendement 64) : répertoire de clés du robot, lu de l'EXTÉRIEUR (nom public, donc à travers Cloudflare). Clé absente de
+# app-env : ancienne réponse statique, rien à contrôler. Présente : deux lectures à 10 s d'écart, chacune de moins de 5 minutes, de
+# signature valide et différente, jamais servie par un cache. La clé elle-même n'est ni lue ni affichée.
+lecture_repertoire() { # dossier → vide si la lecture est conforme, sinon la cause ; écrit $1/signature
+  local d="$1" code entree params created maintenant cle keyid
+  code="$(curl -sS --max-time 15 -D "$d/entetes" -o "$d/corps" -w '%{http_code}' https://fidwastafid.com/.well-known/http-message-signatures-directory 2>/dev/null || true)"
+  [ "$code" = "200" ] || { echo "HTTP ${code:-aucune réponse}"; return; }
+  tr -d '\r' < "$d/entetes" > "$d/e"
+  if grep -qiE '^cf-cache-status: *(HIT|STALE|UPDATING|REVALIDATED|EXPIRED|MISS)' "$d/e" || grep -qiE '^age: *[1-9]' "$d/e"; then echo "réponse mise en cache par Cloudflare"; return; fi
+  grep -qiE '^cache-control:.*no-store' "$d/e" || { echo "Cache-Control: no-store absent"; return; }
+  entree="$(grep -i '^signature-input:' "$d/e" | head -n1 | cut -d: -f2- | sed 's/^ *//')"
+  params="${entree#sig1=}"
+  grep -i '^signature:' "$d/e" | head -n1 | sed 's/^[^:]*: *sig1=:\(.*\):$/\1/' > "$d/signature"
+  created="$(sed -n 's/.*;created=\([0-9]\{1,12\}\).*/\1/p' <<<"$params")"
+  maintenant="$(date +%s)"
+  [ -n "$created" ] && [ $((maintenant - created)) -lt 300 ] && [ $((created - maintenant)) -lt 60 ] || { echo "created absent ou de plus de 5 minutes"; return; }
+  cle="$(jq -r '.keys[0].x // empty' "$d/corps" 2>/dev/null)"
+  [[ "$cle" =~ ^[A-Za-z0-9_-]{43}$ ]] || { echo "clé publique illisible"; return; }
+  keyid="$(printf '{"crv":"Ed25519","kty":"OKP","x":"%s"}' "$cle" | openssl dgst -sha256 -binary | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+  [[ "$params" == *"keyid=\"$keyid\""* ]] || { echo "keyid différent de l'empreinte de la clé publiée"; return; }
+  # clé publique Ed25519 au format DER : préfixe fixe de 12 octets (RFC 8410), puis les 32 octets de x
+  { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf '%s=' "$cle" | tr -- '-_' '+/' | base64 -d; } > "$d/cle.der" 2>/dev/null
+  printf '"@authority";req: fidwastafid.com\n"@signature-params": %s' "$params" > "$d/base"
+  base64 -d "$d/signature" > "$d/sig" 2>/dev/null
+  openssl pkeyutl -verify -pubin -inkey "$d/cle.der" -keyform DER -rawin -in "$d/base" -sigfile "$d/sig" >/dev/null 2>&1 || { echo "signature invalide"; return; }
+}
+verifier_repertoire_cles() {
+  local d cause
+  if ! grep -q '^WEB_BOT_AUTH_PRIVATE_KEY=.' "$DIR_SECRETS/app-env" 2>/dev/null; then
+    preuve site_repertoire_cles OK "WEB_BOT_AUTH_PRIVATE_KEY absent de app-env : ancienne réponse statique, contrôle de fraîcheur sans objet"; return
+  fi
+  d="$(mktemp -d)"; mkdir "$d/1" "$d/2"
+  cause="$(lecture_repertoire "$d/1")"
+  if [ -z "$cause" ]; then
+    sleep 10
+    cause="$(lecture_repertoire "$d/2")"
+    [ -n "$cause" ] || ! cmp -s "$d/1/signature" "$d/2/signature" || cause="deux lectures à 10 s d'écart, même signature"
+  fi
+  rm -rf "${d:?}"
+  if [ -z "$cause" ]; then preuve site_repertoire_cles OK "deux lectures à 10 s d'écart : created de moins de 5 minutes, signatures différentes et valides, hors cache"
+  else preuve site_repertoire_cles KO "$cause"; fi
+}
+
 verifier_site() {
   local s=/etc/fidwastafid/secrets web=fws-web-1 caddy=fws-caddy-1 ip4
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
@@ -300,6 +344,7 @@ verifier_site() {
   systemctl is-enabled --quiet fws-caddy-deployer.timer && systemctl is-active --quiet fws-caddy-deployer.timer && preuve site_caddy_deployer_timer OK "installation de Caddy : un passage toutes les 10 minutes" || preuve site_caddy_deployer_timer KO ""
   local fin; fin="$(openssl x509 -in "$s/origine-cert" -noout -enddate 2>/dev/null | cut -d= -f2)"
   if [ -n "$fin" ] && [ "$(date -d "$fin" +%s)" -gt $(( $(date +%s) + 30*86400 )) ] && openssl x509 -in "$s/origine-cert" -noout -ext subjectAltName 2>/dev/null | grep -q 'fidwastafid.com'; then preuve site_certificat_origine OK "certificat d'origine pour fidwastafid.com, fin $fin"; else preuve site_certificat_origine KO ""; fi
+  verifier_repertoire_cles
   local u
   verifier_sonde
   for u in fws-sante fws-derive fws-cloudflare fws-deployer fws-caddy-deployer fws-sonde-site; do
@@ -690,6 +735,7 @@ case "${1:-}" in
   --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
   --derive) exec /usr/local/sbin/fws-derive ;;
   --site) verifier_site; exit "$ECHECS" ;;
+  --repertoire-cles) verifier_repertoire_cles; exit "$ECHECS" ;;
   --caddy-version) shift; verifier_caddy_version "$@"; exit "$ECHECS" ;;
   --recette) verifier_recette; ressources_recette; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --recette-pages) shift; pages_recette "$@"; exit 0 ;;

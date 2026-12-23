@@ -108,42 +108,36 @@ function enleverSegmentCache(url) {
 }
 
 /**
- * Télécharge photo_url avec garde-fous : timeout (AbortController), taille
+ * Télécharge photo_url avec garde-fous : délai (delaiMs), taille
  * max vérifiée sur Content-Length ET sur le flux réel (un serveur peut
  * mentir ou omettre l'en-tête). Le Content-Type n'est PAS un critère
  * (quarante-troisième amendement) : le type est reconnu ensuite par les
  * premiers octets (examinerImage). Retourne un Buffer ou lève.
  */
 export async function telechargerImage(url, { envoyer = requeter } = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await envoyer(url, { signal: controller.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const res = await envoyer(url, { delaiMs: TIMEOUT_MS });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    const contentLength = Number(res.headers.get("content-length") || 0);
-    if (contentLength > MAX_BYTES) {
-      throw new Error(`taille annoncée ${contentLength} octets > ${MAX_BYTES}`);
-    }
-
-    if (!res.body) throw new Error("réponse sans corps");
-    const reader = res.body.getReader();
-    const chunks = [];
-    let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > MAX_BYTES) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`flux dépasse ${MAX_BYTES} octets — abandon`);
-      }
-      chunks.push(value);
-    }
-    return Buffer.concat(chunks);
-  } finally {
-    clearTimeout(timer);
+  const contentLength = Number(res.headers.get("content-length") || 0);
+  if (contentLength > MAX_BYTES) {
+    throw new Error(`taille annoncée ${contentLength} octets > ${MAX_BYTES}`);
   }
+
+  if (!res.body) throw new Error("réponse sans corps");
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new Error(`flux dépasse ${MAX_BYTES} octets — abandon`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
 }
 
 /** Redimensionne (jamais d'agrandissement) + convertit en WebP qualité 80. */

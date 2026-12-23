@@ -3,7 +3,9 @@
 export const USER_AGENT: "FidwastafidBot/1.0 (+https://fidwastafid.com/robot)";
 export const DELAI_ROBOTS_MS: number;
 export const DELAI_MIN_PAR_HOTE_MS: number;
-export const MAX_BLOCAGES: number;
+export const REESSAIS_MAX: number;
+export const ATTENTE_SANS_RETRY_AFTER_MS: number;
+export const ROBOTS_VALABLE_MS: number;
 export const RAISON_ABANDON: string;
 export const JETON_ROBOT: string;
 export const BUDGET_SOURCE_MS: number;
@@ -19,6 +21,26 @@ export class RefusRobots extends Error {
   abandon: boolean;
 }
 
+/** Clé absente, invalide, non contrôlée ou erreur de signature : rien n'a été envoyé (64ᵉ amendement). */
+export class SignatureImpossible extends Error {
+  constructor(raison: string);
+  raison: string;
+  abandon: true;
+}
+
+/** Site laissé jusqu'à la collecte suivante : refus (401, 403, défi) ou attente demandée trop longue. */
+export class HoteSuspendu extends RefusRobots {
+  constructor(url: string, suspension: { motif: string; statut?: number | null });
+  motif: string;
+  statut: number | null;
+}
+
+/** Retry-After (secondes ou date HTTP) en millisecondes ; null si absent ou illisible. */
+export function delaiRetryAfter(valeur: string | null | undefined, maintenant: number): number | null;
+
+/** `delaiMs` : délai de chaque tentative ; remplace `signal`, qui couperait l'attente d'un Retry-After. */
+export type OptionsRequete = RequestInit & { delaiMs?: number };
+
 export type Envoyer = (url: string, init: RequestInit) => Promise<Response>;
 
 export type Incident = { type: "refus" | "injoignable" | "blocage" | "signature"; detail: string };
@@ -31,8 +53,16 @@ export type Observateur = {
 export type OptionsClient = {
   envoyer?: Envoyer;
   dossier?: string | null;
-  /** JWK privé Ed25519 (texte) ; `undefined` = pas de signature, sans incident. */
+  /** Sites laissés et derniers envois partagés entre processus ; par défaut `dossier`. */
+  dossierHotes?: string | null;
+  /** JWK privé Ed25519 (texte) ; absente ou invalide : aucun envoi. */
   cleSignature?: string;
+  /** Motif d'arrêt de la collecte, ou null : un motif interdit tout envoi. */
+  arret?: () => string | null;
+  /** TESTS SEULEMENT, avec un envoi simulé (`envoyer`). */
+  essaiSansSignature?: boolean;
+  /** Temps disponible par hôte pour respecter un Retry-After. */
+  budgetMs?: number;
   maintenant?: () => number;
   delaiMinMs?: number;
   horloge?: { maintenant: () => number; dormir: (ms: number) => Promise<void> };
@@ -41,8 +71,7 @@ export type OptionsClient = {
 
 export type Client = {
   autorise: (url: string) => Promise<boolean>;
-  requeter: (url: string, options?: RequestInit) => Promise<Response>;
-  entetes: (url: string, initiaux?: Record<string, string>) => Promise<Record<string, string>>;
+  requeter: (url: string, options?: OptionsRequete) => Promise<Response>;
   regles: (origine: string) => Promise<{ contenu: string } | { injoignable: string }>;
   /** Crawl-delay déclaré (s) et intervalle appliqué (ms) par hôte, pour les hôtes dont robots.txt a été lu. */
   delais: () => Record<string, { crawlDelayS: number | null; intervalleMs: number }>;

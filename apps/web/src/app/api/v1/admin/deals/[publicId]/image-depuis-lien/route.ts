@@ -28,7 +28,8 @@ type Context = { params: Promise<{ publicId: string }> };
  *
  * Requêtes vers le site du lien : client du robot (lot BOT-1b, voir
  * _lib/robot.ts et _lib/imageDepuisLien.ts) — User-Agent du robot, robots.txt,
- * une seconde par site, arrêt au premier blocage. Pas encore signées (BOT-1c).
+ * une seconde par site, arrêt au premier refus. Signées avec la clé du site
+ * (BOT-2) ; sans clé, rien n'est envoyé.
  */
 export const POST = withAuthErrors<Context>(async (request, { params }) => {
   const admin = await requireAdmin(request);

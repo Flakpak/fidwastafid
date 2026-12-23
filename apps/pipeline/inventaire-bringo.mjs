@@ -44,7 +44,7 @@ export function liensRayons(html, prefixe) {
 }
 
 async function lire(url) {
-  const res = await requeter(url, { headers: { "Accept-Language": "fr-FR,fr;q=0.9" }, signal: AbortSignal.timeout(30_000) });
+  const res = await requeter(url, { headers: { "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: 30_000 });
   return { status: res.status, html: await res.text() };
 }
 
@@ -72,7 +72,7 @@ export async function inventorier({ lirePage = lire, pause = attendre, max = MAX
     try {
       page = await ouvrir(urlRayon(slug));
     } catch (err) {
-      if (err instanceof RefusRobots || err instanceof Blocage) throw err;
+      if (err instanceof RefusRobots || err instanceof Blocage || err.abandon) throw err;
       rayons.push({ slug, status: err.name, produits: 0, promos: [], illisible: true });
       continue;
     }

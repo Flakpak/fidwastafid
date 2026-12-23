@@ -200,6 +200,7 @@ console.log("SRC-5 — collecte (faux réseau, horloge simulée)");
     let t = 0;
     const urls = [];
     const client = creerClient({
+      essaiSansSignature: true,
       ...(delaiMinMs === undefined ? {} : { delaiMinMs }),
       horloge: { maintenant: () => t, dormir: async (ms) => void (t += ms) },
       envoyer: async (url) => {

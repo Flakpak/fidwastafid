@@ -11,3 +11,6 @@ INGESTION_CLE_SIGNATURE|^[0-9a-f]{64}$
 INGESTION_CLE_SIGNATURE_PRECEDENTE|^[0-9a-f]{64}$
 # DATA-4b : moteur de stockage des images de deals (« supabase » par défaut, « disque » à la BASCULE). Valeur inconnue : le site refuse de démarrer.
 STOCKAGE_IMAGES|^(supabase|disque)$
+# BOT-2 (amendement 64) : clé privée du robot (JWK Ed25519 sur une ligne, membres dans cet ordre), posée par ops/poste/robot-cle.ps1.
+# Le site signe avec elle son répertoire de clés ; la collecte reçoit la même par le secret GitHub du même nom.
+WEB_BOT_AUTH_PRIVATE_KEY|^\{"kty":"OKP","crv":"Ed25519","x":"[A-Za-z0-9_-]{43}","d":"[A-Za-z0-9_-]{43}"\}$

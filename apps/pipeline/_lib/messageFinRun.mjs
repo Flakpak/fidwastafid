@@ -93,7 +93,7 @@ export function analyserIncidents(incidents = []) {
   const domaines = new Map(); // hôte → cause
   const refus = [];
   let suspendus = 0;
-  let nonSignes = 0;
+  let sansSignature = 0;
   for (const i of incidents) {
     if (i.type === "injoignable") {
       const hote = hoteDe(i.detail) ?? i.detail;
@@ -104,11 +104,11 @@ export function analyserIncidents(incidents = []) {
     } else if (i.type === "blocage") {
       suspendus++;
     } else if (i.type === "signature") {
-      nonSignes++;
+      sansSignature++;
     }
   }
   const urlsRefusees = [...new Set(refus)];
-  return { domaines, urlsRefusees, suspendus, nonSignes };
+  return { domaines, urlsRefusees, suspendus, sansSignature };
 }
 
 /**
@@ -161,7 +161,7 @@ export function statutRun(sources, etapesAvalEnEchec = []) {
 
 /** Étapes aval dont le résultat n'est ni « success » ni « skipped » par choix : libellés des échecs. */
 export function etapesAvalEnEchec(etapes = {}) {
-  return Object.entries(ETAPES_AVAL)
+  return Object.entries({ cle_robot: "contrôle de la clé du robot", ...ETAPES_AVAL })
     .filter(([id]) => ["failure", "cancelled"].includes(etapes[id]?.outcome))
     .map(([, libelle]) => libelle);
 }
@@ -189,7 +189,7 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
   const bilan = [
     `Domaines injoignables : ${incidents.domaines.size}${domaines.length ? ` — ${domaines.join(", ")}` : ""}`,
     `URL refusées par robots.txt : ${incidents.urlsRefusees.length} · domaines suspendus : ${incidents.suspendus}` +
-      (incidents.nonSignes ? ` · requêtes NON signées (Web Bot Auth) : ${incidents.nonSignes} incident(s)` : ""),
+      (incidents.sansSignature ? ` · signature impossible (Web Bot Auth), aucune requête envoyée : ${incidents.sansSignature} étape(s)` : ""),
   ];
   const lignesSources = (statuts) =>
     sources

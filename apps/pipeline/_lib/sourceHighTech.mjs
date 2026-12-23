@@ -27,7 +27,7 @@ export function creerLecteur({ envoyer = requeter, intervalle = INTERVALLE_MS } 
     const attente = dernier + intervalle - Date.now();
     if (attente > 0) await attendre(attente);
     dernier = Date.now();
-    const res = await envoyer(url, { headers: { Accept: accept }, signal: AbortSignal.timeout(DELAI_REQUETE_MS) });
+    const res = await envoyer(url, { headers: { Accept: accept }, delaiMs: DELAI_REQUETE_MS });
     if (res.status !== 200) {
       await res.body?.cancel?.();
       throw new Error(`HTTP ${res.status} sur ${url}`);

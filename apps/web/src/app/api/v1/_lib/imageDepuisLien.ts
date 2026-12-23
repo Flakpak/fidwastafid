@@ -44,7 +44,7 @@ export async function recupererImageDepuisLien(
   try {
     // Garde SSRF avant toute requête, robots.txt compris.
     await assertPublicUrl(lien);
-    const res = await client.requeter(lien, { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(timeoutMs) });
+    const res = await client.requeter(lien, { headers: { Accept: "text/html" }, delaiMs: timeoutMs });
     if (estBlocage(res)) {
       await res.body?.cancel();
       return echec(MESSAGES.page);
@@ -52,7 +52,7 @@ export async function recupererImageDepuisLien(
     html = (await readLimited(res, MAX_HTML_BYTES)).toString("utf-8");
   } catch (err) {
     if (err instanceof SsrfGuardError) return echec(MESSAGES.lienNonAutorise);
-    return echec(MESSAGES.page); // RefusRobots compris : robots.txt l'interdit, rien n'a été demandé
+    return echec(MESSAGES.page); // RefusRobots et SignatureImpossible compris : rien n'a été demandé
   }
   if (PAGE_DEFI.test(html)) return echec(MESSAGES.page);
 
@@ -61,7 +61,7 @@ export async function recupererImageDepuisLien(
 
   try {
     await assertPublicUrl(imageUrl);
-    const res = await client.requeter(imageUrl, { headers: { Accept: "image/*" }, signal: AbortSignal.timeout(timeoutMs) });
+    const res = await client.requeter(imageUrl, { headers: { Accept: "image/*" }, delaiMs: timeoutMs });
     const contentType = res.headers.get("content-type") ?? "";
     if (estBlocage(res) || !contentType.startsWith("image/")) {
       await res.body?.cancel();

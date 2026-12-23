@@ -30,6 +30,8 @@ env:
   # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
   # client unique apps/pipeline/robots.mjs, jamais affichée.
   WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
+  # 64ᵉ amendement : aucun envoi du robot tant que l'étape « Contrôle de la clé du robot » n'a pas réussi.
+  CONTROLE_CLE_EXIGE: "oui"
 
 jobs:
   inventaire:
@@ -43,6 +45,15 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      # Lot BOT-2 (64ᵉ amendement) : avant toute requête vers une enseigne. En échec : alerte Discord,
+      # et le client commun n'envoie plus rien, y compris dans les étapes « !cancelled() ».
+      - name: Contrôle de la clé du robot
+        id: cle_robot
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run controler-cle-robot
 
       - name: Liste en vigueur
         uses: actions/cache/restore@v6
