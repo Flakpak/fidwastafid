@@ -46,6 +46,8 @@ const noter = (cle, texte) => {
 const incidentsAvant = process.env.RUNNER_TEMP ? lireIncidents(process.env.RUNNER_TEMP).length : 0;
 /** Au plus par envoi à l'API (verificationsSchema). */
 const LOT_API = 300;
+/** Envois refusés ou sans réponse d'affilée au-delà desquels on n'insiste plus : l'API est en panne, pas une source. */
+const ECHECS_API_MAX = 3;
 
 /** Un seul message : expirations anormales, reports, incidents du robot. Rien à dire : rien d'envoyé. */
 async function alerter(sources) {
@@ -104,19 +106,27 @@ try {
     // Le texte des pages visitées ne part jamais (allegerVerifications) ; les relevés de prix sont écrits côté serveur.
     // Par source, puis par lots : un envoi refusé n'emporte pas les autres sources, et fait échouer le job à la fin.
     const total = { expirations: 0, misesAJour: 0, revus: 0, tracees: 0 };
+    let echecs = 0;
     for (const source of Object.keys(sources)) {
+      if (echecs >= ECHECS_API_MAX) {
+        noter("verification-api", `❌ Vérification des disparus : ${echecs} envois en échec d'affilée, sources suivantes non envoyées à partir de ${source}. Les offres restent en ligne.`);
+        break;
+      }
       const lot = verifications.filter((v) => v.deal.source === source);
       for (let i = 0; i < lot.length; i += LOT_API) {
         try {
           const r = await appliquerVerifications(acces.api(), lot.slice(i, i + LOT_API));
           for (const cle of ["expirations", "misesAJour", "revus"]) total[cle] += r[cle];
           total.tracees += r.verifications;
+          echecs = 0;
           for (const [s, bilan] of Object.entries(r.releves ?? {})) console.log(ligneQualite(`${s}, vérification`, bilan));
           for (const raison of Object.values(r.releves_en_echec ?? {})) noter(`releves-verification-${source}`, `⚠️ Relevés de prix de la vérification non écrits : ${raison}`);
         } catch (err) {
           console.error(`❌ ${source} : décisions non appliquées : ${err.message}`);
           noter(`verification-${source}`, `❌ Vérification des disparus, ${source} : décisions non appliquées (${err.message})`);
           code = 1;
+          echecs++;
+          break; // la suite de cette source attend le prochain run
         }
       }
     }

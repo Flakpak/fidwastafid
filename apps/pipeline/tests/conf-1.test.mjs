@@ -304,6 +304,7 @@ console.log("SRC-6 — vérification des offres en ligne dans son propre job");
   check("job présent, après la collecte, même si elle a échoué, jamais après annulation", debut > 0 && /needs: \[verrou, pipeline\]/.test(bloc) && /if: \$\{\{ !cancelled\(\)/.test(bloc));
   check("respecte le verrou du jour et le mode API", bloc.includes("needs.verrou.outputs.executer != 'non'") && bloc.includes("vars.INGESTION_MODE == 'api'"));
   check("sa propre limite de temps, au-dessus du budget de lecture", Number(bloc.match(/timeout-minutes: (\d+)/)?.[1]) * 0.8 > 12);
+  check("limite de l'étape sous celle du job : un dépassement alerte", Number(bloc.match(/ {8}timeout-minutes: (\d+)/)?.[1]) < Number(bloc.match(/\n {4}timeout-minutes: (\d+)/)?.[1]));
   check("étape retirée du job de collecte", etapes.every((e) => e.id !== "disparus") && !corps.includes("run verifier-disparus"));
   const envoi = corps.match(/uses: actions\/upload-artifact@\S+\n\s+with:\n\s+name: (etat-robot-\S+ \S+ \S+)/)?.[1];
   check("état du robot transmis d'un job à l'autre sous le même nom", Boolean(envoi) && bloc.includes(`name: ${envoi}`));

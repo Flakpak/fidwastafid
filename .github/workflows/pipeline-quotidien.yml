@@ -1763,6 +1763,8 @@ jobs:
 
       - name: Expiration des deals disparus chez l'enseigne
         id: disparus
+        # Sous la limite du job : un dépassement est alors un échec, donc une alerte, jamais une coupure muette.
+        timeout-minutes: 17
         env:
           DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
         run: pnpm --filter pipeline run verifier-disparus
