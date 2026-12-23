@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: postgres-image-${{ github.ref }}
+  group: postgres-image-${{ github.ref }}${{ github.event.pull_request.draft && '-brouillon' || '' }} # même raison que ci.yml
   cancel-in-progress: ${{ github.event_name == 'pull_request' }} # jamais pendant une publication ou une signature
 
 env:

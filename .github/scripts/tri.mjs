@@ -7,7 +7,8 @@
 //
 // Preuve : verdict.mjs dépose, à la fin d'un passage de PR réussi, l'artefact « preuve-<arbre> » (arbre testé, essais joués).
 // Elle n'est admise que si TOUT est vrai ; au moindre doute (ou à la moindre erreur), passage complet :
-//   - elle vient de la DERNIÈRE exécution de ci.yml pour ce commit de PR, événement pull_request, terminée et réussie en entier ;
+//   - TOUTES les exécutions de ci.yml pour ce commit de PR (événement pull_request) sont terminées et réussies en entier. Seule
+//     une exécution annulée est ignorée : elle a été remplacée, elle ne prouve rien et ne contredit rien (choisirPreuve) ;
 //   - cette exécution vient de ce dépôt, jamais d'un fork ;
 //   - l'arbre écrit dans la preuve est celui du commit présent ;
 //   - elle a 7 jours au plus.
@@ -35,6 +36,20 @@ export function examinerPreuve({ execution, preuve, arbre, commit, depot, mainte
   const age = (new Date(maintenant) - new Date(preuve.date)) / 86_400_000;
   if (!(age >= 0 && age <= AGE_MAX_JOURS)) return non(`preuve de plus de ${AGE_MAX_JOURS} jours ou sans date`);
   return { essais: preuve.essais, date: preuve.date, raison: `arbre identique prouvé par l'exécution ${execution.id}` };
+}
+
+/**
+ * Preuve à retenir quand un même commit a plusieurs exécutions (envoi, puis « prête à relire ») : leur ordre de numéro n'est pas
+ * sûr. Une exécution en échec ou en cours fait tout refuser ; sinon, la preuve la plus complète. `lire(execution)` rend sa preuve.
+ */
+export function choisirPreuve({ executions, lire, ...contexte }) {
+  const recentes = [...executions].sort((a, b) => b.id - a.id);
+  const utiles = recentes.filter((r) => r.conclusion !== "cancelled");
+  if (utiles.length === 0) return examinerPreuve({ execution: recentes[0], ...contexte });
+  const douteuse = utiles.find((r) => r.status !== "completed" || r.conclusion !== "success");
+  if (douteuse) return examinerPreuve({ execution: douteuse, ...contexte });
+  const examens = utiles.map((r) => examinerPreuve({ execution: r, preuve: lire(r), ...contexte }));
+  return examens.filter((p) => p.date).sort((a, b) => b.essais.length - a.essais.length)[0] ?? examens[0];
 }
 
 /** Décision complète. `trouverPreuve()` n'est appelée que si elle peut servir. */
@@ -77,17 +92,15 @@ function lirePreuve({ commit, arbre, depot, sauf }) {
   try {
     if (!/^[0-9a-f]{40}$/.test(commit ?? "")) return { essais: [], raison: "aucun commit de PR" };
     const liste = JSON.parse(gh("api", `repos/${depot}/actions/workflows/ci.yml/runs?head_sha=${commit}&event=pull_request&per_page=100`)).workflow_runs;
-    const execution = liste.filter((r) => String(r.id) !== sauf).sort((a, b) => b.id - a.id)[0];
-    let preuve;
-    if (execution?.conclusion === "success") {
+    const lire = (execution) => {
       const d = mkdtempSync(join(tmpdir(), "preuve-"));
       try {
         gh("run", "download", String(execution.id), "-R", depot, "-n", `preuve-${arbre}`, "-D", d);
-        preuve = JSON.parse(readFileSync(join(d, "preuve.json"), "utf8"));
-      } catch { /* pas de preuve pour cet arbre : refusée par examinerPreuve */ }
-      rmSync(d, { recursive: true, force: true });
-    }
-    return examinerPreuve({ execution, preuve, arbre, commit, depot, maintenant: new Date().toISOString() });
+        return JSON.parse(readFileSync(join(d, "preuve.json"), "utf8"));
+      } catch { return undefined; /* pas de preuve pour cet arbre : refusée par examinerPreuve */ }
+      finally { rmSync(d, { recursive: true, force: true }); }
+    };
+    return choisirPreuve({ executions: liste.filter((r) => String(r.id) !== sauf), lire, arbre, commit, depot, maintenant: new Date().toISOString() });
   } catch (e) {
     return { essais: [], raison: `preuve illisible (${String(e.message).split("\n")[0]})` };
   }
