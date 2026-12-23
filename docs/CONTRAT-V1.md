@@ -775,6 +775,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 62 — Correctifs de sécurité automatiques.** Les images en service sont analysées chaque jour. Quand un correctif existe pour une faille grave ou critique, l'image du site ou du serveur web est reconstruite, testée, signée et installée automatiquement, avec retour à la version précédente si le contrôle de santé échoue. Seules les versions correctives de la série en service sont installées ainsi ; un changement de série, une mise à jour de la base de données ou une intervention manuelle est signalé et attend une décision. Toute faille critique qui ne peut pas être corrigée automatiquement, et toute faille grave déjà exploitée, déclenche une alerte rappelée chaque jour jusqu'à sa résolution.
 
+**Amendement 63 — Offres rattachées à un événement.** Une offre n'est rattachée à un événement que si l'enseigne l'indique elle-même, par une page, un rayon ou un libellé explicite. Le rattachement conserve sa preuve et sa date. Une page ou un libellé présent toute l'année ne suffit pas. Une édition s'ouvre et se ferme automatiquement selon ce qui est constaté chez les enseignes ; aucune date n'est inventée. Le rattachement ne dispense une offre d'aucune règle de publication.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

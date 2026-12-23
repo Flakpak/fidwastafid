@@ -12,6 +12,17 @@
 
 export const LIMITE_DISCORD = 2000;
 
+/**
+ * Sépare du résumé les ouvertures et fermetures d'édition (clés « edition-… », amendement 63) : elles partent dans
+ * leur propre message, car le résumé est le dernier bloc du message de fin de run, le premier coupé à 2 000 caractères.
+ */
+export function separerEditions(resume) {
+  const editions = [];
+  const reste = [];
+  for (const [cle, texte] of Object.entries(resume)) (cle.startsWith("edition-") ? editions : reste).push(texte);
+  return { editions: editions.map((t) => t.slice(0, LIMITE_DISCORD)), reste };
+}
+
 /** Étapes du workflow de chaque source attendue : [scraping, insertion] (ids du job `pipeline`). */
 export const ETAPES_SOURCES = {
   "bringo-casablanca": ["scraping", "insertion"],

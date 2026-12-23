@@ -43,6 +43,8 @@ export interface Trace {
   releves: Record<string, unknown>[];
   partielCrawlDelay?: boolean;
   crawlDelayS?: number | null;
+  /** Signaux d'événement lus chez l'enseigne (amendement 63) ; contrôlé par validerEvenements, jamais bloquant. */
+  evenements?: unknown;
 }
 
 export function traiterDepot(
@@ -57,6 +59,7 @@ export function traiterDepot(
     purgerEcartes?: boolean;
     uneSeuleLigneParRunEtSource?: boolean;
     erreursBloquantes?: boolean;
+    jourEvenements?: string | null;
     noter?: (lignes: Record<string, string>) => void;
     journal?: (ligne: string) => void;
   }

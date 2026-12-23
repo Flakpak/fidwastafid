@@ -107,6 +107,9 @@ env:
   INGESTION_URL: ${{ vars.INGESTION_URL }}
   INGESTION_JETON: ${{ secrets.INGESTION_JETON }}
   INGESTION_CLE_SIGNATURE: ${{ secrets.INGESTION_CLE_SIGNATURE }}
+  # Marquage des offres d'événement (EV-MARQUAGE, 63e amendement) : « off » le coupe sans toucher à la collecte
+  # (aucune requête de plus, dépôt identique). Variable absente ou « on » : actif, dans la fenêtre d'une édition seulement.
+  EVENEMENTS_MARQUAGE: ${{ vars.EVENEMENTS_MARQUAGE }}
   # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
   # client unique apps/pipeline/robots.mjs, jamais affichée.
   WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}

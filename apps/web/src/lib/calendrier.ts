@@ -7,7 +7,7 @@
  * indexable. « En cours » ne vient que d'une édition.
  */
 import { HUBS_EVENEMENTS, type HubEvenement } from "../../content/hubs.js";
-import { editionEnCours, type MaillonAriane } from "./hubs.js";
+import { dernierJourEdition, editionEnCours, type MaillonAriane } from "./hubs.js";
 
 export const CHEMIN_CALENDRIER = "/bons-plans";
 export const NOM_CALENDRIER = "Calendrier des promos";
@@ -20,7 +20,8 @@ export interface LigneEnCours {
   nom: string;
   chemin: string;
   debut: string;
-  fin: string;
+  /** null : édition constatée chez les enseignes, fin inconnue (amendement 63). */
+  fin: string | null;
 }
 
 export interface LigneProchaine {
@@ -57,7 +58,7 @@ export function lignesProchaines(
       e.joursJ
         .filter((j) => j.date >= aujourdhui)
         .flatMap((j) => {
-          const edition = e.editions.find((ed) => ed.debut <= j.date && j.date <= ed.fin);
+          const edition = e.editions.find((ed) => ed.debut <= j.date && j.date <= dernierJourEdition(ed));
           if (edition && edition.debut <= aujourdhui) return [];
           return [
             {
@@ -112,8 +113,9 @@ export function dateProchaine(l: Pick<LigneProchaine, "date" | "lunaire">): stri
   return `${prefixe(l.lunaire)} ${jourMois(l.date)}`;
 }
 
-export function dateEnCours(l: Pick<LigneEnCours, "debut" | "fin">): string {
-  return `du ${jourMois(l.debut)} au ${jourMois(l.fin)}`;
+/** null si la fin n'est pas connue : aucune date n'est alors affichée. */
+export function dateEnCours(l: Pick<LigneEnCours, "debut" | "fin">): string | null {
+  return l.fin === null ? null : `du ${jourMois(l.debut)} au ${jourMois(l.fin)}`;
 }
 
 export const nombrePromos = (n: number) => `${n} promos`;

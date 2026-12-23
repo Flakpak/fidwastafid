@@ -43,6 +43,8 @@ export interface PageEvenementProps {
   deals: (Deal & { vuLe?: string | null })[];
   /** Offres que l'enseigne rattache à l'événement ; ignorées hors édition. */
   annonces?: (Deal & { vuLe?: string | null })[];
+  /** Enseignes des offres rattachées (amendement 63) : bloc affiché à partir de deux, pendant une édition. */
+  enseignes?: readonly { slug: string; nom: string }[];
   /** Première page de la liste, déjà filtrée (lib/listeEvenement). */
   liste: {
     data: (Deal & { vuLe?: string | null })[];
@@ -70,6 +72,9 @@ export interface PageEvenementProps {
   whatsapp: string | null;
   classeAnton: string;
 }
+
+/** Bloc des enseignes : jamais pour une seule. */
+const MIN_ENSEIGNES_BLOC = 2;
 
 const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2";
 
@@ -103,6 +108,8 @@ export function PageEvenement(p: PageEvenementProps) {
   const idsAnnonces = new Set(annonces.map((d) => d.publicId));
   const horsAnnonces = (deals: typeof p.deals) => deals.filter((d) => !idsAnnonces.has(d.publicId));
   const autres = horsAnnonces(p.deals);
+  const textesRattachement = p.edition ? p.evenement.rattachement : undefined;
+  const enseignes = p.enseignes ?? [];
   const tous = [...annonces, ...autres];
   const { categories, petitPrix: aPetitPrix } = p.liste;
   // Filtre réellement appliqué : c'est lui que reflètent la pastille et l'option en évidence.
@@ -168,7 +175,14 @@ export function PageEvenement(p: PageEvenementProps) {
           joursAvantDebut={p.joursAvantDebut}
         />
       )}
-      <BandeauRemises remises={remisesBandeau(annonces, autres)} commerce={bf} lunaire={estLunaire(p.evenement.slug)} classeAnton={p.classeAnton} />
+      <BandeauRemises
+        remises={remisesBandeau(annonces, autres)}
+        nombreRattachees={remisesBandeau(annonces, [], 8, 0).length}
+        badge={textesRattachement?.badge}
+        commerce={bf}
+        lunaire={estLunaire(p.evenement.slug)}
+        classeAnton={p.classeAnton}
+      />
 
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 pt-4 text-center">
         {p.edition?.darija && (
@@ -184,7 +198,28 @@ export function PageEvenement(p: PageEvenementProps) {
         {ligne.length > 0 && (
           <section className="flex flex-col gap-3">
             <TitreSection titre={titreMeilleures} bf={bf} classeAnton={p.classeAnton} />
-            <LigneMeilleures deals={ligne} bordure={bf ? "vert" : "fine"} />
+            <LigneMeilleures
+              deals={ligne}
+              bordure={bf ? "vert" : "fine"}
+              badgeDe={(d) => (idsAnnonces.has(d.publicId) ? textesRattachement?.badge : undefined)}
+            />
+          </section>
+        )}
+        {textesRattachement && enseignes.length >= MIN_ENSEIGNES_BLOC && (
+          <section id="bloc-enseignes" className="flex flex-col gap-3">
+            <TitreSection titre={textesRattachement.titreEnseignes} bf={bf} classeAnton={p.classeAnton} />
+            <ul className="flex flex-wrap gap-2">
+              {enseignes.map((e) => (
+                <li key={e.slug}>
+                  <Link
+                    href={`/enseigne/${e.slug}`}
+                    className={`inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-4 text-sm font-bold hover:border-border-strong ${FOCUS} focus-visible:outline-(--ev-texte)`}
+                  >
+                    {e.nom}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
         {encart}
@@ -210,6 +245,7 @@ export function PageEvenement(p: PageEvenementProps) {
                   curseurInitial={p.liste.nextCursor}
                   mesVotes={p.mesVotes}
                   connecte={p.connecte}
+                  badge={textesRattachement?.badge}
                 />
               </div>
             )}
