@@ -1117,3 +1117,15 @@ Mises à jour des verdicts de ce document :
 - **Règle propre au site** (accord de l'enseigne nécessaire) : marjanemall, electroplanet, duga, supeco, atacadao, acima, et
   marjane.ma probablement.
 - **Akamai** (accord de l'enseigne) : defacto, zara, bershka, pullandbear, massimodutti, stradivarius, oysho, Xiaomi, Adidas.
+
+### SRC-HT-3 — mises à jour du second essai (23/12/2026)
+
+Détail : `docs/audits/SRC-HT-2.md`, section 9.
+
+- **A** : decathlon.ma (stock à lire sur la fiche), istyle.ma, playstore.ma (occasion à écarter), ma.mojaa.com, lemobilier.ma.
+- **mediazone.ma** : A sous réserve ; stock lisible sur la fiche seulement, clause d'extraction, société nommée sans RC.
+- **inwi.ma** (smartphones) : 4 offres en stock sur 13 ; mention d'un prix de fidélité, pas A.
+- **iboga.ma** : promotions justes, aucune société affichée. **chorafaphone.com**, **sentoria.ma** : aucune société affichée.
+- **digitronics.ma** : défi Cloudflare sur la page des promotions. **jabadormaroc.com** : 403 sur les fiches.
+- **smartgsm.ma**, **teleboutique.ma**, **gsm.ma** : injoignables pendant l'essai, à relire avant tout verdict.
+- **lattafa** (Maroc) : prix barré absent du HTML ; passe par navigateur non faite.

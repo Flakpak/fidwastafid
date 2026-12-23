@@ -205,3 +205,83 @@ généraliste, ce réglage masque des erreurs : Beauty Mall place des produits e
 
 `scripts/audit/reprise-bloques.ts` relit la liste `scripts/audit/src-ht-2/bloques.json` à l'identique, depuis un runner
 GitHub. Le workflow temporaire a été retiré ; il se retrouve dans le commit `7d80a60`.
+
+---
+
+## 9. SRC-HT-3 — second essai (23/12/2026)
+
+**Nouvel essai, déclaré comme tel.** Les résultats ci-dessus (sections 1 à 8) sont ceux de SRC-HT-2 et ne sont pas réécrits.
+Critères et code figés dans le commit `7d3897f` avant l'envoi ; un seul essai, depuis un runner GitHub
+([run 51401778827](https://github.com/Flakpak/fidwastafid/actions/runs/51401778827)), par le client signé commun.
+139 lignes au journal, demandes refusées par le client comprises. Règles : `scripts/audit/src-ht-3/README.md`.
+
+### 9.1 Sociétés
+
+| Site | Société affichée | Page lue | Clause relevée | Verdict |
+|---|---|---|---|---|
+| iStyle | SOUTHCOMP DISTRIBUTION MAROC (SCDM), SARL, RC Casablanca 108287 ; groupe Midis cité | `/pages/terms-and-conditions`, `/pages/about-us` | reproduction « illimitée ou massive » interdite | **confirmée** |
+| Playstore | JEUX VIDÉO MAROC, RC 74722, ICE 001725280000041, Meknès | `/fr/content/qui-sommes-nous` | reproduction ou utilisation sans autorisation écrite interdite | **confirmée** |
+| Mojaa | DGMC SARL, RC 538197, ICE 003032021000038, Casablanca | `/pages/mentions-legales` et une seconde page | « extraction ou exploitation, totale ou partielle » interdite sans accord | **confirmée** ; clause acceptée par Kamel (prompt SRC-HT-3) |
+| Chorafa Phone | aucune ; adresse à Derb Ghallef | contact, confidentialité | — | non confirmée |
+| Sentoria | aucune ; e-mail et téléphone seulement | contact, coordonnées | — | non confirmée |
+| SmartGSM, Teleboutique | rien lu : robots.txt en délai dépassé | — | — | **non vérifiée** |
+
+L'outil n'a pas reconnu les numéros RC et ICE : ils ont été relevés à la relecture du texte des pages gardées.
+
+### 9.2 Audits complétés
+
+| Site | Requêtes et arrêt | Résultat | Classe |
+|---|---|---|---|
+| Digitronics | défi Cloudflare (403) sur `/fr/promotions` : arrêt | 6 promotions vues à l'accueil, aucune contrôlée | bloqué ; l'accord Cloudflare peut suffire |
+| iboga.ma | 18 requêtes | 300 produits lus sur 1087 en promotion ; 165 gardées, 10/10 justes ; 123 épuisées ; fiche inexistante 404 | pas A : aucune société affichée |
+| gsm.ma | erreur TLS dès robots.txt | rien lu | injoignable |
+| SmartGSM, Teleboutique | délai dépassé dès robots.txt | variantes **non lues** | inchangé, pas A |
+| Mediazone | 40 requêtes, 37 fiches sur 42 | 12 en stock et justes, 24 en rupture, 1 prix absent | **A sous réserve** (voir dessous) |
+| inwi | 29 requêtes, 13 fiches sur 13 | 4 en stock et justes, 9 en rupture | pas A tant que la réserve n'est pas levée |
+| Jabador Maroc | 403 du serveur sur la première fiche : arrêt | 48 promotions lues dans la liste, 0 contrôlée | bloqué |
+| Lattafa Maroc | 12 au plus | prix et disponibilité dans 6 fiches sur 6, aucun prix barré dans le HTML | pas A : prix barré illisible |
+| Decathlon | 10 requêtes | 1287 produits, 54 pages ; 5 fiches : 3 justes, 2 épuisées | **A**, à condition de lire le stock sur la fiche |
+
+- **Mediazone** : « Nethub SARL » est nommée en pied des conditions, sans RC ni ICE. Les conditions interdisent « toute
+  extraction, même partielle, des bases de données ». Les 12 offres sont surtout des PC portables. À décider par Kamel.
+- **inwi** : le bouton « Smartphone seul » donne un prix sans SIM ni engagement (Galaxy S25+, S25, A25, Redmi Note 13 Pro).
+  Mais la fiche contient « Pour récompenser votre fidélité, les modèles suivants sont à prix préférentiels » : rien ne
+  prouve que ce prix est ouvert à tous.
+- **iboga.ma** : familles gardées 4 Xiaomi, 4 Samsung, 1 Honor, 1 Realme ; **aucun Infinix** gardé dans la partie lue.
+- **Lattafa** : l'ancien prix n'existe que dans une base interrogée par le JavaScript, avec une clé présente dans le code du
+  site. Elle n'a pas été utilisée. La passe par navigateur est interdite par les règles de l'essai : passe **non faite**.
+- **Decathlon** : la liste ne dit pas le stock ; la fiche le donne dans le JSON-LD, pour chaque coloris. L'outil ne rapprochait
+  pas la fiche de son coloris : il annonçait 4 fiches justes, stock inconnu sur 3. **Relecture à la main des pages gardées,
+  sans nouvelle requête** : 3 justes et en stock, 2 épuisées (moulinet à 99 DH, veste camo à 269 DH).
+- **Playstore vend aussi de l'occasion** (consoles, jeux, lunettes) dans sa page de promotions : filtre « neuf » indispensable.
+
+### 9.3 Samsung Maroc
+
+| Page | Clause (citation) |
+|---|---|
+| `shop.samsung.com/ma/terms-and-conditions` | usage « personnel et non commercial uniquement » ; toute autre utilisation y est interdite |
+| `samsung.com/n_africa/info/legal/` | interdit aussi l'utilisation ou la reproduction des informations du site |
+
+Aucune mention des robots ni de l'extraction n'a été trouvée sur ces deux pages. La page des offres présente des campagnes,
+sans liste de prix barrés lisible. **Aucune décision n'est prise ici.**
+
+### 9.4 Decathlon : depuis quand, et pourquoi aucune alerte
+
+| Question | Constat (journaux des collectes) |
+|---|---|
+| Depuis quand répond-il ? | au moins depuis le 13/12, premier jour du contrôle ; avant, aucun relevé |
+| Que dit le contrôle ? | chaque jour « inaccessible (HTTP 200 sans produit reconnu) » |
+| Alerte « de nouveau accessible » ? | **jamais partie** |
+| Pourquoi ? | les prix sont affichés sans centimes (« 299 MAD ») ; notre lecture exigeait « ,00 » et ne reconnaissait aucun produit |
+
+### 9.5 Conclusion
+
+| Classe | Sites |
+|---|---|
+| **A**, à coder (SRC-6) | Decathlon, iStyle, Playstore, Le Mobilier, Mojaa |
+| **A sous réserve**, décision de Kamel | Mediazone |
+| À relire avec accord de Kamel (site injoignable ce jour-là) | SmartGSM, Teleboutique, gsm.ma |
+| Pas A | inwi (réserve fidélité), iboga.ma, Chorafa Phone, Sentoria (société), Lattafa (prix barré) |
+| Bloqués | Digitronics, Jabador Maroc |
+
+Familles toujours sans source A : Oppo, Honor, Realme, Infinix, Xiaomi (téléphones), parfums ; PC portables hors Apple sauf Mediazone.
