@@ -3,6 +3,7 @@ import {
   conditionType,
   conditionVille,
   conditionsBase,
+  jointureFiltres,
   type FiltresDeals,
   type Lieur,
 } from "./dealsFilters.js";
@@ -43,6 +44,7 @@ export function requeteTotal(f: FiltresDeals): { text: string; values: unknown[]
       select count(*)::int as total
       from deals d
       left join enseignes e on e.id = d.enseigne_id
+      ${jointureFiltres(f)}
       where ${conditions.join(" and ")}
     `,
     values: l.values,

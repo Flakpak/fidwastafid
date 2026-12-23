@@ -97,6 +97,7 @@ registry.registerPath({
       content: { "application/json": { schema: paginated(Deal, "DealPage") } },
     },
     400: errorResponse("Curseur invalide pour ce tri ou pour ces filtres"),
+    429: errorResponse("Trop de recherches dans les offres expirées (q avec statut=expire)"),
   },
   tags: ["deals"],
 });
@@ -122,6 +123,7 @@ registry.registerPath({
   },
   responses: {
     200: { description: "OK", content: { "application/json": { schema: CompteDeals } } },
+    429: errorResponse("Trop de recherches dans les offres expirées (q avec statut=expire)"),
   },
   tags: ["deals"],
 });

@@ -43,17 +43,23 @@ export interface DealsCursor {
    * de la discipline du client.
    */
   filtres: string;
+  /**
+   * Niveau de la recherche par mots retenu à la première page (amendement 61) :
+   * les pages suivantes le reprennent sans le recalculer. Absent sans recherche.
+   */
+  niveau?: "a" | "b" | "c";
 }
 
 export function isDealsCursor(value: unknown): value is DealsCursor {
   if (typeof value !== "object" || value === null) return false;
-  const { tri, value: v, publicId, asOf, filtres } = value as Record<string, unknown>;
+  const { tri, value: v, publicId, asOf, filtres, niveau } = value as Record<string, unknown>;
   return (
     (tri === "score" || tri === "recent" || tri === "tendance") &&
     typeof v === "string" &&
     typeof publicId === "string" &&
     (asOf === undefined || typeof asOf === "string") &&
-    typeof filtres === "string"
+    typeof filtres === "string" &&
+    (niveau === undefined || niveau === "a" || niveau === "b" || niveau === "c")
   );
 }
 

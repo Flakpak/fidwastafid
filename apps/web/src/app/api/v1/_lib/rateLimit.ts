@@ -12,6 +12,10 @@ export const RATE_LIMITS = {
   profil: { limit: 10, windowSeconds: 3600 },
   // Déclenche un envoi d'email — plus conservateur que les autres écritures.
   reinitialisation: { limit: 3, windowSeconds: 3600 },
+  // Recherche dans les offres expirées (RECH-1) : la seule recherche publique comparée en SQL, titre par titre, donc
+  // lente. Le site ne l'envoie jamais ; 20 par minute et par adresse, liste et total confondus, suffisent à un usage à
+  // la main (10 recherches) et bornent la charge qu'une seule adresse peut imposer à la base.
+  recherche_expirees: { limit: 20, windowSeconds: 60 },
 } as const;
 
 export type RateLimitAction = keyof typeof RATE_LIMITS;
@@ -66,6 +70,14 @@ export async function isRateLimited(action: RateLimitAction, request: Request, u
   ]);
 
   return countIp > limit || countUser > limit;
+}
+
+/**
+ * Variante par adresse seule : lecture publique, sans compte utilisateur.
+ */
+export async function isRateLimitedByIp(action: RateLimitAction, request: Request): Promise<boolean> {
+  const { limit, windowSeconds } = RATE_LIMITS[action];
+  return (await countInWindow(`${action}:ip:${getClientIp(request)}`, windowSeconds)) > limit;
 }
 
 /**
