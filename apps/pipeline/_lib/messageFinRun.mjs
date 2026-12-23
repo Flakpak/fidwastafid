@@ -44,7 +44,6 @@ export const ETAPES_AVAL = {
   publication: "publication automatique",
   expiration_auto_draft: "expiration des auto_draft",
   revalidation: "revalidation Next.js",
-  disparus: "expiration des deals disparus",
 };
 
 /** Fragment de nom d'hôte propre à chaque source, pour rattacher un refus à sa source. */
@@ -82,6 +81,17 @@ const LIBELLES_CAUSE = {
   partiel_crawl_delay: "partiel (Crawl-delay)",
   coupee: "coupée par l'interrupteur",
 };
+
+/** Incidents du robot en une ligne, ou null (vérification des disparus : job séparé, après le message de fin de run). */
+export function ligneIncidents({ domaines, urlsRefusees, suspendus, nonSignes }) {
+  const parties = [
+    domaines.size ? `domaines injoignables : ${[...domaines].map(([h, c]) => `${h} (${c})`).join(", ")}` : null,
+    urlsRefusees.length ? `URL refusées par robots.txt : ${urlsRefusees.length}` : null,
+    suspendus ? `domaines suspendus : ${suspendus}` : null,
+    nonSignes ? `incidents de signature (Web Bot Auth) : ${nonSignes}` : null,
+  ].filter(Boolean);
+  return parties.length ? `🤖 ${parties.join(" · ")}` : null;
+}
 
 /** Liste de SOURCES_ATTENDUES (séparée par virgules et espaces). */
 export function lireSourcesAttendues(texte) {

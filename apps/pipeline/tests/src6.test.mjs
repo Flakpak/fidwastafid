@@ -202,6 +202,20 @@ console.log("SRC-6 — stock lu sur la fiche");
   check("prix, prix barré différents, fiche illisible ou disparue → jamais transmis", ["002", "003", "004", "005"].every((i) => !de(i)));
   check("remise insuffisante ou non neuf : aucune requête, motif laissé à l'insertion", !lus.some((u) => /00[67]$/.test(u)) && de("006")?.disponible === null && de("007")?.disponible === null);
   check("stock déjà connu par la liste : pas de requête", !lus.some((u) => u.endsWith("008")) && de("008")?.disponible === true);
+  // Offres déjà en ligne : non relues au même prix, lues en premier si le prix a changé.
+  {
+    const ouverts = [];
+    const x = await confirmerStock([d(0), d(1), d(2, 45), d(3, 60)], {
+      lire: async (u) => { ouverts.push(u.slice(-3)); return u; },
+      lireFiche: () => ({ disponible: true, prix: 1, barre: 2 }),
+      enLigne: new Map([["https://x.ma/000", 500], ["https://x.ma/002", 700]]),
+      budget, journaliser: muet, bornes: FICHES_PAR_RUN,
+    });
+    check("déjà en ligne au même prix : aucune requête, transmise et marquée", !ouverts.includes("000") && x.deals.find((o) => o.lien.endsWith("000"))?.deja_en_ligne === true && x.bilan.dejaEnLigne === 1);
+    check("prix changé : lue en premier, puis les nouvelles", JSON.stringify(ouverts) === '["002","003","001"]');
+    const y = await confirmerStock([d(0), d(1)], { lire: async () => { throw new Error("ne doit rien lire"); }, lireFiche: () => null, enLigne: new Map([["https://x.ma/009", 500]]), modele: () => "m", budget, journaliser: muet });
+    check("autre coloris d'un modèle déjà en ligne : ni lu ni transmis", y.bilan.lues === 0 && y.deals.length === 0 && y.bilan.dejaEnLigne === 2);
+  }
   const refus = await confirmerStock([d(0), d(1)], { lire: async () => { throw new Error("HTTP 403 sur x"); }, lireFiche: () => null, budget, journaliser: muet });
   check("refus du site (403) : arrêt au premier, rien n'est transmis", refus.bilan.interrompu && refus.bilan.lues === 1 && refus.deals.length === 0);
 }

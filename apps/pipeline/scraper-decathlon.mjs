@@ -25,7 +25,7 @@ import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter, creerBudgetTemps } from "./robots.mjs";
 import { idDecathlon, prixDecathlon } from "./_lib/lecteursProduit.mjs";
-import { garderUnParModele, lireStockSurFiche, resumeSimulation } from "./scraper-src5.mjs";
+import { chargerDejaEnLigne, garderUnParModele, lireStockSurFiche, resumeSimulation } from "./scraper-src5.mjs";
 import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
 import { pathToFileURL } from "node:url";
 import * as cheerio from "cheerio";
@@ -154,7 +154,7 @@ export function dernierePage(html) {
  * Lit TOUTES les pages de promotions (sinon le plafond de 100 ne garde pas les meilleures remises), puis le stock sur la
  * fiche. Aucun effet de bord hors `lire`, `pause`, `journaliser` et le budget : testable sans réseau.
  */
-export async function collecterDecathlon({ lire, budget, pause = (ms) => new Promise((r) => setTimeout(r, ms)), journaliser = console.log }) {
+export async function collecterDecathlon({ lire, budget, enLigne = null, pause = (ms) => new Promise((r) => setTimeout(r, ms)), journaliser = console.log }) {
   const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, pages: 0, pagesPolluees: 0, interrompu: false, partiel: false, plafond: false };
   const vus = new Set();
   let derniere = null;
@@ -196,9 +196,10 @@ export async function collecterDecathlon({ lire, budget, pause = (ms) => new Pro
     if (n >= (derniere ?? Infinity) || nouveaux.length === 0) break;
     if (n === MAX_PAGES) journaliser(`   ::warning::${MAX_PAGES} pages lues sur ${derniere ?? "?"} : plafond de sécurité atteint.`);
   }
-  await lireStockSurFiche("decathlon", etat, { lire, budget, journaliser });
+  const modele = (lien) => idDecathlon(lien)?.split("-")[0] ?? lien;
+  await lireStockSurFiche("decathlon", etat, { lire, budget, enLigne, modele, journaliser });
   // Lien /p/<modèle>-<coloris>- : le modèle seul, une fois le stock de chaque coloris connu.
-  garderUnParModele(etat, (d) => idDecathlon(d.lien)?.split("-")[0] ?? d.lien, journaliser);
+  garderUnParModele(etat, (d) => modele(d.lien), journaliser);
   return etat;
 }
 
@@ -208,7 +209,11 @@ async function main() {
   const debut = Date.now();
   let etat;
   try {
-    etat = await collecterDecathlon({ lire: fetchPage, budget: creerBudgetTemps({ budgetMs: SOURCES_SRC6.decathlon.budgetMs }) });
+    etat = await collecterDecathlon({
+      lire: fetchPage,
+      budget: creerBudgetTemps({ budgetMs: SOURCES_SRC6.decathlon.budgetMs }),
+      enLigne: simulation ? null : await chargerDejaEnLigne("decathlon"),
+    });
   } catch (err) {
     console.error(`❌ ${err.message}`);
     process.exit(1);

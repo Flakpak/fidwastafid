@@ -27,6 +27,10 @@ import { parsePresta16 } from "./_lib/collecteSrc5.mjs";
 import { termeNonNeuf } from "./_lib/produitNeuf.mjs";
 import { termePirate } from "./_lib/produitPirate.mjs";
 import { confirmerStock, unParModele } from "./_lib/stockFiche.mjs";
+import { creerAcces } from "./_lib/acces.mjs";
+import { lireEnLigne } from "./_lib/collecteApi.mjs";
+import { noterResume } from "./_lib/resumeRun.mjs";
+import { chargerEnLigne } from "@fidwastafid/ingestion/lib/verificationsBase.mjs";
 import { lireFicheSource } from "./_lib/lecteursProduit.mjs";
 import { evaluerRemise } from "./remise.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
@@ -53,7 +57,7 @@ async function obtenir(url, accept) {
  * Parcourt la source. `lire(url)` rend le corps de l'URL (texte). Retourne tout ce que lit le collecteur ;
  * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
  */
-export async function collecter(source, cfg, { lire, budget, journaliser = console.log }) {
+export async function collecter(source, cfg, { lire, budget, enLigne = null, journaliser = console.log }) {
   const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false };
   const max = MAX_PAGES[cfg.methode];
   /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
@@ -138,7 +142,7 @@ export async function collecter(source, cfg, { lire, budget, journaliser = conso
       if (etat.partiel || etat.interrompu) break;
     }
   }
-  if (cfg.stockSurFiche) await lireStockSurFiche(source, etat, { lire, budget, journaliser });
+  if (cfg.stockSurFiche) await lireStockSurFiche(source, etat, { lire, budget, enLigne, journaliser });
   if (cfg.unParModele) garderUnParModele(etat, (d) => d.titre.toLowerCase(), journaliser);
   return etat;
 }
@@ -154,8 +158,8 @@ export function garderUnParModele(etat, cle, journaliser = console.log) {
  * 65ᵉ amendement : la liste ne donne pas un stock fiable, la fiche tranche avant l'insertion. Seules les offres dont le
  * stock est connu restent « revues » ; la lecture n'est donc jamais complète et n'autorise aucune expiration par absence.
  */
-export async function lireStockSurFiche(source, etat, { lire, budget, journaliser = console.log }) {
-  const { deals, bilan } = await confirmerStock(etat.deals, { lire, budget, journaliser, lireFiche: (html, lien) => lireFicheSource(source, html, lien) });
+export async function lireStockSurFiche(source, etat, { lire, budget, enLigne = null, modele, journaliser = console.log }) {
+  const { deals, bilan } = await confirmerStock(etat.deals, { lire, budget, enLigne, modele, journaliser, lireFiche: (html, lien) => lireFicheSource(source, html, lien) });
   const enStock = new Map(deals.filter((d) => d.disponible === true).map((d) => [d.lien, d]));
   etat.deals = deals;
   etat.releves = etat.releves.filter((r) => enStock.has(r.lien)).map((r) => ({ ...r, disponible: true }));
@@ -165,9 +169,37 @@ export async function lireStockSurFiche(source, etat, { lire, budget, journalise
   etat.plafond = true;
   etat.fiches = bilan;
   journaliser(
-    `🔎 Stock lu sur la fiche : ${bilan.lues} fiche(s) lue(s), ${bilan.enStock} en stock, ${bilan.epuisees} épuisée(s), ${bilan.disparues} disparue(s), ` +
+    `🔎 Stock lu sur la fiche : ${bilan.dejaEnLigne} déjà en ligne (non relues), ${bilan.lues} fiche(s) lue(s), ${bilan.enStock} en stock, ${bilan.epuisees} épuisée(s), ${bilan.disparues} disparue(s), ` +
       `${bilan.prixDifferent} prix différent(s) de la liste, ${bilan.illisibles} illisible(s), ${bilan.nonLues} candidate(s) non lue(s) ce jour.`
   );
+}
+
+/**
+ * Offres déjà en ligne de la source (Map lien → prix), ou null si elles sont inconnues : le collecteur relit alors les
+ * meilleures remises sans distinction, et le résumé du run le dit.
+ */
+export async function chargerDejaEnLigne(source, { acces = null } = {}) {
+  try {
+    const a = acces ?? creerAcces();
+    if (a.mode === "api") {
+      const enLigne = await lireEnLigne(a.api(), source);
+      if (enLigne) return enLigne;
+      throw new Error("le site en service ne connaît pas encore cette lecture");
+    }
+    if (!process.env.DATABASE_URL) {
+      console.log("ℹ️ Aucune base configurée : offres déjà en ligne inconnues.");
+      return null;
+    }
+    const client = await a.ouvrirBase();
+    try {
+      return new Map(await chargerEnLigne(client, source));
+    } finally {
+      await client.end();
+    }
+  } catch (err) {
+    noterResume({ [`en-ligne-${source}`]: `⚠️ ${source} : offres déjà en ligne non lues (${err.message}), fiches relues sans distinction`.slice(0, 300) });
+    return null;
+  }
 }
 
 /** Lecteur réseau : texte du corps ; Woo : { corps, totalPages }. */
@@ -232,7 +264,8 @@ async function main() {
   const lire = lecteurReseau(cfg);
   let etat;
   try {
-    etat = await collecter(source, cfg, { lire, budget });
+    const enLigne = cfg.stockSurFiche && !simulation ? await chargerDejaEnLigne(source) : null;
+    etat = await collecter(source, cfg, { lire, budget, enLigne });
   } catch (err) {
     console.error(`❌ ${source} : ${err.message}`);
     process.exit(1);

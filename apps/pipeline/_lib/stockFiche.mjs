@@ -28,7 +28,8 @@ const JOUR_MS = 86_400_000;
  */
 export function unParModele(deals, cle) {
   const garde = new Map();
-  const mieux = (a, b) => Number(b.disponible !== false) - Number(a.disponible !== false) || taux(b) - taux(a) || a.lien.localeCompare(b.lien);
+  // Le coloris déjà en ligne garde sa place : jamais deux fiches pour un modèle, d'un jour à l'autre.
+  const mieux = (a, b) => Number(b.deja_en_ligne === true) - Number(a.deja_en_ligne === true) || Number(b.disponible !== false) - Number(a.disponible !== false) || taux(b) - taux(a) || a.lien.localeCompare(b.lien);
   for (const d of deals) {
     const k = cle(d);
     const actuel = garde.get(k);
@@ -49,24 +50,35 @@ export function choisirFiches(deals, { meilleures, rotation, jour }) {
 /**
  * @param {object[]} deals offres de la liste ; celles dont `disponible` est déjà connu ne sont pas relues.
  * @param {{ lire: (url: string, accept: string) => Promise<string>, lireFiche: (html: string, lien: string) => object | null,
- *   budget: { epuise: () => boolean }, maintenant?: number, bornes?: { meilleures: number, rotation: number }, journaliser?: (l: string) => void }} p
+ *   budget: { epuise: () => boolean }, enLigne?: Map<string, number> | null, modele?: (lien: string) => string, maintenant?: number, bornes?: { meilleures: number, rotation: number }, journaliser?: (l: string) => void }} p
  */
-export async function confirmerStock(deals, { lire, lireFiche, budget, maintenant = Date.now(), bornes = FICHES_PAR_RUN, journaliser = console.log }) {
-  const bilan = { lues: 0, enStock: 0, epuisees: 0, disparues: 0, prixDifferent: 0, illisibles: 0, nonLues: 0, partiel: false, interrompu: false };
+export async function confirmerStock(deals, { lire, lireFiche, budget, enLigne = null, modele = (lien) => lien, maintenant = Date.now(), bornes = FICHES_PAR_RUN, journaliser = console.log }) {
+  const bilan = { dejaEnLigne: 0, lues: 0, enStock: 0, epuisees: 0, disparues: 0, prixDifferent: 0, illisibles: 0, nonLues: 0, partiel: false, interrompu: false };
   const connus = deals.filter((d) => typeof d.disponible === "boolean");
   // Seules les offres que l'insertion pourrait garder méritent une requête ; les autres restent, sans stock, pour être
   // écartées et journalisées avec leur vrai motif (remise, contenu, non neuf).
   const candidats = [];
   const ecartees = [];
+  // Déjà en ligne au même prix : la vérification quotidienne relit ces fiches, le collecteur garde son temps pour les
+  // nouvelles. Elles restent dans l'archive (comptées en doublon), jamais « revues ». Prix changé : lues en premier.
+  const prixChanges = [];
+  const modelesEnLigne = new Set([...(enLigne?.keys() ?? [])].map(modele));
   for (const d of deals.filter((x) => typeof x.disponible !== "boolean")) {
     const garde =
       evaluerRemise(d.prix_promo, d.prix_normal, d.categorie).retenu &&
       !termeExclu(d.titre, d.rayon, d.categorie) &&
       !termePirate({ textes: [d.titre, d.rayon], categorie: d.categorie }) &&
       !termeNonNeuf({ textes: [d.titre, d.rayon], categorie: d.categorie });
-    (garde ? candidats : ecartees).push(d);
+    if (!garde) ecartees.push(d);
+    else if (enLigne?.has(d.lien)) {
+      if (memePrix(enLigne.get(d.lien), d.prix_promo)) {
+        connus.push({ ...d, deja_en_ligne: true });
+        bilan.dejaEnLigne++;
+      } else prixChanges.push(d);
+    } else if (modelesEnLigne.has(modele(d.lien))) bilan.dejaEnLigne++; // autre coloris d'un modèle déjà en ligne
+    else candidats.push(d);
   }
-  const aLire = choisirFiches(candidats, { ...bornes, jour: Math.floor(maintenant / JOUR_MS) });
+  const aLire = [...prixChanges, ...choisirFiches(candidats, { ...bornes, jour: Math.floor(maintenant / JOUR_MS) })];
   const confirmes = [];
   let deSuite = 0;
   for (const d of aLire) {
@@ -113,6 +125,6 @@ export async function confirmerStock(deals, { lire, lireFiche, budget, maintenan
     bilan.enStock++;
     confirmes.push({ ...d, disponible: true, photo_url: offre.photo ?? d.photo_url ?? null, ...(offre.etatAffiche ? { etat_affiche: offre.etatAffiche } : {}) });
   }
-  bilan.nonLues = candidats.length - bilan.lues;
+  bilan.nonLues = prixChanges.length + candidats.length - bilan.lues;
   return { deals: [...connus, ...confirmes, ...ecartees], bilan };
 }

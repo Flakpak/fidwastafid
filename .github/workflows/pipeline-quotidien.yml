@@ -1653,16 +1653,6 @@ jobs:
           curl -sf -X POST "https://fidwastafid.com/api/revalidate" \
             -H "x-revalidate-token: ${{ secrets.REVALIDATE_TOKEN }}"
 
-      # Lot SEO-2f (trente et unième amendement) : après toutes les insertions,
-      # donc avec un vu_le à jour. Après la revalidation : un échec ici fait
-      # échouer le job sans en priver le site.
-      - name: Expiration des deals disparus chez l'enseigne
-        id: disparus
-        if: ${{ !cancelled() }}
-        env:
-          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
-        run: pnpm --filter pipeline run verifier-disparus
-
       # Lot CLS-1 : le dimanche, origines absentes de la table de correspondance.
       - name: Résumé des « Autre » (dimanche)
         if: always()
@@ -1696,6 +1686,18 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+      # SRC-6 : robots.txt déjà lus et sites laissés pour ce run, transmis au job « verification-disparus » : un site qui
+      # a refusé la collecte n'y est pas sollicité de nouveau. Aucun secret dans ce dossier.
+      - name: État du robot pour la vérification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: etat-robot-${{ github.run_id }}
+          path: ${{ runner.temp }}/fidwastafid-robots/
+          retention-days: 1
+          if-no-files-found: ignore
+          overwrite: true
+
       # Même raison que pour le backup (fait générateur du 27/07/2026, cf.
       # db-backup.yml) : la note en tête de ce fichier disait « GitHub notifie
       # par email, suffisant à cette échelle » — c'est faux pour un run de cron,
@@ -1728,6 +1730,59 @@ jobs:
 
             La collecte dépose ses résultats par l'API d'ingestion du site : vérifier aussi
             `/api/sante` (`ingestion` doit valoir « ok ») et les secrets `INGESTION_*`.
+
+  # ----------------------------------------------------------------------
+  # VÉRIFICATION DES OFFRES EN LIGNE (lot SEO-2f, 31e amendement ; job séparé depuis SRC-6) — après la collecte, donc
+  # avec un vu_le à jour, et avec sa propre limite de temps. Sites lus en parallèle, une requête par seconde au plus par
+  # site, 12 minutes de lecture au plus par site : chaque source garde sa part. Joué même si la collecte a échoué.
+  # ----------------------------------------------------------------------
+  verification-disparus:
+    needs: [verrou, pipeline]
+    if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Absent (collecte arrêtée avant tout envoi) : le robot relit les robots.txt.
+      - name: État du robot laissé par la collecte
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: etat-robot-${{ github.run_id }}
+          path: ${{ runner.temp }}/fidwastafid-robots
+
+      - name: Expiration des deals disparus chez l'enseigne
+        id: disparus
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: pnpm --filter pipeline run verifier-disparus
+
+      - name: Alerte — échec de la vérification
+        if: failure()
+        uses: ./.github/actions/alerte-issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        with:
+          label: alerte-verification
+          depot: ${{ github.repository }}
+          titre: "Vérification des offres en ligne en échec"
+          corps: |
+            Le job `verification-disparus` du workflow **Pipeline quotidien** a **échoué** :
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            La collecte du jour n'est pas en cause. Les offres non vérifiées restent en ligne et passent les
+            premières au run suivant.
 
   # ----------------------------------------------------------------------
   # SUPERVISION DES SOURCES (lot du 12/08/2026) — lit pipeline_runs (écrite

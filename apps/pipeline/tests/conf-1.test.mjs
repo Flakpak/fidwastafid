@@ -193,7 +193,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
 // ------------------------------------------------------------------
 console.log("workflow — isolement des sources et étapes aval");
 const debutJob = WORKFLOW.indexOf("\n  pipeline:\n");
-const finJob = WORKFLOW.indexOf("\n  verification-sources:\n");
+const finJob = WORKFLOW.indexOf("\n  verification-disparus:\n");
 const corps = WORKFLOW.slice(debutJob, finJob);
 // Étapes : { nom, id, si, continuer, commande }, lues par blocs « - name: » / « - uses: » / « - run: ».
 const etapes = [];
@@ -225,7 +225,7 @@ for (const [source, [scraping, insertion]] of principales) {
 for (const id of [...Object.keys(ETAPES_AVAL), "fin_run"]) {
   check(`étape ${id} : exécutée sauf annulation`, parId(id)?.si === "${{ !cancelled() }}");
 }
-check("ordre : étapes aval après toutes les sources", ["publication", "expiration_auto_draft", "revalidation", "disparus", "fin_run"].every((id) => etapes.indexOf(parId(id)) > etapes.indexOf(parId("insertion_biougnach"))));
+check("ordre : étapes aval après toutes les sources", ["publication", "expiration_auto_draft", "revalidation", "fin_run"].every((id) => etapes.indexOf(parId(id)) > etapes.indexOf(parId("insertion_biougnach"))));
 check("anciennes alertes séparées retirées du job (un seul message)", !corps.includes("signaler-robots") && !corps.includes("signaler-run\n") && corps.includes("signaler-fin-run"));
 check("le message reçoit les résultats des étapes", /STEPS_JSON: \$\{\{ toJSON\(steps\) \}\}/.test(corps) && /RUN_ID: \$\{\{ github\.run_id \}\}/.test(corps));
 check("enregistrement d'échec Bringo sous le nom canonique", !/enregistrer-echec-scraping bringo (injoignable|rien_retenu)/.test(corps) && /enregistrer-echec-scraping bringo-casablanca injoignable/.test(corps));
@@ -277,7 +277,7 @@ for (const [source, [scraping, insertion]] of principales) {
   const s = simuler(new Set(tous.filter((id) => id.startsWith("scraping"))));
   check("tous les scrapings en échec : étapes aval et message exécutés", aval.every((id) => s.resultats[id] === "success"));
   const t = simuler(new Set(["publication"]));
-  check("publication en échec : les étapes suivantes et le message s'exécutent, job en échec signalé", ["expiration_auto_draft", "revalidation", "disparus", "fin_run"].every((id) => t.resultats[id] === "success") && t.jobEnEchec);
+  check("publication en échec : les étapes suivantes et le message s'exécutent, job en échec signalé", ["expiration_auto_draft", "revalidation", "fin_run"].every((id) => t.resultats[id] === "success") && t.jobEnEchec);
 }
 
 // ------------------------------------------------------------------
@@ -294,6 +294,20 @@ console.log("alertes de série — alerte-sources ne dépend plus du succès de 
   // Cas d'août 2026 : 4 échecs « injoignable » consécutifs (seuil 2) → alerte.
   const serie = serieActuelle(["injoignable", "injoignable", "injoignable", "injoignable"]);
   check("Decathlon (4 échecs injoignable, seuil 2) : série détectée → ALERTE émise", serie?.cause === "injoignable" && serie.serie === 4 && serie.serie >= 2);
+}
+
+// ------------------------------------------------------------------
+console.log("SRC-6 — vérification des offres en ligne dans son propre job");
+{
+  const debut = WORKFLOW.indexOf("\n  verification-disparus:\n");
+  const bloc = WORKFLOW.slice(debut, WORKFLOW.indexOf("# SUPERVISION DES SOURCES", debut));
+  check("job présent, après la collecte, même si elle a échoué, jamais après annulation", debut > 0 && /needs: \[verrou, pipeline\]/.test(bloc) && /if: \$\{\{ !cancelled\(\)/.test(bloc));
+  check("respecte le verrou du jour et le mode API", bloc.includes("needs.verrou.outputs.executer != 'non'") && bloc.includes("vars.INGESTION_MODE == 'api'"));
+  check("sa propre limite de temps, au-dessus du budget de lecture", Number(bloc.match(/timeout-minutes: (\d+)/)?.[1]) * 0.8 > 12);
+  check("étape retirée du job de collecte", etapes.every((e) => e.id !== "disparus") && !corps.includes("run verifier-disparus"));
+  const envoi = corps.match(/uses: actions\/upload-artifact@\S+\n\s+with:\n\s+name: (etat-robot-\S+ \S+ \S+)/)?.[1];
+  check("état du robot transmis d'un job à l'autre sous le même nom", Boolean(envoi) && bloc.includes(`name: ${envoi}`));
+  check("un échec alerte", /if: failure\(\)\n\s+uses: \.\/\.github\/actions\/alerte-issue/.test(bloc));
 }
 
 // ------------------------------------------------------------------

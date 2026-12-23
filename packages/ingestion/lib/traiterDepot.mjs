@@ -297,6 +297,11 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
       doublons++;
       continue;
     }
+    // SRC-6 : passée sans lecture de sa fiche parce qu'elle était en ligne. Si elle ne l'est plus, son stock est inconnu.
+    if (raw.deja_en_ligne === true) {
+      doublons++;
+      continue;
+    }
     const aReactiver = choisirLigneReactivable(lignesFiche);
     if (aReactiver) {
       if (!budgetRun.prendre()) continue;

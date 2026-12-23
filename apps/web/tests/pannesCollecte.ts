@@ -374,8 +374,9 @@ const tous: Record<string, () => Promise<Resultat>> = {
     regle = () => ({ t: "passe" });
     await dormir(5000);
     const n = Number((await sql("select count(*)::int as n from verifications_liens"))[0].n);
+    const nbSources = Number((await sql("select count(distinct e.slug)::int as n from verifications_liens v join deals d on d.id = v.deal_id join enseignes e on e.id = d.enseigne_id"))[0].n);
     const envois = vues.filter((x) => x.methode === "POST" && /\/verifications$/.test(x.chemin)).length;
-    return { scenario: "delai-depasse-sur-verifications", constats: [constat("une seule requête envoyée (jamais renvoyée automatiquement)", envois === 1, `${envois}`), constat("erreur nommée « résultat inconnu »", /résultat inconnu|ErreurResultatInconnu/.test(v.sortie), `code ${v.code}`), constat("aucun doublon : autant de vérifications qu'en référence", n === refVerif, `${n} / ${refVerif}`)], mesures: { code: v.code, ms: v.ms } };
+    return { scenario: "delai-depasse-sur-verifications", constats: [constat("une requête par source (jamais renvoyée automatiquement)", envois === nbSources, `${envois}`), constat("erreur nommée « résultat inconnu »", /résultat inconnu|ErreurResultatInconnu/.test(v.sortie), `code ${v.code}`), constat("aucun doublon : autant de vérifications qu'en référence", n === refVerif, `${n} / ${refVerif}`)], mesures: { code: v.code, ms: v.ms } };
   },
 
   async "api-coupee-tout-un-run"() {

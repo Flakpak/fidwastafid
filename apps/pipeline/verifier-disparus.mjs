@@ -2,6 +2,9 @@
 // FIDWASTAFID — Expiration des deals disparus chez l'enseigne (lot SEO-2f)
 // Usage : node verifier-disparus.mjs [--dry-run]
 //
+// Job séparé, après la collecte (SRC-6) : sa propre limite de temps, les sites lus en parallèle, jamais plus d'une
+// requête par seconde sur un même site, une part de lecture par source. Une source coupée (SOURCES_COUPEES) n'est pas lue.
+//
 // Règles et requêtes : _lib/verifierDisparus.mjs. --dry-run : vraies requêtes
 // HTTP, transaction en LECTURE SEULE, aucune écriture, toutes les décisions
 // en sortie (JSON), aucune alerte.
@@ -13,6 +16,8 @@
 // ============================================================
 
 import { noterResume } from "./_lib/resumeRun.mjs";
+import { analyserIncidents, ligneIncidents, lireSourcesAttendues } from "./_lib/messageFinRun.mjs";
+import { lireIncidents } from "./robots.mjs";
 import { enregistrerReleves, ligneQualite } from "./_lib/produits.mjs";
 import {
   appliquer,
@@ -32,6 +37,26 @@ const aBlanc = process.argv.includes("--dry-run");
 const acces = demarrer();
 acces.exigerBase();
 
+/** Ce qui doit se voir hors du journal : le message de fin de run est déjà parti, tout va dans l'alerte de ce job. */
+const notes = [];
+const noter = (cle, texte) => {
+  noterResume({ [cle]: texte.slice(0, 300) });
+  notes.push(texte.slice(0, 300));
+};
+const incidentsAvant = process.env.RUNNER_TEMP ? lireIncidents(process.env.RUNNER_TEMP).length : 0;
+/** Au plus par envoi à l'API (verificationsSchema). */
+const LOT_API = 300;
+
+/** Un seul message : expirations anormales, reports, incidents du robot. Rien à dire : rien d'envoyé. */
+async function alerter(sources) {
+  const incidents = process.env.RUNNER_TEMP ? lireIncidents(process.env.RUNNER_TEMP).slice(incidentsAvant) : [];
+  const lignes = [...notes, ligneIncidents(analyserIncidents(incidents))].filter(Boolean);
+  const alerte = messageAlerte(sources);
+  if (!alerte && lignes.length === 0) return;
+  const message = [alerte ?? "⚠️ fidwastafid — vérification des deals disparus", ...lignes].join("\n").slice(0, 2000);
+  await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
+}
+
 let client = null;
 let code = 0;
 try {
@@ -45,12 +70,20 @@ try {
     selection = await chargerCandidats(client);
     await client.query("commit");
   }
+  const coupees = new Set(lireSourcesAttendues(process.env.SOURCES_COUPEES));
+  if (coupees.size > 0) {
+    const avant = selection.candidats.length;
+    selection.candidats = selection.candidats.filter((d) => !coupees.has(d.source));
+    console.log(`::warning::source(s) coupée(s) par SOURCES_COUPEES : ${[...coupees].join(", ")}, ${avant - selection.candidats.length} offre(s) non vérifiée(s).`);
+  }
   console.log(`🔎 ${selection.candidats.length} candidat(s) sur ${selection.totalCandidats}${aBlanc ? " — à blanc" : ""}.`);
 
-  const reportees = messageReportees(selection);
-  if (reportees && !aBlanc) noterResume({ verifications: reportees });
-
-  const { verifications, sources } = await evaluer(selection, { ouvrirUrl: creerOuvreur() });
+  const { verifications, sources, horsBudget } = await evaluer(selection, { ouvrirUrl: creerOuvreur() });
+  const reportees = messageReportees({ auDela: selection.auDela, horsBudget });
+  if (reportees) {
+    if (aBlanc) console.log(reportees);
+    else noter("verifications", reportees);
+  }
   for (const [nom, s] of Object.entries(sources)) console.log(`   ${nom} : ${JSON.stringify(s)}`);
 
   if (aBlanc) {
@@ -69,14 +102,26 @@ try {
     console.log(`DECISIONS_JSON=${JSON.stringify(decisions)}`);
   } else if (acces.mode === "api") {
     // Le texte des pages visitées ne part jamais (allegerVerifications) ; les relevés de prix sont écrits côté serveur.
-    const r = await appliquerVerifications(acces.api(), verifications);
-    console.log(`✅ ${r.expirations} deal(s) expiré(s), ${r.misesAJour} prix mis à jour, ${r.revus} revu(s), ${verifications.length} vérification(s) tracée(s).`);
-    for (const [source, bilan] of Object.entries(r.releves ?? {})) console.log(ligneQualite(`${source}, vérification`, bilan));
-    for (const raison of Object.values(r.releves_en_echec ?? {})) {
-      noterResume({ "releves-verification": `⚠️ Relevés de prix de la vérification non écrits : ${raison}`.slice(0, 300) });
+    // Par source, puis par lots : un envoi refusé n'emporte pas les autres sources, et fait échouer le job à la fin.
+    const total = { expirations: 0, misesAJour: 0, revus: 0, tracees: 0 };
+    for (const source of Object.keys(sources)) {
+      const lot = verifications.filter((v) => v.deal.source === source);
+      for (let i = 0; i < lot.length; i += LOT_API) {
+        try {
+          const r = await appliquerVerifications(acces.api(), lot.slice(i, i + LOT_API));
+          for (const cle of ["expirations", "misesAJour", "revus"]) total[cle] += r[cle];
+          total.tracees += r.verifications;
+          for (const [s, bilan] of Object.entries(r.releves ?? {})) console.log(ligneQualite(`${s}, vérification`, bilan));
+          for (const raison of Object.values(r.releves_en_echec ?? {})) noter(`releves-verification-${source}`, `⚠️ Relevés de prix de la vérification non écrits : ${raison}`);
+        } catch (err) {
+          console.error(`❌ ${source} : décisions non appliquées : ${err.message}`);
+          noter(`verification-${source}`, `❌ Vérification des disparus, ${source} : décisions non appliquées (${err.message})`);
+          code = 1;
+        }
+      }
     }
-    const message = messageAlerte(sources);
-    if (message) await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
+    console.log(`✅ ${total.expirations} deal(s) expiré(s), ${total.misesAJour} prix mis à jour, ${total.revus} revu(s), ${total.tracees} vérification(s) tracée(s).`);
+    await alerter(sources);
   } else {
     await client.query("begin");
     const { expirations, misesAJour, revus } = await appliquer(client, verifications);
@@ -89,10 +134,9 @@ try {
         console.log(ligneQualite(`${source}, vérification`, bilan));
       }
     } catch (err) {
-      noterResume({ "releves-verification": `⚠️ Relevés de prix de la vérification non écrits : ${err.message}`.slice(0, 300) });
+      noter("releves-verification", `⚠️ Relevés de prix de la vérification non écrits : ${err.message}`);
     }
-    const message = messageAlerte(sources);
-    if (message) await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
+    await alerter(sources);
   }
 } catch (err) {
   await client?.query("rollback").catch(() => {});

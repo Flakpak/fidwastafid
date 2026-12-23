@@ -12,7 +12,16 @@ import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
 
 export const JOURS_CANDIDAT = 3;
-export const PLAFOND_VERIFICATIONS = 300;
+/** Par SOURCE (SRC-6) : aucune n'épuise les places des autres, leurs sites sont lus en parallèle. */
+export const PLAFOND_VERIFICATIONS = 600;
+/**
+ * La fiche est LUE dès 2 jours et demi : lue à 05:35, une offre n'a pas tout à fait 3 jours au troisième passage si la
+ * collecte a été plus rapide, et attendrait le quatrième, donc plus de 4 jours. Avant 3 jours, elle n'est pas candidate
+ * (31ᵉ amendement) : la lecture ne peut que confirmer sa présence, jamais l'expirer ni changer son prix (evaluer, appliquer).
+ */
+export const JOURS_LECTURE = 2.5;
+/** Temps de lecture par site et par run : chaque source garde sa part. */
+export const BUDGET_SITE_MS = 12 * 60_000;
 
 export const MOTIFS = ["disparu_enseigne", "rupture", "promo_terminee", "non_revu_7j", "non_revu_21j"];
 export const expire = (decision) => MOTIFS.includes(decision);
@@ -39,7 +48,7 @@ const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
 
 /**
  * Publiés actifs scrapés, avec lien : les candidats (plus anciens d'abord,
- * plafonnés), le nombre d'actifs par source et les témoins possibles.
+ * plafonnés par source), ceux au-delà du plafond, le nombre d'actifs par source et les témoins possibles.
  */
 export async function chargerCandidats(client) {
   const { rows } = await client.query(
@@ -72,12 +81,37 @@ export function selectionner(deals) {
   });
   const actifs = new Map();
   for (const d of deals) if (!d.soumis) actifs.set(d.source, (actifs.get(d.source) ?? 0) + 1);
-  const candidats = verifiables.filter((d) => d.age > JOURS_CANDIDAT).sort((a, b) => b.age - a.age);
+  const mures = verifiables.filter((d) => d.age > JOURS_LECTURE).sort((a, b) => b.age - a.age);
+  const parSource = new Map();
+  const candidats = mures.filter((d) => {
+    const n = (parSource.get(d.source) ?? 0) + 1;
+    parSource.set(d.source, n);
+    return n <= PLAFOND_VERIFICATIONS;
+  });
+  const auDela = Object.fromEntries([...parSource].filter(([, n]) => n > PLAFOND_VERIFICATIONS).map(([s, n]) => [s, n - PLAFOND_VERIFICATIONS]));
   const temoins = new Map();
   for (const d of verifiables) {
     if (d.age < 2) temoins.set(d.source, [...(temoins.get(d.source) ?? []), d]);
   }
-  return { candidats: candidats.slice(0, PLAFOND_VERIFICATIONS), totalCandidats: candidats.length, actifs, temoins };
+  return { candidats, totalCandidats: mures.length, auDela, actifs, temoins };
+}
+
+/**
+ * Offres d'une source déjà en base et encore valables : [lien, prix]. Le collecteur d'une source à stock sur fiche ne les
+ * relit pas (la vérification s'en charge, plus anciennes d'abord) et garde son temps pour les nouvelles (SRC-6).
+ */
+export async function chargerEnLigne(client, source) {
+  const { rows } = await client.query(
+    `select d.lien, d.prix_promo::float8 as prix
+       from deals d
+       left join enseignes e on e.id = d.enseigne_id
+      where d.statut in ('publie', 'auto_draft') and d.supprime_le is null and d.submitter_id is null and d.lien is not null
+        and (d.date_fin is null or d.date_fin >= public.jour_maroc())
+        and (${SOURCE_SQL}) = $1
+      order by d.id`,
+    [source]
+  );
+  return rows.map((r) => [r.lien, r.prix]);
 }
 
 /**

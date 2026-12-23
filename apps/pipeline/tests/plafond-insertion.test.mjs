@@ -66,9 +66,8 @@ const message = messageResume(lireResume(dossier), "https://run");
 check("lignes des étapes réunies, une par clé", message.includes("ligne a2") && message.includes("ligne b") && !message.includes("ligne a\n"));
 check("rien à signaler → aucun message", messageResume({}) === null);
 check("message borné à 2 000 caractères", messageResume({ a: "x".repeat(5000) }).length === 2000);
-const n = (k) => Array.from({ length: k });
-check("SEO-2f : plus de 300 candidats → reportés signalés", PLAFOND_VERIFICATIONS === 300 && /50 reporté/.test(messageReportees({ candidats: n(300), totalCandidats: 350 })));
-check("SEO-2f : 300 candidats → rien", messageReportees({ candidats: n(300), totalCandidats: 300 }) === null);
+check("SEO-2f, SRC-6 : au-delà du plafond ou du temps d'une source → reportées signalées", PLAFOND_VERIFICATIONS === 600 && /57 offre\(s\) reportée\(s\).*kiabi 52, mojaa 5/.test(messageReportees({ auDela: { kiabi: 50 }, horsBudget: { kiabi: 2, mojaa: 5 } })));
+check("SEO-2f : rien de reporté → rien", messageReportees({ auDela: {}, horsBudget: {} }) === null);
 
 console.log("Vagues");
 const heures = (iso) => vaguesAVenir(new Date(iso)).join();

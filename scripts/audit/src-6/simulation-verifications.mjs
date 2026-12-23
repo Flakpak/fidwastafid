@@ -12,6 +12,8 @@ import { REGLES } from "../../../apps/pipeline/_lib/verifierDisparus.mjs";
 
 const politique = process.argv[2] ?? "avant";
 let graine = Number(process.argv[3] ?? 1);
+/** Écart entre la collecte la plus courte et la plus longue, en minutes. */
+const JITTER_MIN = Number(process.env.JITTER_MIN ?? 3);
 const JOURS = 30;
 const JOUR = 1440;
 const alea = () => ((graine = (graine * 48271) % 2147483647) / 2147483647);
@@ -62,7 +64,7 @@ for (const [source, c] of Object.entries(SOURCES)) {
   if (c.fiche) pool[source] = Array.from({ length: c.candidates }, () => ({ enStock: alea() < c.stock, offre: null }));
 }
 const secondesPar = (source) => (SOURCES[source].secondes ?? 1.1) * (REGLES[source]?.api ? 2 : 1);
-const ageMax = (liste, t) => liste.reduce((m, o) => Math.max(m, (t - o.vu) / JOUR), 0);
+const ageMax = (liste, t) => liste.reduce((m, o) => Math.max(m, (t - (o.lu ?? o.vu)) / JOUR), 0);
 const parSource = () => Object.fromEntries(Object.keys(SOURCES).map((k) => [k, offres.filter((o) => o.source === k).length]));
 
 const jours = [];
@@ -105,9 +107,10 @@ for (let j = 1; j <= JOURS; j++) {
     if (["istyle", "mojaa"].includes(source)) inseresSrc6 += n;
   });
   // Mesuré le 23/12 : 13,9 min avant la vérification pour 18 sources ; SRC-6 : 10 min de lecture, 1,7 s par insertion.
-  const collecte = 13.9 + (alea() - 0.5) * 3 + 10 + (inseresSrc6 * 1.7) / 60;
+  const collecte = 13.9 + (alea() - 0.5) * JITTER_MIN + 10 + (inseresSrc6 * 1.7) / 60;
   // 3. La vérification.
   const tv = debut + collecte + (politique === "apres" ? 1 : 0);
+  for (const o of offres) o.lu = Math.max(o.lu ?? 0, o.vu);
   const vue = (t) => offres.map((o) => ({ ...o, age: (t - o.vu) / JOUR }));
   const sel = base.selectionner(vue(tv));
   const reel = new Map(offres.map((o) => [o.id, o]));
@@ -116,18 +119,20 @@ for (let j = 1; j <= JOURS; j++) {
   let verifiees = 0;
   let expirees = 0;
   let laissees = 0;
+  let aConfirmer = 0;
+  let ageLecture = 0;
   const expirer = new Set();
   for (const c of sel.candidats) {
-    const f = (files[c.source] ??= { t: 0 });
+    const f = (files[c.source] ??= { t: 0, n: 0 });
     const o = reel.get(c.id);
-    if (politique === "apres") {
-      const attente = base.JOURS_CANDIDAT * JOUR - (tv + f.t / 60 - o.vu);
-      if (f.t + Math.max(0, attente * 60) > base.BUDGET_SITE_MS / 1000 || attente * 60_000 > base.ATTENTE_MAX_MS) { laissees++; continue; }
-      f.t += Math.max(0, attente * 60);
-    }
+    if (politique === "apres" && f.t > base.BUDGET_SITE_MS / 1000) { laissees++; continue; }
     f.t += secondesPar(c.source);
+    f.n++;
     verifiees++;
-    if (o.vendue) { expirer.add(o.id); o.expiree = true; expirees++; }
+    ageLecture = Math.max(ageLecture, (tv + f.t / 60 - o.lu) / JOUR);
+    o.lu = tv + f.t / 60;
+    if (o.vendue && c.age <= base.JOURS_CANDIDAT) aConfirmer++; // lue trop tôt pour expirer : reste en ligne jusqu'au lendemain
+    else if (o.vendue) { expirer.add(o.id); o.expiree = true; expirees++; }
     else o.vu = tv + f.t / 60;
   }
   const verification = Math.max(0, ...Object.values(files).map((f) => f.t)) / 60;
@@ -139,16 +144,24 @@ for (let j = 1; j <= JOURS; j++) {
     candidats: sel.totalCandidats,
     verifiees,
     laissees,
+    aConfirmer,
     expirees,
+    epuisees: offres.filter((o) => o.vendue).length,
     // Le pire instant de la journée est juste avant la lecture : âge au début de la vérification, puis au lendemain.
-    plusDe4j: offres.filter((o) => fin - o.vu > 4 * JOUR).length,
+    plusDe4j: offres.filter((o) => fin - o.lu > 4 * JOUR).length,
     epuiseesPlus4j: offres.filter((o) => o.vendue && fin - o.vu > 4 * JOUR).length,
+    // Mesure stricte : date de dernière confirmation (vu_le), donc aussi les offres lues épuisées trop tôt pour expirer.
+    plusDe4jVu: offres.filter((o) => fin - o.vu > 4 * JOUR).length,
     ageMaxAvant: avantVerif,
     ageMaxApres: ageMax(offres, fin),
     collecte,
     verification,
+    ageLecture,
+    // Minutes facturées si le dépôt était privé : chaque job est arrondi à la minute, 0,6 min d'installation par job.
+    minutes: politique === "apres" ? Math.ceil(collecte + 0.6) + Math.ceil(verification + 0.6) : Math.ceil(collecte + verification + 0.6),
+    plusLongs: Object.entries(files).sort((a, b) => b[1].t - a[1].t).slice(0, 3).map(([k, f]) => `${k} ${f.n} fiches, ${(f.t / 60).toFixed(1)} min`),
     parSource: parSource(),
-    vieilles: Object.fromEntries(Object.keys(SOURCES).map((k) => [k, offres.filter((o) => o.source === k && fin - o.vu > 4 * JOUR).length]).filter(([, n]) => n > 0)),
+    vieilles: Object.fromEntries(Object.keys(SOURCES).map((k) => [k, offres.filter((o) => o.source === k && fin - o.lu > 4 * JOUR).length]).filter(([, n]) => n > 0)),
   });
 }
 
@@ -158,6 +171,7 @@ console.log("jour | en ligne | candidates | vérifiées | expirées | >4 j aprè
 for (const x of jours) if ([1, 2, 3, 5, 7, 10, 15, 20, 25, 30].includes(x.j)) console.log(`${x.j} | ${x.enLigne} | ${x.candidats} | ${x.verifiees} | ${x.expirees} | ${x.plusDe4j} | ${x.ageMaxAvant.toFixed(3)} / ${x.ageMaxApres.toFixed(3)} | ${n1(x.collecte)} | ${n1(x.verification)}`);
 const etabli = jours.filter((x) => x.j > 10);
 const max = (f, l = etabli) => Math.max(...l.map(f));
-console.log("RÉGIME ÉTABLI (jours 11 à 30) :", JSON.stringify({ plusDe4jMax: max((x) => x.plusDe4j), ageMaxAvant: +max((x) => x.ageMaxAvant).toFixed(3), verifMax: +n1(max((x) => x.verification)), verifMoyenne: +n1(etabli.reduce((n, x) => n + x.verification, 0) / etabli.length), collecteMax30j: +n1(max((x) => x.collecte, jours)), candidatesMax: max((x) => x.candidats), laisseesMax: max((x) => x.laissees) }));
+console.log("RÉGIME ÉTABLI (jours 11 à 30) :", JSON.stringify({ plusDe4jMax: max((x) => x.plusDe4j), plusDe4jVuMax: max((x) => x.plusDe4jVu), ageMaxLecture: +max((x) => Math.max(x.ageLecture, x.ageMaxApres)).toFixed(4), verifMax: +n1(max((x) => x.verification)), verifMoyenne: +n1(etabli.reduce((n, x) => n + x.verification, 0) / etabli.length), minutesMoyenne: +n1(etabli.reduce((n, x) => n + x.minutes, 0) / etabli.length), collecteMax30j: +n1(max((x) => x.collecte, jours)), candidatesMax: max((x) => x.candidats), epuiseesEnLigneMoyenne: Math.round(etabli.reduce((n, x) => n + x.epuisees, 0) / etabli.length), aConfirmerMax: max((x) => x.aConfirmer), laisseesMax: max((x) => x.laissees) }));
 console.log("En ligne J30 :", JSON.stringify(jours.at(-1).parSource));
 console.log("Non revues > 4 j, J30 :", JSON.stringify(jours.at(-1).vieilles));
+if (process.argv[4] === "detail") for (const x of etabli) console.log(x.j, x.plusLongs.join(" | "));
