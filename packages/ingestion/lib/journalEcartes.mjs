@@ -22,6 +22,7 @@ export const MOTIFS_ECARTES = Object.freeze([
   "report_plafond",
   // 65ᵉ amendement, migration 0055.
   "non_neuf",
+  "produit_pirate",
 ]);
 export const JOURS_CONSERVATION_ECARTES = 30;
 
@@ -99,15 +100,19 @@ export async function tableEcartesPresente(client) {
   return rows[0].presente;
 }
 
+/** Motifs ajoutés par la migration 0055 : le code peut être en service avant elle. */
+export const MOTIFS_0055 = Object.freeze(["non_neuf", "produit_pirate"]);
+
 /**
- * La base connaît-elle le motif « non_neuf » ? (code en service avant la migration 0055). En mode API, l'écriture d'un
- * motif refusé rendrait toute la transaction du dépôt inutilisable : on demande avant d'écrire.
+ * La base connaît-elle ce motif ? En mode API, l'écriture d'un motif refusé rendrait toute la transaction du dépôt
+ * inutilisable : on demande avant d'écrire.
  */
-export async function motifNonNeufAccepte(client) {
+export async function motifAccepte(client, motif) {
   const { rows } = await client.query(
-    `select coalesce(bool_and(pg_get_constraintdef(c.oid) like '%non_neuf%'), true) as accepte
+    `select coalesce(bool_and(strpos(pg_get_constraintdef(c.oid), quote_literal($1::text)) > 0), true) as accepte
        from pg_constraint c
-      where c.conrelid = 'public.pipeline_ecartes'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%contenu_exclu%'`
+      where c.conrelid = 'public.pipeline_ecartes'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%contenu_exclu%'`,
+    [motif]
   );
   return rows[0].accepte;
 }
@@ -119,7 +124,9 @@ export async function motifNonNeufAccepte(client) {
  */
 export async function enregistrerEcartes(client, toutes, { purger = true } = {}) {
   if (!(await tableEcartesPresente(client))) return { statut: "absente" };
-  const lignes = toutes.some((l) => l.motif === "non_neuf") && !(await motifNonNeufAccepte(client)) ? toutes.filter((l) => l.motif !== "non_neuf") : toutes;
+  const inconnus = [];
+  for (const motif of MOTIFS_0055) if (toutes.some((l) => l.motif === motif) && !(await motifAccepte(client, motif))) inconnus.push(motif);
+  const lignes = toutes.filter((l) => !inconnus.includes(l.motif));
   const motifsInconnus = toutes.length - lignes.length;
   let ecrits = 0;
   if (lignes.length > 0) {

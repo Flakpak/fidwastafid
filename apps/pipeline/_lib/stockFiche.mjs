@@ -14,6 +14,7 @@ import { FICHES_PAR_RUN } from "./sourcesSrc6.mjs";
 import { memePrix } from "./lecteursProduit.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
 import { termeNonNeuf } from "./produitNeuf.mjs";
+import { termePirate } from "./produitPirate.mjs";
 
 /** Fiches illisibles d'affilée au-delà desquelles la lecture s'arrête : la page a sans doute changé. */
 export const ECHECS_DE_SUITE_MAX = 5;
@@ -61,6 +62,7 @@ export async function confirmerStock(deals, { lire, lireFiche, budget, maintenan
     const garde =
       evaluerRemise(d.prix_promo, d.prix_normal, d.categorie).retenu &&
       !termeExclu(d.titre, d.rayon, d.categorie) &&
+      !termePirate({ textes: [d.titre, d.rayon], categorie: d.categorie }) &&
       !termeNonNeuf({ textes: [d.titre, d.rayon], categorie: d.categorie });
     (garde ? candidats : ecartees).push(d);
   }

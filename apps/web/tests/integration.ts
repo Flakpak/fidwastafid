@@ -4271,8 +4271,8 @@ async function main() {
       check("toutes les sources attendues ont une ligne du jour → 0 écart", (await ecartsSources()).length === 0);
       await client.query("delete from public.pipeline_runs where run_id in (2, 3)");
       check(
-        "verifier_declenchements compte les écarts de sources (17 de plus que sans contrôle par source)",
-        (await client.query<{ n: number }>("select cardinality(http_prive.ecarts_du_jour() || http_prive.ecarts_sources()) - cardinality(http_prive.ecarts_du_jour()) as n")).rows[0]!.n === 17
+        "verifier_declenchements compte les écarts de sources (22 de plus que sans contrôle par source)",
+        (await client.query<{ n: number }>("select cardinality(http_prive.ecarts_du_jour() || http_prive.ecarts_sources()) - cardinality(http_prive.ecarts_du_jour()) as n")).rows[0]!.n === 22
       );
       await client.query("update public.declenchements set demande_le = demande_le - interval '1 day'");
       check("204 de la veille → écart", (await ecarts()).length === 2);

@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { ecrireArchiveEtTrace } from "../_lib/traceScraper.mjs";
 import { lireResume } from "../_lib/resumeRun.mjs";
-import { enregistrerEcartes, motifNonNeufAccepte } from "../_lib/journalEcartes.mjs";
+import { enregistrerEcartes, motifAccepte } from "../_lib/journalEcartes.mjs";
 
 const url = process.env.DATABASE_URL ?? "";
 if (!/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) {
@@ -116,6 +116,7 @@ try {
     element("maison-10", 900, 1000, "Maison"),
     element("maison-90", 90, 100, "Maison"),
     element("occasion", 500, 1000, "High-Tech", { titre: "Seuil un iPhone d'occasion" }),
+    element("pirate", 500, 1000, "Gaming", { titre: "Seuil un PS4 flashée jailbreak" }),
     dejaLa,
   ];
   const run = lancer("run", elements);
@@ -131,20 +132,21 @@ try {
   check("contenu_exclu", motifDe("Seuil un bière blonde 33 cl") === "contenu_exclu");
   check("prix_barre_gonfle", motifDe("gonfle") === "prix_barre_gonfle");
   check("non_neuf (65ᵉ amendement) : écarté et journalisé, jamais inséré", motifDe("Seuil un iPhone d'occasion") === "non_neuf" && !insere.includes("Seuil un iPhone d'occasion"));
+  check("produit_pirate (65ᵉ amendement) : écarté et journalisé, jamais inséré", motifDe("Seuil un PS4 flashée jailbreak") === "produit_pirate" && !insere.includes("Seuil un PS4 flashée jailbreak"));
   check("produit déjà en base : non journalisé", motifDe("deja-en-base") === undefined);
-  check("sept écartés journalisés, rien d'autre", journal.length === 7);
+  check("huit écartés journalisés, rien d'autre", journal.length === 8);
   const mode = journal.find((l) => l.titre === "Seuil un iphone-mode");
   check("colonnes : catégorie, prix, barré, économie, remise, run", mode?.categorie === "Mode" && mode.prix === 10000 && mode.barre === 10500 && mode.economie === 500 && mode.remise === 4.76 && mode.run === 424242);
   check("rapport quotidien : écartés par motif",
-    run.discord.includes(`${SOURCE} : écartés : 7 (remise_insuffisante 2, remise_excessive 1, epuise 1, prix_barre_gonfle 1, contenu_exclu 1, non_neuf 1)`));
+    run.discord.includes(`${SOURCE} : écartés : 8 (remise_insuffisante 2, remise_excessive 1, epuise 1, prix_barre_gonfle 1, contenu_exclu 1, non_neuf 1, produit_pirate 1)`));
 
   console.log("Code en service avant la migration 0055");
-  check("base à jour : motif « non_neuf » accepté", (await motifNonNeufAccepte(client)) === true);
+  check("base à jour : motifs « non_neuf » et « produit_pirate » acceptés", (await motifAccepte(client, "non_neuf")) && (await motifAccepte(client, "produit_pirate")));
   await client.query("begin");
   await client.query("alter table public.pipeline_ecartes drop constraint pipeline_ecartes_motif_check");
   await client.query("alter table public.pipeline_ecartes add constraint pipeline_ecartes_motif_check check (motif in ('remise_insuffisante', 'remise_excessive', 'epuise', 'prix_barre_gonfle', 'contenu_exclu', 'report_plafond')) not valid");
-  const avant = await enregistrerEcartes(client, [{ source: SOURCE, titre: "Seuil un ancien", motif: "non_neuf" }], { purger: false });
-  check("base d'avant : ligne non écrite et signalée, transaction intacte", avant.motifsInconnus === 1 && (await un("select 1 as ok")).ok === 1);
+  const avant = await enregistrerEcartes(client, ["non_neuf", "produit_pirate"].map((motif) => ({ source: SOURCE, titre: "Seuil un ancien", motif })), { purger: false });
+  check("base d'avant : lignes non écrites et signalées, transaction intacte", avant.motifsInconnus === 2 && (await un("select 1 as ok")).ok === 1);
   await client.query("rollback");
 
   console.log("Purge à 30 jours");

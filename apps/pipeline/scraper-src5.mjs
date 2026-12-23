@@ -25,6 +25,7 @@ import { SOURCES_SRC5 } from "./_lib/sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
 import { parsePresta16 } from "./_lib/collecteSrc5.mjs";
 import { termeNonNeuf } from "./_lib/produitNeuf.mjs";
+import { termePirate } from "./_lib/produitPirate.mjs";
 import { confirmerStock, unParModele } from "./_lib/stockFiche.mjs";
 import { lireFicheSource } from "./_lib/lecteursProduit.mjs";
 import { evaluerRemise } from "./remise.mjs";
@@ -191,6 +192,7 @@ export function resumeSimulation(source, deals, etat, crawlDelayS, debut) {
   for (const d of deals) {
     categories[d.categorie] = (categories[d.categorie] ?? 0) + 1;
     if (termeExclu(d.titre, d.rayon, d.categorie)) noter("contenu_exclu");
+    else if (termePirate({ textes: [d.titre, d.rayon], categorie: d.categorie })) noter("produit_pirate");
     else if (d.etat_affiche || termeNonNeuf({ textes: [d.titre, d.rayon], categorie: d.categorie })) noter("non_neuf");
     else if (d.disponible === false) noter("epuise");
     else {

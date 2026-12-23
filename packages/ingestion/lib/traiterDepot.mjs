@@ -27,6 +27,7 @@ import { jourMarocSql, retirerPromosTerminees } from "./promoTerminee.mjs";
 import { compterOrigines, ligneAutre } from "./categories-origine.mjs";
 import { creerFiltreExclusion } from "./exclusionInsertion.mjs";
 import { creerFiltreNeuf } from "./produitNeuf.mjs";
+import { creerFiltrePirate } from "./produitPirate.mjs";
 import { ecrireQualite, enregistrerReleves, ligneQualite, lierDeals } from "./produits.mjs";
 import { reclasser } from "./reclasser.mjs";
 import { parRemise, compterActifs } from "./plafondInsertion.mjs";
@@ -154,6 +155,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
   const inseresAutre = [];
   const exclusion = creerFiltreExclusion();
   const neuf = creerFiltreNeuf();
+  const pirate = creerFiltrePirate();
 
   // « Revu » = présent à la source (lot SEO-2e-bis) : AVANT tout filtre.
   const enseigneTrace = enseignes.get(normaliser(trace.enseigne));
@@ -222,6 +224,12 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
 
     if (exclusion.ecarter(d)) {
       ecartes.noter(d, "contenu_exclu");
+      continue;
+    }
+
+    // 65ᵉ amendement : produit piraté ou modifié pour contourner une protection.
+    if (pirate.ecarter(d)) {
+      ecartes.noter(d, "produit_pirate");
       continue;
     }
 
@@ -383,6 +391,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
   journal(`🗂️  Catégorie « Autre » (repli) : ${inseresAutre.length} inséré(s) sur ${inseres}.`);
   for (const autre of inseresAutre.slice(0, 5)) journal(ligneAutre(source, autre));
   for (const ligne of exclusion.lignes()) journal(ligne);
+  for (const ligne of pirate.lignes()) journal(ligne);
   for (const ligne of neuf.lignes()) journal(ligne);
 
   if (prixReleves) {
@@ -406,7 +415,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
   for (const o of inconnues) journal(`🗂️  Origine absente de la table : ${o.libelle} (${o.source}) — ${o.nombre} « Autre » lu(s) sur ce run`);
 
   const extraits = deals.length;
-  const retenus = extraits - ignoresArchive - rejetes - exclusion.nombre - neuf.nombre - rupturesInsertion - rejetesRemise - prixBarreGonfles - rejetesEnseigne - rejetesMemoire;
+  const retenus = extraits - ignoresArchive - rejetes - exclusion.nombre - pirate.nombre - neuf.nombre - rupturesInsertion - rejetesRemise - prixBarreGonfles - rejetesEnseigne - rejetesMemoire;
   const { reportesPlafond, reportesDisjoncteur } = budgetRun.bilan;
   const reportes = reportesPlafond + reportesDisjoncteur;
   noter(budgetRun.lignes(source));
@@ -427,7 +436,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
     } else {
       if (ecriture.motifsInconnus > 0) {
         noter({
-          [`ecartes-motif-${source}`]: `⚠️ Journal des écartés : ${ecriture.motifsInconnus} écarté(s) de ${source} non enregistré(s), motif « non_neuf » inconnu de la base (migration 0055 non appliquée). Deals insérés normalement.`,
+          [`ecartes-motif-${source}`]: `⚠️ Journal des écartés : ${ecriture.motifsInconnus} écarté(s) de ${source} non enregistré(s), motif « non_neuf » ou « produit_pirate » inconnu de la base (migration 0055 non appliquée). Deals insérés normalement.`,
         });
       }
       journal(`🗑️  Journal des écartés : ${ecriture.ecrits} écrit(s), ${ecriture.purges} ligne(s) de plus de 30 jours purgée(s).`);
@@ -468,6 +477,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
     autre: inseresAutre.length,
     ignoresDateFinPassee: ignoresDateFin,
     exclusContenu: exclusion.nombre,
+    ...(pirate.nombre > 0 ? { pirates: pirate.nombre } : {}),
     ...(neuf.nombre > 0 ? { nonNeufs: neuf.nombre } : {}),
     ruptureInsertion: rupturesInsertion,
     prixBarreGonfle: prixBarreGonfles,

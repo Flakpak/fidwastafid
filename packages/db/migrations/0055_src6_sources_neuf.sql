@@ -7,7 +7,7 @@
 --    existent déjà et sont réutilisées, avec leurs deals ; la seconde prend le nom exact « Le Mobilier », slug inchangé.
 -- 2. http_prive.sources_attendues() (contrôle de 06:00) : les 18 sources puis les cinq nouvelles, même liste et même ordre
 --    que SOURCES_ATTENDUES du workflow (conf-1.test.mjs le vérifie). Corps identique à 0052 hors la liste, droits conservés.
--- 3. pipeline_ecartes.motif accepte « non_neuf » (occasion, comme neuf, reconditionné).
+-- 3. pipeline_ecartes.motif accepte « non_neuf » (occasion, usagé, reconditionné, déballé, exposition) et « produit_pirate ».
 -- 4. pipeline_runs.cause accepte « coupee » : source coupée exprès (SOURCES_COUPEES), ni échec ni alerte.
 -- Aucune table créée : pas de RLS à poser. Aucun deal modifié.
 
@@ -30,7 +30,7 @@ $$;
 alter table public.pipeline_ecartes drop constraint if exists pipeline_ecartes_motif_check;
 alter table public.pipeline_ecartes
   add constraint pipeline_ecartes_motif_check
-  check (motif in ('remise_insuffisante', 'remise_excessive', 'epuise', 'prix_barre_gonfle', 'contenu_exclu', 'report_plafond', 'non_neuf'));
+  check (motif in ('remise_insuffisante', 'remise_excessive', 'epuise', 'prix_barre_gonfle', 'contenu_exclu', 'report_plafond', 'non_neuf', 'produit_pirate'));
 
 alter table public.pipeline_runs drop constraint if exists pipeline_runs_cause_check;
 alter table public.pipeline_runs

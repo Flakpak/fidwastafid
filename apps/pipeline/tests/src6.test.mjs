@@ -13,7 +13,8 @@ import { categorieParRayon, FICHES_PAR_RUN, SLUGS_SRC6, SOURCES_SRC6 } from "../
 import { choisirFiches, confirmerStock, unParModele } from "../_lib/stockFiche.mjs";
 import { REGLES } from "../_lib/verifierDisparus.mjs";
 import { SOURCES_CRON } from "@fidwastafid/ingestion/lib/publicationAuto.mjs";
-import { MOTIFS_ECARTES, motifNonNeufAccepte } from "@fidwastafid/ingestion/lib/journalEcartes.mjs";
+import { termePirate, creerFiltrePirate } from "../_lib/produitPirate.mjs";
+import { MOTIFS_ECARTES, motifAccepte } from "@fidwastafid/ingestion/lib/journalEcartes.mjs";
 import { collecterDecathlon, dernierePage, MAX_PAGES, parseListing } from "../scraper-decathlon.mjs";
 import { collecter, SOURCES_COLLECTEUR } from "../scraper-src5.mjs";
 
@@ -41,6 +42,16 @@ for (const t of [
   "Appareil photo seconde main",
   "iPhone 13 - Grade A",
   "IPHONE X OCCASION",
+  "Table basse (Produits d'exposition)",
+  "Canapé 3 places — modèle d’exposition",
+  "iPhone 12 usagé",
+  "Consoles usagées Nintendo",
+  "PC remis à neuf",
+  "Console PS4 remise à neuf",
+  "iPhone 12 Open box",
+  "Imprimante HP déballée",
+  "iPhone 13 used",
+  "iPhone 13 Used 128 Go",
 ]) check(`écarté : ${t}`, neuf(t) !== null);
 
 console.log("SRC-6 — filtre « neuf » : faux positifs gardés");
@@ -58,15 +69,70 @@ for (const [t, c] of [
   ["Costume occasion spéciale", "Mode"],
   ["Pack jeu upgrade A1", "Gaming"],
   ["Chaussures New Balance 574 neuves", "Mode"],
+  ["Crème protectrice exposition au soleil SPF 50", "Beauté"],
+  ["Soin avant exposition solaire", "Beauté"],
+  ["Vitrine d'exposition en verre", "Maison"],
+  ["Table d'exposition pliante", "Maison"],
+  ["Kit d'entretien remise à neuf cuir", "Maison"],
+  ["Kit de remise à neuf des phares", "High-Tech"],
+  ["Spray pour machine à café : remise à neuf", "Électroménager"],
+  ["Jean slim used look", "Mode"],
+  ["Coque used look iPhone", "High-Tech"],
+  ["Jean homme used bleu", "Mode"],
+  ["Gel usage externe 200 ml", "Beauté"],
+  ["CRÈME À USAGE QUOTIDIEN", "Beauté"],
+  ["Multi-usages nettoyant", "Maison"],
+  ["Bac pour huile usagée 10 L", "Bricolage & Jardin"],
+  ["Tapis facile à déballer", "Maison"],
+  ["Câble can be used with iPhone", "High-Tech"],
 ]) check(`gardé : ${t}`, neuf(t, c) === null);
 check("la mention lue sur la carte suffit, le rayon aussi", (() => {
   const filtre = creerFiltreNeuf();
   return filtre.ecarter({ titre: "Playstation 5 Fat", categorie: "Gaming" }, "occasion") && filtre.ecarter({ titre: "Dell", rayon: "PC d'occasion", categorie: "High-Tech" }) && !filtre.ecarter({ titre: "Dell", rayon: "PC", categorie: "High-Tech" }) && filtre.nombre === 2;
 })());
-check("motif « non_neuf » au journal des écartés", MOTIFS_ECARTES.includes("non_neuf"));
+
+console.log("SRC-6 — filtre « produit piraté »");
+const pirate = (titre, categorie) => termePirate({ textes: [titre], categorie });
+for (const [t, c] of [
+  ["PS4 flashée jailbreak", "Gaming"],
+  ["CD Blu-ray PS4 JAILBREAK", "Gaming"],
+  ["Nintendo Switch flashé", "Gaming"],
+  ["CONSOLE PS3 FLASHEE", "Gaming"],
+  ["Consoles flashées", "Autre"],
+  ["Nintendo Switch pucée", "Gaming"],
+  ["PS2 pucé + 2 manettes", "High-Tech"],
+  ["Jeu PC craqué", "Autre"],
+  ["Office 2021 cracké", "High-Tech"],
+  ["Wii hackée 500 Go", "Gaming"],
+  ["Abonnement IPTV 12 mois", "High-Tech"],
+  ["Abonnement 12 mois IPTV", "Autre"],
+  ["Box Android + abonnement IPTV", "High-Tech"],
+]) check(`piraté, écarté : ${t}`, pirate(t, c) !== null);
+for (const [t, c] of [
+  ["Clé USB flash 64 Go", "High-Tech"],
+  ["Flash appareil photo Godox", "High-Tech"],
+  ["Lot de 2 flashes studio", "High-Tech"],
+  ["Mémoire flash NAND", "High-Tech"],
+  ["Box Android compatible IPTV", "High-Tech"],
+  ["Décodeur IPTV 4K", "High-Tech"],
+  ["Box TV sans abonnement IPTV", "High-Tech"],
+  ["Crème peau craquée", "Beauté"],
+  ["Baume pour peau craquée", "High-Tech"],
+  ["Lecteur de carte à puce", "High-Tech"],
+  ["Collier anti puces", "Autre"],
+  ["Biscuits crackers salés", "Alimentaire"],
+  ["Outil réparation écran craqué", "High-Tech"],
+  ["Viande hachée 500 g", "Alimentaire"],
+  ["Jupe noire craquante", "Mode"],
+]) check(`gardé : ${t}`, pirate(t, c) === null);
+check("filtre d'un run : le rayon compte aussi", (() => {
+  const filtre = creerFiltrePirate();
+  return filtre.ecarter({ titre: "PS4 Slim", rayon: "Consoles flashées", categorie: "Gaming" }) && !filtre.ecarter({ titre: "PS4 Slim", rayon: "Consoles", categorie: "Gaming" }) && filtre.nombre === 1;
+})());
+check("motifs « non_neuf » et « produit_pirate » au journal des écartés", ["non_neuf", "produit_pirate"].every((m) => MOTIFS_ECARTES.includes(m)));
 {
   const faux = (accepte) => ({ query: async () => ({ rows: [{ accepte }] }) });
-  check("code en service avant la migration 0055 : motif reconnu comme inconnu de la base", (await motifNonNeufAccepte(faux(false))) === false && (await motifNonNeufAccepte(faux(true))) === true);
+  check("code en service avant la migration 0055 : motif reconnu comme inconnu de la base", (await motifAccepte(faux(false), "produit_pirate")) === false && (await motifAccepte(faux(true), "produit_pirate")) === true);
 }
 
 console.log("SRC-6 — Decathlon : liste");
@@ -197,7 +263,7 @@ console.log("SRC-6 — registre, workflow, interrupteur, migration");
   const attendues = lireSourcesAttendues(yml.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1]);
   check("les cinq sont attendues, après les 18 premières", attendues.slice(18).join() === SLUGS_SRC6.join());
   check("budgets de lecture : 17 min au plus pour les cinq", SLUGS_SRC6.reduce((t, s) => t + SOURCES_SRC6[s].budgetMs, 0) <= 17 * 60_000);
-  check("migration : enseignes, motif et cause", ["'iStyle'", "'Playstore'", "'Le Mobilier'", "'Mojaa'", "'non_neuf'", "'coupee'"].every((x) => sql.includes(x)));
+  check("migration : enseignes, motif et cause", ["'iStyle'", "'Playstore'", "'Le Mobilier'", "'Mojaa'", "'non_neuf'", "'produit_pirate'", "'coupee'"].every((x) => sql.includes(x)));
 
   // Interrupteur : la commande RÉELLE de chaque étape est jouée par bash, avec un faux « pnpm » qui note ses arguments.
   const commande = (s) => {
