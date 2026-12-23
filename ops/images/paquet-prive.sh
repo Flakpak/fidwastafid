@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # paquet-prive.sh — PRIVE-1 : garantit qu'un paquet d'images est PRIVÉ avant qu'une vraie image y soit envoyée.
 #   bash ops/images/paquet-prive.sh ghcr.io/flakpak/fws-web        (docker déjà connecté à ghcr.io, droit d'écriture)
-# 1. paquet absent : sur main seulement, il est créé avec une image VIDE (étiquette « naissance », aucun fichier) ; sur une autre branche,
-#    rien n'est créé (code 0, sans « prive=oui ») ;
+# 1. paquet absent : créé avec une image VIDE (étiquette « naissance », aucun fichier), seulement par un envoi sur main, car ce passage a
+#    attendu le verdict de ci.yml (attendre-ci.mjs). Autre branche ou lancement à la demande (aucune attente) : rien n'est créé
+#    (code 0, sans « prive=oui ») ;
 # 2. il est lu SANS clé. Refusé : privé, code 0 et « prive=oui » dans GITHUB_OUTPUT. Lisible, ou réponse douteuse : code 1.
 # Une vraie image n'est envoyée au paquet que si « prive=oui ».
 # Pourquoi : la documentation de GitHub se contredit sur la visibilité d'un paquet créé par un workflow d'un dépôt public, et un paquet
@@ -13,7 +14,9 @@ image="${1:?image manquante}"
 chemin="${image#ghcr.io/}"
 temoin="$image:naissance"
 if ! docker manifest inspect "$temoin" >/dev/null 2>&1; then
-  if [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then echo "$image n'existe pas encore : seul main peut le créer, rien n'y est publié"; exit 0; fi
+  if [ "${GITHUB_REF:-}" != "refs/heads/main" ] || [ "${GITHUB_EVENT_NAME:-}" != "push" ]; then
+    echo "$image n'existe pas encore : seul un envoi sur main, essais réussis, peut le créer ; rien n'y est publié"; exit 0
+  fi
   echo "création de $image avec une image vide"
   tar -c -T /dev/null | docker import - "$temoin" >/dev/null
   docker push -q "$temoin" >/dev/null

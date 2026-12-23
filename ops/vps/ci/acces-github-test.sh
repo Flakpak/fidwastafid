@@ -202,8 +202,9 @@ cles "$ECH_LOIN" read:packages
 # --- 5. nouveaux noms de paquets ----------------------------------------------------------------------------------
 titre "nouveaux paquets : naissance, preuves, bascule, retour"
 rm "$S/images-prive"
-naissance() { : > "$S/sorties-ci"; GITHUB_OUTPUT="$S/sorties-ci" GITHUB_REF="refs/heads/${2:-main}" DOCKER_CONFIG=$S/pousse bash /essai/nouveau/ops/images/paquet-prive.sh "ghcr.io/flakpak/fws-$1" > "$S/sortie" 2>&1; }
+naissance() { : > "$S/sorties-ci"; GITHUB_OUTPUT="$S/sorties-ci" GITHUB_REF="refs/heads/${2:-main}" GITHUB_EVENT_NAME="${3:-push}" DOCKER_CONFIG=$S/pousse bash /essai/nouveau/ops/images/paquet-prive.sh "ghcr.io/flakpak/fws-$1" > "$S/sortie" 2>&1; }
 naissance web essai && [ ! -s "$S/sorties-ci" ] && ! grep -q 'fws-web' "$S/manifestes.json" && ok "autre branche que main : aucun paquet créé" || ko "paquet créé hors de main"
+naissance web main workflow_dispatch && [ ! -s "$S/sorties-ci" ] && ! grep -q 'fws-web' "$S/manifestes.json" && ok "lancement à la demande, sans attente du verdict : aucun paquet créé" || ko "paquet créé sans attendre le verdict"
 touch "$S/nouveaux-publics"; naissance web && ko "paquet né public accepté" || { contient "est PUBLIC" && [ ! -s "$S/sorties-ci" ] && ok "paquet né public : refusé, seule une image vide y est"; }
 rm "$S/nouveaux-publics"; naissance web && naissance caddy && naissance postgres && grep -qx 'prive=oui' "$S/sorties-ci" && ok "paquets privés : acceptés" || ko "paquet privé refusé"
 touch "$S/panne"; naissance web && ko "visibilité inconnue acceptée" || ok "registre en panne : visibilité inconnue, refusé"; rm "$S/panne"
