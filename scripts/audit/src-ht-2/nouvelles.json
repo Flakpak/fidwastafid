@@ -1,0 +1,44 @@
+[
+  { "nom": "Samsung Maroc", "groupe": "constructeur", "officiel": true, "categorieDefaut": "High-Tech", "accueil": "https://www.samsung.com/n_africa/", "listes": ["https://www.samsung.com/n_africa/smartphones/all-smartphones/", "https://www.samsung.com/n_africa/offer/"], "fiches": ["https://www.samsung.com/n_africa/smartphones/galaxy-s/"] },
+  { "nom": "Xiaomi Maroc", "groupe": "constructeur", "officiel": true, "categorieDefaut": "High-Tech", "accueil": "https://www.mi.com/ma-fr/", "listes": ["https://www.mi.com/ma-fr/mobile"], "fiches": ["https://www.mi.com/ma-fr/product/xiaomi-15/buy/"] },
+  { "nom": "Honor Maroc", "groupe": "constructeur", "officiel": true, "categorieDefaut": "High-Tech", "accueil": "https://www.honor.com/ma/", "listes": ["https://www.honor.com/ma/phones/"] },
+  { "nom": "Oppo Maroc", "groupe": "constructeur", "officiel": true, "categorieDefaut": "High-Tech", "accueil": "https://www.oppo.com/ma/", "listes": ["https://www.oppo.com/ma/smartphones/"] },
+  { "nom": "LG Maroc", "groupe": "constructeur", "officiel": true, "categorieDefaut": "High-Tech", "accueil": "https://www.lg.com/ma/", "listes": [] },
+  { "nom": "Tefal Store", "groupe": "constructeur", "officiel": true, "categorieDefaut": "Électroménager", "accueil": "https://tefal-store.ma/", "listes": [] },
+  { "nom": "Iwashop (Huawei)", "groupe": "constructeur", "officiel": false, "categorieDefaut": "High-Tech", "accueil": "https://iwashop.ma/", "listes": [] },
+  { "nom": "Adidas Maroc", "groupe": "constructeur", "officiel": true, "categorieDefaut": "Mode", "accueil": "https://www.adidas.co.ma/", "listes": [] },
+
+  { "nom": "inwi (smartphones)", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://inwi.ma/", "listes": ["https://inwi.ma/fr/particuliers/smartphones"] },
+  { "nom": "Boutique Orange", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://boutique.orange.ma/", "listes": [], "fiches": ["https://boutique.orange.ma/en/produit/iphone-17-pro-256go-orange"] },
+  { "nom": "Boutique Maroc Telecom", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://boutique.iam.ma/", "listes": [] },
+  { "nom": "iStyle", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://istyle.ma/", "listes": [] },
+  { "nom": "Iris", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://iris.ma/", "listes": [] },
+  { "nom": "Teleboutique", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://teleboutique.ma/", "listes": [] },
+  { "nom": "Chorafa Phone", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://chorafaphone.com/", "listes": [] },
+  { "nom": "One Store Officiel", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://onestoreofficiel.com/", "listes": [] },
+  { "nom": "SmartGSM", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://smartgsm.ma/", "listes": [] },
+  { "nom": "Mokhtar GSM", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://mokhtargsm.com/", "listes": ["https://mokhtargsm.com/categorie/smartphones"] },
+  { "nom": "ISSA Mobiles", "groupe": "telephones", "categorieDefaut": "High-Tech", "accueil": "https://issa-mobiles.com/", "listes": ["https://issa-mobiles.com/boutique/"] },
+
+  { "nom": "Beauty Mall", "groupe": "beaute", "categorieDefaut": "Beauté", "accueil": "https://beautymall.ma/", "listes": [] },
+  { "nom": "Lattafa Maroc", "groupe": "beaute", "categorieDefaut": "Beauté", "accueil": "https://lattafa.ma/", "listes": [] },
+  { "nom": "Sentoria", "groupe": "beaute", "categorieDefaut": "Beauté", "accueil": "https://sentoria.ma/", "listes": [] },
+  { "nom": "Dream Beauty", "groupe": "beaute", "categorieDefaut": "Beauté", "accueil": "https://dreambeauty.ma/", "listes": [] },
+  { "nom": "Boutika", "groupe": "beaute", "categorieDefaut": "Autre", "accueil": "https://boutika.co.ma/", "listes": [] },
+  { "nom": "Parachezvous", "groupe": "beaute", "categorieDefaut": "Beauté", "accueil": "https://parachezvous.ma/", "listes": [] },
+  { "nom": "Hey Para", "groupe": "beaute", "categorieDefaut": "Beauté", "accueil": "https://heypara.ma/", "listes": [] },
+
+  { "nom": "Sporteo", "groupe": "sport", "categorieDefaut": "Sport", "accueil": "https://sporteo.ma/", "listes": [] },
+  { "nom": "Mojaa", "groupe": "sport", "categorieDefaut": "Mode", "accueil": "https://ma.mojaa.com/", "listes": [] },
+
+  { "nom": "Mediazone", "groupe": "informatique", "categorieDefaut": "High-Tech", "accueil": "https://mediazone.ma/", "listes": [] },
+  { "nom": "Access Computer", "groupe": "informatique", "categorieDefaut": "High-Tech", "accueil": "https://accesscomputer.ma/", "listes": [] },
+  { "nom": "Zonetech", "groupe": "informatique", "categorieDefaut": "High-Tech", "accueil": "https://zonetech.ma/", "listes": [] },
+  { "nom": "Setup Game", "groupe": "informatique", "categorieDefaut": "High-Tech", "accueil": "https://setupgame.ma/", "listes": [] },
+  { "nom": "MGames Store", "groupe": "informatique", "categorieDefaut": "Gaming", "accueil": "https://mgamesstore.com/", "listes": [] },
+  { "nom": "Gamezone", "groupe": "informatique", "categorieDefaut": "Gaming", "accueil": "https://gamezone.ma/", "listes": [] },
+  { "nom": "Playstore", "groupe": "informatique", "categorieDefaut": "Gaming", "accueil": "https://playstore.ma/", "listes": [] },
+
+  { "nom": "Le Mobilier", "groupe": "maison", "categorieDefaut": "Maison", "accueil": "https://lemobilier.ma/", "listes": ["https://lemobilier.ma/399-promotions"] },
+  { "nom": "Jabador Maroc", "groupe": "maison", "categorieDefaut": "Mode", "accueil": "https://www.jabadormaroc.com/", "listes": ["https://www.jabadormaroc.com/store"] }
+]
