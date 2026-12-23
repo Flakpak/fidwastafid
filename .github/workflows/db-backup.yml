@@ -1,5 +1,13 @@
 # .github/workflows/db-backup.yml
 #
+# ⛔ DÉSACTIVÉ DEPUIS LA BASCULE DU 22/12/2026 — NE PAS RÉACTIVER.
+# Ce workflow sauvegarde la base SUPABASE, figée le 22/12/2026 à 13:30 (heure de Paris) : le site ne la lit plus et
+# n'y écrit plus. La relancer donnerait l'illusion d'une sauvegarde à jour. La base de production est sur le serveur :
+# ses sauvegardes (fws-sauvegarde : dump toutes les 6 h, WAL toutes les 15 min, base chaque semaine, chiffrées et
+# récupérées par le NAS) sont surveillées par Healthchecks.io.
+# Le déclenchement planifié est retiré : une réactivation par erreur ne sauvegarde rien toute seule. Le fichier est
+# gardé tant que le projet Supabase existe (dernier export manuel possible) ; il partira avec lui.
+#
 # Phase 0 — Protéger l'existant : backup quotidien de la base de production.
 #
 # Ce workflow :
@@ -27,13 +35,6 @@
 name: Backup base de données (pg_dump quotidien)
 
 on:
-  schedule:
-    # Secours (lots CRON-1 et STAB-1) : le déclenchement normal est pg_cron à
-    # 03:07 UTC (heure marocaine), migration 0036. Secours décalé à 10:07 UTC
-    # le 03/12/2026 (trente-neuvième amendement), bien après pg_cron, et gardé
-    # parce qu'une sauvegarde en double est sans effet sur les données. Le
-    # verrou quotidien l'arrête si une sauvegarde a déjà réussi aujourd'hui.
-    - cron: '7 10 * * *'
   workflow_dispatch:          # bouton "Run workflow" pour tester à la main
     inputs:
       forcer:
@@ -237,7 +238,7 @@ jobs:
             echo "publie=oui" >> "$GITHUB_OUTPUT"
             echo "Backup chiffré : $(du -h "$CHIFFRE" | cut -f1)"
           else
-            rm -f "$CHIFFRE"
+            rm -f "${CHIFFRE:?}"
             echo "publie=non" >> "$GITHUB_OUTPUT"
             echo "motif=chiffrement gpg en échec" >> "$GITHUB_OUTPUT"
             echo "::error::Sauvegarde non publiée : chiffrement gpg en échec."

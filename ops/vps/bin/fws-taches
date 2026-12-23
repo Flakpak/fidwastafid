@@ -12,6 +12,10 @@
 #                                    amendement 56) — le disque (80 et 90 %) est porté par fws-sante : pas de double alerte
 #   purge-images  dimanche 04:00 UTC  RAPPORT SEUL : images des deals supprimés depuis plus de 90 jours (mêmes règles que
 #   purge-lignes  dimanche 04:30 UTC  apps/pipeline/purger-*.mjs). Rien n'est supprimé ni écrit : aucune suppression armée.
+#   securite      09:17 UTC  déclenche securite-quotidienne.yml (GitHub) ; surveillance  03:30, 09:30, 15:30 et 21:30 UTC  déclenche
+#                 surveillance-site.yml. Jamais dans une fenêtre interdite (fws-fenetres). Pas de declenchement_noter (réservé au
+#                 pipeline) : journal, et unité en échec si GitHub ne répond pas 204 (APRES-BASCULE-1)
+#   (fws-sonde-site.timer, toutes les 5 min : sonde du site, surveillée par Healthchecks.io — activée et arrêtée avec les autres)
 #   (fws-images-sauvegarde.timer, 02:40 : sauvegarde chiffrée des images — activée, arrêtée et listée avec les autres)
 # La base ne fait AUCUN appel vers Internet : elle calcule, ce script envoie. Un envoi en échec = unité en échec
 # (visible dans fws-sante) ; aucune erreur n'est avalée. Les secrets passent par l'entrée standard de curl, jamais en argument.
@@ -29,7 +33,8 @@ ACTIVE="$ETAT_TACHES/active"
 DEPOT_GITHUB="Flakpak/fidwastafid"
 WORKFLOW="pipeline-quotidien.yml"
 URL_GITHUB="${FWS_GITHUB_API:-https://api.github.com}"
-TIMERS=('fws-taches-pipeline' 'fws-taches-controle' 'fws-taches-resume' 'fws-taches-purges' 'fws-taches-espace' 'fws-images-sauvegarde' 'fws-purges-images' 'fws-purges-lignes')
+FENETRES=/usr/local/lib/fws-fenetres
+TIMERS=('fws-taches-pipeline' 'fws-taches-controle' 'fws-taches-resume' 'fws-taches-purges' 'fws-taches-espace' 'fws-images-sauvegarde' 'fws-purges-images' 'fws-purges-lignes' 'fws-taches-securite' 'fws-taches-surveillance' 'fws-sonde-site')
 MOTIF_DISCORD='^https://(discord|discordapp)\.com/api/webhooks/'
 MOTIF_DISCORD_ESSAI='^https://localhost:[0-9]+/api/webhooks/'
 SQL_CRON_ACTIVES='select count(*) from cron.job where active'
@@ -88,19 +93,44 @@ envoyer_messages() { # json (tableau de textes)
   journal "$n message(s) envoyé(s)"
 }
 
+# workflow_dispatch d'un workflow de la LISTE FERMÉE, sur main ; affiche le code HTTP (vide si erreur réseau)
+declencher_github() { # fichier du workflow
+  local jeton
+  case "$1" in
+    'pipeline-quotidien.yml'|'securite-quotidienne.yml'|'surveillance-site.yml') ;;
+    *) echec "workflow hors de la liste fermée : $1" ;;
+  esac
+  # « || exit 1 » : appelée dans une substitution $(…), où l'arrêt sur erreur de bash ne vaut plus ; jamais de requête sans jeton
+  jeton="$(secret_ligne github-dispatch)" || exit 1
+  poster "$URL_GITHUB/repos/$DEPOT_GITHUB/actions/workflows/$1/dispatches" '{"ref":"main"}' \
+    "header = \"Authorization: Bearer $jeton\"" 'header = "Accept: application/vnd.github+json"' \
+    'header = "X-GitHub-Api-Version: 2022-11-28"' 'header = "User-Agent: fidwastafid-serveur"'
+}
+
 tache_pipeline() {
   exiger_active
-  local jeton code erreur=""
-  jeton="$(secret_ligne github-dispatch)"
-  code="$(poster "$URL_GITHUB/repos/$DEPOT_GITHUB/actions/workflows/$WORKFLOW/dispatches" '{"ref":"main"}' \
-    "header = \"Authorization: Bearer $jeton\"" 'header = "Accept: application/vnd.github+json"' \
-    'header = "X-GitHub-Api-Version: 2022-11-28"' 'header = "User-Agent: fidwastafid-serveur"')"
-  unset jeton
+  local code erreur=""
+  code="$(declencher_github "$WORKFLOW")"
   [ -n "$code" ] || erreur="erreur réseau"
   # la demande est toujours notée (comme avant) ; le contrôle de 06:00 en rend compte
   psqlp -c "select public.declenchement_noter('$WORKFLOW', ${code:-null}, $( [ -n "$erreur" ] && echo "'$erreur'" || echo null))" >/dev/null
   [ "$code" = "204" ] || echec "déclenchement de $WORKFLOW : code HTTP ${code:-absent}"
   journal "$WORKFLOW déclenché (HTTP 204)"
+}
+
+# APRES-BASCULE-1 : workflows que le cron de GitHub ne lance pas régulièrement
+tache_declencher() { # fichier du workflow
+  exiger_active
+  local code etat_fenetre=0 raison
+  raison="$("$FENETRES" interdit)" || etat_fenetre=$?
+  case "$etat_fenetre" in
+    0) journal "$1 non déclenché : $raison"; return 0 ;;
+    1) ;;
+    *) echec "fenêtres interdites illisibles ($FENETRES, code $etat_fenetre) : $1 non déclenché" ;;
+  esac
+  code="$(declencher_github "$1")"
+  [ "$code" = "204" ] || echec "déclenchement de $1 : code HTTP ${code:-absent}"
+  journal "$1 déclenché (HTTP 204)"
 }
 
 tache_controle() {
@@ -200,7 +230,7 @@ activer() {
 desactiver() {
   systemctl disable --now "${TIMERS[@]/%/.timer}" 2>/dev/null || true
   psqlb -At -c "select public.desactiver_taches_internes()" >/dev/null
-  rm -f "$ACTIVE"
+  rm -f "${ACTIVE:?}"
   journal "tâches désactivées"
   etat
 }
@@ -213,7 +243,7 @@ etat() {
   done
   actives="$(psqlb -At -c "$SQL_CRON_ACTIVES")"
   echo "TACHES|pg_cron|$actives tâche(s) active(s)"
-  systemctl list-timers --no-pager 'fws-taches-*' 2>/dev/null | head -n 8 || true
+  systemctl list-timers --no-pager 'fws-taches-*' 'fws-sonde-site*' 2>/dev/null | head -n 11 || true
 }
 
 case "$CMD" in
@@ -225,7 +255,9 @@ case "$CMD" in
   'resume') tache_resume ;;
   'purges') tache_purges ;;
   'espace') tache_espace ;;
+  'securite') tache_declencher securite-quotidienne.yml ;;
+  'surveillance') tache_declencher surveillance-site.yml ;;
   'purge-images') tache_purge_images ;;
   'purge-lignes') tache_purge_lignes ;;
-  *) echo "usage : fws-taches activer --supabase-desactive|desactiver|etat|pipeline|controle|resume|purges|espace|purge-images|purge-lignes" >&2; exit 2 ;;
+  *) echo "usage : fws-taches activer --supabase-desactive|desactiver|etat|pipeline|controle|resume|purges|espace|securite|surveillance|purge-images|purge-lignes" >&2; exit 2 ;;
 esac

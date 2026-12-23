@@ -1,0 +1,11 @@
+[Unit]
+Description=Tâches du serveur : déclenchement de l'analyse de sécurité quotidienne (GitHub) (inactive tant que fws-taches activer n'a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* 09:17:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=fws-taches@securite.service
+
+[Install]
+WantedBy=timers.target

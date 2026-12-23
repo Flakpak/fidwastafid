@@ -81,6 +81,8 @@ attendu="./base/base-$moyen.tar.age ./dump/dump-$neuf.tar.age ./wal/wal-$moyen.t
 [ "$reste" = "$attendu" ] || { echo "KO rotation : $reste (attendu $attendu)"; exit 1; }
 echo "== tâches du serveur (DATA-4b)"
 bash ops/vps/ci/taches-test.sh
+echo "== activer relancé sur un serveur déjà actif (APRES-BASCULE-1)"
+bash ops/vps/ci/taches-deja-actives-test.sh
 echo "== images sur disque (DATA-4b)"
 bash ops/vps/ci/images-test.sh "$tmp/cle-essai.txt"
 echo "== restauration (DATA-4r)"

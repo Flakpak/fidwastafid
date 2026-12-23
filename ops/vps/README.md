@@ -30,8 +30,14 @@ coupure : `ci/caddy-coupure.sh <image ancienne>`. Workflow : `caddy-essai.yml`. 
 Depuis ce lot, la version de Caddy est définie dans `ops/caddy/version.env` (série, plancher, image d'amorçage épinglée) ; `etc/compose-fws.yml`
 utilise l'étiquette locale `fws-caddy:actuel` (`pull_policy: never`) que déplace `bin/fws-caddy-deployer` (minuterie de 10 minutes : signature
 cosign de `caddy-image.yml` sur `main`, configuration validée avant l'arrêt, santé 443, retour arrière `fws-caddy:precedent`, Discord).
-Fenêtres interdites : `ops/securite/fenetres.sh` (installé en `/usr/local/lib/fws-fenetres`). Analyse quotidienne : `securite-quotidienne.yml`
+Fenêtres interdites : `ops/securite/fenetres.sh` (installé en `/usr/local/lib/fws-fenetres`). Analyse quotidienne : `securite-quotidienne.yml`,
+déclenchée par le serveur à 09:17 UTC (`fws-taches securite`), cron GitHub en secours
 (décisions testées : `ops/securite/tests/`). PostgreSQL : analyse et alerte seulement. Essais : `ci/caddy-deployer-test.sh`.
+
+## Sonde du site (APRES-BASCULE-1)
+`bin/fws-sonde-site` (`fws-sonde-site.timer`, toutes les 5 minutes) ouvre `https://fidwastafid.com` et `/api/sante` par Cloudflare, puis envoie un
+signal à Healthchecks.io (secret `hc-site`). Site en échec deux fois de suite, ou maintenance de plus de 2 heures : aucun signal, c'est
+Healthchecks.io qui alerte. Preuves : `fws-verifier --site` (`site_sonde`) et `--secrets`. Essai : `ci/sonde-test.sh`.
 
 ## Redémarrage du serveur (REDEM-1)
 - Un seul mécanisme : la minuterie `fws-redemarrage.timer` (03:30 Europe/Paris, `Persistent=false`, donc jamais de rattrapage) lance `fws-redemarrer si-necessaire`. `Automatic-Reboot` d'unattended-upgrades est désactivé.

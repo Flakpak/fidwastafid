@@ -44,6 +44,8 @@ jobs:
         run: bash ops/caddy/tests/choisir-versions-test.sh
       - name: "SECRETS-1 : fws-verifier --secrets et --github (verdicts, aucune valeur affichée, un seul GET, aucun POST)"
         run: bash ops/vps/ci/verifier-secrets-test.sh
+      - name: "APRES-BASCULE-1 : sonde du site (signal, second essai, maintenance de 2 h, secret absent) et preuves du vérificateur"
+        run: bash ops/vps/ci/sonde-test.sh
       - name: shellcheck sur ops/
         run: |
           set -euo pipefail

@@ -32,7 +32,7 @@ if [ -f /var/run/reboot-required ]; then
 fi
 # mises à jour automatiques sans succès depuis plus de 48 h ; mise à jour de sécurité en attente depuis plus de 48 h (MAJ-AUTO)
 apt_anomalies "$(date +%s)"
-# DATA-4b : sauvegarde des images (48 h) et tâches internes déclarées actives (pg_cron : 6 tâches ; 8 minuteries)
+# DATA-4b : sauvegarde des images (48 h) et tâches internes déclarées actives (pg_cron : 6 tâches ; 11 minuteries)
 images_anomalies "$(date +%s)"
 taches_anomalies
 # unités en échec (une anomalie par unité)

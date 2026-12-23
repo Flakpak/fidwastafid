@@ -9,7 +9,7 @@ IMAGES_ETAT_FICHIER="${FWS_IMAGES_ETAT:-/var/lib/fidwastafid/images}/derniere-sa
 TACHES_ACTIVE_FICHIER="${FWS_TACHES_ACTIVE:-/var/lib/fidwastafid/taches/active}"
 IMAGES_SEUIL_SECONDES=172800
 TACHES_CRON_ATTENDUES=6
-TACHES_MINUTERIES=('fws-taches-pipeline' 'fws-taches-controle' 'fws-taches-resume' 'fws-taches-purges' 'fws-taches-espace' 'fws-images-sauvegarde' 'fws-purges-images' 'fws-purges-lignes')
+TACHES_MINUTERIES=('fws-taches-pipeline' 'fws-taches-controle' 'fws-taches-resume' 'fws-taches-purges' 'fws-taches-espace' 'fws-images-sauvegarde' 'fws-purges-images' 'fws-purges-lignes' 'fws-taches-securite' 'fws-taches-surveillance' 'fws-sonde-site')
 
 # nombre de tâches pg_cron actives (vide si la base ne répond pas) ; en essai CI, une fonction la remplace
 taches_nb_cron_actives() { docker exec -u postgres fws-base-postgres-1 psql -X -At -d fidwastafid -c 'select count(*) from cron.job where active' 2>/dev/null; }

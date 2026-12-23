@@ -22,6 +22,9 @@ declare -A ATTENDU=(
   [fws-taches-espace.timer]='*-*-* *:00,30:00 UTC'
   [fws-purges-images.timer]='Sun *-*-* 04:00:00 UTC'
   [fws-purges-lignes.timer]='Sun *-*-* 04:30:00 UTC'
+  [fws-taches-securite.timer]='*-*-* 09:17:00 UTC'
+  [fws-taches-surveillance.timer]='*-*-* 03,09,15,21:30:00 UTC'
+  [fws-sonde-site.timer]='*-*-* *:02/5:00 UTC'
 )
 echec=0
 for t in *.timer; do
@@ -63,5 +66,18 @@ for m in $liste; do
   else echo "KO   $m.timer listée par fws-taches activer mais jamais installée par provision.sh"; echec=1; fi
   if grep -q "$m" "$tmpu/actives"; then echo "KO   $m.timer activée par provision.sh (doit rester inactive)"; echec=1; fi
 done
-rm -rf "$tmpu"
+rm -rf "${tmpu:?}"
+# APRES-BASCULE-1 : la liste de fws-sante est celle de fws-taches ; les deux déclenchements GitHub ne tombent jamais dans une fenêtre
+# interdite, dimanche compris (seconde du déclenchement et 5 minutes après)
+sante="$(sed -n "s/^TACHES_MINUTERIES=(\(.*\))$/\1/p" "$ops/bin/fws-sante-images" | tr -d "'")"
+if [ "$sante" = "$liste" ]; then echo "ok   mêmes minuteries dans fws-taches et fws-sante-images"; else echo "KO   listes différentes : « $liste » et « $sante »"; echec=1; fi
+for jour in $(seq 0 6); do
+  for h in 03:30 09:17 09:30 15:30 21:30; do
+    e="$(date -u -d "2026-12-20 $h UTC +$jour days" +%s)"
+    for d in 0 300; do
+      if r="$(bash "$ops/../securite/fenetres.sh" interdit "$((e + d))")"; then echo "KO   déclenchement de $h (jour +$jour) : $r"; echec=1; fi
+    done
+  done
+done
+[ "$echec" -ne 0 ] || echo "ok   déclenchements GitHub hors des fenêtres interdites, les 7 jours"
 [ "$echec" -eq 0 ] && echo "UNITES|essai réussi" || { echo "UNITES|échec" >&2; exit 1; }

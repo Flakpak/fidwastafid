@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# fws-sonde-site — sonde du site public toutes les 5 minutes, surveillée par Healthchecks.io (APRES-BASCULE-1). Root.
+# Ouvre https://fidwastafid.com comme un visiteur : adresse publique du DNS, à travers Cloudflare (jamais une adresse locale).
+#   accueil      HTTP 200, servi par Cloudflare, lien canonique de l'accueil présent dans la page
+#   /api/sante   HTTP 200, ok = true, base du serveur
+# Échec : second essai après 20 secondes avant de conclure.
+# Tout est bon   : signal envoyé à Healthchecks.io (secret hc-site).
+# Site en échec  : AUCUN signal, raison au journal ; c'est Healthchecks.io qui alerte. Ni message Discord, ni unité en échec
+#                  (ExecStart=- dans l'unité) : jamais deux alertes pour la même panne.
+# Maintenance voulue (/etc/fidwastafid/maintenance/actif) : signal « maintenance » pendant 2 heures au plus, puis plus rien :
+#                  une maintenance oubliée finit par alerter.
+# Secret hc-site absent : ne fait rien, sans erreur ; « fws-verifier --site » et « --secrets » le signalent.
+# Dernier passage : /var/lib/fidwastafid/sonde/dernier (« secondes résultat »), lu par fws-verifier --site.
+set -uo pipefail
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C.UTF-8
+umask 077
+
+SITE=https://fidwastafid.com
+SECRET=/etc/fidwastafid/secrets/hc-site
+TEMOIN=/etc/fidwastafid/maintenance/actif
+TACHES_ACTIVE=/var/lib/fidwastafid/taches/active
+ETAT_SONDE=/var/lib/fidwastafid/sonde
+MOTIF_HC='^https://hc-ping\.com/[A-Za-z0-9/_-]+$'
+PAUSE=20
+MAINTENANCE_MAX=7200
+CA_ESSAI=""
+# essais CI seulement : serveur de simulation local ; ces variables sont ignorées sur le serveur
+if [ "${CI:-}" = "true" ] && [ -n "${FWS_SONDE_ESSAI:-}" ]; then
+  SITE="$FWS_SONDE_SITE"; CA_ESSAI="$FWS_CA_ESSAI"; PAUSE=1
+  SECRET="$FWS_SONDE_ESSAI/hc-site"; TEMOIN="$FWS_SONDE_ESSAI/actif"; TACHES_ACTIVE="$FWS_SONDE_ESSAI/active"; ETAT_SONDE="$FWS_SONDE_ESSAI/sonde"
+  MOTIF_HC='^https://localhost:[0-9]+/ping/[A-Za-z0-9/_-]+$'
+fi
+CANONIQUE='<link rel="canonical" href="https://fidwastafid.com"/>'
+
+journal() { logger -t fws-sonde-site -- "$*" 2>/dev/null || true; echo "$*"; }
+
+# réglages communs de curl, lus sur son entrée standard (l'adresse du signal n'est jamais un argument)
+reglages() { # url
+  printf 'url = "%s"\n' "$1"
+  [ -z "$CA_ESSAI" ] || printf 'cacert = "%s"\n' "$CA_ESSAI"
+}
+
+# marquer <résultat> : dernier passage, écrit en une fois (renommage)
+marquer() {
+  install -d -m 0750 "$ETAT_SONDE"
+  printf '%s %s\n' "$(date +%s)" "$1" > "$ETAT_SONDE/dernier.tmp"
+  mv -f "$ETAT_SONDE/dernier.tmp" "$ETAT_SONDE/dernier"
+}
+
+RAISON=""
+# controler → 0 si le site répond comme attendu ; sinon RAISON (sans contenu de page)
+controler() {
+  local code
+  code="$(reglages "$SITE/" | curl -q -sS --noproxy '*' -m 15 -A 'FidwastafidSonde/1.0' -D "$travail/entetes" -o "$travail/accueil" -w '%{http_code}' -K - 2>/dev/null)" || true
+  [ "$code" = "200" ] || { RAISON="accueil : code HTTP ${code:-absent}"; return 1; }
+  tr -d '\r' < "$travail/entetes" | grep -qi '^server: cloudflare$' || { RAISON="accueil : réponse non servie par Cloudflare"; return 1; }
+  grep -qF -- "$CANONIQUE" "$travail/accueil" || { RAISON="accueil : élément attendu absent de la page"; return 1; }
+  code="$(reglages "$SITE/api/sante" | curl -q -sS --noproxy '*' -m 15 -A 'FidwastafidSonde/1.0' -o "$travail/sante" -w '%{http_code}' -K - 2>/dev/null)" || true
+  [ "$code" = "200" ] || { RAISON="/api/sante : code HTTP ${code:-absent}"; return 1; }
+  jq -e '.ok == true and .base_utilisee == "serveur"' "$travail/sante" >/dev/null 2>&1 || { RAISON="/api/sante : ok ou base « serveur » absent"; return 1; }
+}
+
+# signaler <mention> : signal de vie à Healthchecks.io ; l'adresse n'est jamais affichée
+signaler() {
+  local code
+  code="$(reglages "$url_hc" | curl -q -sS --noproxy '*' -o /dev/null -m 10 --retry 2 --data-raw "$1" -w '%{http_code}' -K - 2>/dev/null)" || true
+  [ "$code" = "200" ] || { journal "signal « $1 » non reçu par Healthchecks.io (HTTP ${code:-absent})"; return 1; }
+}
+
+[ -f "$TACHES_ACTIVE" ] || { journal "tâches non activées (fws-taches activer) : aucune action"; exit 0; }
+if [ ! -s "$SECRET" ]; then journal "secret hc-site absent : la sonde ne fait rien"; exit 0; fi
+url_hc="$(tr -d '\r\n' < "$SECRET")"
+if ! [[ "$url_hc" =~ $MOTIF_HC ]]; then journal "secret hc-site : forme inattendue, aucun signal envoyé"; marquer secret-invalide; exit 0; fi
+
+if [ -e "$TEMOIN" ]; then
+  age=$(($(date +%s) - $(stat -c %Y "$TEMOIN")))
+  if [ "$age" -le "$MAINTENANCE_MAX" ]; then
+    if signaler maintenance; then marquer maintenance; else marquer signal-non-recu; fi
+  else
+    journal "maintenance active depuis plus de 2 heures ($((age / 60)) min) : plus aucun signal envoyé"
+    marquer maintenance-trop-longue
+  fi
+  exit 0
+fi
+
+travail="$(mktemp -d)"
+trap 'rm -rf "${travail:?}"' EXIT
+if ! controler; then
+  premiere="$RAISON"
+  sleep "$PAUSE"
+  if ! controler; then
+    journal "SITE EN ÉCHEC deux fois à $PAUSE s d'intervalle, aucun signal envoyé : $RAISON (premier essai : $premiere)"
+    marquer echec
+    exit 0
+  fi
+  journal "site conforme au second essai (premier essai : $premiere)"
+fi
+if signaler ok; then marquer ok; else marquer signal-non-recu; fi
+exit 0
