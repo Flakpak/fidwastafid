@@ -1,0 +1,328 @@
+#!/usr/bin/env bash
+# fws-base-image — changement d'image de la base de production, avec retour automatique (PG-RETOUR). Bibliothèque lue par
+# fws-base après fws-base-commun ; jamais lancée seule. Aucun secret ici. Aucune donnée n'est jamais effacée ni restaurée.
+#
+#   base-image.env            image demandée à Docker Compose (PG_IMAGE)
+#   base-image-precedente     image d'avant le dernier changement réussi (retour manuel : fws-appliquer --base image-precedente)
+#   base-image-refus          « condensat|date|raison » : ce condensat n'est plus jamais essayé
+#   base-image-changement     changement en cours : écrit AVANT de toucher à la base, retiré après les contrôles. Présent au
+#                             lancement suivant = opération interrompue, terminée ou annulée par image_reprendre.
+#
+# Le script n'efface aucune image : l'ancienne reste sur le serveur.
+# Les fonctions sont appelées dans des conditions, où l'arrêt sur erreur de bash ne vaut plus : chaque échec est traité ici.
+# shellcheck disable=SC2034  # variables lues par fws-base
+BASE_PRECEDENTE=$ETAT/base-image-precedente
+BASE_REFUS=$ETAT/base-image-refus
+BASE_CHANGEMENT=$ETAT/base-image-changement
+IMG_ESSAI=fws-base-image-essai
+IMG_FENETRES=/usr/local/lib/fws-fenetres
+IMG_SANTE=http://127.0.0.1:3000/api/sante
+IMG_DELAI=90           # secondes laissées à l'ensemble des contrôles (démarrage normal : « healthy » en 11 s environ)
+IMG_MOTIF=""
+
+# un terminal fermé ne doit pas arrêter l'opération : l'affichage peut échouer, pas le travail
+img_dire() { journal "$*" 2>/dev/null || true; }
+img_alerter() { /usr/local/sbin/fws-alerte "$*" >/dev/null 2>&1 || img_dire "alerte Discord non envoyée"; }
+img_ecrire() { # fichier texte : remplacé d'un seul coup, écrit sur le disque avant de continuer
+  printf '%s\n' "$2" > "$1.tmp" && sync "$1.tmp" && mv -f "$1.tmp" "$1" && sync "$ETAT"
+}
+img_lire() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1; }
+img_courte() { printf '%s' "$1" | sed -E 's/^(.*@)?(sha256:[0-9a-f]{12})[0-9a-f]*$/\2/'; }
+# identité d'une image : son condensat (à défaut, en essai, l'identifiant local)
+img_cle() { case "$1" in *@sha256:*) printf '%s' "${1##*@}" ;; *) docker image inspect -f '{{.Id}}' "$1" 2>/dev/null ;; esac; }
+img_sql() { timeout 30 docker exec -u postgres "$CONTENEUR_PG" psql -X -q -At -v ON_ERROR_STOP=1 -d "$BASE" -c "$1" </dev/null 2>/dev/null; }
+img_sql_essai() { timeout 30 docker exec -u postgres "$IMG_ESSAI" psql -X -q -At -v ON_ERROR_STOP=1 -d "$BASE" -c "$1" </dev/null 2>/dev/null; }
+
+image_etat() {
+  local cle quand raison
+  echo "BASE|image|$(image_base)"
+  echo "BASE|image précédente|$(cat "$BASE_PRECEDENTE" 2>/dev/null || echo aucune)"
+  if [ -s "$BASE_REFUS" ]; then
+    IFS='|' read -r cle quand raison < "$BASE_REFUS"
+    echo "BASE|condensat refusé|$cle ($quand : $raison)"
+  else echo "BASE|condensat refusé|aucun"; fi
+  if [ -s "$BASE_CHANGEMENT" ]; then
+    echo "BASE|changement d'image INTERROMPU|étape $(img_lire "$BASE_CHANGEMENT" ETAPE) : relancer fws-appliquer --base demarrer"
+  fi
+}
+
+# refus définitif d'un condensat ; l'alerte part une seule fois puisqu'il n'est plus essayé
+image_refuser() { # image raison
+  img_ecrire "$BASE_REFUS" "$(img_cle "$1")|$(date -u +%Y-%m-%dT%H:%MZ)|$(printf '%s' "$2" | tr '|\n' '  ' | cut -c1-200)"
+}
+image_refusee() { [ -s "$BASE_REFUS" ] && [ "$(cut -d'|' -f1 "$BASE_REFUS")" = "$(img_cle "$1")" ]; }
+
+# ── occupation : fenêtre interdite, sauvegarde, collecte, restauration ───────────────────────────────────────────────────────
+image_fenetre() { # 0 = autorisé
+  local code=0 raison
+  raison="$("$IMG_FENETRES" interdit 2>/dev/null)" || code=$?
+  case "$code" in
+    1) return 0 ;;
+    0) IMG_MOTIF="$raison" ;;
+    *) IMG_MOTIF="fenêtres interdites illisibles ($IMG_FENETRES)" ;;
+  esac
+  return 1
+}
+# garde le verrou des restaurations (descripteur 7) : aucune restauration ne commence pendant le changement
+image_verrou_restauration() {
+  exec 7>/run/fws-restaurer.lock
+  flock -n 7 || { exec 7>&-; IMG_MOTIF="restauration en cours"; return 1; }
+}
+image_verrou_sauvegarde() { # garde le verrou des sauvegardes (descripteur 9) ; une sauvegarde WAL dure quelques secondes
+  exec 9>/run/fws-sauvegarde.lock
+  flock -w 60 9 || { exec 9>&-; IMG_MOTIF="sauvegarde en cours"; return 1; }
+}
+image_deverrouiller() { exec 7>&- 9>&-; }
+image_occupation() { # 0 = libre
+  local v n r
+  for v in fws-images:"sauvegarde des images" fws-recette:"opération de recette"; do
+    ( flock -n 8 ) 8>"/run/${v%%:*}.lock" || { IMG_MOTIF="${v#*:} en cours"; return 1; }
+  done
+  if [ "$(cat "$ETAT/bascule/etat" 2>/dev/null)" = "serveur-gele" ]; then IMG_MOTIF="bascule en cours"; return 1; fi
+  if [ -n "$(systemctl list-units --no-legend --plain --state=activating 'fws-taches@*' 'fws-images-sauvegarde*' 2>/dev/null)" ]; then
+    IMG_MOTIF="tâche du serveur en cours"; return 1
+  fi
+  # collecte : un lot en attente ou en traitement, ou reçu il y a moins de 10 minutes (un lot bloqué depuis 2 h ne compte plus)
+  r="select count(*) from public.ingestion_depots where (etat in ('recu', 'en_cours') and cree_le > now() - interval '2 hours') or cree_le > now() - interval '10 minutes'"
+  n="$(img_sql "$r")"
+  [ "$n" = "0" ] || { IMG_MOTIF="collecte en cours (${n:-lecture impossible})"; return 1; }
+  r="select count(*) from cron.job_run_details where status in ('starting', 'running', 'connecting', 'sending') and start_time > now() - interval '2 hours'"
+  n="$(img_sql "$r")"
+  [ "$n" = "0" ] || { IMG_MOTIF="tâche pg_cron en cours (${n:-lecture impossible})"; return 1; }
+}
+
+# ── essai de la nouvelle image, sans aucun accès aux données ni au réseau ────────────────────────────────────────────────────
+# code 0 conforme, 1 refus définitif (raison dans IMG_MOTIF)
+image_essayer() { # image
+  local code=0
+  image_essai_deroule "$1" || code=1
+  docker rm -f -v "$IMG_ESSAI" >/dev/null 2>&1 || true
+  return "$code"
+}
+image_essai_deroule() {
+  local version service majeure donnees ext e r v manque="" etat
+  version="$(timeout 60 docker run --rm --network none --entrypoint postgres "$1" --version 2>/dev/null | sed -nE 's/^postgres \(PostgreSQL\) ([0-9]+\.[0-9]+).*/\1/p')"
+  [ -n "$version" ] || { IMG_MOTIF="l'image ne s'exécute pas"; return 1; }
+  majeure="${version%%.*}"
+  donnees="$(head -n 1 "$RACINE/postgres/PG_VERSION" 2>/dev/null || true)"
+  [ "$majeure" = "$donnees" ] || { IMG_MOTIF="version majeure $majeure, données en version ${donnees:-inconnue}"; return 1; }
+  service="$(img_sql "show server_version" | sed -nE 's/^([0-9]+\.[0-9]+).*/\1/p')"
+  [ -n "$service" ] || { IMG_MOTIF="version en service illisible"; return 1; }
+  [ "${version#*.}" -ge "${service#*.}" ] || { IMG_MOTIF="version $version plus ancienne que celle en service ($service)"; return 1; }
+
+  docker rm -f -v "$IMG_ESSAI" >/dev/null 2>&1 || true
+  # mêmes limites que compose-base.yml ; données en mémoire, réseau coupé
+  docker run -d --name "$IMG_ESSAI" --network none --read-only --tmpfs /tmp --tmpfs /var/run/postgresql --tmpfs /var/lib/postgresql/data \
+    --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETGID --cap-add SETUID \
+    --security-opt no-new-privileges:true --memory 1g --cpus 1 --pids-limit 256 \
+    -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB="$BASE" "$1" \
+    postgres -c shared_preload_libraries=pg_cron -c cron.database_name="$BASE" -c cron.use_background_workers=on >/dev/null 2>&1 \
+    || { IMG_MOTIF="l'image ne s'exécute pas"; return 1; }
+  # par TCP : le serveur provisoire de l'initialisation n'écoute que sur le socket
+  etat=non
+  for _ in {1..90}; do
+    docker exec "$IMG_ESSAI" pg_isready -h 127.0.0.1 -q >/dev/null 2>&1 && { etat=oui; break; }
+    [ "$(docker inspect -f '{{.State.Running}}' "$IMG_ESSAI" 2>/dev/null)" = "true" ] || break
+    sleep 1
+  done
+  if [ "$etat" = non ]; then
+    if docker logs "$IMG_ESSAI" 2>&1 | grep -q 'could not access file "pg_cron"'; then IMG_MOTIF="pg_cron absent de l'image"
+    else IMG_MOTIF="l'image ne démarre pas à vide"; fi
+    return 1
+  fi
+  img_sql_essai "create extension if not exists pg_cron" >/dev/null || { IMG_MOTIF="pg_cron absent de l'image"; return 1; }
+  # chaque extension installée dans la base, pg_cron compris, doit exister dans l'image à la même version
+  r="select extname || ' ' || extversion from pg_extension order by 1"; ext="$(img_sql "$r")"
+  grep -q '^pg_cron ' <<<"$ext" || { IMG_MOTIF="pg_cron illisible dans la base en service"; return 1; }
+  r="select name || ' ' || version from pg_available_extension_versions"; v="$(img_sql_essai "$r")"
+  while IFS= read -r e; do grep -qxF -- "$e" <<<"$v" || manque="$manque, $e"; done <<<"$ext"
+  [ -z "$manque" ] || { IMG_MOTIF="extension absente ou incompatible : ${manque#, }"; return 1; }
+  # règles de tri du système : différentes, les index de texte deviendraient faux sans aucune erreur
+  v="select datcollate || ' ' || coalesce(pg_database_collation_actual_version(oid), '-') from pg_database where datname = current_database()"
+  [ "$(img_sql "$v")" = "$(img_sql_essai "$v")" ] || { IMG_MOTIF="règles de tri différentes de celles de la base (réindexation nécessaire)"; return 1; }
+}
+
+# ── contrôles de la base en service ──────────────────────────────────────────────────────────────────────────────────────────
+image_controler() { # image attendue ; code 0 conforme, sinon raison dans IMG_MOTIF
+  local fin=$((SECONDS + IMG_DELAI)) etat n segment
+  while :; do
+    etat="$(docker inspect -f '{{.Config.Image}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.RestartCount}}' "$CONTENEUR_PG" 2>/dev/null || true)"
+    case "$etat" in "$1 running healthy "*) break ;; esac
+    # un conteneur absent, arrêté ou qui redémarre en boucle ne guérira pas : inutile d'attendre la fin du délai
+    case "$etat" in ''|*' exited '*|*' created '*) IMG_MOTIF="la base est arrêtée"; return 1 ;; esac
+    n="${etat##* }"
+    if [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 3 ]; then IMG_MOTIF="la base s'arrête au démarrage"; return 1; fi
+    [ "$SECONDS" -lt "$fin" ] || { IMG_MOTIF="la base n'est pas « healthy » après $IMG_DELAI s"; return 1; }
+    sleep 1
+  done
+  n=$(img_sql "select count(*) from public.deals")
+  [[ "$n" =~ ^[0-9]+$ ]] || { IMG_MOTIF="lecture d'une table impossible"; return 1; }
+  # comme le site : rôle fws_web, mot de passe, réseau data
+  n="$(PGPASSWORD="$(cat "$SECRETS/base-pg-web")" timeout 40 docker run --rm --network fws-data -e PGPASSWORD -e PGCONNECT_TIMEOUT=10 \
+    --entrypoint psql "$1" -h 172.30.21.10 -U fws_web -d "$BASE" -X -At -c "select count(*) from public.enseignes" </dev/null 2>/dev/null)"
+  [[ "$n" =~ ^[0-9]+$ ]] || { IMG_MOTIF="connexion du rôle du site (fws_web) impossible"; return 1; }
+  while :; do
+    n="select count(*) from pg_stat_activity where backend_type = 'pg_cron launcher'"
+    [ "$(img_sql "$n")" = "1" ] && break
+    [ "$SECONDS" -lt "$fin" ] || { IMG_MOTIF="pg_cron ne tourne pas"; return 1; }
+    sleep 1
+  done
+  if [ -f "$ETAT/taches/active" ]; then
+    n=$(img_sql "select count(*) from cron.job where active")
+    [ "$n" = "6" ] || { IMG_MOTIF="${n:-aucune} tâche(s) pg_cron active(s) au lieu de 6"; return 1; }
+  fi
+  # archivage : un segment fermé maintenant doit être archivé
+  n="select pg_walfile_name(pg_create_restore_point('fws-image'))"; segment="$(img_sql "$n")"
+  if ! [[ "$segment" =~ ^[0-9A-F]{24}$ ]] || ! img_sql "select pg_switch_wal()" >/dev/null; then IMG_MOTIF="journal WAL illisible"; return 1; fi
+  while :; do
+    [ "$(img_sql "select last_archived_wal >= '$segment' from pg_stat_archiver")" = "t" ] && break
+    [ "$SECONDS" -lt "$fin" ] || { IMG_MOTIF="l'archivage WAL n'avance pas"; return 1; }
+    sleep 1
+  done
+  # site : seulement s'il tourne (la base peut être installée avant lui)
+  if [ "$(docker inspect -f '{{.State.Running}}' fws-web-1 2>/dev/null)" = "true" ]; then
+    while :; do
+      curl -fsS --max-time 12 "$IMG_SANTE" 2>/dev/null | jq -e '.ok == true and .base == "ok"' >/dev/null 2>&1 && break
+      [ "$SECONDS" -lt "$fin" ] || { IMG_MOTIF="/api/sante du site n'est pas bon"; return 1; }
+      sleep 1
+    done
+  fi
+}
+
+# ── changement ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+image_monter() { # image : la base en service passe à cette image (arrêt propre, 90 s au plus ; mêmes données)
+  img_ecrire "$BASE_IMAGES" "PG_IMAGE=$1" || { IMG_MOTIF="écriture de l'état impossible"; return 1; }
+  # remplacement coupé en plein milieu : Compose laisse un conteneur au nom provisoire (« 1a2b…_fws-base-postgres-1 ») et le
+  # reprendrait tel quel. Il est retiré ; les données sont dans /srv/fidwastafid, jamais dans le conteneur.
+  local id nom
+  while read -r id nom; do
+    [ -n "$id" ] && [ "$nom" != "$CONTENEUR_PG" ] || continue
+    docker stop -t 90 "$id" >/dev/null 2>&1 </dev/null || true
+    docker rm "$id" >/dev/null 2>&1 </dev/null || true
+  done < <(docker ps -a --filter label=com.docker.compose.project=fws-base --filter label=com.docker.compose.service=postgres --format '{{.ID}} {{.Names}}')
+  dcb up -d postgres >/dev/null 2>&1 </dev/null || { IMG_MOTIF="Docker ne crée pas le conteneur"; return 1; }
+}
+image_marquer() { # ancienne nouvelle étape
+  img_ecrire "$BASE_CHANGEMENT" "ANCIENNE=$1
+NOUVELLE=$2
+ETAPE=$3"
+}
+
+# met la nouvelle image en service, la contrôle, et revient à l'ancienne si besoin.
+# 0 : nouvelle en service ; 1 : ancienne remise et contrôlée ; 2 : base à réparer à la main
+image_terminer() { # ancienne nouvelle
+  local debut=$SECONDS
+  if image_monter "$2" && image_controler "$2"; then
+    img_ecrire "$BASE_PRECEDENTE" "$1"
+    rm -f "${BASE_CHANGEMENT:?}"
+    img_dire "image PostgreSQL $(img_courte "$2") en service, contrôlée en $((SECONDS - debut)) s ; précédente gardée : $(img_courte "$1")"
+    img_alerter "✅ Base : nouvelle image PostgreSQL $(img_courte "$2") en service, contrôles réussis."
+    return 0
+  fi
+  img_dire "image PostgreSQL $(img_courte "$2") en échec : $IMG_MOTIF ; retour à $(img_courte "$1")"
+  image_refuser "$2" "$IMG_MOTIF"
+  image_marquer "$1" "$2" retour
+  image_revenir "$1" "$2"
+}
+image_revenir() { # ancienne nouvelle
+  local cause; cause="$(cut -d'|' -f3 "$BASE_REFUS" 2>/dev/null)"
+  if image_monter "$1" && image_controler "$1"; then
+    rm -f "${BASE_CHANGEMENT:?}"
+    img_dire "retour réussi : image $(img_courte "$1") en service et contrôlée ; $(img_courte "$2") ne sera plus essayée"
+    img_alerter "⚠️ Base : la nouvelle image PostgreSQL $(img_courte "$2") a échoué ($cause). Retour automatique à l'ancienne, base et site contrôlés, données inchangées. Ce condensat ne sera plus essayé."
+    return 1
+  fi
+  img_dire "RETOUR EN ÉCHEC : $IMG_MOTIF. Rien n'est effacé, aucune restauration n'est lancée"
+  img_alerter "🚨 Base : INTERVENTION NÉCESSAIRE. La nouvelle image PostgreSQL a échoué ($cause) et l'ancienne ne passe pas ses contrôles ($IMG_MOTIF). Données intactes, rien n'est effacé, aucune restauration lancée."
+  return 2
+}
+
+# partie qui touche à la base : ni la fermeture du terminal ni Ctrl-C ne l'arrêtent au milieu
+image_basculer() { # ancienne nouvelle
+  local code=0
+  trap '' HUP PIPE INT TERM
+  if image_marquer "$1" "$2" installation; then image_terminer "$1" "$2" || code=$?
+  else img_dire "état illisible ou disque plein : image non changée"; code=1; fi
+  trap - HUP PIPE INT TERM
+  return "$code"
+}
+
+# opération interrompue (arrêt du serveur, script tué) : la terminer. Codes de image_terminer ; 0 aussi s'il n'y a rien à faire
+image_reprendre() {
+  local ancienne nouvelle etape code=0
+  [ -s "$BASE_CHANGEMENT" ] || return 0
+  ancienne="$(img_lire "$BASE_CHANGEMENT" ANCIENNE)"; nouvelle="$(img_lire "$BASE_CHANGEMENT" NOUVELLE)"; etape="$(img_lire "$BASE_CHANGEMENT" ETAPE)"
+  [ -n "$ancienne" ] && [ -n "$nouvelle" ] || { img_dire "changement d'image interrompu : état illisible ($BASE_CHANGEMENT)"; return 2; }
+  if ! image_verrou_restauration || ! image_verrou_sauvegarde; then
+    image_deverrouiller; img_dire "changement d'image interrompu, non repris maintenant : $IMG_MOTIF"; return 0
+  fi
+  img_dire "changement d'image interrompu (étape $etape) : reprise"
+  trap '' HUP PIPE INT TERM
+  if [ "$etape" = retour ]; then image_revenir "$ancienne" "$nouvelle" || code=$?
+  elif [ "$(image_base)" = "$nouvelle" ]; then image_terminer "$ancienne" "$nouvelle" || code=$?
+  else rm -f "${BASE_CHANGEMENT:?}"; img_dire "la base n'avait pas été touchée : ancienne image gardée"; fi
+  trap - HUP PIPE INT TERM
+  image_deverrouiller
+  return "$code"
+}
+
+# change l'image si son condensat est nouveau et que tout s'y prête. Code 2 seulement si la base est à réparer ; tout autre refus
+# garde l'image en service et laisse l'installation continuer.
+image_changer() { # nouvelle image (déjà téléchargée, signature vérifiée)
+  local ancienne code=0
+  ancienne="$(image_base)"
+  # même condensat, éventuellement sous un autre nom de paquet (fws-paquets) : le nom en service est gardé, sans redémarrage
+  if [ "$(img_cle "$ancienne")" = "$(img_cle "$1")" ]; then img_dire "image PostgreSQL inchangée : base non redémarrée"; return 0; fi
+  if image_refusee "$1"; then
+    img_dire "image PostgreSQL $(img_courte "$1") déjà refusée ($(cut -d'|' -f3 "$BASE_REFUS")) : image en service gardée"; return 0
+  fi
+  if ! image_fenetre || ! image_verrou_restauration || ! image_verrou_sauvegarde || ! image_occupation; then
+    image_deverrouiller
+    img_dire "image PostgreSQL NON changée : $IMG_MOTIF. L'image en service est gardée ; à relancer : fws-appliquer --base demarrer"
+    return 0
+  fi
+  exec 9>&-   # la sauvegarde complète ci-dessous prend elle-même ce verrou
+  if ! image_controler "$ancienne"; then
+    image_deverrouiller; img_dire "image PostgreSQL NON changée : la base en service ne passe pas ses contrôles ($IMG_MOTIF)"; return 0
+  fi
+  if ! image_essayer "$1"; then
+    image_deverrouiller
+    image_refuser "$1" "$IMG_MOTIF"
+    img_dire "image PostgreSQL $(img_courte "$1") REFUSÉE : $IMG_MOTIF. L'image en service est gardée"
+    img_alerter "⚠️ Base : image PostgreSQL $(img_courte "$1") refusée avant installation ($IMG_MOTIF). La base n'a pas été touchée."
+    return 0
+  fi
+  img_dire "image PostgreSQL $(img_courte "$1") essayée à vide : conforme ; sauvegarde complète avant le changement"
+  if ! /usr/local/sbin/fws-sauvegarde dump; then
+    image_deverrouiller; img_dire "image PostgreSQL NON changée : la sauvegarde préalable a échoué"; return 0
+  fi
+  # la sauvegarde a pris du temps : tout est regardé une seconde fois
+  if ! image_fenetre || ! image_verrou_sauvegarde || ! image_occupation; then
+    image_deverrouiller; img_dire "image PostgreSQL NON changée : $IMG_MOTIF. L'image en service est gardée ; à relancer : fws-appliquer --base demarrer"; return 0
+  fi
+  image_basculer "$ancienne" "$1" || code=$?
+  image_deverrouiller
+  [ "$code" -ne 2 ] || return 2
+}
+
+# retour manuel. Pas de fenêtre interdite ici : c'est une décision humaine, peut-être urgente
+image_precedente() {
+  local actuelle voulue saine=non code=0
+  image_reprendre || return $?
+  actuelle="$(image_base)"; voulue="$(cat "$BASE_PRECEDENTE" 2>/dev/null || true)"
+  [ -n "$voulue" ] || { img_dire "aucune image précédente notée : rien n'est changé"; return 1; }
+  docker image inspect "$voulue" >/dev/null 2>&1 || { img_dire "image précédente absente du serveur : rien n'est changé"; return 1; }
+  image_verrou_restauration || { img_dire "$IMG_MOTIF : rien n'est changé"; return 1; }
+  if image_controler "$actuelle"; then
+    saine=oui
+    /usr/local/sbin/fws-sauvegarde dump || { image_deverrouiller; img_dire "sauvegarde en échec : rien n'est changé"; return 1; }
+  else img_dire "la base en service ne passe pas ses contrôles ($IMG_MOTIF) : retour sans sauvegarde préalable"; fi
+  image_verrou_sauvegarde || { image_deverrouiller; img_dire "$IMG_MOTIF : rien n'est changé"; return 1; }
+  # noté d'abord : même interrompu, le prochain passage ne réinstalle pas l'image quittée
+  image_refuser "$actuelle" "retour manuel"
+  image_basculer "$actuelle" "$voulue" || code=$?
+  image_deverrouiller
+  [ "$code" -ne 0 ] || rm -f "${BASE_PRECEDENTE:?}"
+  [ "$saine" = oui ] || [ "$code" -eq 0 ] || img_dire "la base était déjà en défaut avant le retour"
+  return "$code"
+}

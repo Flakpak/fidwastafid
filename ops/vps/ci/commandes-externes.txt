@@ -86,3 +86,4 @@ seq
 tee
 env
 compgen
+sync

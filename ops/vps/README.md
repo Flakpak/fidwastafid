@@ -39,6 +39,22 @@ déclenchée par le serveur à 09:17 UTC (`fws-taches securite`), cron GitHub en
 signal à Healthchecks.io (secret `hc-site`). Site en échec deux fois de suite, ou maintenance de plus de 2 heures : aucun signal, c'est
 Healthchecks.io qui alerte. Preuves : `fws-verifier --site` (`site_sonde`) et `--secrets`. Essai : `ci/sonde-test.sh`.
 
+## Changement d'image de la base, avec retour automatique (PG-RETOUR)
+`fws-base demarrer` (donc `fws-appliquer`) : même condensat, rien ne redémarre. Condensat nouveau (`bin/fws-base-image`) :
+
+| Étape | Si elle échoue |
+|---|---|
+| Fenêtre interdite, sauvegarde, collecte ou restauration en cours, base en service en défaut | image gardée, message, le reste de l'installation continue, nouvel essai au prochain lancement |
+| Essai de l'image dans un conteneur jetable, sans réseau ni données : version, pg_cron et autres extensions, règles de tri | condensat refusé et noté, une alerte Discord, base non touchée |
+| `fws-sauvegarde dump` | image non changée |
+| Remplacement, puis contrôles (90 s) : healthy, lecture, `fws_web`, 6 tâches pg_cron, WAL archivé, `/api/sante` | ancienne image remise et contrôlée, condensat refusé, une alerte |
+| L'ancienne échoue aussi | alerte « intervention nécessaire », rien d'effacé ni restauré ; minuteries et SSH installés quand même, code non nul |
+
+- Script arrêté au milieu : relancer `fws-appliquer --base demarrer`, il termine ou annule (`base-image-changement` dans `/var/lib/fidwastafid`).
+- Retour manuel : `fws-appliquer --base image-precedente` ; l'image quittée n'est plus installée. Ancienne image jamais supprimée.
+- État : `fws-verifier --base` (image, précédente, condensat refusé). Pour réessayer un condensat refusé : publier une nouvelle image.
+- Essai : `ci/base-image-test.sh <ancienne> <nouvelle> passage|refus|echecs|coupures`, sur une machine jetable ; GitHub joue la version `court`.
+
 ## Redémarrage du serveur (REDEM-1)
 - Un seul mécanisme : la minuterie `fws-redemarrage.timer` (03:30 Europe/Paris, `Persistent=false`, donc jamais de rattrapage) lance `fws-redemarrer si-necessaire`. `Automatic-Reboot` d'unattended-upgrades est désactivé.
 - Commandes (liste fermée, par `fws-appliquer --redemarrer`) : `etat` (lecture seule), `maintenant`, `si-necessaire`. Un déploiement, une sauvegarde, une restauration ou un chargement de recette en cours (verrous de `/run`) font refuser le redémarrage.
