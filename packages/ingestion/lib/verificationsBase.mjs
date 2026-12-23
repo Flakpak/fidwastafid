@@ -9,6 +9,7 @@
 import { ecrireAvecTrace } from "./ficheProduit.mjs";
 import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
+import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
 
 export const JOURS_CANDIDAT = 3;
 export const PLAFOND_VERIFICATIONS = 300;
@@ -31,6 +32,7 @@ export const HOTES_VERIFIABLES = {
   ...Object.fromEntries(
     Object.entries(SOURCES_SRC5).map(([source, cfg]) => [source, cfg.methode === "prestashop" || cfg.methode === "shopify" || cfg.methode === "woo" ? cfg.domaine : cfg.domaine.replace(/^www\./, "")])
   ),
+  ...Object.fromEntries(Object.entries(SOURCES_SRC6).map(([source, cfg]) => [source, cfg.domaine])),
 };
 
 const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");

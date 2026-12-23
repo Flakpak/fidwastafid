@@ -53,8 +53,8 @@ try {
 
   console.log("Séries d'échecs : source retirée ignorée, source active inchangée");
   await client.query("delete from public.pipeline_runs where run_id = $1", [RUN]);
-  for (const source of ["decathlon", "test-conf1b-active"]) {
-    for (let i = 0; i < (source === "decathlon" ? 4 : 2); i++) {
+  for (const source of ["bestmark", "test-conf1b-active"]) {
+    for (let i = 0; i < (source === "bestmark" ? 4 : 2); i++) {
       await client.query(
         "insert into public.pipeline_runs (source, run_id, cause, extraits, retenus, inseres, doublons, cree_le) values ($1, $2, 'injoignable', 0, 0, 0, 0, now() - ($3 || ' days')::interval)",
         [source, RUN, String(i)]
@@ -68,7 +68,7 @@ try {
   }).toString();
   const alertes = sortie.split("\n").filter((l) => l.startsWith("ALERTE=")).map((l) => JSON.parse(l.slice(7)));
   check("source active en série (2 échecs, seuil 2) : alerte émise", alertes.some((a) => a.source === "test-conf1b-active" && a.cause === "injoignable" && a.serie === 2));
-  check("Decathlon (4 échecs) : aucune alerte", !alertes.some((a) => a.source === "decathlon") && sortie.includes("retirée - decathlon : ignorée"));
+  check("Bestmark, retirée (4 échecs) : aucune alerte", !alertes.some((a) => a.source === "bestmark") && sortie.includes("retirée - bestmark : ignorée"));
 } finally {
   await client.query("rollback").catch(() => {});
   await client.query("delete from public.pipeline_runs where run_id = $1", [RUN]);

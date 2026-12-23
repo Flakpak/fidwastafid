@@ -21,23 +21,22 @@ const WORKFLOW = readFileSync(join(RACINE, ".github", "workflows", "pipeline-quo
 
 const reponseBestmark = (items) => JSON.stringify({ data: { products: { total_count: items.length, items } } });
 const produitBestmark = { name: "Tiroir de Caisse", sku: "S1", url_key: "tiroir-de-caisse", url_suffix: ".html", stock_status: "IN_STOCK", small_image: { url: "https://cdn/p.webp" }, price_range: { minimum_price: { regular_price: { value: 750 }, final_price: { value: 630 } } } };
-const CARTE_DECATHLON = `<html><head><title>Promotions - Decathlon Maroc</title></head><body><article class="product-card"><h2>Tente 2 places</h2>
-  <a href="/p/tente-2-places/_/R-p-123"><img src="https://contents.mediadecathlon.com/p.jpg"></a>
-  <span data-testid="current-price">259,00 MAD</span><span data-testid="price-before-reduction"><span class="u-sr-only">Prix avant la réduction</span>299,00 MAD</span></article></body></html>`;
+const PAGE_REVENUE = reponseBestmark([produitBestmark]);
+const DEFI = "<html><title>Just a moment...</title></html>";
 const DEF = Object.fromEntries(SOURCES_RETIREES.map((d) => [d.source, d]));
 
 // ------------------------------------------------------------------
 console.log("liste de référence des sources retirées");
-check("bestmark et decathlon", NOMS_SOURCES_RETIREES.join() === "bestmark,decathlon");
+check("bestmark seule : decathlon reprise par le lot SRC-6", NOMS_SOURCES_RETIREES.join() === "bestmark");
 check("chaque source retirée a son lecteur de produits", NOMS_SOURCES_RETIREES.every((n) => typeof RECONNAISSANCE[n] === "function") && Object.keys(RECONNAISSANCE).length === NOMS_SOURCES_RETIREES.length);
 {
   const attendues = (WORKFLOW.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1] ?? "").split(/[\s,]+/).filter(Boolean);
-  check("aucune source à la fois retirée et attendue (SOURCES_ATTENDUES)", attendues.length === 18 && !attendues.some(estRetiree));
+  check("aucune source à la fois retirée et attendue (SOURCES_ATTENDUES)", attendues.length === 23 && attendues.includes("decathlon") && !attendues.some(estRetiree));
 }
 check("requête Bestmark = celle du scraper, pour un seul produit", REQUETE_BESTMARK === requetePage(1).query.replace("pageSize: 100", "pageSize: 1"));
 check("chaque contrôle : une URL https, domaine déclaré", SOURCES_RETIREES.every((d) => d.url.startsWith("https://") && new URL(d.url).hostname.endsWith(d.domaine)));
-check("lecteurs : produit reconnu dans une réponse réelle", RECONNAISSANCE.bestmark(reponseBestmark([produitBestmark])) === 1 && RECONNAISSANCE.decathlon(CARTE_DECATHLON) === 1);
-check("lecteurs : rien dans une page de challenge ou une liste vide", RECONNAISSANCE.decathlon("<html><title>Just a moment...</title></html>") === 0 && RECONNAISSANCE.bestmark(reponseBestmark([])) === 0);
+check("lecteurs : produit reconnu dans une réponse réelle", RECONNAISSANCE.bestmark(reponseBestmark([produitBestmark])) === 1);
+check("lecteurs : rien dans une page de challenge ou une liste vide", RECONNAISSANCE.bestmark(reponseBestmark([])) === 0);
 check("lecteur Bestmark = parseProduits du scraper", parseProduits(JSON.parse(reponseBestmark([produitBestmark]))).releves.length === 1);
 
 // ------------------------------------------------------------------
@@ -46,18 +45,18 @@ const reponse = (status, corps = "") => async () => new Response(corps, { status
 const evaluer = (nom, requeter) => evaluerAccessibilite(DEF[nom], { requeter, reconnaitre: RECONNAISSANCE[nom] });
 {
   const demandes = [];
-  const ok = await evaluer("decathlon", async (url, options) => (demandes.push([url, options.method ?? "GET"]), new Response(CARTE_DECATHLON, { status: 200 })));
-  check("decathlon : 200 avec produit → accessible", ok.accessible === true && ok.detail === "HTTP 200, 1 produit(s) reconnu(s)");
-  check("une seule page demandée par le contrôle", demandes.length === 1 && demandes[0][0] === "https://www.decathlon.ma/5080-promotions");
+  const ok = await evaluer("bestmark", async (url, options) => (demandes.push([url, options.method ?? "GET"]), new Response(PAGE_REVENUE, { status: 200 })));
+  check("200 avec produit → accessible", ok.accessible === true && ok.detail === "HTTP 200, 1 produit(s) reconnu(s)");
+  check("une seule page demandée par le contrôle", demandes.length === 1 && demandes[0][0] === "https://www.bestmark.ma/graphql");
   const b = await evaluer("bestmark", reponse(200, reponseBestmark([produitBestmark])));
   check("bestmark : 200 avec produit → accessible", b.accessible === true);
-  check("200 sans produit reconnu → inaccessible", (await evaluer("decathlon", reponse(200, "<html><title>Just a moment...</title></html>"))).accessible === false);
+  check("200 sans produit reconnu → inaccessible", (await evaluer("bestmark", reponse(200, DEFI))).accessible === false);
   check("200 avec contenu illisible → inaccessible", (await evaluer("bestmark", reponse(200, "<html>pas du JSON</html>"))).accessible === false);
-  const e403 = await evaluer("decathlon", reponse(403, "bloqué"));
+  const e403 = await evaluer("bestmark", reponse(403, "bloqué"));
   check("HTTP 403 → inaccessible, cause citée", e403.accessible === false && e403.detail === "HTTP 403");
-  const robots = await evaluer("decathlon", async (url) => { throw new RefusRobots(url, "robots.txt injoignable : CERT_HAS_EXPIRED"); });
+  const robots = await evaluer("bestmark", async (url) => { throw new RefusRobots(url, "robots.txt injoignable : CERT_HAS_EXPIRED"); });
   check("robots.txt injoignable → inaccessible, cause citée", robots.accessible === false && robots.detail === "robots.txt injoignable : CERT_HAS_EXPIRED");
-  const interdit = await evaluer("decathlon", async (url) => { throw new RefusRobots(url, "interdit par robots.txt"); });
+  const interdit = await evaluer("bestmark", async (url) => { throw new RefusRobots(url, "interdit par robots.txt"); });
   check("page interdite par robots.txt → inaccessible", interdit.accessible === false && interdit.detail === "interdit par robots.txt");
   const reseau = await evaluer("bestmark", async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }); });
   check("erreur réseau → inaccessible, cause citée", reseau.accessible === false && reseau.detail === "ENOTFOUND");
@@ -76,45 +75,45 @@ console.log("décision : alerte uniquement au passage inaccessible → accessibl
   check("inaccessible → accessible : UN message", decider(non, oui).alerter === true && decider(non, oui).changement === true);
   check("accessible → accessible : aucun message", decider(oui, oui).alerter === false);
   check("accessible → inaccessible : aucun message, état mis à jour", decider(oui, non).alerter === false && decider(oui, non).changement === true);
-  check("message : source nommée, « de nouveau accessible » et « à réexaminer »", messageRetour("decathlon").includes("Source retirée de nouveau accessible : decathlon — à réexaminer"));
+  check("message : source nommée, « de nouveau accessible » et « à réexaminer »", messageRetour("bestmark").includes("Source retirée de nouveau accessible : bestmark — à réexaminer"));
 }
 
 // ------------------------------------------------------------------
 console.log("scénario sur plusieurs jours (état en mémoire, Discord simulé)");
 {
-  const etats = new Map([["decathlon", { accessible: false }]]); // état amorcé par la migration 0051
+  const etats = new Map([["bestmark", { accessible: false }]]); // état amorcé par la migration 0051
   const messages = [];
   const jour = async (page) =>
-    controlerSource(DEF.decathlon, {
+    controlerSource(DEF.bestmark, {
       requeter: page,
-      reconnaitre: RECONNAISSANCE.decathlon,
+      reconnaitre: RECONNAISSANCE.bestmark,
       lireEtat: async (s) => etats.get(s) ?? null,
       ecrireEtat: async (s, e) => etats.set(s, { accessible: e.accessible }),
       alerter: async (m) => void messages.push(m),
     });
   const bloquee = reponse(403, "x");
-  const revenue = async () => new Response(CARTE_DECATHLON, { status: 200 });
+  const revenue = async () => new Response(PAGE_REVENUE, { status: 200 });
   for (let i = 0; i < 5; i++) await jour(bloquee);
-  check("source retirée toujours en échec (5 jours) : aucune alerte", messages.length === 0 && etats.get("decathlon").accessible === false);
+  check("source retirée toujours en échec (5 jours) : aucune alerte", messages.length === 0 && etats.get("bestmark").accessible === false);
   await jour(revenue);
-  check("jour du retour : une seule alerte, état « accessible »", messages.length === 1 && messages[0].includes("decathlon") && etats.get("decathlon").accessible === true);
+  check("jour du retour : une seule alerte, état « accessible »", messages.length === 1 && messages[0].includes("bestmark") && etats.get("bestmark").accessible === true);
   await jour(revenue);
   check("deuxième jour accessible : aucune nouvelle alerte", messages.length === 1);
   await jour(bloquee);
-  check("redevient inaccessible avant réactivation : état mis à jour, aucun message", messages.length === 1 && etats.get("decathlon").accessible === false);
+  check("redevient inaccessible avant réactivation : état mis à jour, aucun message", messages.length === 1 && etats.get("bestmark").accessible === false);
   await jour(bloquee);
   await jour(revenue);
   check("nouveau retour plus tard : une nouvelle alerte (la précédente n'est pas rejouée)", messages.length === 2);
 }
 {
   // Discord en panne le jour du retour : l'état reste « inaccessible », l'alerte est retentée le lendemain.
-  const etats = new Map([["decathlon", { accessible: false }]]);
+  const etats = new Map([["bestmark", { accessible: false }]]);
   let discordEnPanne = true;
   const messages = [];
   const jour = () =>
-    controlerSource(DEF.decathlon, {
-      requeter: async () => new Response(CARTE_DECATHLON, { status: 200 }),
-      reconnaitre: RECONNAISSANCE.decathlon,
+    controlerSource(DEF.bestmark, {
+      requeter: async () => new Response(PAGE_REVENUE, { status: 200 }),
+      reconnaitre: RECONNAISSANCE.bestmark,
       lireEtat: async (s) => etats.get(s) ?? null,
       ecrireEtat: async (s, e) => etats.set(s, { accessible: e.accessible }),
       alerter: async (m) => {
@@ -124,18 +123,19 @@ console.log("scénario sur plusieurs jours (état en mémoire, Discord simulé)"
     });
   let erreur = null;
   try { await jour(); } catch (err) { erreur = err; }
-  check("envoi en échec : l'erreur remonte, l'état n'est pas avancé", erreur !== null && etats.get("decathlon").accessible === false);
+  check("envoi en échec : l'erreur remonte, l'état n'est pas avancé", erreur !== null && etats.get("bestmark").accessible === false);
   discordEnPanne = false;
   await jour();
-  check("le lendemain : l'alerte part, une seule fois", messages.length === 1 && etats.get("decathlon").accessible === true);
+  check("le lendemain : l'alerte part, une seule fois", messages.length === 1 && etats.get("bestmark").accessible === true);
 }
 
 // ------------------------------------------------------------------
 console.log("alertes de série : sources retirées ignorées, sources actives inchangées");
 {
-  check("sources à surveiller : les retirées en sont exclues", sourcesASurveiller(["bestmark", "decathlon", "kiabi", "inwi", "bringo-casablanca"]).join() === "kiabi,inwi,bringo-casablanca");
-  const serieDecathlon = serieActuelle(["injoignable", "injoignable", "injoignable", "injoignable"]);
-  check("Decathlon (4 échecs) : série détectée mais source non surveillée → aucune alerte", serieDecathlon?.serie === 4 && !sourcesASurveiller(["decathlon"]).includes("decathlon"));
+  check("sources à surveiller : les retirées en sont exclues", sourcesASurveiller(["bestmark", "decathlon", "kiabi", "inwi", "bringo-casablanca"]).join() === "decathlon,kiabi,inwi,bringo-casablanca");
+  const serieRetiree = serieActuelle(["injoignable", "injoignable", "injoignable", "injoignable"]);
+  check("source retirée (4 échecs) : série détectée mais source non surveillée → aucune alerte", serieRetiree?.serie === 4 && !sourcesASurveiller(["bestmark"]).includes("bestmark"));
+  check("source coupée exprès : aucune série, même après des échecs", serieActuelle(["coupee", "coupee", "coupee"]) === null && serieActuelle(["coupee", "injoignable", "injoignable"]) === null);
   const serieKiabi = serieActuelle(["injoignable", "injoignable", "ok"]);
   check("source active en série d'échecs : toujours surveillée, série détectée (seuil 2)", sourcesASurveiller(["kiabi"]).includes("kiabi") && serieKiabi?.serie === 2 && serieKiabi.cause === "injoignable");
   const script = readFileSync(join(RACINE, "apps", "pipeline", "verifier-sources-mortes.mjs"), "utf8");

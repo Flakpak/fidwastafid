@@ -3523,7 +3523,7 @@ async function main() {
     });
 
     const echecs: [string, CasBrouillon, string][] = [
-      ["source hors cron (decathlon)", { enseigne: "decathlon" }, "source_hors_cron"],
+      ["source hors cron (bestmark)", { enseigne: "bestmark" }, "source_hors_cron"],
       ["Carrefour sur un domaine inconnu", { enseigne: "carrefour" }, "source_hors_cron"],
       ["vu il y a 49 h", { vuIlYaHeures: 49 }, "non_revu_48h"],
       ["prix d'origine absent", { prixNormal: null }, "prix_origine_invalide"],
@@ -4248,9 +4248,9 @@ async function main() {
       const ecartsSources = async () =>
         (await client.query<{ m: string[] }>("select http_prive.ecarts_sources() as m")).rows[0]!.m;
       const attendues = (await client.query<{ s: string[] }>("select http_prive.sources_attendues() as s")).rows[0]!.s;
-      check("18 sources attendues (8 + 10 du lot SRC-5, migration 0052), bringo-casablanca en tête", attendues.length === 18 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
+      check("23 sources attendues (8 + 10 du lot SRC-5 + 5 du lot SRC-6, migration 0055), bringo-casablanca en tête", attendues.length === 23 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
       const manquantes = await ecartsSources();
-      check("une seule source avec ligne du jour → 17 écarts", manquantes.length === 17 && !manquantes.some((m) => m.includes("source kiabi ")));
+      check("une seule source avec ligne du jour → 22 écarts", manquantes.length === 22 && !manquantes.some((m) => m.includes("source kiabi ")));
       check(
         "écart par source : message exact sans run connu",
         manquantes[0] === `⚠️ fidwastafid — source bringo-casablanca : aucune ligne pipeline_runs depuis 05:07 UTC (${jour}) ; aucun run connu`

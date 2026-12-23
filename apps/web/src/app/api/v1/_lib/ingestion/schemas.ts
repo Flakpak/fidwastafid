@@ -28,7 +28,7 @@ export const depotSchema = z.object({
 
 export const runSchema = z.object({ run_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
 
-export const echecSchema = z.object({ source: sourceSchema, cause: z.enum(["injoignable", "rien_retenu"]) });
+export const echecSchema = z.object({ source: sourceSchema, cause: z.enum(["injoignable", "rien_retenu", "coupee"]) });
 
 export const publierAutoSchema = z.object({ auto_publication: z.literal("on") });
 export const etapeVideSchema = z.object({}).strict();

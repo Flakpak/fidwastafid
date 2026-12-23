@@ -52,6 +52,12 @@ const URLS = {
   "yves-rocher": "https://www.yves-rocher.ma/eco_recharge_bain_douche_noix_de_coco",
   excellence: "https://excellence.ma/maroquinerie/4346-6082-bandouliere-excellence-cuir-veritable-italie-bleu.html",
   electrobousfiha: "https://electrobousfiha.com/friteuse-airfryer-/9250-air-fry-taurus-digital-65l-nova-6.html",
+  // Lot SRC-6 (65ᵉ amendement)
+  decathlon: "https://www.decathlon.ma/p/330591-168621-t-shirt-running-manches-longues.html",
+  istyle: "https://istyle.ma/products/macbook-air-13-pouces-mdhj4fn-a",
+  playstore: "https://playstore.ma/fr/accessoire-telephone/selfie-baton-xiaomi",
+  lemobilier: "https://lemobilier.ma/buffets-rangements/5448-buffet-lumio-chene-creme-180-cm.html",
+  mojaa: "https://ma.mojaa.com/products/386713-17",
 };
 const c = (reponse, { source = "kiabi", url = URLS[source] } = {}) =>
   classerLien({ source, url, reponse: { urlFinale: url, ...reponse } });
@@ -169,6 +175,11 @@ const CATEGORIES = {
   "yves-rocher": "https://www.yves-rocher.ma/c/corps-et-douche",
   excellence: "https://excellence.ma/promotions",
   electrobousfiha: "https://electrobousfiha.com/promotions",
+  decathlon: "https://www.decathlon.ma/5080-promotions",
+  istyle: "https://istyle.ma/collections/mac",
+  playstore: "https://playstore.ma/fr/accessoire-telephone",
+  lemobilier: "https://lemobilier.ma/399-promotions",
+  mojaa: "https://ma.mojaa.com/collections/baskets",
 };
 const AUTRES = {
   "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/autre/99",
@@ -188,6 +199,11 @@ const AUTRES = {
   "yves-rocher": "https://www.yves-rocher.ma/autre_produit",
   excellence: "https://excellence.ma/maroquinerie/4347-1-autre.html",
   electrobousfiha: "https://electrobousfiha.com/friteuse-airfryer-/9251-autre.html",
+  decathlon: "https://www.decathlon.ma/p/330592-168622-autre.html",
+  istyle: "https://istyle.ma/products/autre",
+  playstore: "https://playstore.ma/fr/accessoire-telephone/autre",
+  lemobilier: "https://lemobilier.ma/buffets-rangements/5449-autre.html",
+  mojaa: "https://ma.mojaa.com/products/autre",
 };
 for (const source of Object.keys(REGLES)) {
   const accueil = new URL("/", URLS[source]).toString();

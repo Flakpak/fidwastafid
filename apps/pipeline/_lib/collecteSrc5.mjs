@@ -15,6 +15,8 @@ import { mapCategorie } from "./categoriser.mjs";
 import { SEPARATEUR_ORIGINES } from "./categories-origine.mjs";
 import { prixDepuisCentimes, dateFinDepuisISO } from "./wooStoreApi.mjs";
 import { decoderEntitesHtml } from "../entites-html.mjs";
+import { categorieParRayon } from "./sourcesSrc6.mjs";
+import { termeNonNeuf } from "./produitNeuf.mjs";
 
 const positif = (v) => {
   if (v === null || v === undefined || v === "") return null;
@@ -33,6 +35,8 @@ export function parsePrix(texte) {
 
 /** Catégorie Fidwastafid : mots-clés du titre, table d'origine CLS-1, repli sur la catégorie du site mono-domaine. */
 export function categoriser(source, cfg, titre, origines) {
+  // Lot SRC-6 : règle propre à l'enseigne d'après ses rayons ; sans rayon connu, règles communes puis « Autre », visible.
+  if (cfg.rayons) return categorieParRayon(cfg, origines) ?? mapCategorie("", titre, origines.join(" "), { source, origines });
   const rayon = origines.join(" ");
   const c = mapCategorie("", titre, rayon, { source, origines });
   return c === "Autre" ? cfg.categorieDefaut : c;
@@ -198,6 +202,9 @@ export function parseWoo(produits, source, cfg) {
 
 // ---------- HTML : JSON-LD, PrestaShop, Yves Rocher ----------
 
+/** PrestaShop 1.6 : textes de disponibilité qui ne veulent pas dire « en stock » (précommande comprise). */
+export const RUPTURE_PRESTA16 = /rupture|pr[ée]command|plus en stock|indisponible|[ée]puis[ée]/i;
+
 const sansAncre = (url) => String(url ?? "").split("#")[0];
 const cleLien = (url) => {
   try {
@@ -258,9 +265,17 @@ function lireCartePresta($, carte, base) {
   return { lien: lien ? new URL(lien, base).href : null, titre, prix, barre, indisponible, photo: photo && !photo.startsWith("data:") ? new URL(photo, base).href : null };
 }
 
+const decoderSegment = (s) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
 /** Rayon d'une fiche PrestaShop : segment de catégorie du lien (/<categorie>/<id>-<slug>.html). */
-const origineDepuisLien = (lien) => {
-  const seg = new URL(lien).pathname.split("/").filter(Boolean);
+const origineDepuisLien = (lien, decoder = false) => {
+  const seg = new URL(lien).pathname.split("/").filter(Boolean).map((s) => (decoder ? decoderSegment(s) : s));
   return seg.length >= 2 ? [seg[seg.length - 2].replace(/-+$/, "").replace(/-/g, " ")].filter((s) => !/^(fr|ar|en)$/.test(s)) : [];
 };
 
@@ -289,8 +304,10 @@ export function parsePrestashop(html, source, cfg, urlPage) {
     const structure = ld.get(cleLien(l.lien));
     const prix = structure?.prix ?? l.prix;
     const disponible = structure?.disponible === false || l.indisponible ? false : (structure?.disponible ?? null);
-    const origines = origineDepuisLien(l.lien);
+    const origines = origineDepuisLien(l.lien, Boolean(cfg.rayons));
     const categorie = categoriser(source, cfg, l.titre, origines);
+    // 65ᵉ amendement : l'état lu dans la description affichée sur la carte (jamais recopiée).
+    const etat = cfg.rayons ? termeNonNeuf({ textes: [$(el).find(".product-desc").first().text()], categorie }) : null;
     if (prix !== null) {
       releves.push({ titre: l.titre, prix, prixNormal: l.barre, lien: l.lien, dateFin: null, photoUrl: l.photo, categorie, origine: origines.join(SEPARATEUR_ORIGINES) || null, disponible });
     }
@@ -302,10 +319,57 @@ export function parsePrestashop(html, source, cfg, urlPage) {
       rejets.push({ nom: l.titre, raison: `prix incohérent (normal ${l.barre} <= promo ${prix})` });
       return;
     }
-    deals.push({ titre: l.titre, prix_promo: prix, prix_normal: l.barre, categorie, rayon: origines.join(SEPARATEUR_ORIGINES) || null, description: null, photo_url: l.photo, lien: l.lien, date_fin: null, disponible });
+    deals.push({ titre: l.titre, prix_promo: prix, prix_normal: l.barre, categorie, rayon: origines.join(SEPARATEUR_ORIGINES) || null, description: null, photo_url: l.photo, lien: l.lien, date_fin: null, disponible, ...(etat ? { etat_affiche: etat } : {}) });
   });
   const suivante = $("link[rel=next]").attr("href") || $("a.next, a[rel=next]").first().attr("href") || null;
   return { deals, rejets, releves, lus, suivante: suivante ? new URL(suivante, urlPage).href : null };
+}
+
+/**
+ * PrestaShop 1.6 (Le Mobilier) → { deals, rejets, releves, lus }. Deux présentations sur la même page : les cartes
+ * principales (`.product-container`, stock en microdonnée) et le bloc des promotions (`li` avec `.old-price`), qui les
+ * porte toutes mais SANS stock : `disponible` reste null, la fiche tranche (65ᵉ amendement).
+ */
+export function parsePresta16(html, source, cfg, urlPage) {
+  const $ = cheerio.load(html);
+  const deals = [];
+  const rejets = [];
+  const releves = [];
+  const vus = new Set();
+  let lus = 0;
+  const cartes = [...$(".product-container").get(), ...$("ul.products > li").filter((_, e) => $(e).find(".old-price").length > 0).get()];
+  for (const el of cartes) {
+    const c = $(el);
+    const a = c.find("a.product-name").first();
+    const href = sansAncre(a.attr("href") ?? "");
+    const lien = href ? new URL(href, urlPage).href : null;
+    // Titre complet dans l'attribut : le texte de la carte est coupé (« … »).
+    const titre = decoderEntitesHtml(String(a.attr("title") || a.text() || "").replace(/\s+/g, " ").trim());
+    if (lien && vus.has(lien)) continue;
+    lus++;
+    if (!lien || titre.length < 3) {
+      rejets.push({ nom: titre || "(sans nom)", raison: "nom ou lien introuvable" });
+      continue;
+    }
+    vus.add(lien);
+    const prix = parsePrix(c.find("[itemprop=price], .special-price").first().text());
+    const barre = parsePrix(c.find(".old-price").first().text());
+    const dispo = c.find("link[itemprop=availability]").attr("href") ?? "";
+    const disponible = !dispo ? null : /InStock$/.test(dispo) && !RUPTURE_PRESTA16.test(c.find("[itemprop=offers]").first().text());
+    const img = c.find("img").first();
+    const src = img.attr("data-lmsrc") || img.attr("src") || "";
+    // Même fichier, grand format : c'est celui que la fiche affiche.
+    const photo = src && !src.startsWith("data:") ? new URL(src.replace(/-(?:small|home|medium)_default\//, "-large_default/"), urlPage).href : null;
+    const origines = origineDepuisLien(lien, true);
+    const categorie = categoriser(source, cfg, titre, origines);
+    if (prix !== null) releves.push({ titre, prix, prixNormal: barre, lien, dateFin: null, photoUrl: photo, categorie, origine: origines.join(SEPARATEUR_ORIGINES) || null, disponible });
+    if (prix === null || barre === null || barre <= prix) {
+      rejets.push({ nom: titre, raison: `non remisé ou incohérent (promo=${prix ?? "?"}, normal=${barre ?? "?"})` });
+      continue;
+    }
+    deals.push({ titre, prix_promo: prix, prix_normal: barre, categorie, rayon: origines.join(SEPARATEUR_ORIGINES) || null, description: null, photo_url: photo, lien, date_fin: null, disponible });
+  }
+  return { deals, rejets, releves, lus, suivante: null };
 }
 
 /** Page Yves Rocher (cartes `.prod-tile`, microdonnées) → { deals, rejets, releves, lus }. */

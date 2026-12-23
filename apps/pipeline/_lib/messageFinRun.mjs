@@ -32,6 +32,11 @@ export const ETAPES_SOURCES = {
   "yves-rocher": ["scraping_yves_rocher", "insertion_yves_rocher"],
   excellence: ["scraping_excellence", "insertion_excellence"],
   electrobousfiha: ["scraping_electrobousfiha", "insertion_electrobousfiha"],
+  decathlon: ["scraping_decathlon", "insertion_decathlon"],
+  istyle: ["scraping_istyle", "insertion_istyle"],
+  playstore: ["scraping_playstore", "insertion_playstore"],
+  lemobilier: ["scraping_lemobilier", "insertion_lemobilier"],
+  mojaa: ["scraping_mojaa", "insertion_mojaa"],
 };
 
 /** Étapes aval : exécutées quel que soit le résultat des sources (50ᵉ amendement). */
@@ -62,6 +67,11 @@ export const HOTES_SOURCES = {
   "yves-rocher": "yves-rocher.ma",
   excellence: "excellence.ma",
   electrobousfiha: "electrobousfiha.com",
+  decathlon: "decathlon.ma",
+  istyle: "istyle.ma",
+  playstore: "playstore.ma",
+  lemobilier: "lemobilier.ma",
+  mojaa: "mojaa.com",
 };
 
 const LIBELLES_CAUSE = {
@@ -70,6 +80,7 @@ const LIBELLES_CAUSE = {
   rien_retenu: "rien retenu",
   injoignable: "injoignable",
   partiel_crawl_delay: "partiel (Crawl-delay)",
+  coupee: "coupée par l'interrupteur",
 };
 
 /** Liste de SOURCES_ATTENDUES (séparée par virgules et espaces). */

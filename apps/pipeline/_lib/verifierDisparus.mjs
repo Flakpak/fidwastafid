@@ -25,6 +25,10 @@ import {
   lireShopifyJs,
   lirePrestashop,
   lireYvesRocher,
+  lirePlaystore,
+  lireLeMobilier,
+  lireDecathlon,
+  idDecathlon,
   ficheProduitPrestashop,
   lireWoo,
   memePrix,
@@ -45,6 +49,7 @@ import {
 // Partie base déplacée dans le module partagé (DATA-3a) : réexportée ici, chemins inchangés.
 export { JOURS_CANDIDAT, PLAFOND_VERIFICATIONS, MOTIFS, expire, chargerCandidats, selectionner, relevesVerification, appliquer };
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
+import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
 
 export const JOURS_SANS_EXTRACTION = 7;
 export const JOURS_NON_REVU = 21;
@@ -199,6 +204,34 @@ for (const [source, cfg] of Object.entries(SOURCES_SRC5)) {
     };
   }
 }
+
+/**
+ * Règles du lot SRC-6 (65ᵉ amendement). Fiche inexistante : 404 sur les cinq sites (mesuré le 23/12/2026).
+ *  - iStyle, Mojaa : Shopify, comme SRC-5.
+ *  - Playstore : /fr/<rayon>/<slug>, sans numéro ni .html ; /fr/<rayon> est une catégorie.
+ *  - Le Mobilier : /<rayon>/<id>-<slug>.html.
+ *  - Decathlon : /p/<modèle>-<coloris>-<slug>.html ; le stock est celui du coloris, toutes tailles confondues.
+ */
+for (const [source, cfg] of Object.entries(SOURCES_SRC6)) {
+  if (cfg.methode === "shopify") {
+    REGLES[source] = {
+      hote: cfg.domaine,
+      identifiant: apres("products"),
+      api: (url) => `https://${cfg.domaine}/products/${encodeURIComponent(apres("products")(url))}.js`,
+      lire: ({ api, deal }) => lireShopifyJs(api, deal.prix),
+    };
+  }
+}
+REGLES.playstore = {
+  hote: SOURCES_SRC6.playstore.domaine,
+  identifiant: (url) => {
+    const s = segments(url);
+    return s.length === 3 && s[0] === "fr" && !["content", "brand", "module", "supplier"].includes(s[1]) ? s[2] : null;
+  },
+  lire: ({ html }) => lirePlaystore(html),
+};
+REGLES.lemobilier = { hote: SOURCES_SRC6.lemobilier.domaine, identifiant: idPrestashop, lire: ({ html }) => lireLeMobilier(html) };
+REGLES.decathlon = { hote: SOURCES_SRC6.decathlon.domaine, identifiant: idDecathlon, lire: ({ html, deal }) => lireDecathlon(html, deal.lien) };
 
 const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
 

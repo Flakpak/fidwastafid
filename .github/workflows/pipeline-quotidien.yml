@@ -21,6 +21,9 @@
 # à chaque appel (aucun mécanisme de découverte automatique) — il ne peut pas
 # tourner sans surveillance, il reste un geste manuel ponctuel.
 #
+# DECATHLON REPRIS par le lot SRC-6 (65ᵉ amendement, 23/12/2026) avec iStyle, Playstore, Le Mobilier et Mojaa : le
+# site répond au robot signé. Ce qui suit sur son retrait d'août est conservé comme historique.
+#
 # scraper-bestmark RETIRÉ du cron le 13/08/2026, scraper-decathlon RETIRÉ le
 # 15/08/2026 — voir docs/IDEES.md, section « Decathlon retiré (cause
 # indéterminée), ab-maroc conservé ». Decathlon : challenge Cloudflare confirmé par
@@ -32,8 +35,8 @@
 # son échec du 15/08 était un incident isolé (`fetch failed`, jamais
 # reproduit), pas une série — le mécanisme de séries d'échecs consécutifs
 # (verification-sources ci-dessous) est le bon outil pour ce cas, pas un
-# retrait sur un seul run. Les deux scripts retirés (bestmark, decathlon)
-# restent dans le dépôt, exécutables à la main, simplement plus appelés
+# retrait sur un seul run. Le script retiré (bestmark)
+# reste dans le dépôt, exécutable à la main, simplement plus appelé
 # automatiquement.
 #
 # ISOLEMENT DES SOURCES (lot CONF-1, 12/12/2026, cinquantième amendement) : TOUTES les
@@ -111,6 +114,8 @@ env:
   # client unique apps/pipeline/robots.mjs, jamais affichée.
   WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  # Interrupteur par enseigne du lot SRC-6 (65ᵉ amendement) : voir ses étapes.
+  SOURCES_COUPEES: ${{ vars.SOURCES_COUPEES }}
   # Pas de CLAUDE_MODEL : le pipeline utilise sa valeur par défaut (non
   # utilisé par ce workflow de toute façon, extract-catalogue n'est pas
   # automatisé — cf. note en tête de fichier).
@@ -129,7 +134,8 @@ env:
     bringo-casablanca,inwi,universparadiscount,kiabi,
     carrefour,ab-maroc,aswakassalam,biougnach,
     guzelhome,monjouet,vincicosmetique,mobilia,ambiance-design,lematelas,
-    diamantine,yves-rocher,excellence,electrobousfiha
+    diamantine,yves-rocher,excellence,electrobousfiha,
+    decathlon,istyle,playstore,lemobilier,mojaa
 
 jobs:
   # Verrou de run quotidien (lot STAB-1) : un run complet réussi existe déjà
@@ -1296,6 +1302,317 @@ jobs:
             echo "::warning::electrobousfiha — aucun deal retenu après filtrage sur ce run : $resume"
           elif [ "$cause" = "deja_en_base" ]; then
             echo "::warning::electrobousfiha — tout ce qui a été retenu était déjà en base sur ce run : $resume"
+          fi
+
+      # ------------------------------------------------------------------
+      # Lot SRC-6 (65ᵉ amendement) : cinq enseignes, isolées comme les autres.
+      # INTERRUPTEUR : la variable de dépôt SOURCES_COUPEES (noms séparés par des virgules, ex. « mojaa »)
+      # coupe une de ces cinq sources sans toucher aux autres : aucune requête, cause « coupee » dans
+      # pipeline_runs (le contrôle de 06:00 et le verrou la voient), aucune alerte. Absente ou vide : toutes actives.
+      # ------------------------------------------------------------------
+      - name: Scraping Decathlon (HTML, toutes les pages puis stock sur la fiche)
+        id: scraping_decathlon
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          case ",${SOURCES_COUPEES// /}," in
+            *,decathlon,*)
+              echo "::warning::decathlon — source coupée par l'interrupteur SOURCES_COUPEES, aucune requête envoyée."
+              pnpm --filter pipeline run enregistrer-echec-scraping decathlon coupee
+              exit 0
+              ;;
+          esac
+          sortie=$(pnpm --filter pipeline run scraper-decathlon | tee /dev/stderr) && code=0 || code=$?
+
+          fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
+          if [ -z "$fichier_relatif" ]; then
+            echo "::warning::scraper-decathlon n'a annoncé aucun fichier d'archive — source sautée pour ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping decathlon injoignable || true
+            exit 1
+          fi
+
+          if [ "$code" -ne 0 ]; then
+            echo "::warning::scraper-decathlon a annoncé un fichier d'archive MAIS le processus s'est terminé en erreur (code $code) — archive ignorée par précaution, source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping decathlon injoignable || true
+            exit 1
+          fi
+
+          fichier="apps/pipeline/$fichier_relatif"
+          if [ ! -f "$fichier" ]; then
+            echo "::warning::Fichier annoncé par scraper-decathlon introuvable sur disque : $fichier — source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping decathlon injoignable || true
+            exit 1
+          fi
+
+          nb_deals=$(jq 'length' "$fichier")
+          echo "Deals decathlon extraits : $nb_deals"
+          if [ "$nb_deals" -eq 0 ]; then
+            echo "::warning::0 deal extrait par scraper-decathlon — rien à insérer pour cette source ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping decathlon rien_retenu || true
+            exit 1
+          fi
+
+          echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
+
+      - name: Insertion Decathlon en base (validation zod partagée)
+        id: insertion_decathlon
+        if: steps.scraping_decathlon.outcome == 'success' && steps.scraping_decathlon.outputs.fichier != ''
+        continue-on-error: true
+        env:
+          FICHIER_EXTRACTION_DECATHLON: ${{ steps.scraping_decathlon.outputs.fichier }}
+        run: |
+          set -o pipefail
+          sortie=$(pnpm --filter pipeline run insert-deals "$FICHIER_EXTRACTION_DECATHLON" | tee /dev/stderr)
+          resume=$(printf '%s\n' "$sortie" | sed -n 's/^RESUME_JSON=//p' | tail -n1)
+          cause=$(printf '%s' "$resume" | jq -r '.cause // empty')
+          if [ "$cause" = "rien_retenu" ]; then
+            echo "::warning::decathlon — aucun deal retenu après filtrage sur ce run : $resume"
+          elif [ "$cause" = "deja_en_base" ]; then
+            echo "::warning::decathlon — tout ce qui a été retenu était déjà en base sur ce run : $resume"
+          fi
+
+      - name: Scraping iStyle (Shopify products.json)
+        id: scraping_istyle
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          case ",${SOURCES_COUPEES// /}," in
+            *,istyle,*)
+              echo "::warning::istyle — source coupée par l'interrupteur SOURCES_COUPEES, aucune requête envoyée."
+              pnpm --filter pipeline run enregistrer-echec-scraping istyle coupee
+              exit 0
+              ;;
+          esac
+          sortie=$(pnpm --filter pipeline run scraper-istyle | tee /dev/stderr) && code=0 || code=$?
+
+          fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
+          if [ -z "$fichier_relatif" ]; then
+            echo "::warning::scraper-istyle n'a annoncé aucun fichier d'archive — source sautée pour ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping istyle injoignable || true
+            exit 1
+          fi
+
+          if [ "$code" -ne 0 ]; then
+            echo "::warning::scraper-istyle a annoncé un fichier d'archive MAIS le processus s'est terminé en erreur (code $code) — archive ignorée par précaution, source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping istyle injoignable || true
+            exit 1
+          fi
+
+          fichier="apps/pipeline/$fichier_relatif"
+          if [ ! -f "$fichier" ]; then
+            echo "::warning::Fichier annoncé par scraper-istyle introuvable sur disque : $fichier — source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping istyle injoignable || true
+            exit 1
+          fi
+
+          nb_deals=$(jq 'length' "$fichier")
+          echo "Deals istyle extraits : $nb_deals"
+          if [ "$nb_deals" -eq 0 ]; then
+            echo "::warning::0 deal extrait par scraper-istyle — rien à insérer pour cette source ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping istyle rien_retenu || true
+            exit 1
+          fi
+
+          echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
+
+      - name: Insertion iStyle en base (validation zod partagée)
+        id: insertion_istyle
+        if: steps.scraping_istyle.outcome == 'success' && steps.scraping_istyle.outputs.fichier != ''
+        continue-on-error: true
+        env:
+          FICHIER_EXTRACTION_ISTYLE: ${{ steps.scraping_istyle.outputs.fichier }}
+        run: |
+          set -o pipefail
+          sortie=$(pnpm --filter pipeline run insert-deals "$FICHIER_EXTRACTION_ISTYLE" | tee /dev/stderr)
+          resume=$(printf '%s\n' "$sortie" | sed -n 's/^RESUME_JSON=//p' | tail -n1)
+          cause=$(printf '%s' "$resume" | jq -r '.cause // empty')
+          if [ "$cause" = "rien_retenu" ]; then
+            echo "::warning::istyle — aucun deal retenu après filtrage sur ce run : $resume"
+          elif [ "$cause" = "deja_en_base" ]; then
+            echo "::warning::istyle — tout ce qui a été retenu était déjà en base sur ce run : $resume"
+          fi
+
+      - name: Scraping Playstore (PrestaShop, HTML)
+        id: scraping_playstore
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          case ",${SOURCES_COUPEES// /}," in
+            *,playstore,*)
+              echo "::warning::playstore — source coupée par l'interrupteur SOURCES_COUPEES, aucune requête envoyée."
+              pnpm --filter pipeline run enregistrer-echec-scraping playstore coupee
+              exit 0
+              ;;
+          esac
+          sortie=$(pnpm --filter pipeline run scraper-playstore | tee /dev/stderr) && code=0 || code=$?
+
+          fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
+          if [ -z "$fichier_relatif" ]; then
+            echo "::warning::scraper-playstore n'a annoncé aucun fichier d'archive — source sautée pour ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping playstore injoignable || true
+            exit 1
+          fi
+
+          if [ "$code" -ne 0 ]; then
+            echo "::warning::scraper-playstore a annoncé un fichier d'archive MAIS le processus s'est terminé en erreur (code $code) — archive ignorée par précaution, source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping playstore injoignable || true
+            exit 1
+          fi
+
+          fichier="apps/pipeline/$fichier_relatif"
+          if [ ! -f "$fichier" ]; then
+            echo "::warning::Fichier annoncé par scraper-playstore introuvable sur disque : $fichier — source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping playstore injoignable || true
+            exit 1
+          fi
+
+          nb_deals=$(jq 'length' "$fichier")
+          echo "Deals playstore extraits : $nb_deals"
+          if [ "$nb_deals" -eq 0 ]; then
+            echo "::warning::0 deal extrait par scraper-playstore — rien à insérer pour cette source ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping playstore rien_retenu || true
+            exit 1
+          fi
+
+          echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
+
+      - name: Insertion Playstore en base (validation zod partagée)
+        id: insertion_playstore
+        if: steps.scraping_playstore.outcome == 'success' && steps.scraping_playstore.outputs.fichier != ''
+        continue-on-error: true
+        env:
+          FICHIER_EXTRACTION_PLAYSTORE: ${{ steps.scraping_playstore.outputs.fichier }}
+        run: |
+          set -o pipefail
+          sortie=$(pnpm --filter pipeline run insert-deals "$FICHIER_EXTRACTION_PLAYSTORE" | tee /dev/stderr)
+          resume=$(printf '%s\n' "$sortie" | sed -n 's/^RESUME_JSON=//p' | tail -n1)
+          cause=$(printf '%s' "$resume" | jq -r '.cause // empty')
+          if [ "$cause" = "rien_retenu" ]; then
+            echo "::warning::playstore — aucun deal retenu après filtrage sur ce run : $resume"
+          elif [ "$cause" = "deja_en_base" ]; then
+            echo "::warning::playstore — tout ce qui a été retenu était déjà en base sur ce run : $resume"
+          fi
+
+      - name: Scraping Le Mobilier (PrestaShop, HTML puis stock sur la fiche)
+        id: scraping_lemobilier
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          case ",${SOURCES_COUPEES// /}," in
+            *,lemobilier,*)
+              echo "::warning::lemobilier — source coupée par l'interrupteur SOURCES_COUPEES, aucune requête envoyée."
+              pnpm --filter pipeline run enregistrer-echec-scraping lemobilier coupee
+              exit 0
+              ;;
+          esac
+          sortie=$(pnpm --filter pipeline run scraper-lemobilier | tee /dev/stderr) && code=0 || code=$?
+
+          fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
+          if [ -z "$fichier_relatif" ]; then
+            echo "::warning::scraper-lemobilier n'a annoncé aucun fichier d'archive — source sautée pour ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping lemobilier injoignable || true
+            exit 1
+          fi
+
+          if [ "$code" -ne 0 ]; then
+            echo "::warning::scraper-lemobilier a annoncé un fichier d'archive MAIS le processus s'est terminé en erreur (code $code) — archive ignorée par précaution, source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping lemobilier injoignable || true
+            exit 1
+          fi
+
+          fichier="apps/pipeline/$fichier_relatif"
+          if [ ! -f "$fichier" ]; then
+            echo "::warning::Fichier annoncé par scraper-lemobilier introuvable sur disque : $fichier — source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping lemobilier injoignable || true
+            exit 1
+          fi
+
+          nb_deals=$(jq 'length' "$fichier")
+          echo "Deals lemobilier extraits : $nb_deals"
+          if [ "$nb_deals" -eq 0 ]; then
+            echo "::warning::0 deal extrait par scraper-lemobilier — rien à insérer pour cette source ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping lemobilier rien_retenu || true
+            exit 1
+          fi
+
+          echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
+
+      - name: Insertion Le Mobilier en base (validation zod partagée)
+        id: insertion_lemobilier
+        if: steps.scraping_lemobilier.outcome == 'success' && steps.scraping_lemobilier.outputs.fichier != ''
+        continue-on-error: true
+        env:
+          FICHIER_EXTRACTION_LEMOBILIER: ${{ steps.scraping_lemobilier.outputs.fichier }}
+        run: |
+          set -o pipefail
+          sortie=$(pnpm --filter pipeline run insert-deals "$FICHIER_EXTRACTION_LEMOBILIER" | tee /dev/stderr)
+          resume=$(printf '%s\n' "$sortie" | sed -n 's/^RESUME_JSON=//p' | tail -n1)
+          cause=$(printf '%s' "$resume" | jq -r '.cause // empty')
+          if [ "$cause" = "rien_retenu" ]; then
+            echo "::warning::lemobilier — aucun deal retenu après filtrage sur ce run : $resume"
+          elif [ "$cause" = "deja_en_base" ]; then
+            echo "::warning::lemobilier — tout ce qui a été retenu était déjà en base sur ce run : $resume"
+          fi
+
+      - name: Scraping Mojaa (Shopify products.json)
+        id: scraping_mojaa
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          case ",${SOURCES_COUPEES// /}," in
+            *,mojaa,*)
+              echo "::warning::mojaa — source coupée par l'interrupteur SOURCES_COUPEES, aucune requête envoyée."
+              pnpm --filter pipeline run enregistrer-echec-scraping mojaa coupee
+              exit 0
+              ;;
+          esac
+          sortie=$(pnpm --filter pipeline run scraper-mojaa | tee /dev/stderr) && code=0 || code=$?
+
+          fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
+          if [ -z "$fichier_relatif" ]; then
+            echo "::warning::scraper-mojaa n'a annoncé aucun fichier d'archive — source sautée pour ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping mojaa injoignable || true
+            exit 1
+          fi
+
+          if [ "$code" -ne 0 ]; then
+            echo "::warning::scraper-mojaa a annoncé un fichier d'archive MAIS le processus s'est terminé en erreur (code $code) — archive ignorée par précaution, source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping mojaa injoignable || true
+            exit 1
+          fi
+
+          fichier="apps/pipeline/$fichier_relatif"
+          if [ ! -f "$fichier" ]; then
+            echo "::warning::Fichier annoncé par scraper-mojaa introuvable sur disque : $fichier — source sautée."
+            pnpm --filter pipeline run enregistrer-echec-scraping mojaa injoignable || true
+            exit 1
+          fi
+
+          nb_deals=$(jq 'length' "$fichier")
+          echo "Deals mojaa extraits : $nb_deals"
+          if [ "$nb_deals" -eq 0 ]; then
+            echo "::warning::0 deal extrait par scraper-mojaa — rien à insérer pour cette source ce run."
+            pnpm --filter pipeline run enregistrer-echec-scraping mojaa rien_retenu || true
+            exit 1
+          fi
+
+          echo "fichier=$fichier_relatif" >> "$GITHUB_OUTPUT"
+
+      - name: Insertion Mojaa en base (validation zod partagée)
+        id: insertion_mojaa
+        if: steps.scraping_mojaa.outcome == 'success' && steps.scraping_mojaa.outputs.fichier != ''
+        continue-on-error: true
+        env:
+          FICHIER_EXTRACTION_MOJAA: ${{ steps.scraping_mojaa.outputs.fichier }}
+        run: |
+          set -o pipefail
+          sortie=$(pnpm --filter pipeline run insert-deals "$FICHIER_EXTRACTION_MOJAA" | tee /dev/stderr)
+          resume=$(printf '%s\n' "$sortie" | sed -n 's/^RESUME_JSON=//p' | tail -n1)
+          cause=$(printf '%s' "$resume" | jq -r '.cause // empty')
+          if [ "$cause" = "rien_retenu" ]; then
+            echo "::warning::mojaa — aucun deal retenu après filtrage sur ce run : $resume"
+          elif [ "$cause" = "deja_en_base" ]; then
+            echo "::warning::mojaa — tout ce qui a été retenu était déjà en base sur ce run : $resume"
           fi
 
       # Sources retirées (lot CONF-1b, 51ᵉ amendement) : contrôle quotidien, deux requêtes au plus
