@@ -1,0 +1,44 @@
+# TEMPORAIRE (SRC-HT-3) : retiré avant la fin du lot. Audit en lecture seule depuis un runner GitHub, par le client signé
+# du robot. Aucune base, aucun dépôt ; un seul secret, la clé de signature. Lancé par une modification de src-ht-3/lancement.txt.
+name: tmp-src-ht-3
+on:
+  push:
+    branches: [docs/src-ht-2]
+    paths: ["scripts/audit/src-ht-3/lancement.txt"]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-src-ht-3
+  cancel-in-progress: false
+env:
+  WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: [complement]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Essais sans réseau
+        run: apps/pipeline/node_modules/.bin/tsx scripts/audit/src-ht-3/test.mjs
+      - name: Lot
+        env:
+          AUDIT_ETAT: ${{ runner.temp }}/audit
+          SCRIPT: src-ht-3/complement.mjs
+        run: apps/pipeline/node_modules/.bin/tsx "scripts/audit/$SCRIPT"
+      - name: Résultats
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: src-ht-3-lot-${{ matrix.lot }}
+          path: ${{ runner.temp }}/audit
+          retention-days: 3
