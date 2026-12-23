@@ -14,7 +14,7 @@
  * migrée, vidée à chaque scénario), PARITE_SORTIE, PARITE_SCENARIOS (liste, défaut tous).
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
@@ -45,6 +45,8 @@ const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SECRETS = ["SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_PUBLISHABLE_KEY", "DISCORD_WEBHOOK_URL", "DISCORD_ALERTE_WEBHOOK", "DATABASE_URL", "TSX_TSCONFIG_PATH", "INGESTION_MODE", "INGESTION_URL", "INGESTION_JETON", "INGESTION_CLE_SIGNATURE", "INGESTION_DATABASE_URL", "INGESTION_ACTIVE", "WEB_BOT_AUTH_PRIVATE_KEY"];
 const base: NodeJS.ProcessEnv = { ...process.env };
 for (const k of SECRETS) delete base[k];
+// Le robot n'envoie rien sans signature (64ᵉ amendement) : clé d'essai, créée en mémoire et valable pour ce seul essai.
+base.WEB_BOT_AUTH_PRIVATE_KEY = JSON.stringify(generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" }));
 
 const jours = (racine: string) => {
   const sous = readdirSync(path.join(racine, "j15")).find((d) => d.startsWith("extractions-"))!;
