@@ -1,0 +1,115 @@
+/*
+ * Pages prix (CONTRAT-V1 amendement 66). Mise en page, couleurs et tailles : maquette validée le
+ * 24/12/2026. Tous les sélecteurs portent le préfixe « px- » : aucun effet sur les autres pages.
+ * Aucun attribut style en ligne (CSP) ; les couleurs sont celles de la charte (globals.css).
+ */
+.px-page{line-height:1.5}
+.px-page a:focus-visible,.px-page button:focus-visible,.px-page summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
+.px-page .px-haut a:focus-visible{outline-color:#fff}
+.px-in{max-width:1160px;margin:0 auto;padding-inline:clamp(16px,3vw,24px)}
+
+/* Haut de page */
+.px-haut{background:var(--color-accent-hi);color:#fff}
+.px-haut .px-in{padding-block:clamp(24px,4vw,48px);display:flex;flex-wrap:wrap;align-items:center;gap:clamp(20px,4vw,56px)}
+.px-haut-texte{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.px-fil{font-size:13px;color:#d5e4dd}
+.px-fil ol{display:flex;flex-wrap:wrap;column-gap:4px}
+.px-fil li{display:flex;gap:4px}
+/* Zone tactile de 44 px sans changer la hauteur de la ligne. */
+.px-fil a{text-decoration:underline;padding:13px 4px;margin:-13px -4px}
+.px-page h1{font-size:clamp(40px,5.6vw,72px);line-height:1.06}
+.px-insecable{white-space:nowrap}
+.px-arabe{font-size:clamp(22px,2.2vw,28px);line-height:1.5;color:var(--color-safran-line);text-align:left}
+.px-intro{font-size:clamp(16px,1.4vw,18px);max-width:52ch;color:var(--color-accent-soft)}
+.px-appel{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px}
+.px-appel a{background:#fff;color:var(--color-ink);font-weight:700;font-size:16px;border-radius:9px;padding:0 22px;min-height:50px;display:flex;align-items:center}
+.px-appel a:hover{background:var(--color-accent-soft)}
+.px-appel span{font-size:14px;color:#d5e4dd}
+.px-haut-dessin{flex:1 1 300px;min-width:0;display:flex;justify-content:center}
+.px-dessin{width:clamp(230px,36vw,460px);max-width:100%;height:auto}
+@keyframes px-vapeur{0%{transform:translateY(6px);opacity:.2}50%{opacity:.9}100%{transform:translateY(-6px);opacity:.2}}
+.px-vapeur{animation:px-vapeur 3s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.px-vapeur{animation:none}}
+
+/* Corps */
+.px-corps{padding-block:clamp(28px,4vw,48px);display:flex;flex-direction:column;gap:clamp(40px,5vw,64px)}
+.px-sec{display:flex;flex-direction:column;gap:18px}
+.px-page h2{font-size:clamp(24px,2.6vw,32px);font-weight:800;letter-spacing:-.02em;line-height:1.5}
+.px-sous{margin-top:4px;color:var(--color-ink-muted)}
+.px-trois{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+
+/* Tuiles de taille */
+.px-tuile{background:var(--color-surface);border:2px solid var(--color-border);border-radius:14px;padding:14px;display:flex;align-items:center;gap:14px;min-width:0}
+.px-tuile:hover{border-color:var(--color-accent-line)}
+.px-tuile[aria-current]{border-color:var(--color-accent)}
+.px-tuile>img,.px-tuile>.px-vide{width:108px;height:108px;object-fit:contain;flex-shrink:0}
+.px-tuile>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:13px;color:var(--color-ink-muted)}
+.px-tuile .px-tuile-nom{font-weight:700;font-size:17px;color:var(--color-ink)}
+.px-tuile .px-tuile-prix{font-size:34px;line-height:1.1;color:var(--color-ink)}
+.px-tuile .px-tuile-nb{font-weight:700;color:var(--color-accent)}
+
+/* Offres */
+.px-tete{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+.px-toutes,.px-plus,.px-lien{background:var(--color-surface);border:1px solid var(--color-border-strong);border-radius:9px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;font-weight:600}
+.px-toutes{font-size:14px;color:var(--color-ink)}
+.px-plus{align-self:center;font-weight:700;color:var(--color-ink);padding:0 24px;min-height:48px}
+.px-toutes:hover,.px-plus:hover,.px-lien:hover{background:var(--color-surface-subtle)}
+.px-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(158px,21vw,250px),1fr));gap:12px}
+@media (max-width:359px){.px-liste{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.px-liste>li{display:flex;min-width:0;scroll-margin-top:16px}
+.px-liste>li[hidden]{display:none}
+.px-carte{background:var(--color-surface);border:1px solid var(--color-border);border-radius:11px;overflow:hidden;display:flex;flex-direction:column;width:100%;min-width:0}
+.px-fiche{display:flex;flex-direction:column;flex-grow:1}
+.px-photo{position:relative;padding:12px;display:flex;justify-content:center;background:#fff}
+.px-photo img,.px-photo .px-vide{width:100%;max-width:190px;height:auto;aspect-ratio:1;object-fit:contain}
+.px-vide{display:grid;place-items:center;color:var(--color-ink-subtle)}
+.px-vide svg{width:36px;height:36px;opacity:.6}
+.px-remise{position:absolute;top:10px;left:10px;background:var(--color-accent);color:#fff;font-weight:700;font-size:14px;border-radius:5px;padding:3px 8px}
+.px-infos{padding:0 12px 6px;display:flex;flex-direction:column;gap:6px;flex-grow:1}
+.px-carte h3{font-size:15px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+.px-fiche:hover h3{color:var(--color-accent)}
+.px-prix{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.px-prix strong{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+.px-prix s{font-size:14px;color:var(--color-ink-subtle);white-space:nowrap}
+.px-chez{font-size:13px;color:var(--color-ink-muted)}
+.px-chez strong{color:var(--color-ink)}
+.px-bouton{padding:0 12px 12px;display:flex}
+
+/* Combien prévoir ? */
+.px-budget{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:clamp(18px,3vw,32px);display:flex;flex-wrap:wrap;gap:24px 48px;align-items:center}
+.px-budget>div:first-child{flex:1 1 260px;min-width:0}
+.px-budget p{margin-top:8px;color:var(--color-ink-muted)}
+.px-graphe{flex:2 1 320px;min-width:0;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--color-ink-muted)}
+.px-tranche{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:center;gap:10px}
+.px-tranche>span{white-space:nowrap}
+.px-tranche>div{display:flex;align-items:center;gap:8px}
+.px-tranche svg{flex-shrink:0;fill:var(--color-accent)}
+.px-tranche strong{color:var(--color-ink)}
+.px-graphe>small{font-size:13px}
+
+/* Bloc arabe */
+.px-bloc-arabe{background:var(--color-accent-hi);color:#fff;border-radius:14px;padding:clamp(18px,3vw,32px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 40px}
+.px-page .px-bloc-arabe h2{font-size:clamp(27px,3vw,36px);line-height:1.4;font-weight:700;letter-spacing:0;color:var(--color-safran-line)}
+.px-bloc-arabe p{font-size:clamp(20px,2vw,24px);line-height:1.7}
+
+/* Bien choisir */
+.px-foyer{background:var(--color-accent-soft);border-radius:14px;padding:20px;display:flex;align-items:center;gap:18px}
+.px-foyer-dessin{flex-shrink:0;fill:var(--color-accent)}
+.px-foyer span{display:block;font-size:15px;color:#3f4a45}
+.px-foyer strong{display:block;font-size:22px;font-weight:800;line-height:1.2}
+.px-conseils{gap:14px 28px}
+.px-guides{border-top:1px solid var(--color-border-strong);padding-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.px-guides>span{font-size:14px;color:var(--color-ink-muted);flex:1 1 240px}
+.px-lien{color:var(--color-accent)}
+.px-guides .px-lien{border-color:var(--color-accent-line);font-size:14px}
+
+/* Questions */
+.px-questions{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:4px clamp(16px,2.4vw,24px)}
+.px-questions details{border-bottom:1px solid var(--color-border)}
+.px-questions details:last-child{border-bottom:0}
+.px-questions summary{cursor:pointer;font-weight:700;padding:14px 0;min-height:52px}
+.px-questions p{margin:-6px 0 14px;color:var(--color-ink-muted);max-width:75ch}
+
+.px-aussi{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.px-page .px-aussi h2{font-size:18px;letter-spacing:0;margin-right:8px}
+.px-releve{background:var(--color-surface);border-top:1px solid var(--color-border);padding:24px clamp(16px,3vw,24px);text-align:center;font-size:13px;color:var(--color-ink-muted)}

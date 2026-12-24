@@ -601,6 +601,13 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 - Les offres rattachées ne s’affichent que pendant une édition déclarée (`content/hubs.ts`) : les soldes d’hiver n’en ont aucune.
 - Distinguer dans la frise et le bandeau les offres rattachées à l’événement des offres du moment qui les complètent (badge ; texte à faire valider par Kamel).
 
+### En cours — SEO-9, pages prix (amendement 66, PR en brouillon, NON fusionnée)
+
+- Trois pages construites, aucune mise en ligne : `/prix/air-fryer`, `/prix/lave-vaisselle`, `/prix/machine-a-laver`. Un seul modèle ; ajouter un produit = une entrée dans `content/prixLiens.ts`, `content/prix.ts`, `REGLES` (`lib/pagesPrix.ts`) et un dessin (`components/prix/Dessins.tsx`).
+- Règles testées sur les titres réels du 24/12 (`tests/pagesPrix.tsx`, `tests/donnees/titresPrix.ts`) : 55, 46 et 97 offres. Une offre à moins du tiers de la médiane de la page est retirée et signalée au journal du site (« [prix] »).
+- Sous 5 offres : `noindex`, hors sitemap, bloc « Combien prévoir ? » masqué.
+- Reste : contrôle visuel de Kamel, puis prompt de fusion.
+
 ### À faire — suites de CONF-1
 
 - Contrôler le premier run des dix sources SRC-5 (cron du 14/12, 05:07 UTC) : `pipeline_runs` par source, durée sous le budget de 15 minutes, `partiel_crawl_delay` toléré, aucune modification du pipeline avant ce contrôle.

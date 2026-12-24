@@ -15,6 +15,9 @@ import {
   derniereMajEvenement,
 } from "../app/api/v1/_lib/hubs.js";
 import { DUREE_FICHE, TAGS } from "./cacheDonnees.js";
+import { PRODUITS_PRIX, cheminPrix } from "../../content/prixLiens.js";
+import { SEUIL_INDEXATION_PRIX } from "./pagesPrix.js";
+import { fetchPagesPrix, type OffrePrix } from "../app/api/v1/_lib/pagesPrix.js";
 
 /**
  * Sitemap découpé (lot SEO-3, CONTRAT-V1 §3 vingt-deuxième amendement) :
@@ -144,7 +147,7 @@ export async function entreesDeals(): Promise<UrlEntry[]> {
  * sitemap — sans source de fraîcheur, donc sans lastmod).
  */
 export async function entreesHubs(): Promise<UrlEntry[]> {
-  const [accueil, indexables, aujourdhui, enseignes] = await Promise.all([
+  const [accueil, indexables, aujourdhui, enseignes, pagesPrix] = await Promise.all([
     // Accueil : son feed par défaut liste les deals `publie` — même signal
     // que l'ancien sitemap (plus récent updated_at d'un deal publié).
     query<{ derniere_maj: string | null }>(
@@ -153,6 +156,7 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
     categoriesIndexables(),
     aujourdhuiMaroc(),
     compterEnseignes(),
+    fetchPagesPrix(),
   ]);
 
   const evenements: UrlEntry[] = [];
@@ -177,6 +181,7 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
       changefreq: "daily",
       priority: "0.8",
     })),
+    ...entreesPrix(pagesPrix),
     // Calendrier des promos : dates de content/hubs.ts, sans source de fraîcheur en base.
     { loc: abs(CHEMIN_CALENDRIER), changefreq: "weekly", priority: "0.6" },
     ...evenements,
@@ -192,6 +197,20 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
     { loc: abs("/confidentialite"), changefreq: "yearly", priority: "0.2" },
     { loc: abs("/contact"), changefreq: "yearly", priority: "0.2" },
   ];
+}
+
+/**
+ * Pages prix (amendement 66) : à partir de 5 offres montrées, comme la balise robots de la page.
+ * lastmod = plus récente modification d'une offre montrée. Pure, testée.
+ */
+export function entreesPrix(pages: Awaited<ReturnType<typeof fetchPagesPrix>>): UrlEntry[] {
+  const derniere = (offres: OffrePrix[]) => offres.map((o) => o.updatedAt).sort().at(-1);
+  return PRODUITS_PRIX.filter((p) => pages[p].length >= SEUIL_INDEXATION_PRIX).map((p) => ({
+    loc: abs(cheminPrix(p)),
+    lastmod: iso(derniere(pages[p])),
+    changefreq: "daily",
+    priority: "0.8",
+  }));
 }
 
 /**

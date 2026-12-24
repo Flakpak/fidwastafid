@@ -28,6 +28,8 @@ import { EncadreHistoriquePrix } from "./EncadreHistoriquePrix.js";
 import { fetchRelevesDeal as lireRelevesDeal } from "../../api/v1/_lib/historiquePrix.js";
 import { calculerHistorique } from "../../../lib/historiquePrix.js";
 import { FilAriane } from "../../../components/FilAriane.js";
+import { VoirAussiPrix } from "../../../components/VoirAussiPrix.js";
+import { produitPourTitre } from "../../../lib/pagesPrix.js";
 import { hubParCategorie } from "../../../lib/hubs.js";
 import { CommentForm } from "./CommentForm.js";
 import { CommentairesErreur } from "./CommentairesErreur.js";
@@ -279,6 +281,7 @@ export default async function DealPage({ params }: PageParams) {
   const urg = urgence(deal);
   const montrerEnseigne = Boolean(deal.enseigneNom) && !ficheTerminee;
   const lienEnseigne = ficheTerminee ? null : deal.lien;
+  const produitPrix = produitPourTitre(deal.titre);
   const aMeta = Boolean(montrerEnseigne || (!deal.enseigneNom && deal.nomVendeur) || deal.ville || urg);
   // Numéro jamais en texte dans la page (CONTRAT-V1 §4, amendement du
   // 18/07/2026) — uniquement dans le href wa.me, présent seulement si
@@ -518,6 +521,9 @@ export default async function DealPage({ params }: PageParams) {
             </div>
           </div>
         </div>
+
+        {/* Appareil qui a sa page prix (amendement 66) : lien vers elle, rien sur les autres fiches. */}
+        {produitPrix && <VoirAussiPrix produits={[produitPrix]} />}
 
         {/* CARTE 2 — à propos (auteur + description), omise si ni l'un ni l'autre. */}
         {aPropos && (

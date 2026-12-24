@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { SiteHeader } from "../../../components/SiteHeader.js";
 import { SiteFooter } from "../../../components/SiteFooter.js";
 import { FilAriane } from "../../../components/FilAriane.js";
+import { VoirAussiPrix } from "../../../components/VoirAussiPrix.js";
+import { PRODUITS_PRIX } from "../../../../content/prixLiens.js";
 import { Feed } from "../../Feed.js";
 import {
   hubParSlug,
@@ -91,6 +93,8 @@ export default async function CategoriePage({ params, searchParams }: PageParams
               </p>
             )}
             <p className="text-ink-muted leading-relaxed">{hub.intro}</p>
+            {/* Pages prix (amendement 66) : sur Électroménager seulement. */}
+            {hub.slug === "electromenager" && <VoirAussiPrix produits={PRODUITS_PRIX} className="mt-1" />}
           </div>
         }
         initialDeals={premierePage.data}
