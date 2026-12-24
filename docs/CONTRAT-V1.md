@@ -172,7 +172,7 @@ s'étend de la simple mise à jour de statut à l'édition complète des champs 
 (titre, description, prixPromo, prixNormal, categorie, type, ville, dateFin, lien, enseigneSlug),
 en plus des champs terrain déjà éditables (amendement du 18/07/2026 ci-dessus). Toujours
 JAMAIS éditables via ce endpoint : `public_id`, `score`, `submitter_id`, `image_key` (celui-ci
-passe exclusivement par le nouvel endpoint `image-depuis-lien` ci-dessous). Les mêmes règles de
+passe exclusivement par la route `image` ci-dessous ; `image-depuis-lien` est retirée, amendement 64). Les mêmes règles de
 cohérence physique/en_ligne que `POST /api/v1/deals` (`dealCoherenceIssues`, packages/schemas)
 s'appliquent, vérifiées sur l'état RÉSULTANT de la fusion patch + valeurs existantes — un PATCH
 partiel qui ne touche pas `type`/`lien` reste validé contre leurs valeurs actuelles en base.
@@ -181,7 +181,8 @@ volontaire, "aucune enseigne") — seul champ de cet amendement à supporter l'e
 autres champs facultatifs restent sur la limite acceptée d'origine (omis = inchangé, pas de
 moyen de les vider via ce endpoint).
 
-**Extension du 19/07/2026 — upload manuel de secours** : certaines sources bloquent la
+**Extension du 19/07/2026 — upload manuel de secours** (seule voie depuis l'amendement 64, qui
+retire `image-depuis-lien`) : certaines sources bloquent la
 récupération serveur d'`image-depuis-lien` (Jumia et similaires renvoient 403 aux IP
 datacenter, y compris depuis Vercel en prod — constaté en vérification). `POST
 /api/v1/admin/deals/:publicId/image` complète le même amendement : upload manuel
@@ -775,7 +776,7 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 62 — Correctifs de sécurité automatiques.** Les images en service sont analysées chaque jour. Quand un correctif existe pour une faille grave ou critique, l'image du site ou du serveur web est reconstruite, testée, signée et installée automatiquement, avec retour à la version précédente si le contrôle de santé échoue. Seules les versions correctives de la série en service sont installées ainsi ; un changement de série, une mise à jour de la base de données ou une intervention manuelle est signalé et attend une décision. Toute faille critique qui ne peut pas être corrigée automatiquement, et toute faille grave déjà exploitée, déclenche une alerte rappelée chaque jour jusqu'à sa résolution.
 
-**Amendement 64 — Robot strictement signé.** Il modifie le quarante-cinquième. Aucune requête du robot n'est envoyée sans signature valide : si la signature est impossible, la requête n'est pas envoyée, la collecte s'arrête et une alerte est émise. Un site qui répond 401, 403 ou par un défi anti-robot n'est plus sollicité jusqu'à la collecte suivante, dès la première réponse. Un délai Retry-After est respecté en entier ; s'il dépasse le temps disponible, le site est laissé jusqu'à la collecte suivante. Les réessais sont limités à deux par requête. Le répertoire de clés est signé à chaque requête, pour cinq minutes au plus, et n'est jamais mis en cache.
+**Amendement 64 — Robot strictement signé.** Il modifie le quarante-cinquième. Aucune requête du robot n'est envoyée sans signature valide : si la signature est impossible, la requête n'est pas envoyée, la collecte s'arrête et une alerte est émise. Un site qui répond 401, 403 ou par un défi anti-robot n'est plus sollicité jusqu'à la prochaine lecture programmée, dès la première réponse. Un délai Retry-After est respecté en entier ; s'il dépasse le temps disponible, le site est laissé jusqu'à la prochaine lecture programmée. Les réessais sont limités à deux par requête. Le répertoire de clés est signé à chaque requête, pour cinq minutes au plus, et n'est jamais mis en cache. La récupération d'une image depuis un lien par l'administration est retirée ; le téléversement manuel reste possible.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
@@ -1146,13 +1147,9 @@ GET    /api/v1/admin/memoire-curation       décisions actives (rejete, non lev�
                                              d'abord — onzième amendement conscient, voir §3
 POST   /api/v1/admin/memoire-curation/:id/lever
                                              lève une décision (jamais un DELETE) — même amendement
-POST   /api/v1/admin/deals/:publicId/image-depuis-lien
-                                             récupère l'image produit depuis le lien du deal
-                                             (og:image/twitter:image/image_src) — ajouté le
-                                             19/07/2026, troisième amendement conscient
 POST   /api/v1/admin/deals/:publicId/image  upload manuel (multipart/form-data, jpeg/png/webp,
-                                             5 Mo max) — fallback si image-depuis-lien est
-                                             bloqué par la source ; même amendement du 19/07/2026
+                                             5 Mo max) — troisième amendement conscient du
+                                             19/07/2026 ; image-depuis-lien retirée, amendement 64
 POST   /api/v1/admin/deals/:publicId/diffuser/telegram?mode=production|test
 DELETE /api/v1/admin/deals/:publicId/diffuser/telegram
 POST   /api/v1/admin/deals/:publicId/diffuser/discord?mode=production|test
@@ -1505,13 +1502,13 @@ risque déguisé en garde-fou.**
 - Amendement du 19/07/2026 — édition curateur complète + récupération d'image (troisième
   amendement conscient, voir §3) : `PATCH /api/v1/admin/deals/:publicId` couvre désormais tout
   le domaine métier du deal, pas seulement le statut. `POST /api/v1/admin/deals/:publicId/image-depuis-lien`
-  ajouté au même amendement : le serveur fetch la page du `lien` existant du deal (jamais fourni
+  ajouté au même amendement, **retiré par l'amendement 64** (la description qui suit est historique) : le serveur fetch la page du `lien` existant du deal (jamais fourni
   par l'appelant, toujours relu depuis la base), en extrait une image (og:image, repli
   twitter:image, repli `<link rel="image_src">`), la traite (sharp, resize ≤1200px, WebP q80) et
   écrit `image_key` — même convention de clé (`deals/{public_id}.webp`) et même bucket
   (`deals-images`) que le pipeline. Fonctionne sur un deal `publie` comme `en_attente` (aucun
   filtre de statut) — cas de rattrapage d'un deal déjà publié sans photo.
-  - **Garde SSRF stricte** (apps/web/src/app/api/v1/_lib/ssrf.ts) : ce endpoint fait fetcher au
+  - **Garde SSRF stricte** (retirée avec cette route, amendement 64) : ce endpoint fait fetcher au
     serveur une URL dérivée d'un `lien` potentiellement soumis par un utilisateur non admin lors
     de la soumission d'origine — avant CHAQUE requête réseau (la page ET l'image, y compris
     chaque hop de redirection revalidé), seuls `http`/`https` sont autorisés et l'hôte résolu est
@@ -1530,7 +1527,7 @@ risque déguisé en garde-fou.**
     aux IP datacenter, y compris depuis Vercel en prod). Multipart, fichier identifié par ses
     premiers octets (jamais le Content-Type déclaré), 5 Mo max, seul le WebP ré-encodé par sharp
     est stocké — jamais le fichier original reçu. Traitement + stockage factorisés dans
-    `_lib/dealImage.ts`, partagés avec `image-depuis-lien`.
+    `_lib/dealImage.ts`. Seule voie d'ajout par l'administration depuis l'amendement 64.
 - Rate limiting (Phase 3) ciblé sur les écritures non-admin (`POST votes/commentaires/deals`) et sur la recherche dans les offres expirées.
 - Vote et commentaire modélisés comme **sous-ressources** de deal (pas de ressources de premier
   niveau `/votes`, `/commentaires`) — un vote n'existe jamais sans son deal.

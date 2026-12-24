@@ -288,6 +288,50 @@ console.log("BOT-2 — aucune expiration à cause d'un arrêt");
   check("message de fin de run : source dégradée, domaine suspendu compté", s[0].statut === "degrade" && messageFinRun({ sources: s, incidents }).includes("domaines suspendus : 1"));
 }
 
+console.log("BOT-2 — pages publiques : textes validés par Kamel, mot pour mot");
+{
+  const source = (page) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../web/src/app", page, "page.tsx"), "utf8");
+  // comme JSX : un saut de ligne contre une balise ne vaut pas un espace
+  const texte = (jsx) => jsx.replace(/<Courriel \/>/g, "contact@fidwastafid.com").replace(/>\s*\n\s*/g, ">").replace(/\s*\n\s*</g, "<").replace(/<[^>]*>/g, "").replace(/\{" "\}/g, " ").replace(/&apos;/g, "'").replace(/\s+/g, " ").trim();
+  const ROBOT = [
+    ["h1", "", "FidwastafidBot"],
+    ["p", "", "FidwastafidBot est le robot de Fidwastafid. Il consulte les pages de promotions et les catalogues publiés par les enseignes marocaines pour référencer leurs offres sur fidwastafid.com. Chaque offre renvoie vers le site de l'enseigne."],
+    ["h2", "", "Qui l'exploite"],
+    ["p", "", "FidwastafidBot est exploité par Kamal Lazrek, à titre particulier, en France. Contact : contact@fidwastafid.com."],
+    ["h2", "", "À quoi il sert"],
+    ["p", "", "Fidwastafid est une plateforme communautaire gratuite qui aide les Marocains à trouver les bonnes affaires. Le robot réunit au même endroit les promotions publiées par les enseignes. Les visiteurs peuvent les rechercher, les parcourir et suivre l'évolution des prix."],
+    ["h2", "", "Ce qu'il lit"],
+    ["p", "", "Il lit uniquement des pages et des catalogues publics, pour y relever les informations des produits, notamment : nom, marque, description, prix, ancien prix, disponibilité, rayon, date de fin de promotion, photo et adresse de la page. Il ne se connecte à aucun compte, ne passe aucune commande et ne collecte aucune donnée personnelle."],
+    ["h2", "", "Ce que nous en faisons"],
+    ["p", "", "Chaque offre publiée affiche le nom de l'enseigne et, quand il est disponible, un lien vers la page de l'offre. L'achat se fait chez l'enseigne. Les prix relevés servent aussi à afficher l'historique des prix. Nous n'utilisons pas ces données pour entraîner des modèles d'intelligence artificielle."],
+    ["h2", "", "Identification"],
+    ["p", "", "Il s'identifie toujours sous le nom « FidwastafidBot/1.0 ». Toutes ses requêtes sont signées selon le protocole Web Bot Auth. Une requête qui ne peut pas être signée n'est pas envoyée. Sa clé publique est publiée à l'adresse https://fidwastafid.com/.well-known/http-message-signatures-directory. Ce répertoire est signé de nouveau à chaque demande et n'est jamais mis en cache."],
+    ["h2", "", "Rythme"],
+    ["p", "", "La collecte a lieu une fois par jour. Le dimanche, une lecture supplémentaire met à jour la liste des rayons d'une enseigne. Il ne dépasse pas une requête par seconde sur un même site. Si votre fichier robots.txt indique un délai Crawl-delay plus long, il l'applique."],
+    ["h2", "", "Fichier robots.txt"],
+    ["p", "", "Il lit le fichier robots.txt avant toute autre requête, puis le garde en mémoire pour la durée de la collecte, un jour au plus. S'il existe des règles pour « FidwastafidBot », il suit uniquement celles-ci ; sinon, il suit les règles « User-agent: * ». Entre une règle Allow et une règle Disallow, la plus précise l'emporte ; à égalité, Allow l'emporte. Les caractères * et $ sont pris en compte."],
+    ["p", "", "Si le fichier n'existe pas, le site est considéré comme ouvert. S'il est refusé, en erreur ou injoignable, rien n'est lu sur le site lors de cette lecture. En cas de redirection, il suit dix redirections au plus et vérifie les règles robots.txt de chaque adresse avant de la lire."],
+    ["h2", "", "Refus et pannes"],
+    ["p", "", "Au premier refus (401, 403 ou vérification anti-robot), il arrête ses requêtes sur le site jusqu'à la prochaine lecture programmée. Il ne contourne aucun blocage."],
+    ["p", "", "En cas d'erreur temporaire (429 ou 503), il attend en entier le délai Retry-After demandé, ou 10 secondes si aucun délai n'est indiqué, puis réessaie. Une requête est réessayée deux fois au plus. Si l'erreur persiste, ou si l'attente demandée dépasse le temps disponible, il laisse le site jusqu'à la prochaine lecture programmée. Les autres erreurs ne sont pas réessayées."],
+    ["h2", "", "Limiter ou bloquer le robot"],
+    ["p", "", "Ajoutez une règle « User-agent: FidwastafidBot » à votre fichier robots.txt. Pour signaler un problème ou demander le retrait de vos offres, écrivez à contact@fidwastafid.com."],
+    ["h2", "en", "In English"],
+    ["p", "en", "FidwastafidBot is operated by Kamal Lazrek, a private individual based in France. It reads public promotion pages and catalogues of Moroccan retailers once a day, with one extra category update for one retailer on Sundays. Offers are listed and searchable on fidwastafid.com, with the retailer's name and a link to the offer page when available. All requests are signed with Web Bot Auth; a request that cannot be signed is not sent. The bot obeys robots.txt, including Crawl-delay, and sends at most one request per second per site. It stops at the first 401, 403 or bot challenge until the next scheduled run. On 429 or 503 it honors the full Retry-After value and retries at most twice; if the wait exceeds the time available, it leaves the site until the next scheduled run. It collects no personal data, and the data is not used to train AI models. Contact: contact@fidwastafid.com."],
+  ];
+  const robot = source("robot");
+  const lus = [...robot.slice(robot.indexOf("export default")).matchAll(/<(h1|h2|p)( lang="en")? className="[^"]*">([\s\S]*?)<\/\1>/g)].map((m) => [m[1], m[2] ? "en" : "", texte(m[3])]);
+  const ecart = ROBOT.findIndex((x, i) => JSON.stringify(x) !== JSON.stringify(lus[i]));
+  check(`/robot : ${ROBOT.length} titres et paragraphes, dans l'ordre, rien de plus`, ecart === -1 && lus.length === ROBOT.length, { attendu: ROBOT[ecart], lu: lus[ecart], nombre: lus.length });
+  check("/robot : adresse e-mail toujours en lien mailto", /<a href="mailto:contact@fidwastafid\.com" [^>]*>contact@fidwastafid\.com<\/a>/.test(robot) && robot.match(/<Courriel \/>/g).length === 3 && robot.match(/contact@fidwastafid\.com/g).length === 2);
+  check("/robot : noindex, absente du plan du site", /robots: \{ index: false, follow: false \}/.test(robot) && !/["'`/]robot["'`]/.test(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../web/src/lib/sitemap.ts"), "utf8")));
+  const confidentialite = texte(source("confidentialite"));
+  for (const [nom, phrase] of [
+    ["hébergement", "Le site, sa base de données et ses images sont hébergés chez OVHcloud en Allemagne, dans l'Union européenne. Une copie de l'ancienne base, arrêtée au 22 décembre 2026, est conservée temporairement chez Supabase en Irlande, dans l'Union européenne. Cloudflare assure la protection et la diffusion du site."],
+    ["contact", "Une question sur tes données ? Fidwastafid est édité par Kamal Lazrek, à titre particulier, en France. Il est responsable du traitement et joignable à contact@fidwastafid.com."],
+  ]) check(`/confidentialite : ${nom}`, confidentialite.includes(phrase));
+}
+
 console.log("BOT-2 — robots.txt : chaque phrase de la page /robot");
 const permis = async (robots, chemin) => monde(undefined, { robots }).client.autorise(`${H}${chemin}`);
 {

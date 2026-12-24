@@ -7,8 +7,9 @@
 //      requête HTTP lui-même au lieu de passer par le client commun
 //      (packages/robot/client.mjs, instancié par apps/pipeline/robots.mjs) ;
 //   4. le site (apps/web) porte un User-Agent de navigateur ou un autre
-//      User-Agent que celui du robot, ou envoie une requête vers un site
-//      externe sans passer par le module partagé (apps/web/src/app/api/v1/_lib/robot.ts).
+//      User-Agent que celui du robot, ou envoie une requête par le client du
+//      robot ou vers un site externe (64ᵉ amendement : le site publie la clé
+//      du robot, il n'envoie aucune de ses requêtes).
 // Toute exception est listée ci-dessous, avec sa raison.
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -115,7 +116,7 @@ console.log("garde-fou — tout envoi de collecte ou d'essai passe par le client
   }
 }
 
-console.log("garde-fou — site (apps/web) : User-Agent du robot et module partagé");
+console.log("garde-fou — site (apps/web) : aucune requête du robot");
 {
   const sansCommentaires = (src) => src.replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
   const web = [
@@ -125,6 +126,14 @@ console.log("garde-fou — site (apps/web) : User-Agent du robot et module parta
   const code = (f) => sansCommentaires(readFileSync(join(RACINE, f), "utf8"));
 
   check("site : mode sans signature jamais utilisé hors des tests (64ᵉ amendement)", web.every((f) => !/essaiSansSignature/.test(code(f))));
+
+  // 64ᵉ amendement : le site ne prend du module partagé que la signature du répertoire de clés, jamais le client.
+  const usages = web.flatMap((f) => [...code(f).matchAll(/["'`]([^"'`\n]*(?:@fidwastafid\/robot|packages\/robot)[^"'`\n]*)["'`]/g)].map((m) => `${f} : ${m[1]}`));
+  check(
+    `site : aucune requête par le client du robot (module partagé utilisé par : ${usages.join(", ")})`,
+    usages.join() === "apps/web/src/app/.well-known/http-message-signatures-directory/route.ts : @fidwastafid/robot/web-bot-auth" &&
+      web.every((f) => !/\b(creerClient|creerSignataire|requeter)\b/.test(code(f))),
+  );
 
   // User-Agent de navigateur, où qu'il soit (site, module partagé, collecte, essai).
   const NAVIGATEUR = /Mozilla\/|Chrome\/|Safari\/|AppleWebKit/;
@@ -144,7 +153,6 @@ console.log("garde-fou — site (apps/web) : User-Agent du robot et module parta
 
   // Exceptions : nos propres services, jamais un site externe. [raison, marque du service dans le fichier]
   const ADMIS_WEB = new Map([
-    ["apps/web/src/app/api/v1/_lib/ssrf.ts", ["envoi du module partagé : garde SSRF, User-Agent du robot imposé", /headers\.set\("User-Agent", USER_AGENT\)/]],
     ["apps/web/src/app/api/v1/_lib/supabaseAdmin.ts", ["Supabase, API d'administration", /process\.env\.SUPABASE_URL/]],
     ["apps/web/src/lib/supabaseAuthClient.ts", ["Supabase Auth", /readEnv\("SUPABASE_URL"\)/]],
     ["apps/web/src/app/api/v1/_lib/discord.ts", ["Discord, webhook de nos alertes", /process\.env\.DISCORD_WEBHOOK_URL/]],
@@ -171,7 +179,7 @@ console.log("garde-fou — site (apps/web) : User-Agent du robot et module parta
     const relatif = (a) => RELATIF.test(a) || (FABRIQUE.test(a) && fabriqueRelative(src, a.match(FABRIQUE)[1]));
     if (LIB.test(src) || !appels.every(relatif)) fautifs.push(f);
   }
-  check(`aucune requête externe hors module partagé (${web.length} fichiers lus)${fautifs.length ? " : " + fautifs.join(", ") : ""}`, fautifs.length === 0);
+  check(`aucune requête externe hors de nos services (${web.length} fichiers lus)${fautifs.length ? " : " + fautifs.join(", ") : ""}`, fautifs.length === 0);
   for (const [f, [raison, marque]] of ADMIS_WEB) {
     check(`exception ${f} (${raison})`, web.includes(f) && marque.test(readFileSync(join(RACINE, f), "utf8")));
   }

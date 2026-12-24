@@ -2,9 +2,9 @@
 // FIDWASTAFID — robots.txt et client HTTP unique (lot SRC-1, CONTRAT-V1 §3,
 // trente-deuxième amendement)
 //
-// Module partagé (lot BOT-1b) : le pipeline (apps/pipeline/robots.mjs), les
-// scripts d'essai et d'audit et le site (apps/web, route d'admin
-// image-depuis-lien) utilisent ce même code, jamais une copie.
+// Module partagé (lot BOT-1b) : le pipeline (apps/pipeline/robots.mjs) et les
+// scripts d'essai et d'audit utilisent ce même code, jamais une copie. Le site
+// (apps/web) n'envoie aucune requête du robot (64ᵉ amendement).
 //
 // TOUTE requête vers une enseigne ou son CDN passe par `requeter` : robots.txt
 // vérifié avant chaque requête, redirections comprises, et User-Agent déclaré.

@@ -6,7 +6,9 @@
 // (developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/) :
 //   - algorithme Ed25519 seulement ;
 //   - Signature-Agent : chaîne structurée entre guillemets, URL https du
-//     répertoire de clés (pas la forme dictionnaire) ;
+//     répertoire de clés (pas la forme dictionnaire). Adresse complète : les
+//     brouillons IETF y lisent l'URI qui mène au répertoire ; l'origine seule
+//     n'est qu'un exemple (relu le 24/12/2026, BOT-2) ;
 //   - composants couverts : "@authority" et "signature-agent" ;
 //   - paramètres : created, expires, keyid (empreinte JWK, RFC 7638, base64url),
 //     alg="ed25519", nonce, tag="web-bot-auth" ;

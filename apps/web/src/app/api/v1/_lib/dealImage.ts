@@ -4,7 +4,7 @@ import { creerStockage } from "@fidwastafid/ingestion/lib/stockageImages.mjs";
 
 /**
  * Traitement + stockage d'image de deal — commun aux deux voies
- * d'alimentation (POST .../image-depuis-lien, POST .../image, CONTRAT-V1
+ * d'alimentation (POST .../image, photo jointe à POST /deals, CONTRAT-V1
  * §4) : ré-encodage sharp (resize ≤1200px, WebP q80) puis upload Supabase
  * Storage sous `deals/{publicId}.webp`. Un seul point d'entrée pour que les
  * deux endpoints produisent exactement le même résultat (même convention de
@@ -19,9 +19,8 @@ export class ImageProcessingError extends Error {}
 
 /**
  * Détection du type réel par les premiers octets (magic bytes) — jamais le
- * Content-Type déclaré (header HTTP pour image-depuis-lien, extension/type
- * MIME du navigateur pour l'upload manuel), arbitrairement falsifiable dans
- * les deux cas. Un exécutable renommé `.jpg` ou envoyé avec
+ * Content-Type déclaré (extension/type MIME du navigateur), arbitrairement
+ * falsifiable. Un exécutable renommé `.jpg` ou envoyé avec
  * `Content-Type: image/jpeg` est rejeté ici, avant tout traitement sharp.
  * Fonction partagée avec le pipeline (packages/schemas, imageMime.ts,
  * quarante-troisième amendement) : une seule définition des signatures.

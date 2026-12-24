@@ -12,7 +12,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 |---|---|---|---|---|---|
 | 1 | 16/07/2026 | Espace membre : accès, rectification, effacement (loi 09-08) | Membres | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 2 | 18/07/2026 | Consentement WhatsApp public | Membres | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine), [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
-| 3 | 19/07/2026 | Édition curateur complète et récupération d'image | Admin | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine), [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 3 | 19/07/2026 | Édition curateur complète et récupération d'image | Admin | modifié par 64 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine), [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 4 | 20/07/2026 | Cron quotidien et route `/api/revalidate` | Pipeline | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 5 | 21/07/2026 | Taxonomie v2 | Catégories | modifié par 22 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 6 | 22/07/2026 | Surface plateforme (RLS) | Sécurité | en vigueur | [§9](../CONTRAT-V1.md#9--sécurité-by-design) |
