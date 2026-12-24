@@ -35,7 +35,7 @@ export function CartePrix({ offre }: { offre: OffrePrix }) {
           {barre !== null && <span className="px-remise">-{Math.round((1 - offre.prixPromo / barre) * 100)}%</span>}
         </div>
         <div className="px-infos">
-          <h3 className="line-clamp-2">{titre}</h3>
+          <h3 className="line-clamp-3 sm:line-clamp-2">{titre}</h3>
           <div className="px-prix">
             <strong>{formatPrix(offre.prixPromo)} DH</strong>
             {barre !== null && <s>{formatPrix(barre)} DH</s>}

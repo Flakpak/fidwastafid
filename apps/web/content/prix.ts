@@ -13,7 +13,8 @@ export interface TextesPrix {
   description: string;
   /** Dernier maillon du fil d'Ariane. */
   nom: string;
-  h1: { avant: string; insecable?: string; apres?: string };
+  /** Titre en morceaux, réunis par une espace : tous sauf le premier ne se coupent jamais. */
+  h1: readonly string[];
   arabe: string;
   intro: string;
   illustration: string;
@@ -55,7 +56,7 @@ export const TEXTES_PRIX: Record<ProduitPrix, TextesPrix> = {
     description:
       "Comparez les prix des air fryers en promo au Maroc : petite ou grande capacité, simple ou double bac, marques et enseignes. Prix relevés chaque jour.",
     nom: "Air fryer",
-    h1: { avant: "Prix des air fryers au Maroc" },
+    h1: ["Prix des air fryers", "au Maroc"],
     arabe: "ثمن القلاية الهوائية (اير فراير) فالمغرب",
     intro:
       "Les air fryers, ou friteuses sans huile, en promo dans les enseignes marocaines : prix du jour, prix barré et remise.",
@@ -90,7 +91,7 @@ export const TEXTES_PRIX: Record<ProduitPrix, TextesPrix> = {
     description:
       "Comparez les prix des lave-vaisselle en promo au Maroc : 45 ou 60 cm, nombre de couverts, marques et enseignes. Prix relevés chaque jour.",
     nom: "Lave-vaisselle",
-    h1: { avant: "Prix des ", insecable: "lave-vaisselle", apres: " au Maroc" },
+    h1: ["Prix des", "lave-vaisselle", "au Maroc"],
     arabe: "ثمن غسالة الأواني (ماكينة الماعن) فالمغرب",
     intro: "Les lave-vaisselle en promo dans les enseignes marocaines, au même endroit : prix du jour, prix barré et remise.",
     illustration: "Illustration d'un lave-vaisselle ouvert, rempli de vaisselle.",
@@ -124,7 +125,7 @@ export const TEXTES_PRIX: Record<ProduitPrix, TextesPrix> = {
     description:
       "Comparez les prix des machines à laver en promo au Maroc : 7, 8, 9 ou 10 kg, hublot, top ou séchante, marques et enseignes. Prix relevés chaque jour.",
     nom: "Machine à laver",
-    h1: { avant: "Prix des machines à laver au Maroc" },
+    h1: ["Prix des machines", "à laver", "au Maroc"],
     arabe: "ثمن الغسالة (ماكينة الصابون) فالمغرب",
     intro:
       "Les lave-linge en promo dans les enseignes marocaines, y compris les modèles séchants : prix du jour, prix barré et remise.",

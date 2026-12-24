@@ -66,7 +66,7 @@ const lireToutesOffres = enCache(
       const { offres, aberrantes, medianeSelection } = selectionner(produit, candidates);
       for (const o of aberrantes) {
         console.warn(
-          `[prix] ${produit} : offre ${o.publicId} retirée de la page, ${o.prixPromo} DH pour une médiane de ${medianeSelection} DH (moins du tiers).`
+          `[prix] ${produit} : offre ${o.publicId} retirée de la page, ${o.prixPromo} DH pour une médiane de ${medianeSelection} DH (moins du quart).`
         );
       }
       parProduit[produit] = offres;

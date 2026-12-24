@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -122,9 +123,12 @@ export default async function PagePrix({ params, searchParams }: Props) {
                 </ol>
               </nav>
               <h1 className={CLASSE_ANTON}>
-                {t.h1.avant}
-                {t.h1.insecable && <span className="px-insecable">{t.h1.insecable}</span>}
-                {t.h1.apres}
+                {t.h1.map((morceau, i) => (
+                  <Fragment key={morceau}>
+                    {i > 0 && " "}
+                    <span className={i > 0 ? "px-insecable" : undefined}>{morceau}</span>
+                  </Fragment>
+                ))}
               </h1>
               <p lang="ar-MA" dir="rtl" className="px-arabe font-arabic">
                 {t.arabe}

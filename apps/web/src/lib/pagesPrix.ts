@@ -12,7 +12,7 @@ import { nettoyerTitre } from "./titre.js";
 /** Une page est indexable (et au sitemap) à partir de ce nombre d'offres montrées. */
 export const SEUIL_INDEXATION_PRIX = 5;
 /** Offres visibles avant « Charger plus de promos », et à chaque ajout. */
-export const PAS_LISTE_PRIX = 24;
+export const PAS_LISTE_PRIX = 12;
 
 export const TAILLES = ["petite", "moyenne", "grande"] as const;
 export type IdTaille = (typeof TAILLES)[number];
@@ -175,13 +175,13 @@ export interface OffreCandidate {
 export type OffreRetenue<T> = T & { taille: number | null; tuile: IdTaille | null };
 
 /**
- * Offres de la page, de la moins chère à la plus chère, et offres au prix aberrant (moins du tiers
+ * Offres de la page, de la moins chère à la plus chère, et offres au prix aberrant (moins du quart
  * de la médiane des appareils sélectionnés) à signaler au journal.
  */
 export function selectionner<T extends OffreCandidate>(produit: ProduitPrix, candidates: readonly T[]) {
   const appareils = candidates.filter((o) => estAppareil(produit, o.titre));
   const med = mediane(appareils.map((o) => o.prixPromo));
-  const aberrante = (o: T) => med !== null && o.prixPromo * 3 < med;
+  const aberrante = (o: T) => med !== null && o.prixPromo * 4 < med;
   const offres: OffreRetenue<T>[] = appareils
     .filter((o) => !aberrante(o))
     .sort((a, b) => a.prixPromo - b.prixPromo || (a.publicId < b.publicId ? -1 : 1))

@@ -604,7 +604,7 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 ### En cours — SEO-9, pages prix (amendement 66, PR en brouillon, NON fusionnée)
 
 - Trois pages construites, aucune mise en ligne : `/prix/air-fryer`, `/prix/lave-vaisselle`, `/prix/machine-a-laver`. Un seul modèle ; ajouter un produit = une entrée dans `content/prixLiens.ts`, `content/prix.ts`, `REGLES` (`lib/pagesPrix.ts`) et un dessin (`components/prix/Dessins.tsx`).
-- Règles testées sur les titres réels du 24/12 (`tests/pagesPrix.tsx`, `tests/donnees/titresPrix.ts`) : 55, 46 et 97 offres. Une offre à moins du tiers de la médiane de la page est retirée et signalée au journal du site (« [prix] »).
+- Règles testées sur les titres réels du 24/12 (`tests/pagesPrix.tsx`, `tests/donnees/titresPrix.ts`) : 56, 46 et 97 offres. Une offre à moins du quart de la médiane de la page est retirée et signalée au journal du site (« [prix] »).
 - Sous 5 offres : `noindex`, hors sitemap, bloc « Combien prévoir ? » masqué.
 - Reste : contrôle visuel de Kamel, puis prompt de fusion.
 

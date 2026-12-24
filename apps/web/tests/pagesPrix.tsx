@@ -60,8 +60,8 @@ const enOffre = ([prixPromo, titre]: [number, string]): OffrePrix => {
 
 console.log("sélections sur la liste réelle du 24/12/2026");
 const ATTENDU = {
-  // 53 de référence + 3 Taurus « AIR FRY » que la recherche ne rend pas - 1 prix aberrant (399 DH).
-  "air-fryer": { total: 55, tuiles: [2, 17, 31], sans: 5, aberrantes: 1 },
+  // 53 de référence + 3 Taurus « AIR FRY » que la recherche ne rend pas.
+  "air-fryer": { total: 56, tuiles: [2, 18, 31], sans: 5, aberrantes: 0 },
   "lave-vaisselle": { total: 46, tuiles: [21, 14, 6], sans: 5, aberrantes: 0 },
   "machine-a-laver": { total: 97, tuiles: [24, 52, 21], sans: 0, aberrantes: 0 },
 } as const;
@@ -126,12 +126,14 @@ egal("bornes couverts (9 hors tuile)", [9, 12, 13, 14, 15].map(R.REGLES["lave-va
 egal("bornes kilos", [7, 7.5, 8, 9.5, 10].map(R.REGLES["machine-a-laver"].tuile), ["petite", "petite", "moyenne", "moyenne", "grande"]);
 
 console.log("chiffres");
-const prixAberrant = R.selectionner("air-fryer", [299, 300, 900, 900, 900].map((x) => enOffre([x, "Air fryer 5L"])));
-egal("moins du tiers de la médiane : retirée ; le tiers exact : gardée", prixAberrant.aberrantes.map((o) => o.prixPromo), [299]);
+const aberrants = (prix: number[]) => R.selectionner("air-fryer", prix.map((x) => enOffre([x, "Air fryer 5L"]))).aberrantes.map((o) => o.prixPromo);
+egal("399 DH pour une médiane de 1 249 : gardée", aberrants([399, 1249, 1249]), []);
+egal("juste sous le quart de la médiane : retirée ; juste au quart : gardée", aberrants([299, 300, 1200, 1200, 1200]), [299]);
+egal("liste réelle : l'air fryer à 399 DH est le moins cher de la page", reelles["air-fryer"]![0]!.prixPromo, 399);
 egal("médiane basse", R.mediane([1, 2, 3, 4]), 2);
 egal("tranches", R.repartition("air-fryer", [799, 800, 1199.5, 1200, 1999, 2000, 9000]), [1, 2, 1, 1, 2]);
 egal("filtre inconnu ignoré", [R.lireTaille("grande"), R.lireTaille("x"), R.lireTaille(undefined)], ["grande", null, null]);
-egal("?voir= borné", ["48", "25", "-1", "abc", "99999"].map(R.lireVoir), [48, 48, 24, 24, 960]);
+egal("?voir= borné", ["24", "13", "-1", "abc", "99999"].map(R.lireVoir), [24, 24, 12, 12, 960]);
 egal("dates", [R.dateEnLettres("2026-12-24T17:00:00Z"), R.dateEnLettres("2027-01-01T00:00:00Z", true)], ["24 décembre", "1er janvier 2027"]);
 
 console.log("recherche du site");
@@ -164,11 +166,13 @@ offres = reelles;
 for (const produit of PRODUITS_PRIX) {
   const h = await rendre(produit);
   const { total, tuiles } = ATTENDU[produit];
-  egal(`${produit} : toutes les offres dans le HTML, 24 visibles`, [cartes(h), visibles(h)], [total, 24]);
+  egal(`${produit} : toutes les offres dans le HTML, 12 visibles`, [cartes(h), visibles(h)], [total, 12]);
   check(`${produit} : bouton « Voir les ${total} promos »`, h.includes(`>Voir les ${total} promos<`));
   check(`${produit} : nombre par tuile`, tuiles.every((x) => h.includes(`<span class="px-tuile-nb">${x} promos</span>`)));
   check(`${produit} : « Combien prévoir ? », graphique décrit`, h.includes("Combien prévoir ?") && /role="img" aria-label="Nombre de promos par prix : \d+ à moins de/.test(h));
-  check(`${produit} : suite sans JavaScript`, h.includes(`href="/prix/${produit}?voir=48#promo-25"`));
+  check(`${produit} : suite sans JavaScript`, h.includes(`href="/prix/${produit}?voir=24#promo-13"`));
+  check(`${produit} : titre, « au Maroc » insécable`, /<h1[^>]*>.*<span class="px-insecable">au Maroc<\/span><\/h1>/.test(h));
+  check(`${produit} : titres d'offres, 3 lignes puis 2 dès 640 px`, compter(h, /<h3 class="line-clamp-3 sm:line-clamp-2">/g) === total);
   check(`${produit} : aucun attribut style, aucun gestionnaire en ligne (CSP)`, !/\sstyle=|\son[a-z]+=/.test(h));
   check(`${produit} : un seul h1, aucun niveau de titre sauté`, compter(h, /<h1/g) === 1 && !/<h[4-6]/.test(h));
   check(`${produit} : images avec alt et dimensions`, (h.match(/<img[^>]*>/g) ?? []).every((i) => /alt=/.test(i) && /width="\d+"/.test(i) && /height="\d+"/.test(i)));
@@ -187,7 +191,7 @@ for (const produit of PRODUITS_PRIX) {
   egal(`${produit} : filtre`, [cartes(f), compter(f, /aria-current="true"/g)], [tuiles[1], 1]);
   check(`${produit} : « Voir toutes les tailles » avec un filtre seulement`, f.includes("Voir toutes les tailles") && !h.includes("Voir toutes les tailles"));
   check(`${produit} : chiffres inchangés par le filtre`, f.includes(`>Voir les ${total} promos<`));
-  egal(`${produit} : ?voir=48`, visibles(await rendre(produit, { voir: "48" })), Math.min(48, total));
+  egal(`${produit} : ?voir=24`, visibles(await rendre(produit, { voir: "24" })), 24);
 }
 check("air fryer filtré : phrase validée", (await rendre("air-fryer", { taille: "petite" })).includes("2 promos, moins de 5 litres, de la moins chère à la plus chère."));
 check("bloc arabe : machine à laver seulement", (await rendre("machine-a-laver")).includes("px-bloc-arabe") && !(await rendre("air-fryer")).includes("px-bloc-arabe"));
