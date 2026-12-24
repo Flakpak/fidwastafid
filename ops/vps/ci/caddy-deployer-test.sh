@@ -46,6 +46,14 @@ case "$1" in
     case "$*" in
       *Labels*) echo "${LABEL_VERSION:-v2.11.10}" ;;
       *State.Running*) echo true ;;
+      *RestartCount*)
+        # identifiant, heure de démarrage, nombre de redémarrages. FUGACE : la valeur qui change chaque seconde, sur la nouvelle image
+        # seulement, ou sur les deux avec FUGACE_PARTOUT=1 ; le 443, lui, répond toujours
+        id=abc; heure=h0; nombre=0; s="$(date +%s)"
+        if [ "${FUGACE_PARTOUT:-0}" = 1 ] || grep -q "$NOUVEAU_DIGEST" "$FWS_T/image-actuel" 2>/dev/null; then
+          case "${FUGACE:-}" in identifiant) id="$s" ;; heure) heure="$s" ;; nombre) nombre="$s" ;; esac
+        fi
+        echo "$id $heure $nombre" ;;
     esac; exit 0 ;;
   compose) echo "COMPOSE-UP actuel=$(etat actuel)" >> "$FWS_T/appels"; exit 0 ;;
 esac
@@ -74,7 +82,7 @@ chmod +x "$T"/bin/* "$T/alerte" "$T/fenetres"
 lancer() { # variables d'environnement données par l'appelant ; renvoie le code de sortie du déployeur
   : > "$T/appels"; : > "$T/alertes"
   FWS_T="$T" NOUVEAU_DIGEST="$NOUVEAU_DIGEST" FWS_PATH="$T/bin:$PATH" FWS_ETC="$T/etc" FWS_ETAT="$T/etat" FWS_FENETRES="$T/fenetres" \
-    FWS_ALERTE="$T/alerte" FWS_VERROU="$T/verrou" FWS_SANTE_SECONDES=3 FWS_PAUSE=0 bash bin/fws-caddy-deployer >"$T/sortie" 2>&1
+    FWS_ALERTE="$T/alerte" FWS_VERROU="$T/verrou" FWS_SANTE_SECONDES=5 FWS_STABLE_SECONDES=1 FWS_PAUSE=0 bash bin/fws-caddy-deployer >"$T/sortie" 2>&1
 }
 etat_initial() { rm -f "$T/etat/caddy-image.env" "$T/etat/caddy-image-echec" "$T"/image-*; printf '%s' "$ANCIEN_ID" > "$T/image-actuel"; }
 n_appels() { grep -c -- "$1" "$T/appels" || true; }
@@ -177,5 +185,17 @@ etat_initial
 SANTE_KO_SUR_NOUVELLE=1 lancer && ko "installation déclarée réussie"
 echo v3 > "$T/etc/Caddyfile"; lancer || ko "passage suivant en erreur"
 [ "$(n_appels 'docker pull')" -eq 0 ] && ok "échec après installation (443 hors service) : jamais réessayé, même si la configuration change" || ko "nouvelle coupure possible"
+
+# 11. Caddy répond, puis redémarre en boucle : jamais « installé », quel que soit l'élément qui le montre
+for f in identifiant heure nombre; do
+  etat_initial
+  FUGACE=$f lancer && ko "Caddy qui redémarre en boucle ($f) déclaré installé"
+  [ "$(n_appels COMPOSE-UP)" -eq 2 ] && [ "$(cat "$T/image-actuel")" = "$ANCIEN_ID" ] && [ ! -f "$T/etat/caddy-image.env" ] \
+    && grep -q 'retour automatique à la version précédente' "$T/alertes" && ok "443 correct mais conteneur instable ($f) : refusé, retour automatique annoncé" || ko "pas de retour automatique ($f)"
+done
+etat_initial
+FUGACE=nombre FUGACE_PARTOUT=1 lancer && ko "installation déclarée réussie"
+grep -q 'intervention nécessaire' "$T/alertes" && ! grep -q 'site en service' "$T/alertes" && ok "ancienne version instable elle aussi après le retour : intervention demandée" || ko "retour annoncé à tort"
+grep -q '^STABLE_SECONDES="${FWS_STABLE_SECONDES:-20}"$' bin/fws-caddy-deployer && ok "durée de stabilité : 20 s par défaut" || ko "durée par défaut changée"
 
 echo "caddy-deployer : tout est passé"

@@ -12,7 +12,7 @@
 #   5. déplace l'étiquette locale fws-caddy:actuel, recrée le conteneur, contrôle la santé du 443 ;
 #   6. santé en échec : retour automatique à l'image précédente + message Discord.
 # Usage : fws-caddy-deployer
-# Variables de test (jamais définies en production) : FWS_PATH, FWS_ETC, FWS_ETAT, FWS_FENETRES, FWS_ALERTE, FWS_VERROU, FWS_SANTE_SECONDES, FWS_PAUSE.
+# Variables de test (jamais définies en production) : FWS_PATH, FWS_ETC, FWS_ETAT, FWS_FENETRES, FWS_ALERTE, FWS_VERROU, FWS_SANTE_SECONDES, FWS_STABLE_SECONDES, FWS_PAUSE.
 set -uo pipefail
 export PATH="${FWS_PATH:-/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin}"
 ETC="${FWS_ETC:-/etc/fidwastafid}"
@@ -21,6 +21,7 @@ FENETRES="${FWS_FENETRES:-/usr/local/lib/fws-fenetres}"
 ALERTE="${FWS_ALERTE:-/usr/local/sbin/fws-alerte}"
 VERROU="${FWS_VERROU:-/run/fws-caddy-deployer.lock}"
 SANTE_SECONDES="${FWS_SANTE_SECONDES:-60}"
+STABLE_SECONDES="${FWS_STABLE_SECONDES:-20}"
 PAUSE="${FWS_PAUSE:-3}"
 IDENTITE='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/caddy-image\.yml@refs/heads/main$'
 EMETTEUR=https://token.actions.githubusercontent.com
@@ -89,14 +90,21 @@ sante_443() { # conteneur en service et 443 qui présente le certificat d'origin
   certificat="$(openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null || true)"
   [ -n "$certificat" ] && [[ "$(openssl x509 -noout -subject <<<"$certificat" 2>/dev/null)" == *fidwastafid.com* ]]
 }
-attendre_sante() { # secondes ; le conteneur ne doit ni s'arrêter ni redémarrer pendant l'attente
-  local fin=$((SECONDS + $1)) stable=0
+vie_caddy() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' fws-caddy-1 2>/dev/null || true; }
+# secondes au plus. Sain : après une première réponse correcte, STABLE_SECONDES pendant lesquelles le 443 répond à chaque contrôle et le
+# conteneur ne s'arrête ni ne redémarre (même identifiant, même heure de démarrage, même nombre de redémarrages) ; tout écart remet à zéro.
+attendre_sante() {
+  local fin=$((SECONDS + $1)) reference="" depuis=0 vie
   while [ "$SECONDS" -lt "$fin" ]; do
-    if sante_443; then
-      stable=$((stable + 1))
-      [ "$stable" -ge 2 ] && return 0
+    vie="$(vie_caddy)"
+    if [ -n "$vie" ] && sante_443 && [ "$(vie_caddy)" = "$vie" ]; then
+      if [ "$vie" != "$reference" ]; then
+        reference="$vie"; depuis="$SECONDS"
+      elif [ $((SECONDS - depuis)) -gt "$STABLE_SECONDES" ]; then # « plus que » : SECONDS compte en secondes entières
+        return 0
+      fi
     else
-      stable=0
+      reference=""
     fi
     sleep "$PAUSE"
   done

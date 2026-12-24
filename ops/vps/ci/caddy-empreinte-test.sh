@@ -6,7 +6,8 @@
 #   3. un changement de chaque élément suivi, une empreinte absente ou douteuse, un conteneur arrêté : un seul démarrage à chaque fois ;
 #   4. le nouveau déployeur accepte notre image, même déjà notée comme échouée ; le fws-appliquer suivant ne redémarre pas Caddy ;
 #   5. configuration invalide, clé abîmée, image qui ne s'exécute pas : refusées, Caddy en service intact, raison dite, aucune clé affichée ;
-#   6. image dont le 443 ne répond pas : retour automatique à la précédente.
+#   6. image dont le 443 ne répond pas : retour automatique à la précédente ;
+#   7. image qui répond, puis s'arrête au bout de 8 s, en boucle : refusée, retour automatique à la précédente.
 # Simulés : Tailscale (127.0.0.1), GitHub (dépôt local), la signature et le téléchargement (image déjà sur la machine), Discord, l'heure.
 # provision.sh est limité à ses scripts et au site : le reste demande un vrai serveur.
 # Détruit /etc/fidwastafid et /var/lib/fidwastafid : réservé à une machine jetable (variable CI exigée).
@@ -73,6 +74,7 @@ if [ -n "${1:-}" ]; then docker tag "$1" fws-essai:notre; else deriver notre "$O
 deriver suivante fws-essai:notre 'LABEL essai=suivante'
 deriver vide fws-essai:notre 'RUN rm /usr/bin/caddy'
 deriver muette fws-essai:notre 'CMD ["sh", "-c", "trap \"exit 0\" TERM; sleep 600 & wait"]'
+deriver fugace fws-essai:notre 'CMD ["sh", "-c", "caddy run --config /etc/caddy/Caddyfile --adapter caddyfile & p=$!; trap \"kill $p; exit 0\" TERM; sleep 8 & wait $!; kill $p; wait $p; exit 1"]'
 
 # dépôt : le main de départ, puis la version essayée ; la bibliothèque de fws-appliquer lit la configuration locale de depot.git
 export GIT_AUTHOR_NAME=essai GIT_AUTHOR_EMAIL=essai@example.test GIT_COMMITTER_NAME=essai GIT_COMMITTER_EMAIL=essai@example.test
@@ -94,11 +96,15 @@ image_en_service() { docker inspect -f '{{.Image}}' fws-caddy-1; }
 id_de() { docker image inspect -f '{{.Id}}' "$1"; }
 # démarrages du conteneur du service caddy (jamais les conteneurs jetables de validation, sans étiquette de Compose)
 demarrages() { docker events --since "$1" --until "$(date +%s.%N)" --filter label=com.docker.compose.service=caddy --filter event=start --format x | wc -l; }
-repond() { # le 443 présente le certificat d'origine ; même contrôle que fws-caddy-deployer (le code de s_client ne dit rien de la santé)
-  local n certificat
+certificat_recu() { # même contrôle que fws-caddy-deployer (le code de s_client ne dit rien de la santé)
+  local certificat
+  certificat="$(openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null || true)"
+  [ -n "$certificat" ] && [[ "$(openssl x509 -noout -subject <<<"$certificat" 2>/dev/null)" == *fidwastafid.com* ]]
+}
+repond() { # le 443 présente le certificat d'origine
+  local n
   for n in $(seq 1 60); do
-    certificat="$(openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null || true)"
-    if [ -n "$certificat" ] && [[ "$(openssl x509 -noout -subject <<<"$certificat" 2>/dev/null)" == *fidwastafid.com* ]]; then
+    if certificat_recu; then
       [ "$n" -eq 1 ] || echo "  (443 : réponse à l'essai $n)"
       return 0
     fi
@@ -213,6 +219,18 @@ deployer muette && ko "image sans 443 déclarée installée"
 verif "retour automatique à l'image précédente, 443 en service" test "$(image_en_service)" = "$(id_de fws-essai:notre)"
 repond && grep -q 'retour automatique à la version précédente, site en service' "$T/alertes" && ok "message Discord de retour" || ko "retour non annoncé"
 passage "fws-appliquer après le retour" 0 "caddy : rien n'a changé"
+
+# --- 7. image qui répond, puis s'arrête en boucle -----------------------------------------------------------------------------------
+echo "== 7. Caddy répond, puis s'arrête au bout de 8 s, en boucle"
+( set +e; while :; do   # témoin : l'image fugace en service, avec un 443 correct, au moins deux fois
+    if [ "$(image_en_service 2>/dev/null)" = "$(id_de fws-essai:fugace)" ] && certificat_recu; then echo vu >> "$T/fugace"; fi; sleep 1
+  done ) & temoin=$!
+deployer fugace && ko "image qui s'arrête en boucle déclarée installée"
+kill "$temoin" 2>/dev/null || true; wait "$temoin" 2>/dev/null || true
+verif "témoin : cette image a bien répondu sur le 443 ($(wc -l < "$T/fugace" 2>/dev/null || echo 0) fois)" test "$(wc -l < "$T/fugace" 2>/dev/null || echo 0)" -ge 2
+verif "image qui s'arrête en boucle : refusée, retour automatique à la précédente" test "$(image_en_service)" = "$(id_de fws-essai:notre)"
+repond && grep -q 'retour automatique à la version précédente, site en service' "$T/alertes" && ok "443 en service, message Discord de retour" || ko "retour non annoncé"
+passage "fws-appliquer après ce retour" 0 "caddy : rien n'a changé"
 
 # --- aucune clé --------------------------------------------------------------------------------------------------------------------
 grep -vE '^-|^$' "$cle" > "$T/lignes-cle"
