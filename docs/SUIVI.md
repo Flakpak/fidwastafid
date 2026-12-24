@@ -586,7 +586,7 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 
 - ~~Contrôler l’empreinte des scripts du NAS, la vague et le pipeline déclenché par le serveur~~ (fait le 23/12, voir la ligne BASCULE).
 - ~~`purge-images.yml` et `purge-lignes.yml` visent encore Supabase~~ (supprimés par la PR #422).
-- `provision.sh` redémarre Caddy à chaque `fws-appliquer` : il ne devrait le faire que si l’image, le Compose ou le Caddyfile a changé (constaté le 23/12). **En attente** : CADDY-4, PR #426 en brouillon, non fusionnée ; son nouvel essai a échoué sur GitHub le 24/12. Caddy officiel 2.11.9 reste en service, la PR #414 reste ouverte.
+- `provision.sh` redémarre Caddy à chaque `fws-appliquer` : il ne devrait le faire que si l’image, le Compose ou le Caddyfile a changé (constaté le 23/12). **En attente** : CADDY-4, PR #426, non fusionnée ; échec du 24/12 sur GitHub expliqué et corrigé (le 443 était jugé au code de sortie d’openssl au lieu du certificat reçu), passage complet vert sur `53a4016`, relecture attendue. Caddy officiel 2.11.9 reste en service, la PR #414 reste ouverte.
 - **Fermeture du dépôt (PRIVE-1)** : clés de lecture à créer et poser par Kamel, puis ordre de fermeture ; aucune étape sans nouveau prompt.
 - **Décision de Kamel du 22/12 : GitHub Pro**, 4 $ par mois, dépassement plafonné à 10 $ ; exception à la règle « zéro frais » limitée à ce point, sans amendement.
 - Décider du sort de Supabase après 30 jours (21/01/2027) ; rien n’est supprimé avant.
