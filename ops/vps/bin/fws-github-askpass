@@ -1,0 +1,10 @@
+#!/bin/sh
+# fws-github-askpass — répond à git (GIT_ASKPASS) avec la clé de lecture du dépôt (PRIVE-1). Appelé par git seulement, jamais à
+# la main. La clé va de son fichier à git par un tube : ni argument, ni adresse, ni configuration, ni variable d'environnement.
+# Elle n'est donnée QUE pour https://github.com : toute autre question (autre domaine, redirection) est refusée.
+set -eu
+case "${1:-}" in
+  "Username for 'https://github.com': ") echo 'x-access-token' ;;
+  "Password for 'https://x-access-token@github.com': ") head -n1 /etc/fidwastafid/secrets/depot-lecture | tr -d '\r\n' ;;
+  *) echo "fws-github-askpass : question refusée (autre domaine que github.com)" >&2; exit 1 ;;
+esac

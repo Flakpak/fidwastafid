@@ -22,9 +22,13 @@
 #         verifier.sh --base-nas            dernières requêtes du NAS au point de récupération
 #         verifier.sh --secrets             github-dispatch, discord-alerte, resend-api-key : présence, root 0600, forme (aucune valeur affichée)
 #         verifier.sh --secrets --github    idem + un seul GET en lecture (liste des workflows) avec le jeton : code HTTP, aucun POST
+#         verifier.sh --acces-github [public|prive]  lecture du dépôt et des images AVEC et SANS clé, échéances ; l'argument est
+#                                           l'état attendu sans clé (sans argument : affiché, non jugé)
 #         verifier.sh --base-test          SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# PRIVE-1 : cosign lit les signatures avec la même connexion que les déploiements
+export DOCKER_CONFIG=/var/lib/fidwastafid/deployer-home/.docker
 ECHECS=0
 preuve() { # nom statut détail
   printf 'PREUVE|%s|%s|%s\n' "$1" "$2" "${3:-}"
@@ -541,7 +545,10 @@ verifier_base() {
   local img ip=172.30.21.10 sortie r
   img="$(image_base)"
   [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" = "healthy" ] \
-    && preuve base_conteneur_sain OK "$CONTENEUR_PG en service" || { preuve base_conteneur_sain KO "absent ou en mauvaise santé"; return; }
+    && preuve base_conteneur_sain OK "$CONTENEUR_PG en service" || { preuve base_conteneur_sain KO "absent ou en mauvaise santé"; /usr/local/sbin/fws-base image-etat; return; }
+  # PG-RETOUR : aucun changement d'image laissé au milieu (image précédente et condensat refusé : affichés par fws-base etat, plus bas)
+  [ ! -e "$ETAT/base-image-changement" ] && preuve base_changement_image OK "aucun changement d'image en suspens" \
+    || preuve base_changement_image KO "changement d'image interrompu : relancer fws-appliquer --base demarrer"
   if [[ "$img" =~ @sha256:[0-9a-f]{64}$ ]] && cosign verify --certificate-identity-regexp "$IDENTITE_PG" --certificate-oidc-issuer "$EMETTEUR" "$img" >/dev/null 2>&1 \
      && [ "$(docker inspect -f '{{.Config.Image}}' "$CONTENEUR_PG")" = "$img" ]; then
     preuve base_image_signee OK "cosign verify : image en service signée par le workflow de main"
@@ -652,6 +659,8 @@ secret_motif() { # nom → expression de forme attendue (première ligne du fich
     'discord-alerte') echo '^https://(discord|discordapp)\.com/api/webhooks/[^[:space:]]+$' ;;
     'resend-api-key') echo '^re_[A-Za-z0-9_]+$' ;;
     'hc-site') echo '^https://hc-ping\.com/[A-Za-z0-9/_-]+$' ;;
+    'depot-lecture') echo '^github_pat_[A-Za-z0-9_]{20,}$' ;;
+    'images-lecture') echo '^ghp_[A-Za-z0-9]{20,}$' ;;
   esac
 }
 secret_forme() { # nom → étiquette de la forme attendue (publique, sans valeur)
@@ -660,6 +669,8 @@ secret_forme() { # nom → étiquette de la forme attendue (publique, sans valeu
     'discord-alerte') echo 'adresse de webhook Discord' ;;
     'resend-api-key') echo 'préfixe re_' ;;
     'hc-site') echo 'adresse de signal Healthchecks.io' ;;
+    'depot-lecture') echo 'préfixe github_pat_' ;;
+    'images-lecture') echo 'préfixe ghp_' ;;
   esac
 }
 secret_forme_ok() { # nom → 0 si la première ligne a la forme attendue (rien n'est affiché)
@@ -667,7 +678,7 @@ secret_forme_ok() { # nom → 0 si la première ligne a la forme attendue (rien 
 }
 verifier_secrets() {
   local nom f droits detail ok
-  for nom in github-dispatch discord-alerte resend-api-key hc-site; do
+  for nom in github-dispatch discord-alerte resend-api-key hc-site depot-lecture images-lecture; do
     f="$DIR_SECRETS/$nom"; ok=1
     if [ ! -e "$f" ]; then preuve "secret_$nom" KO "absent"; continue; fi
     if [ ! -s "$f" ]; then preuve "secret_$nom" KO "présent mais vide"; continue; fi
@@ -703,6 +714,72 @@ verifier_secrets_github() {
     *) preuve github_workflows KO "GET liste des workflows : HTTP $code" ;;
   esac
   rm -f "${corps:?}"
+}
+
+# PRIVE-1 : le dépôt et chaque image utilisée se lisent AVEC la clé ; se lisent-ils SANS clé ? Échéance et portée des clés.
+# LECTURE SEULE : aucun téléchargement, aucun fichier écrit, aucune valeur affichée. Le dépôt est lu par « git ls-remote ».
+verifier_acces_github() { # [public|prive]
+  local attendu="${1:-}" etat image ref nom cle code fin portees reste maintenant config anciens utilise vus=""
+  # shellcheck source=ops/vps/bin/fws-github-commun
+  . /usr/local/sbin/fws-github-commun
+  # lecture seule : aucun refus n'est noté ici, l'état de fws-sante n'est pas modifié
+  github_refus() { echo "ACCES|$2"; }
+  github_retabli() { :; }
+  sans_cle() { # nom état
+    case "$attendu|$2" in
+      'public|ok'|'prive|refus') preuve "acces_$1_sans_cle" OK "sans clé : $([ "$2" = ok ] && echo lisible || echo refusé), attendu" ;;
+      '|ok') echo "ACCES|$1 sans clé : lisible (public)" ;;
+      '|refus') echo "ACCES|$1 sans clé : refusé (privé)" ;;
+      *) preuve "acces_$1_sans_cle" KO "sans clé : $2 (attendu : ${attendu:-lisible ou refusé})" ;;
+    esac
+  }
+  if ! github_cle_presente depot-lecture; then preuve acces_depot_avec_cle KO "clé depot-lecture absente"
+  elif github_depot_lire ls-remote --exit-code "$GITHUB_URL_DEPOT" refs/heads/main >/dev/null 2>&1; then preuve acces_depot_avec_cle OK "main lue avec la clé"
+  else preuve acces_depot_avec_cle KO "main non lue avec la clé (refusée, expirée ou GitHub injoignable)"; fi
+  code="$(curl -s --proto '=https' -m 20 -o /dev/null -w '%{http_code}' "$GITHUB_URL_DEPOT/info/refs?service=git-upload-pack")"
+  case "$code" in 200) etat=ok ;; 401|403|404) etat=refus ;; *) etat=reseau ;; esac
+  sans_cle depot "$etat"
+
+  # étiquettes suivies, puis images en service (par condensat)
+  while read -r image ref; do
+    [ -n "$ref" ] || continue
+    case " $vus " in *" $image@$ref "*) continue ;; esac
+    vus="$vus $image@$ref"
+    nom="image_${image##*-}_$(cut -c1-15 <<<"${ref#sha256:}")"
+    # anciens paquets (fidwastafid-*, publics) et nouveaux (fws-*, toujours privés) : ceux que le serveur n'utilise pas sont seulement décrits
+    anciens=non; case "$image" in */fidwastafid-*) anciens=oui ;; *) nom="nouveau_$nom" ;; esac
+    utilise=non; case "$anciens|$(github_paquets)" in 'oui|anciens'|'non|nouveaux') utilise=oui ;; esac
+    if [ "$utilise" = non ]; then
+      if github_cle_presente images-lecture; then echo "ACCES|$nom (paquet non utilisé par le serveur) avec la clé : $(github_image_etat avec "$image" "$ref")"; fi
+    elif ! github_cle_presente images-lecture; then preuve "acces_${nom}_avec_cle" KO "clé images-lecture absente"
+    else
+      etat="$(github_image_etat avec "$image" "$ref")"
+      [ "$etat" = ok ] && preuve "acces_${nom}_avec_cle" OK "manifeste lu avec la clé" || preuve "acces_${nom}_avec_cle" KO "avec la clé : $etat"
+    fi
+    etat="$(github_image_etat sans "$image" "$ref")"
+    if [ "$anciens" = oui ] && [ "$utilise" = oui ]; then sans_cle "$nom" "$etat"
+    elif [ "$anciens" = oui ]; then echo "ACCES|$nom (ancien paquet) sans clé : $etat"
+    elif [ "$etat" = refus ]; then preuve "acces_${nom}_sans_cle" OK "sans clé : refusé, attendu (paquet privé)"
+    else preuve "acces_${nom}_sans_cle" KO "sans clé : $etat (attendu : refusé, paquet privé)"; fi
+  done < <(github_images_suivies anciens; github_images_suivies nouveaux
+    sed -nE 's/^[A-Z]+_IMAGE=([^@]+)@(sha256:[0-9a-f]{64})$/\1 \2/p' /var/lib/fidwastafid/{image,caddy-image,base-image,recette-images}.env 2>/dev/null)
+
+  config="$GITHUB_DOCKER/config.json"
+  if github_cle_presente images-lecture; then
+    [ "$(stat -c '%a:%U' "$config" 2>/dev/null)" = "600:root" ] && jq -e --arg r "$GITHUB_REGISTRE" '.auths[$r].auth | length > 0' "$config" >/dev/null 2>&1 \
+      && preuve acces_connexion_docker OK "connexion à $GITHUB_REGISTRE écrite pour docker et cosign, root 0600" || preuve acces_connexion_docker KO "config.json absent, sans $GITHUB_REGISTRE ou droits autres que root 0600"
+  fi
+  for cle in depot-lecture images-lecture; do
+    github_cle_presente "$cle" || continue
+    IFS='|' read -r code fin portees <<<"$(github_cle_api "$cle")"
+    if [ "$code" != 200 ]; then preuve "acces_cle_$cle" KO "API GitHub : HTTP $code"; continue; fi
+    if [ "$cle" = images-lecture ]; then
+      [ "$portees" = "read:packages" ] && preuve acces_portee_images OK "portée read:packages seule" || preuve acces_portee_images KO "portées : ${portees:-aucune} (attendu : read:packages seule)"
+    fi
+    if [ -z "$fin" ]; then echo "ACCES|$cle : GitHub ne donne aucune échéance"; continue; fi
+    maintenant="$(date +%s)"; reste=$((fin - maintenant)); reste=$((reste / 86400))
+    [ "$reste" -ge "$GITHUB_SEUIL_JOURS" ] && preuve "acces_echeance_$cle" OK "échéance le $(date -u -d "@$fin" +%d/%m/%Y) (dans $reste jours)" || preuve "acces_echeance_$cle" KO "échéance le $(date -u -d "@$fin" +%d/%m/%Y) (dans $reste jours)"
+  done
 }
 
 logs_site() {
@@ -748,6 +825,9 @@ case "${1:-}" in
   --base-test) base_test; exit "$ECHECS" ;;
   --base) verifier_base; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --base-nas) requetes_nas; exit 0 ;;
+  --acces-github)
+    case "${2:-}" in ''|'public'|'prive') ;; *) echo "usage : --acces-github [public|prive]" >&2; exit 2 ;; esac
+    verifier_acces_github "${2:-}"; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --secrets)
     verifier_secrets
     case "${2:-}" in

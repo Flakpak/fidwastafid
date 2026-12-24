@@ -18,9 +18,13 @@ RECETTE_OPS=/opt/fidwastafid/ops/vps/etc
 CONTENEUR_PG=fws-recette-postgres-1
 WEB_RECETTE_IP=172.30.10.10
 EMETTEUR=https://token.actions.githubusercontent.com
-IMAGE_PG=ghcr.io/flakpak/fidwastafid-postgres
-IMAGE_WEB=ghcr.io/flakpak/fidwastafid-web
 IDENTITE_PG='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/postgres-image\.yml@refs/heads/main$'
+
+# PRIVE-1 : lecture du dépôt et des images avec une clé
+# shellcheck source=ops/vps/bin/fws-github-commun
+. /usr/local/sbin/fws-github-commun
+IMAGE_PG="$(github_image postgres)"
+IMAGE_WEB="$(github_image web)"
 
 journal() { logger -t fws-recette -- "$*"; echo "$*"; }
 echec() { journal "ECHEC : $*"; exit 1; }
@@ -71,6 +75,7 @@ secret_creer() {
 # cosign verify : affiche le condensat de l'image si la signature correspond à l'identité de workflow donnée
 signature_condensat() { # image identité
   local sortie condensat
+  github_images_connecter || return 1
   sortie="$(cosign verify --certificate-identity-regexp "$2" --certificate-oidc-issuer "$EMETTEUR" -o json "$1" 2>/dev/null)" || return 1
   condensat="$(jq -r '.[0].critical.image["docker-manifest-digest"] // empty' <<<"$sortie")"
   [[ "$condensat" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
@@ -89,7 +94,7 @@ images_lire() { grep -m1 "^$1=" "$RECETTE_IMAGES" 2>/dev/null | cut -d= -f2- || 
 # image PostgreSQL : signature vérifiée à chaque appel (workflow postgres-image.yml sur main), tirée par condensat
 postgres_image_preparer() {
   local condensat
-  condensat="$(signature_condensat "$IMAGE_PG:17" "$IDENTITE_PG")" || echec "signature de $IMAGE_PG:17 non vérifiée"
+  condensat="$(signature_condensat "$IMAGE_PG:17" "$IDENTITE_PG")" || { github_image_expliquer "$IMAGE_PG" 17 || true; false; } || echec "signature de $IMAGE_PG:17 non vérifiée"
   docker pull -q "$IMAGE_PG@$condensat" >/dev/null || echec "téléchargement de l'image PostgreSQL en échec"
   images_definir PG_IMAGE "$IMAGE_PG@$condensat"
   journal "image PostgreSQL : $IMAGE_PG@$condensat (signature vérifiée)"

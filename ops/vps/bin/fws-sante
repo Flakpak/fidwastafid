@@ -9,6 +9,8 @@ set -uo pipefail
 . /usr/local/sbin/fws-sante-apt
 # shellcheck source=ops/vps/bin/fws-sante-images
 . /usr/local/sbin/fws-sante-images
+# shellcheck source=ops/vps/bin/fws-github-commun
+. /usr/local/sbin/fws-github-commun
 # anomalie <clé stable> <texte> : la clé identifie l'anomalie (jamais un chiffre qui varie)
 anomalie() { ANOM["$1"]="$2"; }
 
@@ -35,8 +37,11 @@ apt_anomalies "$(date +%s)"
 # DATA-4b : sauvegarde des images (48 h) et tâches internes déclarées actives (pg_cron : 6 tâches ; 11 minuteries)
 images_anomalies "$(date +%s)"
 taches_anomalies
-# unités en échec (une anomalie par unité)
+# PRIVE-1 : accès au dépôt et aux images, échéance des clés (contrôle une fois par jour)
+github_anomalies "$(date +%s)"
+# unités en échec (une anomalie par unité), sauf celles qu'un refus d'accès aux images explique déjà
 for u in $(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}'); do
+  github_unite_expliquee "$u" && continue
   anomalie "unite:$u" "unité en échec : $u"
 done
 # pare-feu et Tailscale

@@ -84,3 +84,6 @@ gunzip
 cmp
 seq
 tee
+env
+compgen
+sync
