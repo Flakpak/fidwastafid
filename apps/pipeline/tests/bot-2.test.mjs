@@ -295,7 +295,7 @@ console.log("BOT-2 — pages publiques : textes validés par Kamel, mot pour mot
   const texte = (jsx) => jsx.replace(/<Courriel \/>/g, "contact@fidwastafid.com").replace(/>\s*\n\s*/g, ">").replace(/\s*\n\s*</g, "<").replace(/<[^>]*>/g, "").replace(/\{" "\}/g, " ").replace(/&apos;/g, "'").replace(/\s+/g, " ").trim();
   const ROBOT = [
     ["h1", "", "FidwastafidBot"],
-    ["p", "", "FidwastafidBot est le robot de Fidwastafid. Il consulte les pages de promotions et les catalogues publiés par les enseignes marocaines pour référencer leurs offres sur fidwastafid.com. Chaque offre renvoie vers le site de l'enseigne."],
+    ["p", "", "FidwastafidBot est le robot de Fidwastafid. Il consulte les pages de promotions et les catalogues publiés par les enseignes marocaines pour référencer leurs offres sur fidwastafid.com."],
     ["h2", "", "Qui l'exploite"],
     ["p", "", "FidwastafidBot est exploité par Kamal Lazrek, à titre particulier, en France. Contact : contact@fidwastafid.com."],
     ["h2", "", "À quoi il sert"],

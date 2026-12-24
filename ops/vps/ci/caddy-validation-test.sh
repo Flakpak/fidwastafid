@@ -43,6 +43,17 @@ provisionner() { # dossier ops/vps à appliquer ; sortie dans $TMP/sortie
 }
 caddy_id() { docker compose -f "$ETC/compose.yml" ps -q caddy; }
 demarre() { docker inspect -f '{{.State.StartedAt}}' "$1"; }
+diagnostic() { # titre ; affichage seulement, aucun critère ; rien n'est montré si une ligne de la clé d'essai s'y trouve
+  { echo "-- état"; docker inspect -f '{{json .State}} redémarrages={{.RestartCount}}' fws-caddy-1
+    echo "-- journal"; docker logs --timestamps --tail 40 fws-caddy-1
+    echo "-- ports"; ss -ltnp '( sport = :443 or sport = :8443 or sport = :8444 or sport = :8445 )'
+    echo "-- conteneurs"; docker ps -a; } > "$TMP/diagnostic" 2>&1 || true
+  grep -vE '^-|^$' "$ETC/secrets/origine-cle" > "$TMP/lignes-cle" || true
+  if [ ! -s "$TMP/lignes-cle" ] || grep -qaF -f "$TMP/lignes-cle" "$TMP/diagnostic" || grep -qa 'PRIVATE KEY' "$TMP/diagnostic"; then
+    echo "DIAGNOSTIC « $1 » non affiché : clé présente ou contrôle impossible"; return 0
+  fi
+  echo "===== DIAGNOSTIC : $1"; cut -c1-600 "$TMP/diagnostic"; echo "===== FIN DU DIAGNOSTIC"
+}
 repond() { # Caddy répond (404 ou 200 sur 8445), jusqu'à 30 s
   local code
   for _ in $(seq 1 30); do
@@ -50,10 +61,12 @@ repond() { # Caddy répond (404 ou 200 sur 8445), jusqu'à 30 s
     [ "$code" = "404" ] || [ "$code" = "200" ] && return 0
     sleep 1
   done
+  diagnostic "Caddy ne répond pas"
   return 1
 }
 
 # --- 1. configuration valide, première installation ------------------------------------------------
+diagnostic "avant le premier démarrage de Caddy"
 echo "== 1. configuration valide : installation"
 rc=0; provisionner "$RACINE/ops/vps" || rc=$?
 tail -n 15 "$TMP/sortie"

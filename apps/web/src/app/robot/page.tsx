@@ -29,7 +29,7 @@ export default function RobotPage() {
         <div className="bg-surface rounded-2xl border border-border shadow-[0_1px_2px_rgba(26,24,21,0.05)] p-6 md:p-8 flex flex-col gap-4">
           <h1 className="text-2xl font-black">FidwastafidBot</h1>
           <p className="text-sm text-ink-muted leading-relaxed">
-            FidwastafidBot est le robot de Fidwastafid. Il consulte les pages de promotions et les catalogues publiés par les enseignes marocaines pour référencer leurs offres sur fidwastafid.com. Chaque offre renvoie vers le site de l&apos;enseigne.
+            FidwastafidBot est le robot de Fidwastafid. Il consulte les pages de promotions et les catalogues publiés par les enseignes marocaines pour référencer leurs offres sur fidwastafid.com.
           </p>
           <h2 className="text-lg font-bold">Qui l&apos;exploite</h2>
           <p className="text-sm text-ink-muted leading-relaxed">
