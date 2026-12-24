@@ -44,3 +44,18 @@ Healthchecks.io qui alerte. Preuves : `fws-verifier --site` (`site_sonde`) et `-
 - Commandes (liste fermée, par `fws-appliquer --redemarrer`) : `etat` (lecture seule), `maintenant`, `si-necessaire`. Un déploiement, une sauvegarde, une restauration ou un chargement de recette en cours (verrous de `/run`) font refuser le redémarrage.
 - Secours si le serveur ne répond plus en SSH : console KVM d'OVH.
 - Alertes de `fws-sante` : une anomalie est signalée à son apparition, rappelée une fois par 24 h au plus, et sa fin est annoncée. État dans `/var/lib/fidwastafid/sante` (un fichier par anomalie ; marqué seulement si l'envoi Discord a réussi).
+
+## Accès au dépôt et aux images avec une clé (PRIVE-1)
+
+Deux clés facultatives, en lecture seule, posées par `fws-appliquer --secret` et retirées par `--secret-retirer` : `depot-lecture` (jeton
+GitHub à grain fin, ce dépôt, Contents en lecture) et `images-lecture` (jeton classique, `read:packages` ; ghcr.io n'accepte pas l'autre
+type). Sans clé et tant que tout est public, rien ne change. Clé absente alors qu'il en faut une, ou refusée : code 3, une alerte par
+24 h, rien n'est appliqué ni déployé, le site en service n'est pas touché. Bibliothèque : `bin/fws-github-commun`. Contrôle en lecture
+seule : `fws-verifier --acces-github [public|prive]` (avec et sans clé, échéances ; alerte 30 jours avant par `fws-sante`). Essai :
+`ci/acces-github-lancer.sh`.
+
+Nouveaux paquets privés : `fws-web`, `fws-caddy`, `fws-postgres`, en remplacement de `fidwastafid-*` (publics). Les workflows publient la
+même image sous les deux noms le temps de la bascule, après `ops/images/paquet-prive.sh` (paquet créé vide par `main`, et refusé s'il se
+lit sans clé). Le serveur garde les anciens noms jusqu'à `fws-appliquer --paquets nouveaux`, qui exige lecture avec la clé, signature et
+refus sans clé pour les trois ; `--paquets etat` donne ces preuves sans rien changer, `--paquets anciens` revient en arrière. À condensat
+égal, aucun conteneur n'est redémarré. Avant de supprimer les anciens paquets, retirer leur publication des workflows.

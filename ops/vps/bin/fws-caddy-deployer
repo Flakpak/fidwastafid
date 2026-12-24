@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # fws-caddy-deployer — installation automatique de l'image de Caddy à nous (SEC-AUTO-1, amendement 62).
 # Sur le modèle de fws-deployer (timer toutes les 10 minutes) :
-#   1. résout l'étiquette de la série (ghcr.io/flakpak/fidwastafid-caddy:<série>) et VÉRIFIE la signature cosign :
+#   1. résout l'étiquette de la série (paquet Caddy en usage : fws-paquets) et VÉRIFIE la signature cosign :
 #      identité = workflow caddy-image.yml sur main ; signature invalide = rien n'est installé ;
 #   2. digest déjà en service ou déjà échoué : ne fait rien ;
 #   3. fenêtres interdites (pipeline, vagues, sauvegardes : fenetres.sh) : reporte à un prochain passage ;
@@ -20,10 +20,13 @@ ALERTE="${FWS_ALERTE:-/usr/local/sbin/fws-alerte}"
 VERROU="${FWS_VERROU:-/run/fws-caddy-deployer.lock}"
 SANTE_SECONDES="${FWS_SANTE_SECONDES:-60}"
 PAUSE="${FWS_PAUSE:-3}"
-IMAGE=ghcr.io/flakpak/fidwastafid-caddy
 IDENTITE='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/caddy-image\.yml@refs/heads/main$'
 EMETTEUR=https://token.actions.githubusercontent.com
 COURANT="$ETAT/caddy-image.env"
+# PRIVE-1 : lecture des images avec une clé (bibliothèque installée à côté de ce script)
+# shellcheck source=ops/vps/bin/fws-github-commun
+. "$(dirname "$0")/fws-github-commun" || { echo "fws-github-commun absent : rien n'est fait" >&2; exit 1; }
+IMAGE="$(github_image caddy)"
 ECHEC="$ETAT/caddy-image-echec"
 compose() { docker compose -f "$ETC/compose.yml" "$@"; }
 
@@ -66,15 +69,20 @@ attendre_sante() { # secondes ; le conteneur ne doit ni s'arrêter ni redémarre
   return 1
 }
 
+# 0. clé de lecture des images (forme inattendue : refus noté, rien n'est touché)
+github_images_connecter || exit 3
+
 # 1. signature
 erreurs="$(mktemp)"
 sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE:$SERIE" 2>"$erreurs")" || {
   journal "signature NON vérifiée pour $IMAGE:$SERIE : rien n'est installé"
   tail -n 3 "$erreurs" | cut -c1-200
   rm -f "$erreurs"
-  exit 1
+  acces=0; github_image_expliquer "$IMAGE" "$SERIE" || acces=$?
+  exit "$acces"   # 3 : accès refusé (alerte par fws-sante) ; 1 : autre cause
 }
 rm -f "$erreurs"
+github_retabli "images-${IMAGE##*-}"
 digest="$(jq -r '.[0].critical.image["docker-manifest-digest"] // empty' <<<"$sortie")"
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { journal "digest introuvable dans la sortie cosign"; exit 1; }
 nouveau="$IMAGE@$digest"
@@ -82,6 +90,12 @@ nouveau="$IMAGE@$digest"
 # 2. déjà en service ou déjà échoué
 actuel="$(grep -m1 '^CADDY_IMAGE=' "$COURANT" 2>/dev/null | cut -d= -f2-)"
 [ "$actuel" = "$nouveau" ] && exit 0
+if [ "${actuel#*@}" = "$digest" ] && docker pull -q "$nouveau" >/dev/null; then
+  # même image sous un autre nom de paquet (fws-paquets) : le nom est noté, le conteneur n'est pas touché
+  printf 'CADDY_IMAGE=%s\n' "$nouveau" > "$COURANT.tmp" && mv -f "$COURANT.tmp" "$COURANT"
+  journal "même image, nouveau nom : $nouveau (aucun redémarrage)"
+  exit 0
+fi
 if [ -s "$ECHEC" ] && [ "$(cat "$ECHEC")" = "$digest" ]; then exit 0; fi  # alerte déjà envoyée, pas de nouvelle tentative pour ce digest
 
 # 3. fenêtres interdites
@@ -92,7 +106,12 @@ fi
 
 # 4. image, série, configuration
 journal "installation de $nouveau"
-docker pull -q "$nouveau" >/dev/null || { journal "docker pull en échec pour $nouveau"; alerte "❌ Caddy : téléchargement de l'image en échec (version précédente conservée)."; echo "$digest" > "$ECHEC"; exit 1; }
+docker pull -q "$nouveau" >/dev/null || {
+  journal "docker pull en échec pour $nouveau"
+  # accès refusé : le condensat n'est PAS noté comme échoué, il sera repris dès que la clé est rétablie
+  acces=0; github_image_expliquer "$IMAGE" "$digest" || acces=$?
+  [ "$acces" -ne 3 ] || exit 3
+  alerte "❌ Caddy : téléchargement de l'image en échec (version précédente conservée)."; echo "$digest" > "$ECHEC"; exit 1; }
 version="$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$nouveau" 2>/dev/null)"
 case "$version" in
   "v$SERIE".*) ;;

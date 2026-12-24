@@ -74,11 +74,14 @@ socle_scripts() {
   journal "scripts d'administration (root 0755)"
   install -d -m 0755 -o root -g root /opt/fidwastafid "$ETAT" /usr/local/sbin
   chmod 0750 "$ETAT"
+  # PRIVE-1 : bibliothèque lue par les scripts suivants, donc installée AVANT eux
+  installer 0755 bin/fws-github-askpass /usr/local/sbin/fws-github-askpass
+  installer 0644 bin/fws-github-commun /usr/local/sbin/fws-github-commun
   installer 0755 bin/fws-appliquer /usr/local/sbin/fws-appliquer
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
     fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin \
-    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule fws-repetition fws-donnees fws-donnees-commun fws-caddy-deployer fws-sonde-site; do
+    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule fws-repetition fws-donnees fws-donnees-commun fws-caddy-deployer fws-sonde-site fws-paquets; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }

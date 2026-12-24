@@ -25,7 +25,7 @@ cp -r ops/. /opt/fidwastafid/ops/
 git config --global --add safe.directory '*'
 git clone -q --bare . /var/lib/fidwastafid/depot.git
 git rev-parse HEAD > /opt/fidwastafid/ops/COMMIT
-install -m 0755 ops/vps/bin/fws-base-commun ops/vps/bin/fws-base ops/vps/bin/fws-sauvegarde ops/vps/bin/fws-alerte /usr/local/sbin/
+install -m 0755 ops/vps/bin/fws-github-commun ops/vps/bin/fws-github-askpass ops/vps/bin/fws-base-commun ops/vps/bin/fws-base ops/vps/bin/fws-sauvegarde ops/vps/bin/fws-alerte /usr/local/sbin/
 install -m 0644 ops/vps/etc/compose-base.yml ops/vps/etc/pg_hba-base.conf "$ETC/"
 printf '%s\n' "$image" > "$ETC/ci-essai"
 # clé d'essai du même type (post-quantique) que celle de production

@@ -4,14 +4,15 @@
 # certificats fabriqués. Mesure : installation (ancienne -> nouvelle image) puis retour arrière (nouvelle -> ancienne).
 #   bash caddy-coupure.sh <image ancienne> [image nouvelle]
 # Durées mesurées avec /proc/uptime (ne recule jamais, précis à 10 ms) ; l'écart avec l'heure normale est affiché.
-# En cas d'échec, quel qu'il soit : état et journaux de Caddy et du faux site, heure de chaque requête en échec, certificats.
+# Avant le premier démarrage de Caddy, le port 443 doit être libre : sinon échec immédiat, avec le nom du programme qui l'occupe.
+# En cas d'échec, quel qu'il soit : état et journaux de Caddy et du faux site, heure de chaque requête en échec, certificats, port 443.
 # Nécessite sudo (dossiers /etc/fidwastafid et /srv/fidwastafid) et Docker. Ne tourne que dans la CI.
 set -euo pipefail
 ANCIENNE="${1:?image ancienne manquante}"
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 NOUVELLE="${2:-$(bash "$RACINE/ops/vps/ci/caddy-image.sh")}"   # par défaut : l'image officielle épinglée (version.env)
 T="$(mktemp -d)"
-FAUX=""; BOUCLE=""
+FAUX=""; BOUCLE=""; LANCE=""
 
 maintenant() { local u; read -r u _ </proc/uptime; echo "$((10#${u/./}0))"; }   # ms, horloge qui ne recule jamais
 heure() { echo "$((${EPOCHREALTIME/[.,]/} / 1000))"; }                           # ms, heure normale de la machine
@@ -34,6 +35,7 @@ diagnostic() { # affiché à tout échec ; ne corrige rien
   echo "-- essai de curl maintenant (code HTTP, code de sortie, message) : $(demande diagnostic)"
   echo "-- faux site : $(kill -0 "$FAUX" 2>/dev/null && echo "processus vivant" || echo "processus ARRÊTÉ") ; réponse directe : $(curl -sS -o /dev/null -w '%{http_code}' --max-time 2 http://127.0.0.1:3000/ 2>&1)"
   echo "-- journal du faux site"; tail -n 40 "$T/faux.log"
+  echo "-- port 443 : programmes à l'écoute (sudo ss -ltnp)"; port_443 2>&1
   echo "-- état de Caddy"
   docker ps -a --filter name=fws-caddy-1 --format '{{.Names}} {{.Image}} {{.Status}}'
   docker inspect -f '{{json .State}}' fws-caddy-1
@@ -46,6 +48,7 @@ diagnostic() { # affiché à tout échec ; ne corrige rien
   echo "-- bornes (horloge stable) : refus ${tb0:-?} à ${tb1:-?} ; installation ${t0:-?} à ${t1:-?} ; retour ${t2:-?} à ${t3:-?}"
   echo "===== FIN DU DIAGNOSTIC ====="
 }
+port_443() { sudo ss -Hltnp 'sport = :443'; }   # vide = libre ; lecture seule, n'arrête aucun programme
 en_echec() { # fichier : horloge stable, code HTTP, heure normale, code de sortie et message de curl
   local m c h reste
   [ -e "$1" ] || return 0
@@ -58,7 +61,8 @@ nettoyer() {
   if [ "$code" -ne 0 ]; then diagnostic "$code" 2>&1 || true; fi
   [ -z "$FAUX" ] || kill "$FAUX" 2>/dev/null || true
   [ -z "$BOUCLE" ] || kill "$BOUCLE" 2>/dev/null || true
-  docker rm -f fws-caddy-1 >/dev/null 2>&1 || true
+  # seulement le Caddy lancé par cet essai, jamais celui qui occupait déjà le port
+  [ -z "$LANCE" ] || docker rm -f fws-caddy-1 >/dev/null 2>&1 || true
 }
 trap nettoyer EXIT
 
@@ -111,6 +115,11 @@ demande() { # appelant : affiche « code HTTP, heure normale du départ, code de
 
 echo "== Départ : $ANCIENNE"
 docker pull -q "$ANCIENNE" >/dev/null
+occupant="$(port_443)" || { echo "ECHEC : port 443 non contrôlé (ss en erreur)" >&2; exit 1; }
+if [ -n "$occupant" ]; then
+  printf 'ECHEC : le port 443 est déjà occupé, Caddy ne peut pas démarrer. Occupé par :\n%s\n' "$occupant" >&2; exit 1
+fi
+LANCE=oui
 installer_image "$ANCIENNE"
 suivre_caddy 1-depart
 attendre

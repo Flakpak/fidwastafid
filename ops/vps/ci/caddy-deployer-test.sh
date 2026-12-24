@@ -54,6 +54,7 @@ case "$1" in
   x509) read -r _ && echo "subject=CN = fidwastafid.com" ;;
 esac
 SH
+printf '#!/bin/sh\nexit 7\n' > "$T/bin/curl"   # PRIVE-1 : aucun appel réseau pour expliquer l'échec simulé
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/flock"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/logger"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/sleep"

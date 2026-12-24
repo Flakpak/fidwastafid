@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { choisir, classer, ESSAIS, LOURDS } from "../choisir-essais.mjs";
-import { ancienUserAgent, decider, examinerPreuve } from "../tri.mjs";
+import { ancienUserAgent, choisirPreuve, decider, examinerPreuve } from "../tri.mjs";
 import { JOBS, juger } from "../verdict.mjs";
 import { etat } from "../attendre-ci.mjs";
 
@@ -71,6 +71,37 @@ test("preuve admise, puis refusée dès qu'un seul élément change", () => {
     "essai inconnu": (p) => { p.preuve.essais = ["tout"]; },
   };
   for (const [nom, changer] of Object.entries(refus)) { const p = bon(); changer(p); const r = examinerPreuve(p); assert.deepEqual(r.essais, [], nom); assert.equal(r.date, undefined, nom); }
+});
+
+test("deux passages du même commit (PR 424) : l'annulé est ignoré, la preuve complète gagne, un échec ou un passage en cours refuse tout", () => {
+  const { execution, preuve, ...contexte } = bon();
+  const passage = (id, conclusion, essais, status = "completed") => ({ ...execution, id, status, conclusion, essais });
+  const choix = (...executions) => choisirPreuve({ executions, lire: (r) => r.essais && { ...preuve, essais: r.essais }, ...contexte });
+  const rapides = ["qualite", "integration"], pret = passage(1, "success", SITE), brouillon = passage(2, "success", rapides);
+  assert.deepEqual(choix(pret, passage(2, "cancelled")).essais, SITE);
+  assert.deepEqual(choix(passage(1, "cancelled"), passage(2, "success", SITE)).essais, SITE);
+  assert.deepEqual(choix(pret, brouillon).essais, SITE);
+  assert.deepEqual(choix(brouillon).essais, rapides);
+  assert.deepEqual(choix(pret, passage(2, "success")).essais, SITE);
+  for (const autre of [passage(2, "failure"), passage(2, null, undefined, "in_progress"), passage(0, "failure"), passage(2, "timed_out")]) {
+    const r = choix(pret, autre); assert.deepEqual(r.essais, []); assert.equal(r.date, undefined);
+  }
+  for (const rien of [[], [passage(1, "cancelled")], [passage(1, "success")]]) assert.equal(choix(...rien).date, undefined);
+});
+
+const workflow = (f) => readFileSync(new URL(`../../workflows/${f}`, import.meta.url), "utf8");
+test("un passage de brouillon et un passage « prête » ne s'annulent jamais l'un l'autre", () => {
+  for (const f of ["ci.yml", "caddy-image.yml", "postgres-image.yml"]) assert.match(workflow(f), /\n {2}group: .*github\.event\.pull_request\.draft && /, f);
+});
+test("PRIVE-1 : le paquet privé n'est créé qu'après le verdict, sur les trois images, jamais malgré un échec", () => {
+  for (const f of ["web-image.yml", "caddy-image.yml", "postgres-image.yml"]) {
+    const etapes = workflow(f).split(/\n {6}- /);
+    const verdict = etapes.findIndex((e) => e.includes("attendre-ci.mjs")), paquet = etapes.findIndex((e) => e.includes("ops/images/paquet-prive.sh"));
+    assert.ok(verdict > 0 && paquet > verdict, f);
+    assert.ok(etapes[verdict].includes("if: ${{ github.event_name == 'push' }}") && !etapes[verdict].includes("continue-on-error"), f);
+    assert.ok(etapes.slice(verdict + 1, paquet + 1).every((e) => !/always\(\)|failure\(\)|cancelled\(\)/.test(e)), f);
+    assert.ok(etapes.slice(1, verdict).every((e) => !/docker push|push: true/.test(e)), f);
+  }
 });
 
 const prouve = (e) => () => ({ essais: e, date: "2026-12-22T10:00:00Z", raison: "identique" });
