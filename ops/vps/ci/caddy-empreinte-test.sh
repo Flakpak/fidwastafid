@@ -23,6 +23,29 @@ T="$(mktemp -d)"; TRAVAIL="$T/travail"; KO=0
 ok() { echo "  ok  - $*"; }
 ko() { echo "KO    - $*"; KO=$((KO + 1)); echo "--- fin de la dernière sortie"; tail -n 15 "$T/sortie" 2>/dev/null || true; echo "---"; }
 verif() { local d="$1"; shift; if "$@"; then ok "$d"; else ko "$d"; fi; }
+PORTS='( sport = :443 or sport = :8443 or sport = :8444 or sport = :8445 or dport = :443 or dport = :8443 or dport = :8444 or dport = :8445 )'
+releve_machine() { # ne corrige rien, n'arrête aucun programme
+  set +e
+  echo "-- $(date -u '+%H:%M:%S.%3N') UTC ; charge $(cut -d' ' -f1-3 /proc/loadavg)"
+  echo "-- ports 443, 8443, 8444, 8445 : à l'écoute (ss -ltnp)"; ss -Hltnp "$PORTS"
+  echo "-- mêmes ports : toutes les connexions (ss -tanp), nombre par état puis 40 premières"
+  ss -Htanp "$PORTS" | awk '{print $1}' | sort | uniq -c; ss -Htanp "$PORTS" | head -n 40
+  echo "-- docker ps -a"; docker ps -a --format '{{.Names}} | {{.Image}} | {{.Status}} | {{.Command}}'
+  if docker inspect fws-caddy-1 >/dev/null 2>&1; then
+    echo "-- état de fws-caddy-1 (dont ExitCode)"; docker inspect -f 'redémarrages={{.RestartCount}} {{json .State}}' fws-caddy-1
+    echo "-- openssl s_client, une fois : messages seulement"
+    timeout 5 openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>&1 | grep -aiE 'connect|errno|error|alert|^subject=' | head -n 10
+    echo "-- docker logs --timestamps fws-caddy-1 (40 dernières lignes)"; docker logs --timestamps --tail 40 fws-caddy-1 2>&1 | cut -c1-400
+  fi
+}
+diagnostic() { # titre ; rien n'est affiché si une ligne de la clé d'essai s'y trouve
+  (releve_machine) > "$T/diagnostic" 2>&1 || true
+  grep -vE '^-|^$' "$cle" > "$T/lignes-cle-diag" 2>/dev/null || true
+  if [ ! -s "$T/lignes-cle-diag" ] || grep -qaF -f "$T/lignes-cle-diag" "$T/diagnostic" || grep -qa 'PRIVATE KEY' "$T/diagnostic"; then
+    KO=$((KO + 1)); echo "KO    - diagnostic « $1 » non affiché : il contient une clé, ou la clé d'essai est illisible"; return 0
+  fi
+  echo "===== DIAGNOSTIC : $1"; cat "$T/diagnostic"; echo "===== FIN DU DIAGNOSTIC"
+}
 nettoyer() {
   docker compose -f "$ETC/compose.yml" down --remove-orphans >/dev/null 2>&1 || true
   docker network rm fws-data >/dev/null 2>&1 || true
@@ -72,11 +95,17 @@ id_de() { docker image inspect -f '{{.Id}}' "$1"; }
 # démarrages du conteneur du service caddy (jamais les conteneurs jetables de validation, sans étiquette de Compose)
 demarrages() { docker events --since "$1" --until "$(date +%s.%N)" --filter label=com.docker.compose.service=caddy --filter event=start --format x | wc -l; }
 repond() { # le 443 présente le certificat d'origine
-  local _
-  for _ in $(seq 1 60); do
-    openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q fidwastafid.com && return 0
+  local n codes; : > "$T/codes"
+  for n in $(seq 1 60); do
+    openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q fidwastafid.com && {
+      [ "$n" -eq 1 ] || echo "  (443 : réponse à l'essai $n ; codes « s_client x509 grep » des essais refusés : $(sort "$T/codes" | uniq -c | tr -s ' \n' ' '))"
+      return 0
+    }
+    codes="${PIPESTATUS[*]}"; echo "[$codes]" >> "$T/codes"
     sleep 0.25
   done
+  echo "  (443 : aucun des 60 essais retenu ; codes « s_client x509 grep » : $(sort "$T/codes" | uniq -c | tr -s ' \n' ' '))"
+  diagnostic "le 443 ne répond pas"
   return 1
 }
 passage() { # description, démarrages attendus, texte attendu dans le journal
@@ -122,6 +151,7 @@ refus() { # description, image, texte attendu sur Discord, texte attendu dans le
 echo "== 1. départ : main avant CADDY-4, image officielle"
 git -C "$RACINE" archive "$DEPART" ops | tar -x -C "$TRAVAIL"; reduire
 install -m 0755 "$TRAVAIL/ops/vps/bin/fws-appliquer" /usr/local/sbin/fws-appliquer
+diagnostic "avant le premier démarrage de Caddy"
 appliquer || ko "installation de l'état de départ"
 verif "image officielle en service, aucune empreinte" test "$(image_en_service)" = "$(id_de "$OFFICIELLE")" -a ! -e "$EMPREINTE"
 avant="$(heure)"; appliquer || ko "second passage de l'ancienne version"
@@ -148,7 +178,7 @@ echo >> "$cle"; passage "clé d'origine" 1 'changé : cle'
 docker tag fws-essai:suivante fws-caddy:actuel; passage "image" 1 'changé : image'
 verif "nouvelle image en service" test "$(image_en_service)" = "$(id_de fws-essai:suivante)"
 docker tag "$OFFICIELLE" fws-caddy:actuel; passage "retour à l'image officielle" 1 'changé : image'
-rm "$EMPREINTE"; passage "empreinte absente" 1 'aucune empreinte notée'
+rm -f "$EMPREINTE"; passage "empreinte absente" 1 'aucune empreinte notée'
 echo abîmée > "$EMPREINTE"; passage "empreinte illisible" 1 'empreinte illisible'
 sed -i '/^cle /d' "$EMPREINTE"; passage "empreinte incomplète" 1 'empreinte illisible'
 docker restart fws-caddy-1 >/dev/null; passage "conteneur redémarré par autre chose" 1 'empreinte douteuse'
