@@ -38,10 +38,10 @@ demande ; elles ne sont pas décrites par la documentation.
 | Catégorie | catégories listées | « Data Collection » (taxonomie actuelle) ; « Aggregator » dans les catégories historiques |
 | Accès | Direct ou Intermediary (depuis le 01/07/2026) | Direct : un seul opérateur, Fidwastafid |
 | Comportement vis-à-vis de robots.txt | non | robots.txt lu avant toute requête, redirections comprises ; chemin interdit jamais lu ; robots.txt en 401, 403, 429 ou 5xx = rien n'est lu sur le site ; règle `User-agent: FidwastafidBot` reconnue |
-| Rythme | non | Au plus une requête par seconde sur un même site, imposée par le client commun à tous les envois (pages, robots.txt, images, vérifications, navigateur) ; délais plus longs conservés pour certaines sources (2 s pour Bringo, Kiabi, Bestmark, Decathlon) ; un passage quotidien. Conforme à la page /robot. |
+| Rythme | non | La collecte a lieu une fois par jour. Le dimanche, une lecture supplémentaire met à jour la liste des rayons d'une enseigne. Il ne dépasse pas une requête par seconde sur un même site. Si votre fichier robots.txt indique un délai Crawl-delay plus long, il l'applique. Délais plus longs conservés pour certaines sources (2 s pour Bringo et Kiabi). |
 | Sites visités | non | Sites des enseignes marocaines référencées : bringo.ma, inwi.ma, universparadiscount.ma, kiabi.ma, backend.carrefour.ma (et ses PDF de catalogues), ab-maroc.com, aswakassalam.com, biougnach.ma |
-| Blocage | non | 3 réponses 401/403 de suite : le site est suspendu et signalé, jamais contourné |
-| Contact | non | à renseigner par Kamel (adresse non fournie dans le prompt) |
+| Blocage | non | Au premier refus (401, 403 ou vérification anti-robot), il arrête ses requêtes sur le site jusqu'à la prochaine lecture programmée. Il ne contourne aucun blocage. En cas d'erreur temporaire (429 ou 503), il attend en entier le délai Retry-After demandé, ou 10 secondes si aucun délai n'est indiqué, puis réessaie. Une requête est réessayée deux fois au plus. Si l'erreur persiste, ou si l'attente demandée dépasse le temps disponible, il laisse le site jusqu'à la prochaine lecture programmée. Les autres erreurs ne sont pas réessayées. |
+| Contact | non | contact@fidwastafid.com |
 
 ## Rythme
 

@@ -419,23 +419,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: "post",
-  path: "/admin/deals/{publicId}/image-depuis-lien",
-  summary:
-    "Récupère l'image produit depuis le lien existant du deal (og:image, repli twitter:image/image_src) — " +
-    "CONTRAT-V1 §4, troisième amendement conscient du 19/07/2026. Garde SSRF stricte sur chaque fetch.",
-  security: [{ [bearerAuth.name]: [] }],
-  request: { params: z.object({ publicId: z.string() }) },
-  responses: {
-    200: { description: "OK — image_key mis à jour", content: { "application/json": { schema: DealAdmin } } },
-    400: errorResponse("Deal sans lien, lien non autorisé (SSRF), page sans og:image, image invalide"),
-    403: errorResponse("Accès refusé (non-admin)"),
-    404: errorResponse("Deal introuvable"),
-  },
-  tags: ["admin"],
-});
-
-registry.registerPath({
   method: "get",
   path: "/admin/deals/{publicId}/image",
   summary: "Aperçu de l'image d'un deal, quel que soit son statut (trente-troisième amendement)",
@@ -453,8 +436,8 @@ registry.registerPath({
   method: "post",
   path: "/admin/deals/{publicId}/image",
   summary:
-    "Téléverse manuellement une image (jpeg/png/webp, 5 Mo max) — fallback à image-depuis-lien pour " +
-    "les sources qui bloquent la récupération serveur (CONTRAT-V1 §4, troisième amendement conscient du 19/07/2026)",
+    "Téléverse manuellement une image (jpeg/png/webp, 5 Mo max) " +
+    "(CONTRAT-V1 §4, troisième amendement conscient du 19/07/2026)",
   security: [{ [bearerAuth.name]: [] }],
   request: {
     params: z.object({ publicId: z.string() }),

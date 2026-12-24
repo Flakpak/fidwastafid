@@ -128,6 +128,11 @@ async function main() {
         console.error("❌ 3 sous-rayons en échec, aucun article lu.");
         process.exit(1);
       }
+      // Site laissé pour ce run (refus, attente trop longue) ou signature impossible : aucun autre sous-rayon.
+      if (err.abandon) {
+        if (lus === 0) process.exit(1);
+        break;
+      }
       continue;
     }
     // Un article peut être rangé dans deux sous-rayons : lu une fois.

@@ -52,6 +52,7 @@ const cas = [
 for (const [nom, reponse, cause] of cas) {
   const envois = [];
   const client = creerClient({
+    essaiSansSignature: true,
     delaiMinMs: 0,
     envoyer: async (url) => {
       envois.push(url);
@@ -64,14 +65,17 @@ for (const [nom, reponse, cause] of cas) {
   });
   const erreurs = [];
   for (let i = 0; i < 60; i++) erreurs.push(await leve(() => client.requeter(`${H}/rayon-${i}`)));
-  check(`${nom} : une seule requête (robots.txt), aucune page demandée`, envois.length === 1 && envois[0] === `${H}/robots.txt`);
+  // 503 : deux réessais au plus (64ᵉ amendement) ; toute autre panne : une seule tentative.
+  const tentatives = cause === "HTTP 503" ? 3 : 1;
+  check(`${nom} : ${tentatives} requête(s) vers robots.txt, aucune page demandée`, envois.length === tentatives && envois.every((u) => u === `${H}/robots.txt`));
   check(`${nom} : 60 URL refusées par RefusRobots.abandon`, erreurs.every((e) => e instanceof RefusRobots && e.abandon === true));
   const inj = client.incidents.filter((i) => i.type === "injoignable");
-  check(`${nom} : domaine compté une fois avec sa cause`, inj.length === 1 && inj[0].detail === `${H}/robots.txt (${cause})`);
+  check(`${nom} : domaine compté une fois avec sa cause`, inj.length === 1 && inj[0].detail === `${H}/robots.txt (${cause}${tentatives === 3 ? " après 2 réessais" : ""})`);
   check(`${nom} : aucun « refus » par URL`, client.incidents.filter((i) => i.type === "refus").length === 0);
 }
 {
   const client = creerClient({
+    essaiSansSignature: true,
     delaiMinMs: 0,
     envoyer: async (url) => new Response(url.endsWith("/robots.txt") ? "User-agent: *\nDisallow: /prive" : "ok", { status: 200 }),
   });

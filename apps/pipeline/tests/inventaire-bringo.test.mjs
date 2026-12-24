@@ -43,6 +43,7 @@ check("seuls les chemins sans paramètre du magasin sont suivis", liens.join() =
 console.log("Bringo — chemin interdit");
 const envoyees = [];
 const client = creerClient({
+  essaiSansSignature: true,
   delaiMinMs: 0, // délai par hôte éprouvé à part (web-bot-auth.test.mjs)
   envoyer: async (url) => {
     envoyees.push(url);
