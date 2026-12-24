@@ -94,17 +94,16 @@ image_en_service() { docker inspect -f '{{.Image}}' fws-caddy-1; }
 id_de() { docker image inspect -f '{{.Id}}' "$1"; }
 # démarrages du conteneur du service caddy (jamais les conteneurs jetables de validation, sans étiquette de Compose)
 demarrages() { docker events --since "$1" --until "$(date +%s.%N)" --filter label=com.docker.compose.service=caddy --filter event=start --format x | wc -l; }
-repond() { # le 443 présente le certificat d'origine
-  local n codes; : > "$T/codes"
+repond() { # le 443 présente le certificat d'origine ; même contrôle que fws-caddy-deployer (le code de s_client ne dit rien de la santé)
+  local n certificat
   for n in $(seq 1 60); do
-    openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q fidwastafid.com && {
-      [ "$n" -eq 1 ] || echo "  (443 : réponse à l'essai $n ; codes « s_client x509 grep » des essais refusés : $(sort "$T/codes" | uniq -c | tr -s ' \n' ' '))"
+    certificat="$(openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null || true)"
+    if [ -n "$certificat" ] && [[ "$(openssl x509 -noout -subject <<<"$certificat" 2>/dev/null)" == *fidwastafid.com* ]]; then
+      [ "$n" -eq 1 ] || echo "  (443 : réponse à l'essai $n)"
       return 0
-    }
-    codes="${PIPESTATUS[*]}"; echo "[$codes]" >> "$T/codes"
+    fi
     sleep 0.25
   done
-  echo "  (443 : aucun des 60 essais retenu ; codes « s_client x509 grep » : $(sort "$T/codes" | uniq -c | tr -s ' \n' ' '))"
   diagnostic "le 443 ne répond pas"
   return 1
 }
@@ -190,7 +189,7 @@ passage "passage suivant sans changement" 0 "caddy : rien n'a changé"
 # --- 4. notre image ------------------------------------------------------------------------------------------------------------
 echo "== 4. le déployeur installe notre image"
 t0="$(date +%s.%N)"
-deployer notre || ko "notre image refusée"
+deployer notre || { ko "notre image refusée"; diagnostic "notre image refusée"; }
 verif "notre image, notée comme échouée par l'ancien déployeur : acceptée et en service, un seul démarrage" \
   test "$(image_en_service)" = "$(id_de fws-essai:notre)" -a "$(demarrages "$t0")" = 1
 grep -q '✅ Caddy' "$T/alertes" && ok "message Discord : $(cat "$T/alertes")" || ko "message d'installation absent"

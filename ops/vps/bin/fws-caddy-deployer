@@ -82,8 +82,12 @@ if [ "$(cat "$ETAT/bascule/etat" 2>/dev/null)" = "serveur-gele" ]; then
 fi
 
 sante_443() { # conteneur en service et 443 qui présente le certificat d'origine
+  local certificat
   [ "$(docker inspect -f '{{.State.Running}}' fws-caddy-1 2>/dev/null)" = "true" ] || return 1
-  openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q 'fidwastafid.com'
+  # Caddy exige le certificat client de Cloudflare : s_client reçoit le certificat d'origine, puis finit le plus souvent en code 1
+  # (« alert certificate required »). Son code ne dit donc rien de la santé : seul le certificat reçu compte, vide si le 443 est muet.
+  certificat="$(openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null || true)"
+  [ -n "$certificat" ] && [[ "$(openssl x509 -noout -subject <<<"$certificat" 2>/dev/null)" == *fidwastafid.com* ]]
 }
 attendre_sante() { # secondes ; le conteneur ne doit ni s'arrêter ni redémarrer pendant l'attente
   local fin=$((SECONDS + $1)) stable=0

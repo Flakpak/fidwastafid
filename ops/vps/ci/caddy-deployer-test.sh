@@ -52,9 +52,10 @@ esac
 SH
 cat > "$T/bin/openssl" <<'SH'
 #!/usr/bin/env bash
-# s_client : présente un certificat sauf si l'image en service est l'image « mauvaise » ; x509 : affiche le sujet
+# s_client : présente un certificat sauf si l'image en service est l'image « mauvaise » ; x509 : affiche le sujet. Code 1 dans les deux
+# cas, comme le vrai quand Caddy exige un certificat client (journal GitHub du 24/12/2026 : « alert certificate required »)
 case "$1" in
-  s_client) if [ "${SANTE_KO_SUR_NOUVELLE:-0}" = 1 ] && grep -q "$NOUVEAU_DIGEST" "$FWS_T/image-actuel" 2>/dev/null; then :; else echo CERT; fi ;;
+  s_client) if [ "${SANTE_KO_SUR_NOUVELLE:-0}" = 1 ] && grep -q "$NOUVEAU_DIGEST" "$FWS_T/image-actuel" 2>/dev/null; then :; else echo CERT; fi; exit 1 ;;
   x509) read -r _ && echo "subject=CN = fidwastafid.com" ;;
 esac
 SH
