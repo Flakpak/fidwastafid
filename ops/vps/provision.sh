@@ -81,7 +81,7 @@ socle_scripts() {
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
     fws-recette-commun fws-recette-charger fws-recette-deployer fws-recette-arreter fws-recette-admin \
-    fws-base-commun fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule fws-repetition fws-donnees fws-donnees-commun fws-caddy-deployer fws-sonde-site fws-paquets; do
+    fws-base-commun fws-base-image fws-base fws-sauvegarde fws-base-restaurer fws-ingestion fws-taches fws-images fws-bascule fws-repetition fws-donnees fws-donnees-commun fws-caddy-deployer fws-sonde-site fws-paquets; do
     installer 0755 "bin/$f" "/usr/local/sbin/$f"
   done
 }
@@ -499,13 +499,15 @@ base_age() {
   rm -rf "${tmp:?}"
 }
 
+# PG-RETOUR : une base en échec n'empêche ni les minuteries des sauvegardes ni socle_ssh d'être installées ; l'échec est rendu à la fin
+BASE_EN_ECHEC=non
 base() {
   base_age
   journal "base de production : Compose, droits, démarrage, minuteries des sauvegardes"
   installer 0644 etc/compose-base.yml "$ETC/compose-base.yml"
   # 0644 : lu par l'utilisateur du conteneur ; aucun secret
   installer 0644 etc/pg_hba-base.conf "$ETC/pg_hba-base.conf"
-  /usr/local/sbin/fws-base demarrer
+  /usr/local/sbin/fws-base demarrer || { BASE_EN_ECHEC=oui; journal "ECHEC de la base : la suite de l'installation continue"; }
   installer 0644 "systemd/fws-sauvegarde@.service" "/etc/systemd/system/fws-sauvegarde@.service"
   local n
   for n in dump wal base; do
@@ -534,7 +536,7 @@ tout() {
   recette
   base
   socle_ssh        # en dernier : l'accès par Tailscale doit être vérifié avant de fermer la session courante
-  journal "provisionnement terminé"
+  [ "$BASE_EN_ECHEC" = oui ] || journal "provisionnement terminé"
 }
 
 case "${1:-}" in
@@ -548,3 +550,4 @@ case "${1:-}" in
   --retirer-initial) retirer_utilisateur_initial ;;
   *) echec "option inconnue : $1" ;;
 esac
+[ "$BASE_EN_ECHEC" = non ] || echec "base de production : voir le message ci-dessus ; tout le reste est installé"

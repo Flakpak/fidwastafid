@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # fws-base — base PostgreSQL de production du serveur (DATA-4a). Root.
-#   fws-base demarrer        image signée, conteneur, rôles, schéma (migrations du commit appliqué), droits
+#   fws-base demarrer        image signée, conteneur, rôles, schéma (migrations du commit appliqué), droits ; puis nouvelle image
+#                            si elle a changé : contrôlée, avec retour automatique (PG-RETOUR, voir fws-base-image)
+#   fws-base image-precedente   retour manuel à l'image PostgreSQL d'avant (données inchangées)
+#   fws-base image-etat      image en service, précédente, condensat refusé
 #   fws-base arreter         arrête la base (les données restent)
 #   fws-base etat            conteneur, taille, connexions, migrations, mémoire et disque
 #   fws-base comparer        compare le schéma à celui de la recette
@@ -12,15 +15,16 @@
 set -euo pipefail
 # shellcheck source=/dev/null
 . /usr/local/sbin/fws-base-commun
+# shellcheck source=ops/vps/bin/fws-base-image
+. /usr/local/sbin/fws-base-image
 [ "$(id -u)" -eq 0 ] || echec "à lancer en root"
 
+# télécharge l'image publiée après vérification de sa signature ; la base en service n'est pas touchée ici
+IMAGE_VOULUE=""   # vide : rien de nouveau à installer
 image_preparer() {
-  local sortie condensat local_ci
+  local sortie condensat
   # essai en CI seulement : image construite sur place (fichier témoin absent du serveur)
-  if [ -s "$ETC/ci-essai" ]; then
-    local_ci="$(cat "$ETC/ci-essai")"
-    printf 'PG_IMAGE=%s\n' "$local_ci" > "$BASE_IMAGES"; return 0
-  fi
+  if [ -s "$ETC/ci-essai" ]; then IMAGE_VOULUE="$(cat "$ETC/ci-essai")"; return 0; fi
   # PRIVE-1 : clé de forme inattendue = refus déjà noté et affiché ; la suite garde l'image en service
   if ! github_images_connecter || ! sortie="$(cosign verify --certificate-identity-regexp "$IDENTITE_PG" --certificate-oidc-issuer "$EMETTEUR" -o json "$IMAGE_PG:17" 2>/dev/null)"; then
     github_image_expliquer "$IMAGE_PG" 17 || true
@@ -30,9 +34,26 @@ image_preparer() {
   fi
   condensat="$(jq -r '.[0].critical.image["docker-manifest-digest"] // empty' <<<"$sortie")"
   [[ "$condensat" =~ ^sha256:[0-9a-f]{64}$ ]] || echec "condensat introuvable"
-  docker pull -q "$IMAGE_PG@$condensat" >/dev/null || echec "téléchargement de l'image PostgreSQL en échec"
-  printf 'PG_IMAGE=%s\n' "$IMAGE_PG@$condensat" > "$BASE_IMAGES"
-  journal "image PostgreSQL : $IMAGE_PG@$condensat (signature vérifiée)"
+  if ! docker pull -q "$IMAGE_PG@$condensat" >/dev/null; then
+    [ -n "$(image_base)" ] || echec "téléchargement de l'image PostgreSQL en échec"
+    journal "AVERTISSEMENT : téléchargement de l'image PostgreSQL en échec, image en service conservée"; return 0
+  fi
+  IMAGE_VOULUE="$IMAGE_PG@$condensat"
+  journal "image PostgreSQL publiée : $IMAGE_VOULUE (signature vérifiée)"
+}
+
+# premier démarrage : aucune image notée. Un conteneur ou des données déjà là décident ; sinon l'image publiée est prise telle quelle
+image_premiere() {
+  local image majeure
+  image="$(docker inspect -f '{{.Config.Image}}' "$CONTENEUR_PG" 2>/dev/null || true)"
+  if [ -z "$image" ]; then
+    image="$IMAGE_VOULUE"
+    if [ -s "$RACINE/postgres/PG_VERSION" ]; then
+      majeure="$(docker run --rm --network none --entrypoint postgres "$image" --version | sed -nE 's/^postgres \(PostgreSQL\) ([0-9]+)\..*/\1/p')"
+      [ "$majeure" = "$(head -n 1 "$RACINE/postgres/PG_VERSION")" ] || echec "image PostgreSQL ${majeure:-illisible} : ce n'est pas la version des données, rien n'est démarré"
+    fi
+  fi
+  img_ecrire "$BASE_IMAGES" "PG_IMAGE=$image" || echec "état de l'image non écrit"
 }
 
 # migrations du commit appliqué (dépôt du serveur), une transaction par fichier
@@ -60,7 +81,7 @@ migrations_rejouer() { # dossier table
   done
 }
 
-demarrer() {
+demarrer() { # [garder] : « garder » ne change jamais l'image (rotation des mots de passe, vidage)
   local s
   for s in postgres web ingestion migration sauvegarde lecture planif; do secret_creer "base-pg-$s"; done
   install -d -m 0750 -o root -g root "$RACINE/sauvegardes" "$ETAT"
@@ -68,7 +89,11 @@ demarrer() {
   [ -d "$RACINE/postgres" ] || install -d -m 0700 -o root -g root "$RACINE/postgres"
   install -d -m 0700 -o 999 -g 999 "$RACINE/wal"
   [ -s "$BASE_COMPOSE" ] || echec "compose-base.yml absent : lancer fws-appliquer <commit> d'abord"
-  image_preparer
+  # opération interrompue au passage précédent : terminée ou annulée d'abord
+  s=0; image_reprendre || s=$?
+  [ "$s" -ne 2 ] || echec "changement d'image interrompu, non réparé : intervention nécessaire (données intactes)"
+  if [ "${1:-}" != garder ] || [ -z "$(image_base)" ]; then image_preparer; fi
+  [ -n "$(image_base)" ] || image_premiere
   dcb up -d --wait postgres >/dev/null || echec "la base ne démarre pas (docker logs $CONTENEUR_PG)"
 
   psqlb -f - < "$OPS/vps/etc/base-roles.sql" >/dev/null
@@ -91,7 +116,11 @@ demarrer() {
     printf "set log_min_error_statement = panic; set log_min_duration_statement = -1; alter role fws_%s password '%s';\n" \
       "$s" "$(cat "$SECRETS/base-pg-$s")" | psqlb -f - >/dev/null || echec "mot de passe du rôle fws_$s non posé"
   done
-  journal "base de production prête (vide), rôles et droits appliqués"
+  journal "base de production prête, rôles et droits appliqués"
+  # en dernier : la base en service est complète et contrôlée avant de changer d'image
+  if [ -n "$IMAGE_VOULUE" ]; then
+    image_changer "$IMAGE_VOULUE" || echec "base à réparer après le changement d'image : intervention nécessaire (données intactes)"
+  fi
 }
 
 schema_exporter() { # conteneur exec...
@@ -131,7 +160,7 @@ etat() {
   taches=$(psqlb -At -c "select count(*) from cron.job")
   archivage=$(psqlb -At -c "select 'archivés=' || archived_count || ' échecs=' || failed_count from pg_stat_archiver")
   docker ps --filter "name=$CONTENEUR_PG" --format 'BASE|conteneur|{{.Status}}'
-  echo "BASE|image|$(image_base)"
+  image_etat
   echo "BASE|taille|$taille"
   echo "BASE|migrations|$publiques+$auth"
   echo "BASE|connexions|$connexions"
@@ -146,7 +175,7 @@ etat() {
 rotation_mdp() {
   local s
   for s in web ingestion migration sauvegarde lecture planif; do rm -f "/etc/fidwastafid/secrets/base-pg-${s:?}"; done
-  demarrer
+  demarrer garder
   journal "mots de passe des rôles fws_web, fws_ingestion, fws_migration, fws_sauvegarde, fws_lecture et fws_planif renouvelés"
 }
 
@@ -197,7 +226,7 @@ vider() {
   # rôle créé sans condition par la migration 0005 : retiré pour qu'elle puisse être rejouée
   psqlb -d postgres -c "drop role if exists ci_migrations_check"
   psqlb -d postgres -c "create database $BASE template template0"
-  demarrer
+  demarrer garder
   local comptes
   comptes="$(psqlb -At -F "$(printf '\t')" <<<"$REQUETE_COMPTAGES" | awk -F'\t' '{n++; s += $2} END {print n " tables, " s " lignes (références posées par les migrations)"}')"
   journal "base remise vide : $comptes"
@@ -205,6 +234,8 @@ vider() {
 
 case "${1:-}" in
   'demarrer') demarrer ;;
+  'image-precedente') image_precedente || exit $? ;;
+  'image-etat') image_etat ;;
   'arreter') dcb stop postgres; journal "base arrêtée (données conservées)" ;;
   'etat') etat ;;
   'comparer') comparer ;;
@@ -213,5 +244,5 @@ case "${1:-}" in
   'rotation-mdp') rotation_mdp ;;
   'vider') vider ;;
   'essai-instant') essai_instant ;;
-  *) echo "usage : fws-base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider" >&2; exit 2 ;;
+  *) echo "usage : fws-base demarrer|image-precedente|image-etat|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider" >&2; exit 2 ;;
 esac

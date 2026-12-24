@@ -15,8 +15,9 @@
 #   fws-appliquer --admin-totp-reinit <email> recette|production   secours : réinitialise le TOTP d'un admin (DATA-2b)
 #   fws-appliquer --ingestion <base-derivee|jeton|revoquer|rotation|rotation-fin|etat|essai-recette|essai-recette-fin|essai-production> ...
 #                                           secrets et jetons de l'API d'ingestion (DATA-3b) : voir fws-ingestion
-#   fws-appliquer --base <demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider>
-#                                           base de production (DATA-4a, DATA-4r)
+#   fws-appliquer --base <demarrer|image-precedente|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider>
+#                                           base de production (DATA-4a, DATA-4r) ; image-precedente : retour manuel à l'image
+#                                           PostgreSQL d'avant, données inchangées (PG-RETOUR)
 #   fws-appliquer --base-restaurer <production|recette|essai> [--remplacer] [--instant AAAA-MM-JJTHH:MM:SSZ]
 #                                           restaure l'archive déchiffrée lue sur l'entrée standard (DATA-4r)
 #   fws-appliquer --sauvegarde <dump|wal|base|rotation|essai-echec>                     sauvegarde tout de suite
@@ -168,8 +169,8 @@ case "${1:-}" in
     esac ;;
   --base)
     case "${2:-}" in
-      'demarrer'|'arreter'|'etat'|'comparer'|'essai-donnees'|'essai-nettoyer'|'essai-instant'|'rotation-mdp'|'vider') journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;
-      *) echo "usage : fws-appliquer --base demarrer|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider" >&2; exit 2 ;;
+      'demarrer'|'image-precedente'|'arreter'|'etat'|'comparer'|'essai-donnees'|'essai-nettoyer'|'essai-instant'|'rotation-mdp'|'vider') journal "base : $2"; exec /usr/local/sbin/fws-base "$2" ;;
+      *) echo "usage : fws-appliquer --base demarrer|image-precedente|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider" >&2; exit 2 ;;
     esac ;;
   --base-restaurer)
     # arguments d'une liste fermée ; les données arrivent par l'entrée standard, jamais par un chemin

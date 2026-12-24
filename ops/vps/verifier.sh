@@ -500,7 +500,10 @@ verifier_base() {
   local img ip=172.30.21.10 sortie r
   img="$(image_base)"
   [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" = "healthy" ] \
-    && preuve base_conteneur_sain OK "$CONTENEUR_PG en service" || { preuve base_conteneur_sain KO "absent ou en mauvaise santé"; return; }
+    && preuve base_conteneur_sain OK "$CONTENEUR_PG en service" || { preuve base_conteneur_sain KO "absent ou en mauvaise santé"; /usr/local/sbin/fws-base image-etat; return; }
+  # PG-RETOUR : aucun changement d'image laissé au milieu (image précédente et condensat refusé : affichés par fws-base etat, plus bas)
+  [ ! -e "$ETAT/base-image-changement" ] && preuve base_changement_image OK "aucun changement d'image en suspens" \
+    || preuve base_changement_image KO "changement d'image interrompu : relancer fws-appliquer --base demarrer"
   if [[ "$img" =~ @sha256:[0-9a-f]{64}$ ]] && cosign verify --certificate-identity-regexp "$IDENTITE_PG" --certificate-oidc-issuer "$EMETTEUR" "$img" >/dev/null 2>&1 \
      && [ "$(docker inspect -f '{{.Config.Image}}' "$CONTENEUR_PG")" = "$img" ]; then
     preuve base_image_signee OK "cosign verify : image en service signée par le workflow de main"
