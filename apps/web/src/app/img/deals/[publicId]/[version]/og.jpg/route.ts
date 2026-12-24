@@ -18,7 +18,7 @@ import { toOgImageJpeg } from "../../../../../../lib/ogImageJpeg.js";
  * 21/07/2026 ci-dessus appliquée à ce paramètre-ci). Émis par
  * `dealOgImages()` (page.tsx) comme l'epoch de `deals.updated_at` : une
  * image remplacée pose `image_key` ET `updated_at` (mêmes requêtes,
- * `image-depuis-lien`/`image` routes) — l'ancienne URL versionnée devient
+ * route `image`) — l'ancienne URL versionnée devient
  * simplement orpheline (jamais réémise, jamais invalidée activement),
  * pendant que la NOUVELLE URL, jamais vue avant, repart d'un cache MISS
  * propre. Contenu de la réponse TOUJOURS lu depuis l'état actuel de la base,

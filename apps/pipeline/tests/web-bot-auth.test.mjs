@@ -5,7 +5,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { jwkToKeyID, verify } from "web-bot-auth";
 import { verifierFromJWK } from "web-bot-auth/crypto";
 import { creerSignataire, DUREE_MAX_S, empreinteJwk, REPERTOIRE_CLES } from "../_lib/webBotAuth.mjs";
-import { creerClient, messageIncidents, USER_AGENT } from "../robots.mjs";
+import { creerClient, messageIncidents, SignatureImpossible, USER_AGENT } from "../robots.mjs";
 
 /** Empreinte calculée par la bibliothèque de référence (RFC 7638 / RFC 8037 A.3). */
 const empreinteRef = (jwk) => jwkToKeyID(jwk, (b) => crypto.subtle.digest("SHA-256", b), (h) => Buffer.from(h).toString("base64url"));
@@ -81,22 +81,14 @@ console.log("web-bot-auth — client unique");
   }
   check("chaque envoi signé (vérifié) et sous le User-Agent du robot", toutes);
   check("aucun incident quand la signature fonctionne", c.incidents.length === 0 && c.signe());
-  const nav = await c.entetes(`${H}/x`, { accept: "text/html" });
-  check("en-têtes pour le navigateur (discover-site) signés", (await leve(() => verifier(`${H}/x`, nav))) === null && nav.accept === "text/html");
 
-  const sans = reseau("");
-  await sans.requeter(`${H}/a`);
-  check("secret absent : requêtes envoyées non signées, même User-Agent", sans.envois.every((e) => !e.headers.has("signature") && e.headers.get("user-agent") === USER_AGENT));
-  check("secret absent : un seul incident « signature »", sans.incidents.filter((i) => i.type === "signature").length === 1 && !sans.signe());
-  check("secret absent : alerte Discord explicite", /NON signées/.test(messageIncidents(sans.incidents, "https://run") ?? ""));
-
-  const invalide = reseau("{pas du json");
-  await invalide.requeter(`${H}/z`);
-  check("clé illisible : incident et envoi non signé", invalide.incidents.some((i) => i.type === "signature") && invalide.envois.every((e) => !e.headers.has("signature")));
-
-  const test = reseau(undefined);
-  await test.requeter(`${H}/z`);
-  check("client de test sans clé : aucun incident", test.incidents.length === 0);
+  for (const [nom, cle] of [["secret absent", undefined], ["secret vide", ""], ["clé illisible", "{pas du json"], ["clé publique seule", JSON.stringify(publique)]]) {
+    const sans = reseau(cle);
+    const err = await leve(() => sans.requeter(`${H}/a`));
+    const err2 = await leve(() => sans.autorise(`${H}/b`));
+    check(`${nom} : SignatureImpossible, aucun envoi, robots.txt compris`, err instanceof SignatureImpossible && err2 instanceof SignatureImpossible && sans.envois.length === 0);
+    check(`${nom} : un seul incident « signature », alerte explicite, clé jamais recopiée`, sans.incidents.length === 1 && sans.incidents[0].type === "signature" && !sans.signe() && /signature impossible.*aucune requête envoyée/.test(messageIncidents(sans.incidents, "https://run") ?? "") && !sans.incidents[0].detail.includes("pas du json"));
+  }
 }
 
 console.log("web-bot-auth — observateur (client d'essai et d'audit)");
@@ -125,6 +117,7 @@ console.log("web-bot-auth — délai minimal d'une seconde par hôte (45e amende
     let t = 0;
     const envois = [];
     const client = creerClient({
+      essaiSansSignature: true,
       horloge: { maintenant: () => t, dormir: async (ms) => void (t += ms) },
       envoyer: async (url) => {
         envois.push({ hote: new URL(url).host, t });
@@ -155,6 +148,7 @@ console.log("web-bot-auth — délai minimal d'une seconde par hôte (45e amende
     const minuteries = [];
     const envois = [];
     const client = creerClient({
+      essaiSansSignature: true,
       horloge: { maintenant: () => t, dormir: (ms) => new Promise((r) => minuteries.push({ c: t + ms, r })) },
       envoyer: async (url) => {
         envois.push({ hote: new URL(url).host, t });
@@ -202,13 +196,6 @@ console.log("web-bot-auth — délai minimal d'une seconde par hôte (45e amende
     // Par hôte : robots.txt à 0, page a à 1 s, page b à 2 s — les deux hôtes en même temps.
     const temps = (h) => envois.filter((e) => e.hote === h).map((e) => e.t).join(",");
     check(`deux hôtes différents : aucun ne fait attendre l'autre (un.ma ${temps("un.ma")} ; deux.ma ${temps("deux.ma")} ms)`, envois.length === 6 && temps("un.ma") === "0,1000,2000" && temps("deux.ma") === "0,1000,2000");
-  }
-  {
-    const { client, envois } = virtuel();
-    await client.entetes("https://nav.ma/a");
-    await client.entetes("https://nav.ma/b");
-    await client.requeter("https://nav.ma/c");
-    check("navigateur (discover-site) soumis au même délai", envois.length === 2 && envois[1].t - 0 >= 2000 && ecarts(envois, "nav.ma").every((d) => d >= 1000));
   }
 }
 
