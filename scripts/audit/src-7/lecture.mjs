@@ -123,7 +123,31 @@ export function varianteShopify(html, id) {
   return null;
 }
 const SEL_ACHAT = "button[name='add'],button[class*='add-to-cart'],button[class*='add_to_cart'],.single_add_to_cart_button,#product-addtocart-button,button[data-button-action='add-to-cart'],[id*='add-to-cart'],[id*='addtocart']";
-const SEL_CHOIX = "form[action*='cart'] select, .product-variants select, .product-variants input[type=radio], .swatch-attribute, [data-role='swatch-options'], .super-attribute-select, variant-selects, variant-radios, [class*='size-select'], [class*='swatch']";
+const SEL_CHOIX = "form[action*='cart'] select, .product-variants select, .product-variants input[type=radio], .swatch-attribute, [data-role='swatch-options'], .super-attribute-select, variant-selects, variant-radios, [class*='size-select'], form [class*='swatch']";
+/** Prix de la fiche écrits sans « DH » (thèmes Shopify) : montants des blocs de prix. */
+const montantsBlocs = ($) => [...$("[class*='price']").map((_, e) => net($(e).text())).get().join(" ").matchAll(/\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g)].map((m) => A.parseMontant(m[0]));
+/** Stock de la variante `id` d'après les offres JSON-LD (« …?variant=ID ») ; l'offre unique de la page sinon ; null si inconnu. */
+export function stockOffres(html, id) {
+  const offres = [...html.matchAll(/"availability"\s*:\s*"([^"]+)"/g)].map((m) => ({ dispo: /InStock|LimitedAvailability/i.test(m[1]), id: [...html.slice(Math.max(0, m.index - 250), m.index).matchAll(/variant=(\d+)/g)].at(-1)?.[1] ?? null, prix: Number(/"price"\s*:\s*"?([\d.]+)/.exec(html.slice(m.index, m.index + 200))?.[1]) || null }));
+  const sienne = id ? offres.find((o) => o.id === String(id)) : null;
+  return sienne ? { stock: sienne.dispo, prix: sienne.prix, variante: true } : offres.length === 1 ? { stock: offres[0].dispo, prix: offres[0].prix, variante: false } : null;
+}
+/** Cartes PrestaShop « 530,00 MAD — À l'origine : 1 060,00 MAD » : le premier montant est le prix, le second le prix barré. */
+export function cartesOrigine(html, base) {
+  const $ = cheerio.load(html);
+  const out = [];
+  $(".product-miniature").each((_, e) => {
+    const zone = $(e).find(".product-description").length ? $(e).find(".product-description") : $(e);
+    const t = net(zone.text());
+    if (!/[àa] l['’]origine/i.test(t)) return;
+    const m = A.montantsTexte(t);
+    const a = $(e).find(".product-title a[href], a.product-thumbnail[href]").first();
+    if (m.length < 2 || m[1] <= m[0] || !a.length) return;
+    const src = $(e).find("img").attr("src");
+    out.push({ titre: net($(e).find(".product-title").text()) || net(a.text()), prix: m[0], barre: m[1], lien: new URL(a.attr("href"), base).href.split("#")[0], image: src ? new URL(src, base).href : null, rayon: "", sku: null, ean: null, marque: null, disponible: null });
+  });
+  return out;
+}
 
 /**
  * Fiche contrôlée. Juste si : lue ; prix retrouvé (donnée structurée d'abord, sinon texte) ; prix barré visible ; en
@@ -140,18 +164,22 @@ export function controlerFiche(page, d) {
   const presta = produitPresta(html);
   const woo = variantesWoo(html);
   const shop = varianteShopify(html, d.varianteId);
+  const offreLd = stockOffres(html, d.varianteId);
   const vWoo = woo?.liste.filter((v) => egal(v.prix, d.prix) && egal(v.barre, d.barre)) ?? [];
   const structures = [...(ld[0]?.prix ?? []), ...metas, ...(presta?.prix ? [presta.prix] : []), ...(shop?.prix ? [shop.prix] : []), ...vWoo.map((v) => v.prix)];
   const promo = structures.length ? structures.some((n) => egal(n, d.prix)) : visibles.some((n) => egal(n, d.prix));
-  const barre = visibles.some((n) => egal(n, d.barre)) || egal(presta?.barre, d.barre) || egal(shop?.barre, d.barre) || vWoo.length > 0;
+  const barre = visibles.some((n) => egal(n, d.barre)) || egal(presta?.barre, d.barre) || egal(shop?.barre, d.barre) || vWoo.length > 0 || montantsBlocs($).some((n) => egal(n, d.barre));
   const rupture = L.texteRupture(html);
   const bouton = $(SEL_ACHAT).filter((_, b) => !$(b).is("[disabled], .disabled")).length > 0;
-  const variante = vWoo.find((v) => v.stock) ?? vWoo[0] ?? (shop ? { ...shop, attributs: d.varianteNom ?? "" } : presta?.declinaison ? presta : null);
-  const aVariantes = woo !== null || (d.nbVariantes ?? 0) > 1 || presta?.declinaison === true || $(SEL_CHOIX).length > 0;
-  const lues = [variante?.stock, presta?.stock, ld[0]?.disponible].filter((s) => s === true || s === false);
+  // PrestaShop : la page affiche une déclinaison précise (« 1021-49238-… »), son JSON-LD en donne le prix et le stock.
+  const declinaisonLue = /\/\d+-\d+-[^/]+\.html/.test(d.lien ?? "") && typeof ld[0]?.disponible === "boolean" && ld[0].prix.some((n) => egal(n, d.prix));
+  const variante = vWoo.find((v) => v.stock) ?? vWoo[0] ?? (shop ? { ...shop, attributs: d.varianteNom ?? "" } : presta?.declinaison ? presta : offreLd?.variante && egal(offreLd.prix, d.prix) ? { ...offreLd, barre: d.barre, attributs: d.varianteNom ?? "" } : declinaisonLue ? { prix: d.prix, barre: d.barre, stock: ld[0].disponible, attributs: "déclinaison affichée" } : null);
+  const simple = /product-type-simple/.test($("div.product").first().attr("class") ?? "");
+  const aVariantes = !simple && (woo !== null || (d.nbVariantes ?? 0) > 1 || presta?.declinaison === true || $(SEL_CHOIX).filter((_, e) => !$(e).closest(".product-miniature").length).length > 0);
+  const lues = [variante?.stock, presta?.stock, offreLd?.stock, ld[0]?.disponible].filter((s) => s === true || s === false);
   const enStock = /(?<!\bplus )(?<!\bpas )\ben stock\b|exp[ée]dition imm[ée]diate|produit disponible/i.exec(L.texteProduit(html))?.[0] ?? null;
   const stock = lues.length ? lues[0] : rupture ? false : bouton || enStock ? true : null;
-  const photo = $("meta[property='og:image']").attr("content") || d.image || null;
+  const photo = $("meta[property='og:image']").attr("content") || $(".woocommerce-product-gallery img, .product-cover img, .product img, .product-media img").first().attr("src") || d.image || null;
   const etat = L.mentionsEtat(html);
   const conditions = conditionsFiche(html);
   const h1 = net($("h1").first().text());

@@ -61,3 +61,11 @@ nouvel essai. Nespresso n'y est pas : un 403 a arrêté le site au premier passa
 
 `relecture.mjs` relit les pages gardées sans réseau. Il a été écrit après le premier passage : ses chiffres sont donnés à côté
 du contrôle figé, jamais à sa place.
+
+## Partie 2 (figée avant le tri)
+
+`tri-revendeurs.json` : 26 revendeurs, 8 requêtes au plus. Critères inchangés. Lecture corrigée avant ce gel, d'après les défauts
+vus en partie 1 : prix « À l'origine », prix barré sans « DH », produit simple, stock et prix de la variante, photo de galerie.
+
+Choix des 10 à auditer : accès ouvert, prix et prix barrés lisibles, vente de neuf. Ordre : nombre d'offres gardées lues ou
+annoncées ; au moins un site par rayon s'il y en a un de lisible ; écartés d'office : copies ou parfums « inspirés ».

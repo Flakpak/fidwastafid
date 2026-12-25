@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { cleSite, enParallele } from "../src-ht-2/commun.mjs";
 import * as A from "../src-ht-2/analyse.mjs";
-import { ficheInexistante, lireListe, motifRejet, repartir, simuler } from "../src-ht-2/nouvelles.mjs";
+import { ficheInexistante, lireListe as lireListeHt2, motifRejet, repartir, simuler } from "../src-ht-2/nouvelles.mjs";
 import { parseShopify, parseWoo, categoriser } from "../../../apps/pipeline/_lib/collecteSrc5.mjs";
 import { parRemise } from "../../../packages/ingestion/lib/plafondInsertion.mjs";
 import { BUDGET, DELAI_MIN_MS, intervalleDe, ouvrirSite, SignatureImpossible } from "./commun.mjs";
@@ -29,6 +29,13 @@ const enJson = (p) => {
 };
 const compter = (l, f) => l.reduce((t, x) => ((t[f(x)] = (t[f(x)] ?? 0) + 1), t), {});
 const releve = (r) => ({ titre: r.titre, prix: r.prix, barre: r.prixNormal > r.prix ? r.prixNormal : null, lien: r.lien, image: r.photoUrl ?? null, rayon: r.origine ?? "", sku: r.sku ?? null, ean: r.ean ?? null, marque: r.marque ?? null, disponible: r.disponible ?? null });
+
+/** Lecture d'une page de liste ; les cartes « À l'origine » remplacent la lecture commune, qui prenait l'ancien prix. */
+const lireListe = (html, url, cfg) => {
+  const l = lireListeHt2(html, url, cfg);
+  const origine = new Map(S.cartesOrigine(html, url).map((p) => [p.lien, p]));
+  return { ...l, produits: [...l.produits.filter((p) => !origine.has(p.lien?.split("#")[0])), ...origine.values()] };
+};
 
 // ---------- lecteurs de catalogue ----------
 async function lireShopify(site, cfg, base, reserve) {

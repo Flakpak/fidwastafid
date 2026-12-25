@@ -42,6 +42,18 @@ await essai("fiche : prix structuré différent refusé, PrestaShop et Shopify l
   const shop = S.varianteShopify('{"id":42,"title":"38","available":true,"price":80000,"compare_at_price":100000},{"id":43,"available":false,"price":1}', 42);
   assert.deepEqual(shop, { prix: 800, barre: 1000, stock: true });
 });
+await essai("partie 2 : prix « À l'origine », prix barré sans devise, produit simple, stock de la variante", () => {
+  const [c] = S.cartesOrigine('<article class="product-miniature"><div class="product-description"><h2 class="product-title"><a href="/a-1.html#/t">Basket</a></h2>530,00 MAD À l\'origine : 1 060,00 MAD</div></article>', "https://x.ma/");
+  assert.deepEqual([c.prix, c.barre, c.lien], [530, 1060, "https://x.ma/a-1.html"]);
+  const og = '<meta property="og:image" content="/i.jpg">';
+  const offre = (id, etat) => `"url":"/products/a?variant=${id}","availability":"http://schema.org/${etat}"${" ".repeat(300)}`;
+  const corps = `${og}<script>${offre(1, "OutOfStock")}${offre(2, "InStock")}</script><meta property="product:price:amount" content="1649"><span class="price--compare">Prix normal1,799.00 TTC</span><p>Épuisé</p>`;
+  const d = { lien: "https://x.ma/p", titre: "Carte", prix: 1649, barre: 1799, varianteId: 2, nbVariantes: 1 };
+  assert.equal(S.controlerFiche({ statut: 200, corps }, d).raison, null);
+  assert.equal(S.controlerFiche({ statut: 200, corps }, { ...d, varianteId: 1 }).raison, "épuisé");
+  const woo = `${og}<div class="rey-swatches product instock product-type-simple"><del>1 000 DH</del><ins>600 DH</ins><button class="single_add_to_cart_button">Ajouter</button></div>`;
+  assert.ok(S.controlerFiche({ statut: 200, corps: woo }, { ...d, prix: 600, barre: 1000 }).juste);
+});
 await essai("mention de copie : « Type-C » n'en est pas une", () => {
   assert.ok(S.MENTION_COPIE.test("Parfum inspiré de X") && !S.MENTION_COPIE.test("Câble USB Type-C") && !S.MENTION_COPIE.test("Chargeur type C"));
 });
@@ -115,7 +127,7 @@ await essai("site sans prix : passes 1, 3 et 4, puis pages HTML", async () => {
   assert.ok(r.passes.prixLus && r.passes.passe1.points.includes("/api/products?x=1") && r.passes.passe1.appels.length === 1);
 });
 await essai("listes : aucun doublon, plafonds", () => {
-  for (const f of ["partie-1.json"]) {
+  for (const f of ["partie-1.json", "tri-revendeurs.json"]) {
     const { sites } = JSON.parse(readFileSync(new URL(`./${f}`, import.meta.url), "utf8"));
     assert.equal(new Set(sites.map((s) => s.nom)).size, sites.length);
     assert.equal(new Set(sites.map((s) => cleSite(s.accueil))).size, sites.length);
