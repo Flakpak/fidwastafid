@@ -168,7 +168,7 @@ quatre tailles d'Elbarouki, confirmées en stock et au bon prix par la liste du 
 | Parkman | RC ou ICE ; part en promotion de 79 % | demander ; marque propre, prix barrés non comparables ailleurs |
 | Gamer Store Maroc | des PC « Comme neuf, garantie 3 mois » sont vendus sans que le titre le dise (3 fiches sur 10) | lire l'état sur chaque fiche et ne garder que le neuf |
 | StoreGSM | société inconnue | demander RC ou ICE |
-| Electrosalam | prix barrés estimés par le vendeur : 12 produits portent l'étiquette « Prix estimé 30 % ». HP Victus 15 barré à 25 500 DH, contre 13 400 à 15 900 DH pour des Victus de Gamer Store Maroc. Société sans numéro. « extraction non autorisée […] strictement interdite » | à reprendre seulement si le vendeur corrige ses prix barrés et donne son accord |
+| Electrosalam | prix barrés estimés par le vendeur : 12 produits portent l'étiquette « Prix estimé 30 % ». Société sans numéro. « extraction non autorisée […] strictement interdite » | à reprendre seulement si le vendeur corrige ses prix barrés et donne son accord |
 | Elbarouki | aucune société nommée, deux adresses différentes (Rabat et Témara), contact Gmail, 100 % du catalogue barré, surtout des HOKA « importées ». Authenticité non vérifiable ; aucune preuve de contrefaçon | société, et preuve d'achat auprès de la marque |
 
 - Mentions de copie : une fiche Lhmiza (« Type Dyson ») écartée. Une fiche Gobébé (« de type Jeep ») écartée aussi, à tort : c'est une description.
