@@ -8,6 +8,7 @@ Lecture seule, 25/12/2026. Aucun collecteur, aucune écriture en base, aucune co
 | Partie 1, second passage (7 boutiques) | `3aab94d` | [51822293468](https://github.com/Flakpak/fidwastafid/actions/runs/51822293468) |
 | Partie 2, tri de 26 revendeurs | `0d07488` | [51824355984](https://github.com/Flakpak/fidwastafid/actions/runs/51824355984) |
 | Partie 2, audit complet de 10 revendeurs | `de1ef2a` | [51824559733](https://github.com/Flakpak/fidwastafid/actions/runs/51824559733) |
+| Complément SRC-8, 9 sites (section 6) | `0da5a4d` | [51826290273](https://github.com/Flakpak/fidwastafid/actions/runs/51826290273) |
 
 Le second passage de la partie 2 n'a pas été utilisé : les écarts restants se lisent dans les pages gardées.
 
@@ -42,8 +43,8 @@ mais un seul prix barré confirmé par boutique ne suffit pas à expliquer 61 % 
 | Samsung | samsung.com/n_africa | site de la marque (SRC-HT-2) | oui, prix sans prix barré | **R** (conditions « usage non commercial ») |
 | Lacoste | lacoste.ma | non lue | inconnu | **C** |
 | Dyson | dyson.ma | non lue | inconnu | **C** |
-| Tecno | ma-store.tecno.com | sous-domaine de tecno.com | oui, d'après le titre | **C** |
-| Kärcher | karcher.ma | Kärcher Maroc, adresse @karcher.com | non lu | **C** |
+| Tecno | ma-store.tecno.com | sous-domaine de tecno.com | oui | **B** (était C ; section 6) |
+| Kärcher | karcher.ma | Kärcher Maroc, adresse @karcher.com | non : aucun prix sur les 6 listes lues | **X** (était C ; section 6) |
 | Rowenta | rowenta.ma | non lue | inconnu | **C** |
 | Xiaomi, Adidas | — | refus le 23/12 | — | **C** (accord de la marque) |
 | Tefal, Moulinex | — | refus le 23/12 | — | **C** (accord de la marque) |
@@ -209,3 +210,62 @@ lattafa.ma : aucune requête, accord de la marque nécessaire.
 C'est un maximum : doublons avec la base non mesurés, stock de Puma à lire par taille, plafond de 100 nouvelles offres par enseigne et par passage.
 
 Durée ajoutée par le groupe 1 : environ 1 min 30 sans Skechers, 38 min avec (60 s imposées entre deux requêtes).
+
+Les totaux ci-dessus datent d'avant le complément. De'Longhi, Skechers, Puma, Dolidol, King Jouet et Gobébé sont repris par le lot SRC-8 (amendement 69).
+
+## 6. Complément (SRC-8, partie A)
+
+Une seule exécution, 40 requêtes au plus par site, liste et critères figés avant. Aucun 401, 403, 429 ni défi.
+
+| Site | Lus | En promotion | Offres gardées | Fiches, figé | Fiches, relecture | Société | Classe |
+|---|---:|---:|---:|---|---|---|---|
+| Connecto | 2 582 | 1 035 | 178 | 0/10 | 10/10 | NEW VISION MARKET SARL, RC 367031, ICE 001841048000033 | **B** |
+| Bébémaman | 313 (page des promotions) | 313 | 87 | 10/10 | 10/10 | CHRONO BOX SARL, RC 347019 | **B** |
+| Sportera | 88 (page des promotions) | 88 | 85 | 0/10 | 10/10 | « édité par Sportera », sans numéro | **B** |
+| Nespresso | 122 | 107 | 40 | 7/10 | 9/9 lisibles | Nestlé Maroc S.A., registre d'El Jadida 279 | **B** |
+| EDP | 133 | 106 | 34 | 10/10 | 10/10 | non trouvée | **B** |
+| Link Solutions | 34 | 34 | 27 | 9/10 | 9/10 | LINKS SOLUTIONS SARL, RC 229789, ICE 001541270000068 | **B** |
+| Evo Trading | 46 (première page) | 28 | 25 | 0/10 | 10/10 | RC 383103, ICE 001967609000002 | **B** |
+| Tecno | 30 sur 546 | 9 | aucune | non lues | non lues | non identifiée | **B** |
+| Kärcher | 6 listes | aucun prix | aucune | sans objet | sans objet | Kärcher Maroc | **X** |
+
+| Site | Constat | Ce qui manque, ou comment reprendre |
+|---|---|---|
+| Connecto | 40 % du catalogue en promotion, le plus proche de la classe A. 13 des 194 promotions disponibles ont un prix barré supérieur au double du prix (imprimante HP Neverstop 1200w : 3 600 barré à 9 919 DH) | expliquer ou écarter ces 13 prix barrés |
+| Bébémaman | toutes les pages de promotions lues ; 30 % des remises valent 10 % | part du catalogue en promotion à mesurer |
+| Sportera | les fiches ont bien une taille en stock au prix annoncé | demander RC ou ICE |
+| Nespresso | 69 % des remises valent 20 % : « Year End Promotion », jusqu'au 31/12/2026. La dixième fiche est interdite par robots.txt. Aucun appel à `/graphql` | relire après le 31/12 pour voir les prix revenir au tarif normal |
+| EDP | 109 mentions « Rappelle <parfum> » (parfums inspirés), 47 produits épuisés | société ; écarter les parfums inspirés |
+| Link Solutions | un produit annoncé en stock par la liste est épuisé sur sa fiche | lire le stock sur la fiche ; part en promotion à mesurer |
+| Evo Trading | les pages suivantes sont interdites par robots.txt ; vend aussi du reconditionné | ne lire que la première page et filtrer l'état ; part en promotion à mesurer |
+| Tecno | la liste JSON répond 200, sans clé. Elle contient des produits d'essai (« BD test1 », « CAMON 50 Pro » à 30 000 DH) et des doublons par vendeur | société du vendeur ; à reprendre quand la liste sera propre |
+| Kärcher | cartes sans prix, formulaire de contact à la place | rien à reprendre tant que les prix ne sont pas en ligne |
+
+Écarts entre contrôle figé et relecture : bandeau « code C50 » commun à toutes les pages (Connecto), menu « Reconditionnés » (Evo Trading), tailles (Sportera),
+adresse interdite et pages à variantes (Nespresso). Les pages gardées ont été relues sans nouvelle requête.
+
+### Sociétés, par recherche web seulement
+
+| Site | Trouvé | Source |
+|---|---|---|
+| totaloutillage.com | BRICOLAB MAROC SARL (associé unique), Laayayda, Salé : **RC 40235 Salé, ICE 003552388000094** | <https://bricolab.ma/mentions-legales/>, autre site de la même société |
+| Allobébé | Webindustry : aucun numéro trouvé | <https://www.allobebe.ma/conditions-generales-vente-jouet/> |
+| Parkman | « Parkman », SARL, 100 000 DH, avenue Mers Sultan, Casablanca : numéros masqués, adresse différente de celle du site | <https://www.charika.ma/societe-parkman-1362498> |
+| StoreGSM | rien trouvé | — |
+| Lhmiza | adresse au Technopark de Casablanca, ni société ni numéro | <https://lhmiza.ma/a-propos/> |
+| Asus store Maroc | SARLAU, Casablanca : aucun numéro trouvé | <https://www.asus-store.ma/pages/terms-of-service> |
+
+Total outillage : la société est maintenant identifiée. Restent la preuve du mandat de la marque et le suivi des prix barrés.
+
+## 7. Non retenues pour l'instant
+
+| Site | Raison | Moyen de reprendre |
+|---|---|---|
+| Kenwood | signes de promotion permanente : l'airfryer HFP76.000BK reste à 1 899 / 1 499 DH pendant les « Soldes d'été 2026 » et encore ensuite. Prix utiles comme référence | relecture vers le 05/01 : des prix doivent avoir bougé |
+| Braun | plusieurs mixeurs ont le même prix barré et le même prix sur une ancienne et une nouvelle version de la page. Prix utiles comme référence | même relecture |
+| Casa Kids | prix barrés peu fiables : la même poussette Belecoo à 1 399 DH est barrée à 3 200 DH dans un coloris et à 2 300 DH dans un autre ; un produit est barré à 11 200 800 DH | même relecture, puis un contrôle des prix barrés par modèle |
+
+Constats de prix : pages vues par recherche web le 25/12, transmis avec la demande du lot SRC-8.
+
+Relecture prête, **non programmée** : `gh workflow run src-ht-essai.yml --ref audit/src-7 -f partie=relecture-05-01`, avec le même code. Les prix lus se comparent
+à ceux des exécutions 51818432729 (Kenwood, Braun) et 51824559733 (Casa Kids), dont les pages expirent le 08/01/2027 : les télécharger avant.
