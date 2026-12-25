@@ -19,7 +19,8 @@ import { termePirate } from "./produitPirate.mjs";
 /** Fiches illisibles d'affilée au-delà desquelles la lecture s'arrête : la page a sans doute changé. */
 export const ECHECS_DE_SUITE_MAX = 5;
 
-const taux = (d) => 1 - d.prix_promo / d.prix_normal;
+/** Prix barré encore inconnu (variantes lues sur la fiche) : après les remises connues. */
+const taux = (d) => (d.prix_normal > 0 ? 1 - d.prix_promo / d.prix_normal : 0);
 const JOUR_MS = 86_400_000;
 
 /**
@@ -53,7 +54,7 @@ export function choisirFiches(deals, { meilleures, rotation, jour }) {
  *   budget: { epuise: () => boolean }, enLigne?: Map<string, number> | null, modele?: (lien: string) => string, maintenant?: number, bornes?: { meilleures: number, rotation: number }, journaliser?: (l: string) => void }} p
  */
 export async function confirmerStock(deals, { lire, lireFiche, budget, enLigne = null, modele = (lien) => lien, maintenant = Date.now(), bornes = FICHES_PAR_RUN, journaliser = console.log }) {
-  const bilan = { dejaEnLigne: 0, lues: 0, enStock: 0, epuisees: 0, disparues: 0, prixDifferent: 0, illisibles: 0, nonLues: 0, partiel: false, interrompu: false };
+  const bilan = { dejaEnLigne: 0, lues: 0, enStock: 0, epuisees: 0, disparues: 0, prixDifferent: 0, illisibles: 0, nonLues: 0, partiel: false, interrompu: false, sansRemise: 0 };
   const connus = deals.filter((d) => typeof d.disponible === "boolean");
   // Seules les offres que l'insertion pourrait garder méritent une requête ; les autres restent, sans stock, pour être
   // écartées et journalisées avec leur vrai motif (remise, contenu, non neuf).
@@ -64,8 +65,9 @@ export async function confirmerStock(deals, { lire, lireFiche, budget, enLigne =
   const prixChanges = [];
   const modelesEnLigne = new Set([...(enLigne?.keys() ?? [])].map(modele));
   for (const d of deals.filter((x) => typeof x.disponible !== "boolean")) {
+    // 69ᵉ amendement : prix par variante, inconnus avant la fiche ; la remise se juge après.
     const garde =
-      evaluerRemise(d.prix_promo, d.prix_normal, d.categorie).retenu &&
+      (d.a_variantes === true || evaluerRemise(d.prix_promo, d.prix_normal, d.categorie).retenu) &&
       !termeExclu(d.titre, d.rayon, d.categorie) &&
       !termePirate({ textes: [d.titre, d.rayon], categorie: d.categorie }) &&
       !termeNonNeuf({ textes: [d.titre, d.rayon], categorie: d.categorie });
@@ -101,7 +103,7 @@ export async function confirmerStock(deals, { lire, lireFiche, budget, enLigne =
       bilan.interrompu = true;
       break;
     }
-    const offre = lireFiche(html, d.lien);
+    const offre = lireFiche(html, d.lien, d.categorie);
     if (!offre || (offre.disponible && !(offre.prix > 0))) {
       bilan.illisibles++;
       if (++deSuite >= ECHECS_DE_SUITE_MAX) {
@@ -115,6 +117,15 @@ export async function confirmerStock(deals, { lire, lireFiche, budget, enLigne =
     if (!offre.disponible) {
       bilan.epuisees++;
       confirmes.push({ ...d, disponible: false }); // écarté à l'insertion, motif « epuise »
+      continue;
+    }
+    if (d.a_variantes === true) {
+      if (!offre.variante) {
+        bilan.sansRemise++; // aucune dimension en stock n'est remisée
+        continue;
+      }
+      bilan.enStock++;
+      confirmes.push({ ...d, titre: `${d.titre} – ${offre.variante.libelle}`, lien: offre.variante.lien, prix_promo: offre.prix, prix_normal: offre.barre, disponible: true, photo_url: offre.photo ?? d.photo_url ?? null });
       continue;
     }
     const barreIdentique = offre.barre === undefined || (offre.barre !== null && memePrix(offre.barre, d.prix_normal));

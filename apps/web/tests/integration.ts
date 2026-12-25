@@ -4249,7 +4249,7 @@ async function main() {
       const ecartsSources = async () =>
         (await client.query<{ m: string[] }>("select http_prive.ecarts_sources() as m")).rows[0]!.m;
       const attendues = (await client.query<{ s: string[] }>("select http_prive.sources_attendues() as s")).rows[0]!.s;
-      check("23 sources attendues (8 + 10 du lot SRC-5 + 5 du lot SRC-6, migration 0055), bringo-casablanca en tête", attendues.length === 23 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
+      check("29 sources attendues (8 + 10 du lot SRC-5 + 5 du lot SRC-6 + 6 du lot SRC-8, migration 0056), bringo-casablanca en tête", attendues.length === 29 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
       const manquantes = await ecartsSources();
       check("une seule source avec ligne du jour → 22 écarts", manquantes.length === 22 && !manquantes.some((m) => m.includes("source kiabi ")));
       check(

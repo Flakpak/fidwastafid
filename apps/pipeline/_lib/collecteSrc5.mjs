@@ -147,6 +147,20 @@ export function parseWoo(produits, source, cfg) {
     }
     const origines = (p?.categories || []).map((c) => decoderEntitesHtml(c?.name || "").trim()).filter((n) => n && n !== ".");
     const categorie = categoriser(source, cfg, titre, origines);
+    // 69ᵉ amendement : prix, prix barré et stock d'une même variante. La liste rend le plus petit prix et le plus petit prix
+    // barré, parfois de deux variantes différentes : la fiche tranche, ou l'offre est laissée. Aucun relevé de prix ici.
+    if (p?.type === "variable" && cfg.variantes === "fiche") {
+      if (!p?.permalink) rejets.push({ nom: titre, raison: "permalink absent — lien produit non constructible" });
+      else {
+        const prix = prixDepuisCentimes(p?.prices?.price, p?.prices?.currency_minor_unit);
+        deals.push({ titre, prix_promo: prix, prix_normal: null, categorie, rayon: origines.join(SEPARATEUR_ORIGINES) || null, description: null, photo_url: p?.images?.[0]?.src || null, lien: p.permalink, date_fin: dateFinDepuisISO(p?.date_on_sale_to), disponible: p?.is_in_stock === false ? false : null, a_variantes: true });
+      }
+      continue;
+    }
+    if (p?.type === "variable" && cfg.variantes === "uniformes" && !/<del\b/i.test(p?.price_html ?? "")) {
+      rejets.push({ nom: titre, raison: "prix ou prix barré différents d'une variante à l'autre" });
+      continue;
+    }
     const unite = p?.prices?.currency_minor_unit;
     const prixPromo = prixDepuisCentimes(p?.prices?.sale_price, unite);
     const prixNormal = prixDepuisCentimes(p?.prices?.regular_price, unite);
@@ -240,6 +254,122 @@ export function produitsJsonLd(html) {
     }
   }
   return index;
+}
+
+/** « 1,199.00 MAD », « 1350.00 dhs » (point décimal, virgule des milliers) → nombre ; tout autre texte → null. */
+export function parsePrixPoint(texte) {
+  const m = /(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(?![\d,.])/.exec(String(texte ?? "").replace(/\s+/g, " "));
+  return m ? positif(`${m[1].replace(/,/g, "")}${m[2] ?? ""}`) : null;
+}
+
+/** Plus grande image d'un `srcset`, sans les images de remplacement (`data:`). */
+const plusGrande = (srcset) =>
+  String(srcset ?? "")
+    .split(/,\s+/)
+    .map((s) => /^(https?:\S+)\s+(\d+)w$/.exec(s.trim()))
+    .filter(Boolean)
+    .sort((a, b) => Number(b[2]) - Number(a[2]))[0]?.[1] ?? null;
+
+/**
+ * Liste WooCommerce en HTML (Skechers, King Jouet : pas de Store API) → { deals, rejets, releves, lus, suivante }.
+ * `<del>` et `<ins>` : WooCommerce ne les affiche pour un produit à variantes que si toutes ont le même prix et le même prix
+ * barré ; une fourchette n'en porte pas, elle est donc laissée (69ᵉ amendement).
+ */
+export function parseWooHtml(html, source, cfg, urlPage) {
+  const $ = cheerio.load(html);
+  const deals = [];
+  const rejets = [];
+  const releves = [];
+  const vus = new Set();
+  let lus = 0;
+  $("li.product").each((_, el) => {
+    const c = $(el);
+    const href = c.find(cfg.carte.lien).first().attr("href") ?? "";
+    const lien = href ? new URL(sansAncre(href), urlPage).href : null;
+    const a = c.find(cfg.carte.titre).first().text() || c.find(cfg.carte.lien).first().attr("aria-label") || "";
+    const titre = decoderEntitesHtml(a.replace(/\s+/g, " ").trim());
+    if (lien && vus.has(lien)) return;
+    lus++;
+    // « __trashed » : fiche mise à la corbeille par le site, encore présente dans une liste.
+    if (!lien || titre.length < 3 || new URL(lien).hostname.replace(/^www\./, "") !== cfg.domaine || /__trashed/.test(lien)) {
+      rejets.push({ nom: titre || "(sans nom)", raison: "nom ou lien introuvable" });
+      return;
+    }
+    vus.add(lien);
+    const barre = parsePrixPoint(c.find(".price del").first().text());
+    const remise = parsePrixPoint(c.find(".price ins").first().text());
+    const prix = remise ?? (c.find(".price .amount").length === 1 ? parsePrixPoint(c.find(".price .amount").first().text()) : null);
+    const disponible = c.hasClass("outofstock") ? false : c.hasClass("instock") && !cfg.stockSurFiche ? true : null;
+    const chemin = new URL(lien).pathname.split("/").filter(Boolean).slice(1, -1).reverse().map((s) => decoderSegment(s).replace(/-/g, " "));
+    const gammes = [...String(c.attr("class")).matchAll(/product_cat-([\w-]+)/g)].map((m) => m[1].replace(/-/g, " "));
+    const origines = chemin.length > 0 ? chemin : gammes;
+    const categorie = categoriser(source, cfg, titre, origines);
+    const img = c.find("img").last();
+    const photo = plusGrande(img.attr("data-srcset")) ?? plusGrande(img.attr("srcset")) ?? img.attr("data-orig-src") ?? img.attr("src") ?? null;
+    const photoUrl = photo && !photo.startsWith("data:") ? new URL(photo, urlPage).href : null;
+    const origine = origines.join(SEPARATEUR_ORIGINES) || null;
+    const sku = c.find("[data-product_sku]").first().attr("data-product_sku") || null;
+    if (prix !== null) releves.push({ titre, prix, prixNormal: barre, lien, dateFin: null, photoUrl, categorie, origine, sku, disponible });
+    if (remise === null || barre === null) {
+      rejets.push({ nom: titre, raison: `non remisé (promo=${remise ?? "?"}, normal=${barre ?? "?"})`, silencieux: true });
+      return;
+    }
+    if (barre <= remise) {
+      rejets.push({ nom: titre, raison: `prix incohérent (normal ${barre} <= promo ${remise})` });
+      return;
+    }
+    deals.push({ titre, prix_promo: remise, prix_normal: barre, categorie, rayon: origine, description: null, photo_url: photoUrl, lien, date_fin: null, disponible });
+  });
+  const suivante = $("link[rel=next]").attr("href") || $("a.next").first().attr("href") || null;
+  return { deals, rejets, releves, lus, suivante: suivante ? new URL(suivante, urlPage).href : null };
+}
+
+/**
+ * Puma (PrestaShop, thème de la marque) : à l'inverse du thème standard, `.price` porte « À l'origine : 850,00 MAD », donc
+ * le prix BARRÉ, et `.regular-price` le prix courant. Le lien d'une carte contient le numéro d'une taille, qui change avec
+ * le stock : il est ramené à l'adresse du produit, que le site utilise aussi. Le stock n'est jamais dans la liste.
+ */
+export function parsePuma(html, source, cfg, urlPage) {
+  const $ = cheerio.load(html);
+  const deals = [];
+  const rejets = [];
+  const releves = [];
+  const vus = new Set();
+  let lus = 0;
+  $(".js-product-miniature").each((_, el) => {
+    const c = $(el);
+    const href = sansAncre(c.find("a.product-thumbnail").first().attr("href") ?? "");
+    const attribut = c.attr("data-id-product-attribute") ?? "";
+    const lien = href ? new URL(attribut ? href.replace(`-${attribut}-`, "-") : href, urlPage).href : null;
+    const titre = decoderEntitesHtml(c.find(".product-title").first().text().replace(/\s+/g, " ").trim());
+    if (lien && vus.has(lien)) return;
+    lus++;
+    if (!lien || titre.length < 3) {
+      rejets.push({ nom: titre || "(sans nom)", raison: "nom ou lien introuvable" });
+      return;
+    }
+    vus.add(lien);
+    const affiche = c.find(".price").first().text();
+    const barre = /origine/i.test(affiche) ? parsePrix(affiche) : null;
+    const prix = parsePrix(barre === null ? affiche : c.find(".regular-price").first().text());
+    const origines = origineDepuisLien(lien, true);
+    const categorie = categoriser(source, cfg, titre, origines);
+    const img = c.find("a.product-thumbnail img").first();
+    const photo = img.attr("data-full-size-image-url") || img.attr("src") || null;
+    const origine = origines.join(SEPARATEUR_ORIGINES) || null;
+    if (prix !== null) releves.push({ titre, prix, prixNormal: barre, lien, dateFin: null, photoUrl: photo, categorie, origine, marque: "Puma", disponible: null });
+    if (prix === null || barre === null) {
+      rejets.push({ nom: titre, raison: `non remisé (promo=${prix ?? "?"}, normal=${barre ?? "?"})`, silencieux: true });
+      return;
+    }
+    if (barre <= prix) {
+      rejets.push({ nom: titre, raison: `prix incohérent (normal ${barre} <= promo ${prix})` });
+      return;
+    }
+    deals.push({ titre, prix_promo: prix, prix_normal: barre, categorie, rayon: origine, description: null, photo_url: photo, lien, date_fin: null, disponible: null });
+  });
+  const suivante = $("link[rel=next]").attr("href") || $("a[rel=next]").first().attr("href") || null;
+  return { deals, rejets, releves, lus, suivante: suivante ? new URL(suivante, urlPage).href : null };
 }
 
 const SELECTEURS_PROMO = [".product-price-and-shipping .price-sale", ".product-price-and-shipping .price", ".product-price-and-shipping .product-price", ".price"];

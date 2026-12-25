@@ -37,7 +37,16 @@ export const ETAPES_SOURCES = {
   playstore: ["scraping_playstore", "insertion_playstore"],
   lemobilier: ["scraping_lemobilier", "insertion_lemobilier"],
   mojaa: ["scraping_mojaa", "insertion_mojaa"],
+  delonghi: ["scraping_delonghi", "insertion_delonghi"],
+  puma: ["scraping_puma", "insertion_puma"],
+  dolidol: ["scraping_dolidol", "insertion_dolidol"],
+  "king-jouet": ["scraping_king_jouet", "insertion_king_jouet"],
+  gobebe: ["scraping_gobebe", "insertion_gobebe"],
+  skechers: ["scraping_skechers", "insertion_skechers"],
 };
+
+/** Sources collectées dans leur propre job : leurs étapes ne sont pas celles du job « pipeline », qui envoie le message. */
+export const SOURCES_AUTRE_JOB = ["skechers"];
 
 /** Étapes aval : exécutées quel que soit le résultat des sources (50ᵉ amendement). */
 export const ETAPES_AVAL = {
@@ -71,6 +80,12 @@ export const HOTES_SOURCES = {
   playstore: "playstore.ma",
   lemobilier: "lemobilier.ma",
   mojaa: "mojaa.com",
+  delonghi: "delonghi.ma",
+  puma: "puma.com",
+  dolidol: "dolidol.ma",
+  "king-jouet": "king-jouet.ma",
+  gobebe: "gobebe.ma",
+  skechers: "skechers.ma",
 };
 
 const LIBELLES_CAUSE = {
@@ -147,6 +162,9 @@ export function evaluerSources({ attendues, lignes, etapes = {}, incidents = ana
     const hote = fragment ? [...incidents.domaines.keys()].find((h) => h.endsWith(fragment)) : undefined;
     const causeDomaine = hote ? `robots.txt de ${hote} : ${incidents.domaines.get(hote)}` : null;
 
+    if (!ligne && SOURCES_AUTRE_JOB.includes(source)) {
+      return { source, statut: "echec", cause: null, inseres: 0, refus, detail: ["pas encore de résultat (job à part)", causeDomaine].filter(Boolean).join(" — ") };
+    }
     if (!ligne) {
       const [scraping, insertion] = ETAPES_SOURCES[source] ?? [];
       const sortie = (id) => etapes[id]?.outcome;

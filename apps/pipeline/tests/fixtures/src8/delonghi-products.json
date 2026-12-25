@@ -1,0 +1,341 @@
+{
+ "products": [
+  {
+   "id": 15415835459886,
+   "title": "Machine à expresso DELONGHI EC950.M Dedica Maestro Plus Métal",
+   "handle": "machine-a-expresso-delonghi-ec950-m-dedica-maestro-plus-metal",
+   "published_at": "2026-10-10T16:20:30+00:00",
+   "created_at": "2026-10-10T11:05:07+00:00",
+   "updated_at": "2026-12-25T17:00:51+00:00",
+   "vendor": "De'Longhi",
+   "product_type": "Machines à expresso",
+   "tags": [
+    "Auto LatteArt",
+    "Dedica",
+    "Dedica Maestro Plus",
+    "google-cafe-stock",
+    "Machine expresso manuelle",
+    "Nouveauté"
+   ],
+   "variants": [
+    {
+     "id": 67689496412462,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "EC950.M",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "3999.00",
+     "grams": 0,
+     "compare_at_price": "4499.00",
+     "position": 1,
+     "product_id": 15415835459886,
+     "created_at": "2026-10-10T11:05:07+00:00",
+     "updated_at": "2026-12-25T17:00:51+00:00"
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ],
+   "images": [
+    {
+     "id": 55303375585582,
+     "created_at": "2026-10-10T12:39:05+00:00",
+     "position": 1,
+     "updated_at": "2026-12-04T00:19:20+00:00",
+     "product_id": 15415835459886,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0908/8991/2622/files/245807.jpg?v=1796343560",
+     "width": 3000,
+     "height": 3000
+    }
+   ]
+  },
+  {
+   "id": 10491597979950,
+   "title": "De'Longhi Dedica Machine à Expresso Noire (EC685.BK)",
+   "handle": "delonghi-dedica-machine-a-expresso-noire-ec685-bk",
+   "published_at": "2026-04-08T21:30:59+01:00",
+   "created_at": "2026-04-08T21:30:58+01:00",
+   "updated_at": "2026-12-25T17:00:51+00:00",
+   "vendor": "De'Longhi",
+   "product_type": "Machines à expresso",
+   "tags": [
+    "google-cafe-stock"
+   ],
+   "variants": [
+    {
+     "id": 51939716006190,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "EC685.BK",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "2299.00",
+     "grams": 0,
+     "compare_at_price": "2699.00",
+     "position": 1,
+     "product_id": 10491597979950,
+     "created_at": "2026-04-08T21:30:58+01:00",
+     "updated_at": "2026-12-25T17:00:51+00:00"
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ],
+   "images": [
+    {
+     "id": 53618026447150,
+     "created_at": "2026-04-08T21:28:40+01:00",
+     "position": 1,
+     "updated_at": "2026-04-08T21:28:42+01:00",
+     "product_id": 10491597979950,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0908/8991/2622/files/De_LonghiDedicaMachineaExpressoNoire.avif?v=1775680122",
+     "width": 902,
+     "height": 902
+    }
+   ]
+  },
+  {
+   "id": 10488844124462,
+   "title": "Café Clemente Dolce Latte — 100% Arabica Honduras - 500g",
+   "handle": "cafe-clemente-dolce-latte-100-arabica-honduras-500g",
+   "published_at": "2026-04-03T10:12:39+01:00",
+   "created_at": "2026-04-03T10:12:38+01:00",
+   "updated_at": "2026-12-25T17:00:51+00:00",
+   "vendor": "Café Clemente",
+   "product_type": "Café en grains",
+   "tags": [],
+   "variants": [
+    {
+     "id": 51930305954094,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": null,
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "186.00",
+     "grams": 500,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 10488844124462,
+     "created_at": "2026-04-03T10:12:38+01:00",
+     "updated_at": "2026-12-25T17:00:51+00:00"
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ],
+   "images": [
+    {
+     "id": 54065675469102,
+     "created_at": "2026-06-05T13:12:40+01:00",
+     "position": 1,
+     "updated_at": "2026-06-05T13:12:42+01:00",
+     "product_id": 10488844124462,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0908/8991/2622/files/DolceLatte.png?v=1780661562",
+     "width": 1254,
+     "height": 1254
+    }
+   ]
+  },
+  {
+   "id": 10254470807854,
+   "title": "De'Longhi-Filtre à double dose facile à nettoyer (DLSC401)",
+   "handle": "delonghi-filtre-a-double-dose-facile-a-nettoyer-dlsc401",
+   "published_at": "2025-12-19T16:02:51+01:00",
+   "created_at": "2025-12-19T16:02:50+01:00",
+   "updated_at": "2026-12-25T17:00:51+00:00",
+   "vendor": "De'Longhi",
+   "product_type": "Accessoires café",
+   "tags": [],
+   "variants": [
+    {
+     "id": 51485552509230,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "DLSC401",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "129.00",
+     "grams": 0,
+     "compare_at_price": null,
+     "position": 1,
+     "product_id": 10254470807854,
+     "created_at": "2025-12-19T16:02:50+01:00",
+     "updated_at": "2026-12-25T17:00:51+00:00"
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ],
+   "images": [
+    {
+     "id": 52005726159150,
+     "created_at": "2025-12-19T16:02:30+01:00",
+     "position": 1,
+     "updated_at": "2026-12-04T00:36:43+00:00",
+     "product_id": 10254470807854,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0908/8991/2622/files/120281.avif?v=1796344603",
+     "width": 2301,
+     "height": 2301
+    }
+   ]
+  },
+  {
+   "id": 10203579908398,
+   "title": "De'Longhi Dedica Machine à Expresso Rouge (EC685.R)",
+   "handle": "delonghi-dedica-machine-a-expresso-rouge-ec685-r",
+   "published_at": "2025-12-09T15:21:26+01:00",
+   "created_at": "2025-12-09T14:28:33+01:00",
+   "updated_at": "2026-12-25T17:00:51+00:00",
+   "vendor": "De'Longhi",
+   "product_type": "Machines à expresso",
+   "tags": [
+    "google-cafe-stock"
+   ],
+   "variants": [
+    {
+     "id": 51412423770414,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "EC685.R",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "2299.00",
+     "grams": 0,
+     "compare_at_price": "2699.00",
+     "position": 1,
+     "product_id": 10203579908398,
+     "created_at": "2025-12-09T14:28:33+01:00",
+     "updated_at": "2026-12-25T17:00:51+00:00"
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ],
+   "images": [
+    {
+     "id": 51884520341806,
+     "created_at": "2025-12-09T14:25:28+01:00",
+     "position": 1,
+     "updated_at": "2026-12-04T00:29:46+00:00",
+     "product_id": 10203579908398,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0908/8991/2622/files/223690.avif?v=1796344186",
+     "width": 3000,
+     "height": 3000
+    }
+   ]
+  },
+  {
+   "id": 9660330115374,
+   "title": "De'Longhi Dedica Machine à Expresso (EC685.M)",
+   "handle": "delonghi-ec685-m-dedica-machine-a-expresso",
+   "published_at": "2024-11-22T09:40:43+01:00",
+   "created_at": "2024-11-22T09:40:43+01:00",
+   "updated_at": "2026-12-25T17:00:51+00:00",
+   "vendor": "De'Longhi",
+   "product_type": "Machines à expresso",
+   "tags": [
+    "google-cafe-stock"
+   ],
+   "variants": [
+    {
+     "id": 49605579505966,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "option2": null,
+     "option3": null,
+     "sku": "EC685.M",
+     "requires_shipping": true,
+     "taxable": false,
+     "featured_image": null,
+     "available": true,
+     "price": "2299.00",
+     "grams": 0,
+     "compare_at_price": "2699.00",
+     "position": 1,
+     "product_id": 9660330115374,
+     "created_at": "2024-11-22T09:40:44+01:00",
+     "updated_at": "2026-12-25T17:00:51+00:00"
+    }
+   ],
+   "options": [
+    {
+     "name": "Title",
+     "position": 1,
+     "values": [
+      "Default Title"
+     ]
+    }
+   ],
+   "images": [
+    {
+     "id": 49707752620334,
+     "created_at": "2025-03-27T14:29:47+00:00",
+     "position": 1,
+     "updated_at": "2025-03-27T14:29:53+00:00",
+     "product_id": 9660330115374,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0908/8991/2622/files/Capture_d_ecran_2025-03-27_a_14.29.36.png?v=1743085793",
+     "width": 2482,
+     "height": 2468
+    }
+   ]
+  }
+ ]
+}

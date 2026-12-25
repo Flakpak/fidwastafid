@@ -10,6 +10,7 @@ import { ecrireAvecTrace } from "./ficheProduit.mjs";
 import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
+import { SOURCES_SRC8 } from "./sourcesSrc8.mjs";
 
 export const JOURS_CANDIDAT = 3;
 /** Par SOURCE (SRC-6) : aucune n'épuise les places des autres, leurs sites sont lus en parallèle. */
@@ -42,6 +43,7 @@ export const HOTES_VERIFIABLES = {
     Object.entries(SOURCES_SRC5).map(([source, cfg]) => [source, cfg.methode === "prestashop" || cfg.methode === "shopify" || cfg.methode === "woo" ? cfg.domaine : cfg.domaine.replace(/^www\./, "")])
   ),
   ...Object.fromEntries(Object.entries(SOURCES_SRC6).map(([source, cfg]) => [source, cfg.domaine])),
+  ...Object.fromEntries(Object.entries(SOURCES_SRC8).map(([source, cfg]) => [source, cfg.domaine.replace(/^www\./, "")])),
 };
 
 const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");

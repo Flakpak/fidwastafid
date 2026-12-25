@@ -51,6 +51,8 @@ import {
 export { JOURS_CANDIDAT, PLAFOND_VERIFICATIONS, BUDGET_SITE_MS, MOTIFS, expire, chargerCandidats, selectionner, relevesVerification, appliquer };
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
+import { SOURCES_SRC8 } from "./sourcesSrc8.mjs";
+import { lireDolidol, lirePageWoo, lirePuma, varianteDuLien } from "./lecteursProduit.mjs";
 
 export const JOURS_SANS_EXTRACTION = 7;
 export const JOURS_NON_REVU = 21;
@@ -58,6 +60,11 @@ export const DELAI_MS = 10_000;
 /** Intervalle minimal entre deux requêtes d'un même domaine. */
 export const INTERVALLE_DEFAUT_MS = 1_000;
 export const INTERVALLES_MS = { "kiabi.ma": 3_000 };
+/**
+ * Budget de lecture plus court pour un site à Crawl-delay long (69ᵉ amendement). Skechers : 60 s par requête, donc 6 fiches,
+ * puis 5 témoins au plus ; avec les 12 minutes communes, les témoins feraient dépasser la limite de l'étape (17 minutes).
+ */
+export const BUDGETS_PAR_SOURCE_MS = { skechers: 6 * 60_000 };
 /** 429 consécutifs sur un domaine : on l'abandonne pour ce run. */
 export const MAX_429 = 3;
 /** Attente après un 429 sans Retry-After ; au-delà du plafond, domaine abandonné. */
@@ -233,6 +240,44 @@ REGLES.playstore = {
 };
 REGLES.lemobilier = { hote: SOURCES_SRC6.lemobilier.domaine, identifiant: idPrestashop, lire: ({ html }) => lireLeMobilier(html) };
 REGLES.decathlon = { hote: SOURCES_SRC6.decathlon.domaine, identifiant: idDecathlon, lire: ({ html, deal }) => lireDecathlon(html, deal.lien) };
+
+/**
+ * Règles du lot SRC-8 (69ᵉ amendement). Fiche inexistante : 404 sur les six sites (mesuré le 25/12/2026).
+ *  - De'Longhi : Shopify, comme SRC-5 et SRC-6.
+ *  - Gobébé : /<slug>/ et Store API, comme Ambiance Design.
+ *  - Dolidol : /produit/<slug>/. Une offre porte sa dimension dans son lien : c'est elle qui est relue, sur la fiche ;
+ *    un produit sans dimension est relu par la Store API.
+ *  - Puma : /<rayon>/<id>-<slug>.html, stock par taille sur la fiche.
+ *  - Skechers : /produit/<slug>/ ; King Jouet : /categories/<rayons>/<slug>/ ; prix et stock lus sur la fiche.
+ */
+const unSegment = (url) => {
+  const s = segments(url);
+  return s.length === 1 ? s[0] : null;
+};
+const apiWoo = (domaine, identifiant) => (url) => `https://${domaine}/wp-json/wc/store/v1/products?slug=${encodeURIComponent(identifiant(url) ?? "")}`;
+REGLES.delonghi = {
+  hote: SOURCES_SRC8.delonghi.domaine.replace(/^www\./, ""),
+  identifiant: apres("products"),
+  api: (url) => `https://${SOURCES_SRC8.delonghi.domaine}/products/${encodeURIComponent(apres("products")(url))}.js`,
+  lire: ({ api, deal }) => lireShopifyJs(api, deal.prix),
+};
+REGLES.puma = { hote: SOURCES_SRC8.puma.domaine, identifiant: idPrestashop, lire: ({ html }) => lirePuma(html), pageSansProduit: (html) => !ficheProduitPrestashop(html) };
+REGLES.dolidol = {
+  hote: SOURCES_SRC8.dolidol.domaine,
+  identifiant: apres("produit"),
+  api: apiWoo(SOURCES_SRC8.dolidol.domaine, apres("produit")),
+  lire: ({ api, html, deal }) => (varianteDuLien(deal.lien) ? lireDolidol(html, deal.lien) : lireWoo(api, html)),
+};
+REGLES["king-jouet"] = {
+  hote: SOURCES_SRC8["king-jouet"].domaine,
+  identifiant: (url) => {
+    const s = segments(url);
+    return s[0] === "categories" && s.length >= 3 ? s.at(-1) : null;
+  },
+  lire: ({ html, deal }) => lirePageWoo(html, deal.prix),
+};
+REGLES.gobebe = { hote: SOURCES_SRC8.gobebe.domaine, identifiant: unSegment, api: apiWoo(SOURCES_SRC8.gobebe.domaine, unSegment), lire: ({ api, html }) => lireWoo(api, html) };
+REGLES.skechers = { hote: SOURCES_SRC8.skechers.domaine, identifiant: apres("produit"), lire: ({ html, deal }) => lirePageWoo(html, deal.prix) };
 
 const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
 
@@ -473,7 +518,7 @@ export async function visiter(candidats, { ouvrirUrl, maintenant = Date.now, bud
     [...parSource].map(async ([source, lot]) => {
       const faites = [];
       for (const deal of lot) {
-        if (maintenant() - depart >= budgetMs) {
+        if (maintenant() - depart >= Math.min(budgetMs, BUDGETS_PAR_SOURCE_MS[source] ?? Infinity)) {
           horsBudget[source] = lot.length - faites.length;
           break;
         }

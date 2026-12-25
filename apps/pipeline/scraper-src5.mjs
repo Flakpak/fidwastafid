@@ -23,7 +23,8 @@ import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter, delais, creerBudgetTemps } from "./robots.mjs";
 import { SOURCES_SRC5 } from "./_lib/sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
-import { parsePresta16 } from "./_lib/collecteSrc5.mjs";
+import { SOURCES_SRC8, entreesDuJour, modeleDuLien } from "./_lib/sourcesSrc8.mjs";
+import { parsePresta16, parsePuma, parseWooHtml } from "./_lib/collecteSrc5.mjs";
 import { termeNonNeuf } from "./_lib/produitNeuf.mjs";
 import { termePirate } from "./_lib/produitPirate.mjs";
 import { confirmerStock, unParModele } from "./_lib/stockFiche.mjs";
@@ -36,11 +37,11 @@ import { evaluerRemise } from "./remise.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
 import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher } from "./_lib/collecteSrc5.mjs";
 
-export const MAX_PAGES = { shopify: 20, woo: 30, prestashop: 40, presta16: 1, yvesrocher: 4 };
+export const MAX_PAGES = { shopify: 20, woo: 30, prestashop: 40, presta16: 1, yvesrocher: 4, puma: 40, woohtml: 90 };
 
-/** Sources lues par ce collecteur : SRC-5, et SRC-6 hors Decathlon (scraper-decathlon.mjs). */
-export const SOURCES_COLLECTEUR = { ...SOURCES_SRC5, ...Object.fromEntries(Object.entries(SOURCES_SRC6).filter(([, c]) => c.methode !== "decathlon")) };
-const LECTEURS_HTML = { yvesrocher: parseYvesRocher, prestashop: parsePrestashop, presta16: parsePresta16 };
+/** Sources lues par ce collecteur : SRC-5, SRC-6 hors Decathlon (scraper-decathlon.mjs), SRC-8. */
+export const SOURCES_COLLECTEUR = { ...SOURCES_SRC5, ...Object.fromEntries(Object.entries(SOURCES_SRC6).filter(([, c]) => c.methode !== "decathlon")), ...SOURCES_SRC8 };
+const LECTEURS_HTML = { yvesrocher: parseYvesRocher, prestashop: parsePrestashop, presta16: parsePresta16, puma: parsePuma, woohtml: parseWooHtml };
 const LIMITE_SHOPIFY = 250;
 const PAR_PAGE_WOO = 100;
 
@@ -57,7 +58,7 @@ async function obtenir(url, accept) {
  * Parcourt la source. `lire(url)` rend le corps de l'URL (texte). Retourne tout ce que lit le collecteur ;
  * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
  */
-export async function collecter(source, cfg, { lire, budget, enLigne = null, journaliser = console.log }) {
+export async function collecter(source, cfg, { lire, budget, enLigne = null, jour = Math.floor(Date.now() / 86_400_000), journaliser = console.log }) {
   const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false };
   const max = MAX_PAGES[cfg.methode];
   /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
@@ -123,7 +124,7 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
   } else {
     // PrestaShop ou Yves Rocher : une ou plusieurs pages d'entrée, suite par `rel=next` (PrestaShop).
     const vus = new Set();
-    for (const entree of cfg.entrees) {
+    for (const entree of entreesDuJour(cfg, jour)) {
       let url = entree;
       let pages = 0;
       while (url && pages < max && !vus.has(url)) {
@@ -142,9 +143,39 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
       if (etat.partiel || etat.interrompu) break;
     }
   }
-  if (cfg.stockSurFiche) await lireStockSurFiche(source, etat, { lire, budget, enLigne, journaliser });
-  if (cfg.unParModele) garderUnParModele(etat, (d) => d.titre.toLowerCase(), journaliser);
+  // Pages lues par tranches : ce qui manque aujourd'hui n'a pas disparu, aucune expiration par absence.
+  if (cfg.entreesTournantes) etat.plafond = true;
+  const modele = cfg.modele ? (lien) => modeleDuLien(cfg, lien) : undefined;
+  if (cfg.stockSurFiche) await lireStockSurFiche(source, etat, { lire, budget, enLigne, modele, journaliser });
+  if (cfg.modele && enLigne) laisserModelesEnLigne(etat, { enLigne, modele, journaliser });
+  if (cfg.unParModele) garderUnParModele(etat, (d) => (cfg.modele ?? ((t) => t.toLowerCase()))(d.titre), journaliser);
+  if (cfg.nouvellesParPassage) limiterNouvelles(etat, cfg.nouvellesParPassage, journaliser);
   return etat;
+}
+
+/**
+ * Un modèle déjà en ligne garde son coloris : les autres ne sont pas proposés (65ᵉ et 69ᵉ amendements). L'offre en ligne
+ * elle-même reste dans l'archive, marquée, et c'est elle qu'`unParModele` garde.
+ */
+export function laisserModelesEnLigne(etat, { enLigne, modele, journaliser = console.log }) {
+  const modeles = new Set([...enLigne.keys()].map(modele));
+  const avant = etat.deals.length;
+  etat.deals = etat.deals.filter((d) => enLigne.has(d.lien) || !modeles.has(modele(d.lien))).map((d) => (enLigne.has(d.lien) ? { ...d, deja_en_ligne: true } : d));
+  journaliser(`👟 Modèles déjà en ligne sous un autre coloris : ${avant - etat.deals.length} offre(s) laissée(s).`);
+}
+
+/**
+ * Site à Crawl-delay long : chaque nouvelle offre coûte une photo, donc un délai entier. Seules les meilleures nouvelles
+ * offres du jour partent, le reste passe les jours suivants. Celles déjà en ligne sont suivies par les relevés de prix.
+ */
+export function limiterNouvelles(etat, max, journaliser = console.log) {
+  const taux = (d) => 1 - d.prix_promo / d.prix_normal;
+  const nouvelles = etat.deals
+    .filter((d) => d.deja_en_ligne !== true && d.disponible !== false && evaluerRemise(d.prix_promo, d.prix_normal, d.categorie).retenu)
+    .sort((a, b) => taux(b) - taux(a) || a.lien.localeCompare(b.lien));
+  etat.candidates = nouvelles.length;
+  etat.deals = nouvelles.slice(0, max);
+  journaliser(`🐢 Nouvelles offres : ${etat.deals.length} transmise(s) sur ${nouvelles.length} candidate(s), le reste les jours suivants.`);
 }
 
 /** 65ᵉ amendement : une fiche par modèle, jamais une par coloris ou par taille. */
@@ -159,7 +190,17 @@ export function garderUnParModele(etat, cle, journaliser = console.log) {
  * stock est connu restent « revues » ; la lecture n'est donc jamais complète et n'autorise aucune expiration par absence.
  */
 export async function lireStockSurFiche(source, etat, { lire, budget, enLigne = null, modele, journaliser = console.log }) {
-  const { deals, bilan } = await confirmerStock(etat.deals, { lire, budget, enLigne, modele, journaliser, lireFiche: (html, lien) => lireFicheSource(source, html, lien) });
+  const lireTexte = async (url, accept) => {
+    const r = await lire(url, accept);
+    return typeof r === "string" ? r : r.corps; // WooCommerce : { corps, totalPages }
+  };
+  const lus = await confirmerStock(etat.deals, { lire: lireTexte, budget, enLigne, modele, journaliser, lireFiche: (html, lien, categorie) => lireFicheSource(source, html, lien, categorie) });
+  const { bilan } = lus;
+  // Prix par variante : le relevé est celui de la variante retenue, avec son titre et son lien ; jamais celui de la liste.
+  for (const d of lus.deals.filter((x) => x.a_variantes === true && x.disponible === true)) {
+    etat.releves.push({ titre: d.titre, prix: d.prix_promo, prixNormal: d.prix_normal, lien: d.lien, dateFin: d.date_fin, photoUrl: d.photo_url, categorie: d.categorie, origine: d.rayon, disponible: true });
+  }
+  const deals = lus.deals.map(({ a_variantes: _, ...d }) => d);
   const enStock = new Map(deals.filter((d) => d.disponible === true).map((d) => [d.lien, d]));
   etat.deals = deals;
   etat.releves = etat.releves.filter((r) => enStock.has(r.lien)).map((r) => ({ ...r, disponible: true }));
@@ -169,7 +210,7 @@ export async function lireStockSurFiche(source, etat, { lire, budget, enLigne = 
   etat.plafond = true;
   etat.fiches = bilan;
   journaliser(
-    `🔎 Stock lu sur la fiche : ${bilan.dejaEnLigne} déjà en ligne (non relues), ${bilan.lues} fiche(s) lue(s), ${bilan.enStock} en stock, ${bilan.epuisees} épuisée(s), ${bilan.disparues} disparue(s), ` +
+    `🔎 Stock lu sur la fiche : ${bilan.dejaEnLigne} déjà en ligne (non relues), ${bilan.lues} fiche(s) lue(s), ${bilan.enStock} en stock, ${bilan.epuisees} épuisée(s), ${bilan.disparues} disparue(s), ${bilan.sansRemise} sans remise, ` +
       `${bilan.prixDifferent} prix différent(s) de la liste, ${bilan.illisibles} illisible(s), ${bilan.nonLues} candidate(s) non lue(s) ce jour.`
   );
 }
@@ -220,6 +261,7 @@ export function resumeSimulation(source, deals, etat, crawlDelayS, debut) {
   const rejets = {};
   const noter = (m) => (rejets[m] = (rejets[m] ?? 0) + 1);
   let retenus = 0;
+  const gardees = [];
   const categories = {};
   for (const d of deals) {
     categories[d.categorie] = (categories[d.categorie] ?? 0) + 1;
@@ -229,8 +271,10 @@ export function resumeSimulation(source, deals, etat, crawlDelayS, debut) {
     else if (d.disponible === false) noter("epuise");
     else {
       const r = evaluerRemise(d.prix_promo, d.prix_normal, d.categorie);
-      if (r.retenu) retenus++;
-      else noter(r.motif);
+      if (r.retenu) {
+        retenus++;
+        gardees.push({ titre: d.titre, prix: d.prix_promo, barre: d.prix_normal, enStock: d.disponible === true, lien: d.lien });
+      } else noter(r.motif);
     }
   }
   return {
@@ -239,8 +283,12 @@ export function resumeSimulation(source, deals, etat, crawlDelayS, debut) {
     requetes: etat.requetes,
     lus: etat.lus,
     extraits: deals.length,
+    ...(etat.candidates === undefined ? {} : { candidates: etat.candidates }),
+    ...(etat.fiches ? { fiches: etat.fiches } : {}),
     retenusAvantPlafond: retenus,
     retenusApresPlafond: Math.min(retenus, 100),
+    enStock: gardees.filter((g) => g.enStock).length,
+    exemples: gardees.slice(0, 3),
     rejets,
     autre: categories.Autre ?? 0,
     partAutre: deals.length ? Math.round(((categories.Autre ?? 0) / deals.length) * 1000) / 10 : 0,
@@ -264,7 +312,7 @@ async function main() {
   const lire = lecteurReseau(cfg);
   let etat;
   try {
-    const enLigne = cfg.stockSurFiche && !simulation ? await chargerDejaEnLigne(source) : null;
+    const enLigne = (cfg.stockSurFiche || cfg.modele) && !simulation ? await chargerDejaEnLigne(source) : null;
     etat = await collecter(source, cfg, { lire, budget, enLigne });
   } catch (err) {
     console.error(`❌ ${source} : ${err.message}`);
@@ -276,6 +324,9 @@ async function main() {
     `⏱️ Crawl-delay ${source} : ${crawlDelayS === null ? "non déclaré" : `${crawlDelayS} s`}, intervalle appliqué ${(d?.intervalleMs ?? 1000) / 1000} s, ` +
       `${etat.requetes} requête(s) de collecte en ${Math.round((Date.now() - debut) / 1000)} s${etat.partiel ? " — PARTIEL (budget de 15 minutes épuisé)" : ""}`
   );
+
+  // Crawl-delay long : l'étape suivante (photos) est un autre processus, elle ne connaît pas l'heure du dernier envoi.
+  if (!simulation && cfg.nouvellesParPassage && etat.deals.length > 0 && (d?.intervalleMs ?? 0) > 5_000) await new Promise((r) => setTimeout(r, d.intervalleMs));
 
   const now = new Date().toISOString();
   const deals = etat.deals.map((x) => ({
