@@ -269,3 +269,21 @@ Constats de prix : pages vues par recherche web le 25/12, transmis avec la deman
 
 Relecture prête, **non programmée** : `gh workflow run src-ht-essai.yml --ref audit/src-7 -f partie=relecture-05-01`, avec le même code. Les prix lus se comparent
 à ceux des exécutions 51818432729 (Kenwood, Braun) et 51824559733 (Casa Kids), dont les pages expirent le 08/01/2027 : les télécharger avant.
+
+## 8. Essai de www.marjane.ma (25/12/2026)
+
+Un seul lancement signé depuis un runner GitHub (exécution 51856941092, code figé en a5e5a4f), contrôle de la clé réussi. Un envoi sur les deux permis.
+
+| Lecture | Code | server | cf-mitigated | cf-ray | location |
+|---|---|---|---|---|---|
+| `/robots.txt`, 22:24 UTC | **403** | cloudflare | absent | a6fb40fafb254518-PDX | absent |
+| page « four posable » | non demandée, arrêt au premier 403 | — | — | — | — |
+
+Titre : « Access Restricted ». Texte visible, repris en anglais, espagnol, allemand et arabe : « Access Restricted / Accès Restreint. Votre IP : ... Accès non disponible dans votre région. »
+
+- **Nature** : blocage par région, avec une page propre au site, servie derrière Cloudflare. Ni défi, ni « you have been blocked », ni code 1010 ou 1020.
+- **Ce que le texte met en cause** : l'origine de la requête, pas l'identité du robot. `PDX` désigne le centre Cloudflare de Portland (États-Unis) qui l'a reçue.
+- **Non établi** : si le robot signé serait accepté depuis une région admise, et si robots.txt autorise la page. Produits, prix et prix barrés : non mesurés.
+- **Moyen de le lever** : accord de Marjane pour admettre le robot signé quelle que soit la région. Aucun changement d'adresse ni proxy.
+
+L'essai du 23/12 sur `marjane.ma`, sans « www », n'avait pas gardé le corps du refus : rien ne permet de dire si la cause était la même.
