@@ -78,7 +78,7 @@ export function creerApi({ cle, base = "https://api.scaleway.com/serverless-jobs
   };
 }
 
-const taches = async (api, projet) => ((await api("liste des tâches", "GET", `/job-definitions?project_id=${encodeURIComponent(projet)}&page_size=100`)).job_definitions ?? []).filter((t) => t.name === NOM);
+export const taches = async (api, projet) => ((await api("liste des tâches", "GET", `/job-definitions?project_id=${encodeURIComponent(projet)}&page_size=100`)).job_definitions ?? []).filter((t) => t.name === NOM);
 
 /** Supprime la tâche d'essai (reconnue par son nom exact) et rend vrai si l'API confirme qu'il n'en reste aucune. */
 export async function supprimer({ api, projet, dormir }) {
@@ -109,7 +109,7 @@ export const releve = (run, lance) => ({
   lancementDemarrageS: secondes(run.created_at, run.started_at), executionS: secondes(run.started_at, run.terminated_at),
 });
 
-const creer = async (api, projet, { image, taille, startup_command, args }) => {
+export const creer = async (api, projet, { image, taille, startup_command, args }) => {
   const tache = await api("création de la tâche", "POST", "/job-definitions", {
     name: NOM, project_id: projet, image_uri: image, ...taille, startup_command, args, description: "Essai temporaire", job_timeout: "120s", retry_policy: { max_retries: 0 },
   });
@@ -119,7 +119,7 @@ const creer = async (api, projet, { image, taille, startup_command, args }) => {
 };
 
 /** Un lancement, suivi jusqu'à sa fin. Trop long ou illisible : exécution arrêtée, `bloquee` vrai, dernier état connu rendu. */
-async function lancerTache({ api, tache, variables, maintenant, dormir, maxMs }) {
+export async function lancerTache({ api, tache, variables, maintenant, dormir, maxMs }) {
   const lance = maintenant();
   const rep = await api("lancement de la tâche", "POST", `/job-definitions/${tache.id}/start`, { ...(variables ? { environment_variables: variables } : {}), replicas: 1 });
   let run = rep.job_runs[0];

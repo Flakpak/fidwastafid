@@ -1,13 +1,18 @@
-# BRANCHE audit/scw-1 SEULEMENT, à ne jamais fusionner : essai SCW-1 (scripts/audit/scw-1), quatre robots.txt lus depuis
-# une tâche Scaleway temporaire à Paris. La clé du robot ne quitte pas GitHub.
+# BRANCHE audit/scw-2 SEULEMENT, à ne jamais fusionner : étude SCW-2 (scripts/audit/scw-2), quelques pages publiques de
+# Marjane et Duga lues par une tâche Scaleway temporaire à Paris. Aucune clé ne quitte GitHub.
 
 name: src-ht-essai
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      etape:
+        description: "Étape : scripts/audit/scw-2/etapes/<etape>.json"
+        required: true
 
 permissions:
   contents: read
+  actions: read # pages gardées par les étapes précédentes
 
 concurrency:
   group: src-ht-essai
@@ -42,11 +47,33 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: pnpm --filter pipeline run controler-cle-robot
 
-      # Secrets Scaleway donnés à cette seule étape. Le nettoyage repasse à la sortie, même si l'essai est interrompu.
-      - name: Essai depuis Paris
+      - name: Pages des étapes précédentes
         env:
+          GH_TOKEN: ${{ github.token }}
+          ETAPE: ${{ inputs.etape }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/avant"
+          for run in $(node -p 'JSON.parse(require("fs").readFileSync("scripts/audit/scw-2/etapes/" + process.env.ETAPE + ".json", "utf8")).avant.join(" ")'); do
+            gh run download "$run" -n scw-2-pages -D "$RUNNER_TEMP/avant/$run"
+          done
+
+      # Secrets Scaleway donnés à cette seule étape. Le nettoyage repasse à la sortie, même si l'étude est interrompue.
+      - name: Lecture depuis Paris
+        env:
+          SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
           SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
           SCW_DEFAULT_PROJECT_ID: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
+          ETAPE: ${{ inputs.etape }}
+          ETUDE_DOSSIER: ${{ runner.temp }}/pages
+          ETUDE_AVANT: ${{ runner.temp }}/avant
         run: |
-          trap 'apps/pipeline/node_modules/.bin/tsx scripts/audit/scw-1/essai.mjs nettoyer' EXIT
-          apps/pipeline/node_modules/.bin/tsx scripts/audit/scw-1/essai.mjs
+          trap 'apps/pipeline/node_modules/.bin/tsx scripts/audit/scw-2/etude.mjs nettoyer' EXIT
+          apps/pipeline/node_modules/.bin/tsx scripts/audit/scw-2/etude.mjs "$ETAPE"
+
+      - name: Pages gardées
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scw-2-pages
+          path: ${{ runner.temp }}/pages
+          retention-days: 14

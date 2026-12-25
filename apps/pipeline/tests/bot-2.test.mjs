@@ -471,7 +471,7 @@ console.log("BOT-2 — contrôle de la clé en début de collecte");
   for (const f of ["pipeline-quotidien.yml", "bringo-inventaire.yml", "src-ht-essai.yml"]) {
     const w = readFileSync(join(RACINE, ".github/workflows", f), "utf8");
     const i = w.indexOf("run controler-cle-robot");
-    const premiers = ["run scraper-", "run inventaire-bringo", "scripts/audit/src-ht-0.ts", "scripts/audit/scw-1/essai.mjs", "run controler-sources-retirees", "run verifier-disparus"].map((x) => w.indexOf(`${x}`, w.indexOf("\njobs:"))).filter((n) => n >= 0);
+    const premiers = ["run scraper-", "run inventaire-bringo", "scripts/audit/src-ht-0.ts", "scripts/audit/scw-2/etude.mjs", "run controler-sources-retirees", "run verifier-disparus"].map((x) => w.indexOf(`${x}`, w.indexOf("\njobs:"))).filter((n) => n >= 0);
     check(`${f} : contrôle exigé, placé avant toute étape de collecte`, /CONTROLE_CLE_EXIGE: "oui"/.test(w) && i > 0 && premiers.length > 0 && premiers.every((n) => n > i));
   }
 }
