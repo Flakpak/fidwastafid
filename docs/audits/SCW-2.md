@@ -159,7 +159,7 @@ barrés gonflés, qui ne voit pas les écarts entre deux fiches de Duga.
 ## Protection des pages et nettoyage
 
 - **Pages chiffrées : oui.** AES-256-GCM, une clé neuve par run, elle-même chiffrée en RSA 4096 avec la clé publique de la branche. La clé privée est restée sur
-  le PC de Kamel. Contrôle des trois runs qui contiennent des pages : aucun fichier ne contient de HTML lisible, aucun journal non plus ; les 12 corps
+  le PC de Kamel. Contrôle des trois runs qui contiennent des pages : aucun fichier ne contient de HTML lisible, aucun journal non plus ; les 13 corps
   chiffrés ont été relus avec la clé privée, qui refuse toute page modifiée. Le premier run ne contient que robots.txt.
 - Restent en clair : adresse, code HTTP, taille, en-têtes utiles sans cookie, robots.txt.
 - Tâches supprimées : oui, 4 runs sur 4. Fichiers du bucket supprimés : oui, liste vide à la fin de chaque run. Lecture publique du bucket refusée à chaque run.
