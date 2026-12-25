@@ -74,3 +74,15 @@ Dix retenus (`partie-2.json`, budget = 40 moins les requêtes du tri), par offre
 Casa Kids (877), Gobébé (697), Electrosalam (200), Elbarouki (160), Parkman (87), StoreGSM (57), Lhmiza (54), Gamer Store Maroc (37),
 King Jouet (33). Suivants, non audités : Connecto (29 sur 750 produits lus), Evo Trading (26), Link Solutions (25), Bébémaman (25),
 Parfumerie El Hasnaoui (6), EDP (2).
+
+## Complément SRC-8, partie A (figé avant son unique exécution)
+
+`complement-src-8.json`, mode `audit`, 40 requêtes au plus par site. Mêmes contrôles et mêmes classes qu'en partie 1.
+
+- `htmlSeul` : aucune API de plateforme n'est appelée. Obligatoire pour Nespresso (jamais `/graphql`), appliqué aussi à Kärcher.
+- `listesSeules` : seules les pages de `listes` et leurs suivantes. Evo Trading s'arrête à la première page, robots.txt interdit les autres.
+- `carte` : sélecteurs propres au thème du site, essayés avant le gel sur les pages déjà gardées, sans requête.
+- Nespresso : machines et accessoires. Un pack comprenant une machine ou une tasse compte ; un lot de capsules seul est écarté.
+- Kärcher : si aucune page de rayon n'affiche de prix, le site est classé X (demande de devis), sans autre essai.
+- Tecno : une seule requête vers la liste publique appelée par la boutique, en JSON, sans clé. Nouveau refus : C, accord de la marque.
+- La part en promotion n'est mesurée que si le catalogue entier est lu ; sinon « non mesurée ».

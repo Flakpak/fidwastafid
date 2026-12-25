@@ -33,6 +33,7 @@ const releve = (r) => ({ titre: r.titre, prix: r.prix, barre: r.prixNormal > r.p
 /** Lecture d'une page de liste ; les cartes « À l'origine » remplacent la lecture commune, qui prenait l'ancien prix. */
 const lireListe = (html, url, cfg) => {
   const l = lireListeHt2(html, url, cfg);
+  if (cfg.carte) return { ...l, produits: S.cartesChoisies(html, url, cfg.carte) };
   const origine = new Map(S.cartesOrigine(html, url).map((p) => [p.lien, p]));
   return { ...l, produits: [...l.produits.filter((p) => !origine.has(p.lien?.split("#")[0])), ...origine.values()] };
 };
@@ -235,10 +236,16 @@ export async function auditer(cfg, { dossier, rejeu = false, budget = BUDGET, ..
   r.ice = premier(r.legales, "ice");
   r.rc = premier(r.legales, "rc");
 
+  if (cfg.listeJson) {
+    const p = await site.lire(cfg.listeJson, JSON_ACCEPT);
+    r.listeJson = { url: cfg.listeJson, statut: p.statut ?? p.erreur, type: p.entetes?.["content-type"] ?? null, debut: (p.corps ?? "").slice(0, 6000) };
+    return finir({ bilan: enJson(p) ? "liste JSON lue" : "liste JSON refusée ou illisible" });
+  }
+
   // Catalogue : API publique de la plateforme, sinon pages de promotions, puis trois rayons pour la part en promotion.
   const RESERVE = FICHES + 3; // fiches, fiche inexistante, photo et son robots.txt
   const base = accueil.finale;
-  const lecteur = { shopify: ["Shopify products.json", lireShopify], woo: ["WooCommerce Store API", lireWoo], magento: ["Magento GraphQL", lireMagento] }[r.plateforme];
+  const lecteur = !cfg.htmlSeul && { shopify: ["Shopify products.json", lireShopify], woo: ["WooCommerce Store API", lireWoo], magento: ["Magento GraphQL", lireMagento] }[r.plateforme];
   const cat = lecteur ? await lecteur[1](site, cfg, base, RESERVE) : { produits: [], lus: 0, requetes: 0 };
   let bruts = cat.produits;
   let part = null;
@@ -249,9 +256,9 @@ export async function auditer(cfg, { dossier, rejeu = false, budget = BUDGET, ..
     r.requetesCollecte = r.plateforme === "woo" ? Math.max(1, Math.ceil((cat.enPromotion ?? 0) / 100)) : cat.complet ? cat.requetes : null;
   } else {
     const l = A.liens(accueil.corps, base);
-    const listes = await lirePages(site, cfg, [...(cfg.listes ?? []), ...l.promos.slice(0, 4)], RESERVE + 4);
+    const listes = await lirePages(site, cfg, [...(cfg.listes ?? []), ...(cfg.listesSeules ? [] : l.promos.slice(0, 4))], RESERVE + 4);
     const rayons = S.liensRayons(accueil.corps, base).filter((u) => !listes.pages.some((p) => p.url === u));
-    const echantillon = await lirePages(site, cfg, repartir(rayons, 3), RESERVE, 3);
+    const echantillon = await lirePages(site, cfg, cfg.listesSeules ? (cfg.rayonsTemoins ?? []) : repartir(rayons, 3), RESERVE, 3);
     const depuisAccueil = lireListe(accueil.corps, base, cfg).produits;
     bruts = [...listes.produits, ...echantillon.produits, ...depuisAccueil];
     r.methode = bruts.some((p) => p.prix > 0) ? "HTML des listes" : null;

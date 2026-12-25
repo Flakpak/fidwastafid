@@ -149,6 +149,32 @@ export function cartesOrigine(html, base) {
   return out;
 }
 
+/** Cartes d'un thème précis, lues par les sélecteurs de la source ({ el, titre, lien, prix, barre, epuise }). */
+export function cartesChoisies(html, base, c) {
+  const $ = cheerio.load(html);
+  const out = new Map();
+  const montant = (z, sel) => {
+    const e = z.find(sel).first();
+    const brut = Number(e.attr("data-price-amount"));
+    return brut > 0 ? Math.round(brut) : e.length ? (A.montantsTexte(net(e.text()))[0] ?? A.parseMontant(net(e.text()))) : null;
+  };
+  $(c.el).each((_, el) => {
+    const z = $(el);
+    const a = c.lien === "soi" ? z : z.find(c.lien).first();
+    const href = a.attr("href");
+    const titre = net(z.find(c.titre).first().text());
+    const prix = montant(z, c.prix);
+    if (!href || titre.length < 4 || !(prix > 0)) return;
+    const lien = new URL(href, base).href.split("#")[0];
+    if (out.has(lien)) return;
+    const barre = montant(z, c.barre);
+    const img = z.find("img").first();
+    const src = img.attr("data-src") || img.attr("src") || null;
+    out.set(lien, { titre, prix, barre: barre > prix ? barre : null, lien, image: src && !src.startsWith("data:") ? new URL(src, base).href : null, rayon: "", sku: null, ean: null, marque: null, disponible: /\boutofstock\b/.test(z.attr("class") ?? "") ? false : /\binstock\b/.test(z.attr("class") ?? "") ? true : /rupture|[ée]puis[ée]|out of stock|indisponible/i.test(net(z.text())) ? false : null });
+  });
+  return [...out.values()];
+}
+
 /**
  * Fiche contrôlée. Juste si : lue ; prix retrouvé (donnée structurée d'abord, sinon texte) ; prix barré visible ; en
  * stock ; photo ; ni occasion ni reconditionné ; aucun code, carte ou abonnement ; variante retrouvée avec son prix
@@ -159,7 +185,7 @@ export function controlerFiche(page, d) {
   const html = page.corps;
   const $ = cheerio.load(html);
   const ld = A.jsonLdProduits(html).map(A.lireLd);
-  const metas = $("meta[property='product:price:amount'],meta[property='og:price:amount'],[itemprop='price'][content]").map((_, m) => A.parseMontant($(m).attr("content"))).get();
+  const metas = $("[data-price-type='finalPrice'][data-price-amount]").slice(0, 1).map((_, m) => Math.round(Number($(m).attr("data-price-amount")) * 100) / 100).get().concat($("meta[property='product:price:amount'],meta[property='og:price:amount'],[itemprop='price'][content]").map((_, m) => A.parseMontant($(m).attr("content"))).get());
   const visibles = montantsAffiches(html);
   const presta = produitPresta(html);
   const woo = variantesWoo(html);

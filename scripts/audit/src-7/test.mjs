@@ -126,8 +126,16 @@ await essai("site sans prix : passes 1, 3 et 4, puis pages HTML", async () => {
   } });
   assert.ok(r.passes.prixLus && r.passes.passe1.points.includes("/api/products?x=1") && r.passes.passe1.appels.length === 1);
 });
+await essai("SRC-8 : pages seulement, jamais /graphql, prix par sélecteurs", async () => {
+  const vus = [];
+  const carte = { el: ".product-item", titre: ".product-item-name", lien: "a.product-item-link", prix: "[data-price-type=finalPrice]", barre: "[data-price-type=oldPrice]" };
+  const page = '<script>Magento_Theme</script><li class="product-item"><strong class="product-item-name"><a class="product-item-link" href="/f">Machine Pixie</a></strong><span data-price-type="finalPrice" data-price-amount="1299"></span><span data-price-type="oldPrice" data-price-amount="1699"></span></li>';
+  const r = await auditer({ nom: "Mag", accueil: "https://m.ma/", categorieDefaut: "Électroménager", htmlSeul: true, listesSeules: true, carte, listes: ["https://m.ma/machines"] }, { ...base, envoyer: async (u) => { vus.push(u); return new URL(u).pathname === "/robots.txt" ? rep("User-agent: *") : rep(page); } });
+  assert.equal(r.gardees, 1);
+  assert.ok(!vus.some((u) => /graphql/.test(u)));
+});
 await essai("listes : aucun doublon, plafonds", () => {
-  for (const f of ["partie-1.json", "tri-revendeurs.json", "partie-2.json"]) {
+  for (const f of ["partie-1.json", "tri-revendeurs.json", "partie-2.json", "complement-src-8.json"]) {
     const { sites } = JSON.parse(readFileSync(new URL(`./${f}`, import.meta.url), "utf8"));
     assert.equal(new Set(sites.map((s) => s.nom)).size, sites.length);
     assert.equal(new Set(sites.map((s) => cleSite(s.accueil))).size, sites.length);
