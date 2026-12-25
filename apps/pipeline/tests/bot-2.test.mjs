@@ -310,7 +310,7 @@ console.log("BOT-2 — pages publiques : textes validés par Kamel, mot pour mot
     ["p", "", "La collecte a lieu une fois par jour. Le dimanche, une lecture supplémentaire met à jour la liste des rayons d'une enseigne. Il ne dépasse pas une requête par seconde sur un même site. Si votre fichier robots.txt indique un délai Crawl-delay plus long, il l'applique."],
     ["h2", "", "Fichier robots.txt"],
     ["p", "", "Il lit le fichier robots.txt avant toute autre requête, puis le garde en mémoire pour la durée de la collecte, un jour au plus. S'il existe des règles pour « FidwastafidBot », il suit uniquement celles-ci ; sinon, il suit les règles « User-agent: * ». Entre une règle Allow et une règle Disallow, la plus précise l'emporte ; à égalité, Allow l'emporte. Les caractères * et $ sont pris en compte."],
-    ["p", "", "Si le fichier n'existe pas, le site est considéré comme ouvert. S'il est refusé, en erreur ou injoignable, rien n'est lu sur le site lors de cette lecture. En cas de redirection, il suit dix redirections au plus et vérifie les règles robots.txt de chaque adresse avant de la lire."],
+    ["p", "", "Si le fichier n'existe pas, ou si le serveur répond que la demande n'est pas valide (code 400), le site est considéré comme ouvert. S'il est refusé, en erreur ou injoignable, rien n'est lu sur le site lors de cette lecture. En cas de redirection, il suit dix redirections au plus et vérifie les règles robots.txt de chaque adresse avant de la lire."],
     ["h2", "", "Refus et pannes"],
     ["p", "", "Au premier refus (401, 403 ou vérification anti-robot), il arrête ses requêtes sur le site jusqu'à la prochaine lecture programmée. Il ne contourne aucun blocage."],
     ["p", "", "En cas d'erreur temporaire (429 ou 503), il attend en entier le délai Retry-After demandé, ou 10 secondes si aucun délai n'est indiqué, puis réessaie. Une requête est réessayée deux fois au plus. Si l'erreur persiste, ou si l'attente demandée dépasse le temps disponible, il laisse le site jusqu'à la prochaine lecture programmée. Les autres erreurs ne sont pas réessayées."],
@@ -366,11 +366,49 @@ check("* et $ pris en compte", !(await permis("User-agent: *\nDisallow: /*.pdf$"
   await m.client.requeter(`${H}/b`);
   check("Crawl-delay plus long : appliqué", m.vers()[1].t - m.vers()[0].t === 20_000);
 }
-for (const code of [404, 410]) {
+for (const code of [400, 404, 410]) {
   const m = monde((url) => (url.endsWith("/robots.txt") ? [code] : null));
-  check(`fichier inexistant (${code}) : site ouvert`, (await m.client.requeter(`${H}/a`)).status === 200);
+  check(`fichier inexistant ou demande non valide (${code}) : site ouvert`, (await m.client.requeter(`${H}/a`)).status === 200);
 }
-for (const code of [400, 401, 403, 429, 451, 500, 502, 503, 204]) {
+{
+  // BIOU-2 : réponse exacte du stockage des photos de Biougnach (run 51765909138), sans en-tête x-ms-error-code.
+  const AZURE = "https://websitephotosa.blob.core.windows.net";
+  const photo = `${AZURE}/photos/CataloguePhotos/51039/cba417a6-78c4-423b-97d2-feefad7cd4c0.WEBP`;
+  const refusAzure = [
+    400,
+    '<?xml version="1.0" encoding="utf-8"?><Error><Code>OutOfRangeInput</Code><Message>One of the request inputs is out of range.\nRequestId:05146d31-101e-005c-6255-94fdf9000000\nTime:2026-12-25T09:51:37.1988224Z</Message></Error>',
+    { server: "Blob Service Version 1.0 Microsoft-HTTPAPI/2.0", "content-type": "application/xml" },
+  ];
+  const m = monde((url) => (url === `${AZURE}/robots.txt` ? refusAzure : null));
+  const octets = await telechargerImage(photo, { envoyer: m.client.requeter });
+  check("Biougnach (400 OutOfRangeInput) : la photo est lue", octets.toString() === "corps" && m.envois.map((e) => e.url).join() === [`${AZURE}/robots.txt`, photo].join(), m.envois);
+  check("Biougnach (400 OutOfRangeInput) : aucun incident signalé", m.client.incidents.length === 0, m.client.incidents);
+}
+{
+  // Liste figée de TOUS les codes : si cette règle change un jour, cet essai échoue et le changement est visible.
+  const ouverts = [];
+  const malSignales = [];
+  const erreurs = console.error;
+  console.error = () => {}; // près de 400 refus attendus : pas d'annotation GitHub pour chacun
+  try {
+    for (let code = 200; code <= 599; code++) {
+      const m = monde((url) => (url.endsWith("/robots.txt") ? [code, [204, 205, 304].includes(code) ? null : ""] : null));
+      const e = await leve(() => m.client.requeter(`${H}/a`));
+      const lu = m.vers().length === 1;
+      if (lu) ouverts.push(code);
+      const incidents = m.client.incidents.map((i) => i.type).join();
+      if (lu ? e !== null || incidents !== "" : !(e instanceof RefusRobots) || incidents !== "injoignable") malSignales.push(code);
+    }
+  } finally {
+    console.error = erreurs;
+  }
+  check("codes de robots.txt qui laissent lire le site, de 200 à 599 : 200 (règles suivies), 400, 404 et 410, aucun autre", ouverts.join() === "200,400,404,410", ouverts);
+  check("tout autre code : rien n'est lu, un seul incident « injoignable »", malSignales.length === 0, malSignales);
+  const defi = monde((url) => (url.endsWith("/robots.txt") ? [400, "", { "cf-mitigated": "challenge" }] : null));
+  await leve(() => defi.client.requeter(`${H}/a`));
+  check("défi anti-robot en 400 : toujours un refus, rien n'est lu", defi.vers().length === 0 && defi.client.incidents.length === 1);
+}
+for (const code of [401, 403, 429, 451, 500, 502, 503, 204]) {
   const m = monde((url) => (url.endsWith("/robots.txt") ? [code, code === 204 ? null : ""] : null));
   await leve(() => m.client.requeter(`${H}/a`));
   await leve(() => m.client.requeter(`${H}/b`));
