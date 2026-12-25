@@ -61,7 +61,12 @@ jobs:
         env:
           PARTIE: ${{ inputs.partie }}
           AUDIT_ETAT: ${{ runner.temp }}/audit
-        run: apps/pipeline/node_modules/.bin/tsx scripts/audit/src-7/audit.mjs "$PARTIE"
+        run: |
+          if [ "$PARTIE" = "marjane" ]; then
+            apps/pipeline/node_modules/.bin/tsx scripts/audit/src-7/marjane.mjs
+          else
+            apps/pipeline/node_modules/.bin/tsx scripts/audit/src-7/audit.mjs "$PARTIE"
+          fi
 
       - name: Statuts HTTP par site
         if: always()
