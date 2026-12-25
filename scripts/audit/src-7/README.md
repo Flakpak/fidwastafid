@@ -1,0 +1,53 @@
+# SRC-7 — critères figés avant chaque partie
+
+Audit en lecture seule, non branché au pipeline : les marques d'abord, les revendeurs ensuite. Résultats : `docs/audits/SRC-7.md`.
+
+| Fichier | Rôle |
+|---|---|
+| `partie-1.json` | boutiques de marques (1a, 1b, 1c et neuf boutiques trouvées en 1e) |
+| `audit.mjs` | audit complet, tri rapide (8 requêtes), second passage (fiches et pages légales manquantes) |
+| `commun.mjs` | règles de lecture ; `lecture.mjs` : société, variantes, contrôle d'une fiche |
+| `test.mjs` | essais sans réseau |
+
+Repris sans changement de la branche `docs/src-ht-2` (PR 429) : `../src-ht-2/`, `../src-ht-3/`.
+
+## Règles de lecture
+
+- Runner GitHub, client signé commun, après l'étape « Contrôle de la clé du robot ». Signature impossible : arrêt complet.
+- robots.txt avant tout ; 40 requêtes au plus par site pour les deux passages réunis, échecs et redirections compris ;
+  2 s au moins entre deux requêtes, ou le Crawl-delay s'il est plus long ; 15 minutes au plus par site.
+- Premier 401, 403, 429 ou défi : le site est arrêté. Aucune clé trouvée dans le code d'un site n'est utilisée.
+- Hébergeur des photos : 3 requêtes au plus. Site mondial de la marque : 4 au plus, pour y chercher le lien vers la boutique.
+
+## Boutique officielle
+
+Prouvée par l'un des deux : le site mondial de la marque y renvoie (ou l'adresse est un sous-domaine ou une rubrique de ce
+site) ; ou une société est nommée dans les mentions légales. « Officiel » écrit par le site lui-même ne compte pas.
+
+## Offre gardée
+
+`evaluerRemise` retient la remise ; ni épuisée dans la liste, ni occasion, ni contenu exclu ; lien direct. Nespresso : capsules,
+lots et offres réservées aux entreprises écartés. Revendeurs : mentions « inspiré », « type », « générique », « copie » écartées.
+« Combien seraient nouvelles » : le dépôt ne contient pas la liste des offres en base, la réponse est « non mesuré ».
+
+## Fiche juste
+
+10 fiches réparties régulièrement sur les offres gardées triées par remise, toutes s'il y en a moins. Juste si : fiche lue ; prix
+retrouvé (donnée structurée d'abord, sinon texte affiché) ; prix barré présent ; en stock (donnée de la fiche, sinon bouton
+d'achat actif ou mention « en stock », sans mention de rupture) ; photo ; aucune mention d'occasion ; ni code, ni carte, ni abonnement ; et, si le
+produit a des tailles ou des coloris, variante retrouvée avec son prix et son stock.
+
+## Fausses promotions : alertes
+
+Plus de 50 % du catalogue en promotion ; plus de 90 % des remises identiques (à partir de 10) ; prix barré supérieur à deux fois un
+autre prix lu pendant l'audit pour la même référence.
+
+## Classes
+
+- **A** : toutes les fiches contrôlées justes (10, ou toutes s'il y en a moins), société identifiée, aucune alerte non expliquée.
+- **B** : un seul point manque ; il est nommé, avec le moyen de le lever.
+- **R** : prix officiel lisible, aucune offre gardée. **C** : accès refusé, injoignable ou contact nécessaire, avec le moyen de le lever.
+- **X** : écarté, avec la raison. Le faible volume n'écarte jamais.
+
+La classe est donnée à la relecture des preuves gardées. LG et Oppo : passes 1, 3 et 4 de `docs/SPIKE-SOURCES.md` ; la passe 2
+(navigateur) est interdite ici et reste donc non faite. Honor : un seul nouvel essai.

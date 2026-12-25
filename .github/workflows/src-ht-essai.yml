@@ -1,3 +1,5 @@
+# BRANCHE audit/src-7 SEULEMENT, à ne pas fusionner : lance l'audit SRC-7 (scripts/audit/src-7).
+#
 # Essai des sources high-tech depuis un runner GitHub (lot SRC-HT-1, phase 1).
 #
 # Rejoue la simulation de l'audit SRC-HT-0 (scripts/audit/src-ht-0.ts) depuis
@@ -14,9 +16,10 @@ name: src-ht-essai
 on:
   workflow_dispatch:
     inputs:
-      sites:
-        description: "Sites à essayer (séparés par des espaces)"
-        default: "duga.ma ultrapc.ma marjanemall.ma biougnach.ma"
+      partie:
+        description: "SRC-7 : fichier scripts/audit/src-7/<partie>.json à jouer"
+        required: true
+        default: "partie-1"
 
 permissions:
   contents: read
@@ -56,11 +59,9 @@ jobs:
 
       - name: Simulation par source
         env:
-          SITES: ${{ inputs.sites }}
+          PARTIE: ${{ inputs.partie }}
           AUDIT_ETAT: ${{ runner.temp }}/audit
-        run: |
-          # shellcheck disable=SC2086
-          apps/pipeline/node_modules/.bin/tsx scripts/audit/src-ht-0.ts $SITES
+        run: apps/pipeline/node_modules/.bin/tsx scripts/audit/src-7/audit.mjs "$PARTIE"
 
       - name: Statuts HTTP par site
         if: always()
@@ -85,8 +86,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: src-ht-essai
-          path: |
-            ${{ runner.temp }}/audit/simulation
-            ${{ runner.temp }}/audit/journal.jsonl
-            ${{ runner.temp }}/audit/etat.json
+          path: ${{ runner.temp }}/audit
           retention-days: 14
