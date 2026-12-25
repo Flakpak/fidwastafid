@@ -286,4 +286,35 @@ Titre : « Access Restricted ». Texte visible, repris en anglais, espagnol, all
 - **Non établi** : si le robot signé serait accepté depuis une région admise, et si robots.txt autorise la page. Produits, prix et prix barrés : non mesurés.
 - **Moyen de le lever** : accord de Marjane pour admettre le robot signé quelle que soit la région. Aucun changement d'adresse ni proxy.
 
-L'essai du 23/12 sur `marjane.ma`, sans « www », n'avait pas gardé le corps du refus : rien ne permet de dire si la cause était la même.
+L'essai du 23/12 n'avait pas gardé le corps du refus. Correction : il visait déjà `www.marjane.ma` (`scripts/audit/src-ht-2/bloques.json`,
+commit b6b9051), et non l'adresse sans « www ».
+
+## 9. Essai région, depuis le serveur (25/12/2026, 22:33 UTC)
+
+Accord de Kamel pour cet essai unique : lecture depuis le serveur de production, sans signature. Un seul curl par site, `/robots.txt` seulement,
+User-Agent exact du robot, 2 s entre deux, redirections non suivies. Rien n'a été écrit ni installé sur le serveur.
+Adresses : celles jouées le 23/12 (`bloques.json`), le document SRC-HT-2 ne donnant que les noms de domaine.
+
+| Site | GitHub, signé (23/12 ; Marjane 25/12) | Serveur, non signé | server | cf-mitigated | cf-ray | Titre et phrase affichée |
+|---|---|---|---|---|---|---|
+| www.marjane.ma | 403, page de région | **403**, même page | cloudflare | absent | a6fb4e319c56e5da-FRA | « Access Restricted » : « Accès non disponible dans votre région. » |
+| www.marjanemall.ma | 403, « you have been blocked » | **403**, défi | cloudflare | challenge | a6fb4e3f0c949165-FRA | « Just a moment... » : « Enable JavaScript and cookies to continue » |
+| www.electroplanet.ma | 403, « you have been blocked » | **403**, même page | cloudflare | absent | a6fb4e4cbfe3d9c4-FRA | « Attention Required! » : « Sorry, you have been blocked » |
+| duga.ma | 403, « you have been blocked » | **403**, même page | cloudflare | absent | a6fb4e5a3b7d7c98-FRA | « Attention Required! » : « Sorry, you have been blocked » |
+| supeco.ma | redirection vers construction.supeco.ma, puis 403 | **302**, même redirection | cloudflare | absent | a6fb4e67dc25e858-FRA | aucune ; location `https://construction.supeco.ma/` |
+| www.atacadao.ma | 403, « you have been blocked » | **302** | cloudflare | absent | a6fb4e75495bd288-FRA | aucune ; location `https://atacadaomaroc.ma/robots.txt` |
+| www.acima.ma | 403, « you have been blocked » | **403**, défi | cloudflare | challenge | a6fb4e82dbccf49b-FRA | « Just a moment... » : « Enable JavaScript and cookies to continue » |
+| www.defacto.com | 403, Akamai | **403** | absent | absent | absent | « Access Denied » : « You don't have permission to access… » |
+| www.zara.com | 403, Akamai | **403** | absent | absent | absent | « Access Denied » : « You don't have permission to access… » |
+
+Aucun 200 : robots.txt n'a été lu sur aucun site, ses règles pour notre robot restent inconnues. `FRA` : centre Cloudflare de Francfort.
+
+- **Marjane : piste non confirmée telle que posée.** Le refus n'est pas propre à la région des machines GitHub : le serveur reçoit la même page.
+  Le texte parle bien de région ; les deux origines seraient donc hors de la zone admise. Aucune origine n'ayant été acceptée, un refus du robot
+  lui-même n'est pas écarté.
+- **Atacadao : seul site qui ne refuse plus au premier envoi.** L'origine peut l'expliquer, mais aussi l'absence de signature, ou un changement du
+  site depuis le 23/12. La nouvelle adresse n'a pas été lue.
+- **Marjane Mall et Acima** : la réponse change (défi au lieu du blocage), le refus reste. **Supeco** : même redirection, la suite n'a pas été lue.
+- **Electroplanet, Duga, Defacto, Zara** : même refus des deux côtés, rien n'indique une cause de région.
+
+Limite : deux choses changent à la fois entre les essais, l'origine et la signature, et deux jours les séparent (sauf Marjane).
