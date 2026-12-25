@@ -51,3 +51,13 @@ autre prix lu pendant l'audit pour la même référence.
 
 La classe est donnée à la relecture des preuves gardées. LG et Oppo : passes 1, 3 et 4 de `docs/SPIKE-SOURCES.md` ; la passe 2
 (navigateur) est interdite ici et reste donc non faite. Honor : un seul nouvel essai.
+
+## Second passage de la partie 1 (figé avant son lancement)
+
+`partie-1-complement.json`, mode `complement`, même code que le premier passage ; budget = 40 moins les requêtes déjà faites.
+Skechers et Puma : fiches non lues. Richbond : page des promotions, fiches cherchées sur l'hôte qui sert ses photos. Bosch : page
+d'offres trouvée par recherche web. Tecno : liste publique appelée par la boutique elle-même, sans clé. Karcher, Rowenta : un seul
+nouvel essai. Nespresso n'y est pas : un 403 a arrêté le site au premier passage.
+
+`relecture.mjs` relit les pages gardées sans réseau. Il a été écrit après le premier passage : ses chiffres sont donnés à côté
+du contrôle figé, jamais à sa place.
