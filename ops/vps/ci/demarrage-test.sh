@@ -50,8 +50,15 @@ cloud_en_file() { dans "$1" systemctl list-jobs --no-legend --plain 2>/dev/null 
 for _ in $(seq 1 60); do dans nouvelle systemctl is-active --quiet cloud-final.service 2>/dev/null && break; sleep 1; done
 dans nouvelle systemctl is-active --quiet cloud-final.service && [ "$(cloud_en_file nouvelle)" = 0 ] && ok "nouvelle unité : cloud-init terminé, aucune tâche en attente" || { ko "nouvelle unité : démarrage incomplet"; dans nouvelle systemctl list-jobs --no-pager || true; }
 supprimees() { docker logs "$IMG-$1" 2>&1 | tr -d '\r' | grep -a 'deleted to break ordering cycle' || true; }
-s="$(supprimees ancienne)"
-[ -n "$s" ] && [ "$(cloud_en_file ancienne)" -ge 1 ] && ok "ancienne unité, vrai démarrage : cloud-init bloqué, $(grep -ao 'Job [^ ]* deleted' <<<"$s" | paste -sd, -)" || ko "ancienne unité : blocage non reproduit"
+# Le défaut est l'étape supprimée. Laquelle dépend du hasard : les tâches cloud-* en attente sont affichées, sans décider du résultat.
+s=""; for _ in $(seq 1 60); do s="$(supprimees ancienne)"; [ -z "$s" ] || break; sleep 1; done
+echo "info ancienne unité : étape supprimée : $(grep -ao 'Job [^ ]* deleted' <<<"$s" | paste -sd, - || true) ; tâches cloud-* en attente : $(cloud_en_file ancienne)"
+if [ -n "$s" ]; then ok "ancienne unité, vrai démarrage : étape supprimée par systemd"; else
+  ko "ancienne unité : aucune étape supprimée après 60 s"
+  echo "--- étapes supprimées"; supprimees ancienne
+  echo "--- tâches en attente"; dans ancienne systemctl list-jobs --no-pager || true
+  echo "--- 40 dernières lignes du journal"; docker logs --tail 40 "$IMG-ancienne" 2>&1 | tr -d '\r' || true
+fi
 [ -z "$(supprimees nouvelle)" ] && ok "nouvelle unité, vrai démarrage : aucune étape supprimée" || ko "nouvelle unité : étape supprimée"
 
 moment() { dans nouvelle systemctl show "$1" -p "$2" --value; }
