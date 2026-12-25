@@ -1,0 +1,135 @@
+# SRC-7 — Audit de nouvelles sources, les marques d'abord
+
+Lecture seule, 25/12/2026. Aucun collecteur, aucune écriture en base, aucune commande sur le serveur. Critères et code : `scripts/audit/src-7/`.
+
+| Passage | Commit figé | Exécution |
+|---|---|---|
+| Partie 1, premier passage (26 boutiques) | `c302474` | [51818432729](https://github.com/Flakpak/fidwastafid/actions/runs/51818432729) |
+| Partie 1, second passage (7 boutiques) | `3aab94d` | [51822293468](https://github.com/Flakpak/fidwastafid/actions/runs/51822293468) |
+
+Classes : **A** prêt à brancher ; **B** un point manque ; **R** prix de référence, sans promotion ; **C** accès refusé ou contact nécessaire ; **X** écarté.
+
+## 1. Marques
+
+« Preuve » : lien depuis le site mondial, adresse sous le domaine de la marque, ou société nommée dans les pages légales. Une société nommée ne prouve pas un mandat de la marque : c'est signalé quand elle est seule.
+
+| Marque | Boutique officielle | Preuve | En ligne | Classe |
+|---|---|---|---|---|
+| De'Longhi | delonghi.ma | SOCIMAR S.A., RC 10483 | oui | **A** |
+| Braun (maison) | braunhousehold.ma | SOCIMAR S.A., RC 10483 | oui | **A** |
+| Skechers | skechers.ma | lien depuis skechers.com ; SPORFLEX, ICE 000101927000055 | oui | **B** |
+| Puma | ma.puma.com | sous-domaine de puma.com ; Planet Sport S.A., RC 92353 | oui | **B** |
+| Kenwood | kenwoodworld.ma | SOCIMAR S.A., RC 10483 | oui | **B** |
+| Total (outillage) | totaloutillage.com | BRICOLAB MAROC SARL, Salé (société seule) | oui | **B** |
+| Dolidol | dolidol.ma | Société Dolidol, RC 31765 | oui | **B** |
+| Sony | sonyworld.ma | AMSTERGI MOROCCO SARL (société seule) | oui | **B** |
+| Asus | asus-store.ma | « Asus store Maroc » SARLAU, sans numéro (société seule) ; vend beaucoup d'autres marques | oui | **B** |
+| Nespresso | nespresso.com/ma/fr | site de la marque ; Nestlé Maroc S.A., registre d'El Jadida 279 | oui | **B** |
+| Richbond | richbond.ma | RICHBOND S.A., RC 32097 | oui | **B** |
+| Bosch électroménager | bosch-home.ma | lien depuis bosch-home.com ; BSH Electroménagers, RC 186945 | oui | **R** |
+| Garmin | garmin-maroc.com | lien depuis garmin.com ; Garmin Maroc et SOREMAR | prix affichés | **R** |
+| Babyliss | babyliss.ma | PELISSARD, Casablanca (société seule) | oui | **R** |
+| Guess (sacs) | gcstore.ma | DAMAN SARL, RC 459213 (société seule) | oui | **R** |
+| Ingco | ingcomaroc.com | ICE 002200769000079, mais ingco.com renvoie vers une autre adresse (ingco.com/ma) : non prouvée | oui | **R** |
+| Samsung | samsung.com/n_africa | site de la marque (SRC-HT-2) | oui, prix sans prix barré | **R** (conditions « usage non commercial ») |
+| Lacoste | lacoste.ma | non lue | inconnu | **C** |
+| Dyson | dyson.ma | non lue | inconnu | **C** |
+| Tecno | ma-store.tecno.com | sous-domaine de tecno.com | oui, d'après le titre | **C** |
+| Kärcher | karcher.ma | Kärcher Maroc, adresse @karcher.com | non lu | **C** |
+| Rowenta | rowenta.ma | non lue | inconnu | **C** |
+| Xiaomi, Adidas | — | refus le 23/12 | — | **C** (accord de la marque) |
+| Tefal, Moulinex | — | refus le 23/12 | — | **C** (accord de la marque) |
+| Huawei | Iwashop | IWACO, RC 157559 | oui | **X** pour l'instant : une seule promotion, épuisée |
+| LG | lg.com/ma | site de la marque | non : « Voir le revendeur pour le prix » | **X** |
+| Oppo | oppo.com/ma | site de la marque | non : aucun prix | **X** |
+| Honor | honor.com/ma | site de la marque | non : aucun prix | **X** |
+| Siera | siera.ma | MANAR S.A. | non : 144 fiches sans prix | **X** |
+| Candy | candy-home.com/fr_MA | site de la marque ; CANDY HOOVER MAROC SARL | non : aucun prix | **X** |
+
+### Marques cherchées sur le web seulement (1e), sans requête vers les sites
+
+| Résultat | Marques |
+|---|---|
+| Site marocain vu, sans vente directe constatée | Beko, Whirlpool, Dell, Bosch outillage (prix conseillés hors taxes) ; TCL (tcl-electronics.ma, vente à vérifier) |
+| Magasins ou distributeur vus, aucune boutique en ligne trouvée | New Balance, Asics (distributeur Planet Sport), Crocs, Tommy Hilfiger, Kiko, Infinix, JBL, L'Occitane (son site mondial indique « No online store »), Chicco |
+| Aucune boutique officielle marocaine trouvée | Nike, Reebok, Under Armour, Converse, Vans, Levi's, Timberland, HP, Lenovo, Acer, MSI, Canon, Epson, Realme, Vivo, Hisense, Haier, Philips, Ninja, Shark, MAC, Nuxe, L'Oréal, Makita, Stanley, Lego |
+
+« Aucune trouvée » vaut pour cette recherche, pas comme preuve d'absence.
+
+## 2. Offres et fiches
+
+Deux chiffres sont donnés pour les fiches : le contrôle **figé** avant l'exécution, puis la **relecture** des mêmes pages, sans réseau (`relecture.mjs`). Quatre défauts de lecture ont été trouvés après coup : prix « À l'origine » pris pour le prix courant (Puma), produit simple pris pour un produit à tailles (Kenwood), prix barré écrit sans « DH » (Asus), « Épuisé » caché dans le gabarit de la page (Sony). Le classement suit la relecture.
+
+| Boutique | Lus | En promotion | Offres gardées | Fiches, figé | Fiches, relecture | Fiche inexistante | Photos | Collecte |
+|---|---:|---:|---:|---:|---:|---|---|---:|
+| De'Longhi | 41 | 25 | 15 | 10/10 | 10/10 | 404 | AVIF, cdn.shopify.com | 2 s |
+| Braun | 30 | 29 | 25 | 10/10 | 10/10 | 404 | WebP, sur le site | 2 s |
+| Kenwood | 42 | 42 | 39 | 0/10 | 10/10 | 404 | WebP, sur le site | 2 s |
+| Skechers | 77 | 31 | 31 | 1/22 | 13/13 lues | 404 | JPEG, sur le site | 36 min |
+| Puma | 203 relus | 164 | 164 | 0/10 | 7/10 | 404 | JPEG, sur le site | 3 à 4 min (estimé) |
+| Total outillage | 1 118 | 510 | 337 | 10/10 | 10/10 | 404 | JPEG, sur le site | 7 s |
+| Dolidol | 99 | 52 | 37 | 9/10 | 9/10 | 404 | WebP, i0.wp.com | 3 s |
+| Sony | 71 | 66 | 48 | 5/10 | 10/10 | 404 | AVIF, cdn.shopify.com | 2 s |
+| Asus Store | 5 000, incomplet | 2 223 | 1 365 | 0/10 | 10/10 | 404 | WebP, cdn.shopify.com | 1 min (estimé) |
+| Nespresso | 7 (accueil) | 7 | 6 | aucune lue | aucune lue | non lue | non lues | non mesurée |
+| Richbond | 224 | 6 | 6, sans fiche ouvrable | 0/6 | 0/6 | 404 | JPEG, expertdusommeil.ma | 4 s |
+
+- Rayons : De'Longhi, Braun et Kenwood, petit électroménager ; Skechers et Puma, chaussures et vêtements ; Total, outillage (301 offres sur 337 en Bricolage) ; Dolidol, literie ; Sony et Asus, High-Tech.
+- Skechers : 9 des 22 contrôles du premier passage n'ont pas eu lieu (limite de 15 minutes, son robots.txt demande 60 s entre deux requêtes).
+- Hébergeurs des photos : robots.txt autorise la lecture partout où il a été lu. Celles de Skechers n'ont pas été téléchargées.
+- Offres nouvelles par rapport à la base : **non mesuré**, le dépôt ne contient pas la liste des offres en base.
+
+### Point manquant des classes B
+
+| Boutique | Ce qui manque | Comment le lever |
+|---|---|---|
+| Skechers | tout l'échantillon hors promotions est aussi en promotion (29 sur 29) | suivre les prix barrés deux à quatre semaines ; prévoir une collecte lente |
+| Puma | la liste ne donne pas le stock : 3 fiches sur 10 épuisées dans la taille proposée | lire chaque fiche et choisir une taille en stock |
+| Kenwood | 42 produits sur 42 en promotion, aucun prix comparable trouvé | suivre les prix barrés, ou demander à SOCIMAR |
+| Total outillage | ni RC ni ICE : les CGV renvoient aux mentions légales, qui ne les donnent pas | demander à BRICOLAB MAROC, et son lien avec la marque |
+| Dolidol | matelas : prix d'une dimension et prix barré d'une autre (1 fiche sur 10) | lire les prix par dimension ; 53 % du catalogue en promotion, à suivre |
+| Sony | conditions : interdiction des « robots ou des outils similaires de collecte » | accord d'AMSTERGI |
+| Asus Store | société sans numéro, mandat d'Asus non prouvé | demander RC ou ICE ; à traiter comme un revendeur |
+| Nespresso | 403 sur son API pendant l'essai, fiches non lues | nouvel essai sur les pages seulement ; écarter les lots de capsules |
+| Richbond | les 6 fiches en promotion répondent 404 ; le site des photos refuse (403, vérification anti-robot) | demander l'adresse des fiches à Richbond |
+
+### Fausses promotions
+
+| Contrôle | Résultat |
+|---|---|
+| Plus de 50 % en promotion | Skechers 100 % (échantillon), Kenwood 100 %, Braun 97 %, Sony 93 %, Puma 81 % (pages lues), De'Longhi 61 %, Dolidol 53 % |
+| Remises toutes identiques | aucune alerte à partir de 10 offres ; Richbond : 6 fois 50 % |
+| De'Longhi | prix barré de la Dedica EC685 (2 699 DH) égal au prix normal d'Electroplanet, vu par recherche web. Une seule référence vérifiée |
+| Braun | CareStyle 7 Pro : prix barré officiel 3 999 DH, vu à 5 249 DH barré ailleurs par recherche web. Une seule référence vérifiée |
+| Sony | 3 prix barrés sur 4 comparables confirmés à 10 % près |
+| Asus Store | 191 prix barrés sur 250 comparables confirmés à 10 % près, 6 au-delà du double ; rapprochement automatique par référence, approximatif |
+
+### Clauses des conditions sur la collecte (citées, sans décision)
+
+| Boutique | Citation courte |
+|---|---|
+| Sony | « utiliser l'exploration de données, des robots ou des outils similaires » (interdit) |
+| Ingco | « à des fins personnelles et non commerciales uniquement » ; clause contre le « scraping » |
+| Puma | « Toute utilisation commerciale des contenus du Site est interdite sans autorisation » |
+| Skechers, Babyliss, Guess | reproduction interdite, « à quelque titre que ce soit, même partiellement » |
+| De'Longhi | « Toute reproduction sans autorisation écrite préalable […] est strictement interdite » |
+| Oppo | les « robots web » et « outils de capture web » sont cités |
+| Kenwood, Braun, Dolidol, Total, Asus, Richbond, Garmin, Nespresso | aucune clause repérée par mots-clés |
+
+## 3. Accès refusés ou impossibles
+
+| Boutique | Blocage exact | Moyen de le lever |
+|---|---|---|
+| Lacoste | 403, défi Cloudflare | accord de la marque ou du site (robot vérifié) |
+| Dyson | 403, page de pare-feu Cloudflare | accord du site |
+| Nespresso | 403 sur `/graphql` ; les pages répondaient 200 | nouvel essai sans cette adresse |
+| Richbond (site des photos) | 403, vérification anti-robot | accord de Richbond |
+| Rowenta | délai dépassé aux deux passages | nouvel essai un autre jour ; même groupe que Tefal |
+| Tecno | boutique entièrement en JavaScript ; sa liste répond 406 à une lecture simple | lecture de la même liste au format JSON, ou accord de la marque |
+| Kärcher | premier passage à une mauvaise adresse (`www.karcher.ma`, erreur de ma part). `karcher.ma` répond ; aucun prix sur l'accueil, demande de devis | audit complet à autoriser : les deux passages de la partie 1 sont utilisés |
+
+LG et Oppo : passes 1, 3 et 4 faites, sans prix ; la passe 2 (navigateur) était interdite ici. Honor : nouvel essai réussi, sans prix.
+
+## 4. Revendeurs
+
+À venir après ce rapport d'étape.
