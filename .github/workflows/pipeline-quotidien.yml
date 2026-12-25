@@ -2141,6 +2141,17 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+      # Même raison que dans le job « pipeline » : si le site a refusé, la vérification ne le sollicite pas de nouveau.
+      - name: État du robot pour la vérification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: etat-robot-skechers-${{ github.run_id }}
+          path: ${{ runner.temp }}/fidwastafid-robots/
+          retention-days: 1
+          if-no-files-found: ignore
+          overwrite: true
+
   # ----------------------------------------------------------------------
   # VÉRIFICATION DES OFFRES EN LIGNE (lot SEO-2f, 31e amendement ; job séparé depuis SRC-6) — après la collecte, donc
   # avec un vu_le à jour, et avec sa propre limite de temps. Sites lus en parallèle, une requête par seconde au plus par
@@ -2165,6 +2176,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # Absent (collecte arrêtée avant tout envoi) : le robot relit les robots.txt.
+      # Un fichier par site : celui de Skechers d'abord, puis ceux du job « pipeline », qui l'emportent sur les fichiers communs.
+      - name: État du robot laissé par la collecte de Skechers
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: etat-robot-skechers-${{ github.run_id }}
+          path: ${{ runner.temp }}/fidwastafid-robots
+
       - name: État du robot laissé par la collecte
         continue-on-error: true
         uses: actions/download-artifact@v8

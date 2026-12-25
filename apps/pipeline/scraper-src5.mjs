@@ -325,9 +325,6 @@ async function main() {
       `${etat.requetes} requête(s) de collecte en ${Math.round((Date.now() - debut) / 1000)} s${etat.partiel ? " — PARTIEL (budget de 15 minutes épuisé)" : ""}`
   );
 
-  // Crawl-delay long : l'étape suivante (photos) est un autre processus, elle ne connaît pas l'heure du dernier envoi.
-  if (!simulation && cfg.nouvellesParPassage && etat.deals.length > 0 && (d?.intervalleMs ?? 0) > 5_000) await new Promise((r) => setTimeout(r, d.intervalleMs));
-
   const now = new Date().toISOString();
   const deals = etat.deals.map((x) => ({
     ...x,

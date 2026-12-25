@@ -60,11 +60,6 @@ export const DELAI_MS = 10_000;
 /** Intervalle minimal entre deux requêtes d'un même domaine. */
 export const INTERVALLE_DEFAUT_MS = 1_000;
 export const INTERVALLES_MS = { "kiabi.ma": 3_000 };
-/**
- * Budget de lecture plus court pour un site à Crawl-delay long (69ᵉ amendement). Skechers : 60 s par requête, donc 6 fiches,
- * puis 5 témoins au plus ; avec les 12 minutes communes, les témoins feraient dépasser la limite de l'étape (17 minutes).
- */
-export const BUDGETS_PAR_SOURCE_MS = { skechers: 6 * 60_000 };
 /** 429 consécutifs sur un domaine : on l'abandonne pour ce run. */
 export const MAX_429 = 3;
 /** Attente après un 429 sans Retry-After ; au-delà du plafond, domaine abandonné. */
@@ -250,6 +245,11 @@ REGLES.decathlon = { hote: SOURCES_SRC6.decathlon.domaine, identifiant: idDecath
  *  - Puma : /<rayon>/<id>-<slug>.html, stock par taille sur la fiche.
  *  - Skechers : /produit/<slug>/ ; King Jouet : /categories/<rayons>/<slug>/ ; prix et stock lus sur la fiche.
  */
+/**
+ * Budget de lecture plus court pour un site à Crawl-delay long (69ᵉ amendement). Skechers : 60 s par requête, donc 6 fiches,
+ * puis 5 témoins au plus ; avec les 12 minutes communes, les témoins feraient dépasser la limite de l'étape (17 minutes).
+ */
+export const BUDGETS_PAR_SOURCE_MS = { skechers: 6 * 60_000 };
 const unSegment = (url) => {
   const s = segments(url);
   return s.length === 1 ? s[0] : null;
