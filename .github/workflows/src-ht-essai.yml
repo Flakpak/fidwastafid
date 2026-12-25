@@ -1,22 +1,10 @@
-# Essai des sources high-tech depuis un runner GitHub (lot SRC-HT-1, phase 1).
-#
-# Rejoue la simulation de l'audit SRC-HT-0 (scripts/audit/src-ht-0.ts) depuis
-# l'infrastructure du pipeline : une source qui répond depuis un poste mais
-# bloque les runners (403, challenge Cloudflare, délai dépassé) n'est pas
-# activée. Aucune base, aucune insertion ; un seul secret, la clé de signature.
-#
-# Mêmes règles que l'audit : client commun du pipeline (robot déclaré, requêtes
-# signées Web Bot Auth, robots.txt lu avant toute requête), 40 requêtes au plus
-# par site, 1 requête toutes les 2 s au minimum.
+# BRANCHE audit/scw-1 SEULEMENT, à ne jamais fusionner : essai SCW-1 (scripts/audit/scw-1), quatre robots.txt lus depuis
+# une tâche Scaleway temporaire à Paris. La clé du robot ne quitte pas GitHub.
 
 name: src-ht-essai
 
 on:
-  workflow_dispatch:
-    inputs:
-      sites:
-        description: "Sites à essayer (séparés par des espaces)"
-        default: "duga.ma ultrapc.ma marjanemall.ma biougnach.ma"
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -54,39 +42,11 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: pnpm --filter pipeline run controler-cle-robot
 
-      - name: Simulation par source
+      # Secrets Scaleway donnés à cette seule étape. Le nettoyage repasse à la sortie, même si l'essai est interrompu.
+      - name: Essai depuis Paris
         env:
-          SITES: ${{ inputs.sites }}
-          AUDIT_ETAT: ${{ runner.temp }}/audit
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+          SCW_DEFAULT_PROJECT_ID: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
         run: |
-          # shellcheck disable=SC2086
-          apps/pipeline/node_modules/.bin/tsx scripts/audit/src-ht-0.ts $SITES
-
-      - name: Statuts HTTP par site
-        if: always()
-        env:
-          AUDIT_ETAT: ${{ runner.temp }}/audit
-        run: |
-          node -e '
-            const fs = require("fs");
-            const f = process.env.AUDIT_ETAT + "/journal.jsonl";
-            if (!fs.existsSync(f)) { console.log("aucune requête"); process.exit(0); }
-            const t = {};
-            for (const l of fs.readFileSync(f, "utf8").trim().split("\n")) {
-              const j = JSON.parse(l);
-              const k = j.site + " " + (j.statut ?? j.erreur);
-              t[k] = (t[k] ?? 0) + 1;
-            }
-            console.log(JSON.stringify(t, null, 1));
-          '
-
-      - name: Résultats
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: src-ht-essai
-          path: |
-            ${{ runner.temp }}/audit/simulation
-            ${{ runner.temp }}/audit/journal.jsonl
-            ${{ runner.temp }}/audit/etat.json
-          retention-days: 14
+          trap 'apps/pipeline/node_modules/.bin/tsx scripts/audit/scw-1/essai.mjs nettoyer' EXIT
+          apps/pipeline/node_modules/.bin/tsx scripts/audit/scw-1/essai.mjs
