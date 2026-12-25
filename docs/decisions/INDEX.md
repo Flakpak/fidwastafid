@@ -73,6 +73,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 61 | 20/12/2026 | Recherche par mots | Recherche | en vigueur (PR #397, fusionnée le 23/12/2026, RECH-1) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 62 | 20/12/2026 | Correctifs de sécurité automatiques | Sécurité / Exploitation | en brouillon (lot SEC-AUTO-1, PR en brouillon : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; le numéro 61 est réservé à une autre PR) | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 65 | 23/12/2026 | Nouvelles enseignes et revendeurs vérifiés | Collecte | en brouillon (lot SRC-6, PR en brouillon : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; 63 est réservé à EV-MARQUAGE, 64 à BOT-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 69 | 25/12/2026 | Boutiques de marques et nouvelles enseignes | Collecte | en brouillon (lot SRC-8, PR en brouillon empilée sur la PR 430 : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; 68 est réservé à RECH-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 

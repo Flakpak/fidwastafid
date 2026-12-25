@@ -777,6 +777,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 65 — Nouvelles enseignes et revendeurs vérifiés.** Sources ajoutées à la collecte : Decathlon, iStyle, Playstore, Le Mobilier et Mojaa. Un revendeur n'est ajouté que si sa société ou sa chaîne est identifiée, s'il vend du neuf et si ses promotions contrôlées sur la fiche sont justes. Un produit dont le texte affiché indique occasion, usagé, comme neuf, reconditionné, remis à neuf, déballé ou produit d'exposition est écarté, quelles que soient ses données techniques. Un produit piraté ou modifié pour contourner une protection (jailbreak, console flashée, jeu ou logiciel craqué, abonnement IPTV) est écarté de toutes les sources. Quand la liste ne donne pas un stock fiable, le stock est lu sur la fiche avant l'insertion.
 
+**Amendement 69 — Boutiques de marques et nouvelles enseignes.** Sources ajoutées à la collecte : De'Longhi, Skechers, Puma, Dolidol, King Jouet et Gobébé. Une source n'est ajoutée que si sa société est identifiée et si rien n'indique que ses promotions sont permanentes. Une source dont les prix barrés se révèlent permanents est suspendue. Pour un produit vendu en plusieurs tailles, coloris ou dimensions, le prix, le prix barré et le stock affichés sont ceux d'une même variante.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
