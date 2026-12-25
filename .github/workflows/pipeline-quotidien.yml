@@ -1486,6 +1486,8 @@ jobs:
       # gabarit distinct — "0 runs consécutifs" serait un non-sens pour
       # l'opérateur qui lit l'issue. Même action, mêmes champs matrix,
       # seuls titre/corps divergent selon la cause.
+      # « deja_en_base » n'est pas un échec : le site est bien lu, sans nouvelle offre (BIOU-2). Son titre et sa
+      # première phrase le disent ; label, seuils et reste du corps sont communs. Essai : alerte-discord.test.mjs.
       - name: Alerte — source en série d'échecs
         if: matrix.alerte.cause != 'jamais_vue'
         uses: ./.github/actions/alerte-issue
@@ -1495,10 +1497,9 @@ jobs:
         with:
           label: alerte-source-${{ matrix.alerte.source }}
           depot: ${{ github.repository }}
-          titre: "Source ${{ matrix.alerte.source }} : ${{ matrix.alerte.serie }} runs consécutifs en échec (${{ matrix.alerte.cause }})"
+          titre: "${{ matrix.alerte.cause == 'deja_en_base' && format('Source {0} : aucune nouveauté depuis {1} collectes (site bien lu)', matrix.alerte.source, matrix.alerte.serie) || format('Source {0} : {1} runs consécutifs en échec ({2})', matrix.alerte.source, matrix.alerte.serie, matrix.alerte.cause) }}"
           corps: |
-            La source **${{ matrix.alerte.source }}** enchaîne **${{ matrix.alerte.serie }} run(s)**
-            avec la cause `${{ matrix.alerte.cause }}` (seuil de cette cause : ${{ matrix.alerte.seuil }}).
+            ${{ matrix.alerte.cause == 'deja_en_base' && format('La source **{0}** a été lue normalement, mais n''a proposé aucune nouvelle offre depuis **{1} collecte(s)** (seuil : {2}).', matrix.alerte.source, matrix.alerte.serie, matrix.alerte.seuil) || format('La source **{0}** enchaîne **{1} run(s)**{2}avec la cause `{3}` (seuil de cette cause : {4}).', matrix.alerte.source, matrix.alerte.serie, fromJSON('"\n"'), matrix.alerte.cause, matrix.alerte.seuil) }}
 
             | | |
             |---|---|
