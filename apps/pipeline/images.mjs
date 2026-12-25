@@ -21,7 +21,8 @@
 // Discord du run.
 //
 // Reconnaissance (quarante-troisième amendement, lot BIOU-1) : par les
-// premiers octets (JPEG, PNG, WebP), jamais par le Content-Type annoncé —
+// premiers octets (JPEG, PNG, WebP, et AVIF depuis le soixante-septième
+// amendement), jamais par le Content-Type annoncé —
 // Biougnach sert ses images en application/octet-stream. Retenue si son
 // format est reconnu et si ses dimensions se lisent ; ni sa taille ni son
 // poids ne sont des critères de refus. Les images de moins de 200 px sur
@@ -50,6 +51,21 @@ export const REFUS = {
   illisible: "image_illisible",
 };
 
+/** AVIF aux premiers octets : boîte « ftyp » dont une marque est « avif », et aucune marque HEIC. */
+function estAvif(octets) {
+  const lire = (debut) => octets.subarray(debut, debut + 4).toString("latin1");
+  if (octets.length < 16 || lire(4) !== "ftyp") return false;
+  const marques = [lire(8)];
+  for (let i = 16; i + 4 <= Math.min(octets.readUInt32BE(0), octets.length); i += 4) marques.push(lire(i));
+  return marques.includes("avif") && !marques.some((m) => /^he[iv]/.test(m));
+}
+
+/**
+ * Format d'une photo du pipeline : la fonction partagée avec l'upload admin, plus l'AVIF (soixante-septième
+ * amendement). L'AVIF n'est reconnu qu'ici : l'upload admin garde JPEG, PNG et WebP.
+ */
+export const reconnaitrePhoto = (octets) => sniffImageMime(octets) ?? (estAvif(octets) ? "image/avif" : null);
+
 /**
  * Verdict sur des octets téléchargés, sans réseau ni stockage. Pur (hors
  * décodage sharp) : utilisé par traiterImage et par l'essai à blanc.
@@ -57,7 +73,7 @@ export const REFUS = {
  * @returns {Promise<{ ok: true, mime: string, largeur: number, hauteur: number, petite: boolean } | { ok: false, motif: string }>}
  */
 export async function examinerImage(octets) {
-  const mime = sniffImageMime(octets);
+  const mime = reconnaitrePhoto(octets);
   if (!mime) return { ok: false, motif: REFUS.formatInconnu };
   let meta;
   try {

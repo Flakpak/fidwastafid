@@ -610,6 +610,23 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 - Les offres rattachées ne s’affichent que pendant une édition déclarée (`content/hubs.ts`) : les soldes d’hiver n’en ont aucune.
 - Distinguer dans la frise et le bandeau les offres rattachées à l’événement des offres du moment qui les complètent (badge ; texte à faire valider par Kamel).
 
+### À faire — SOURCES-2 (PR #438, amendement 67, non fusionnée le 25/12)
+
+Preuves du 25/12 (requêtes signées, run 51802812335, puis pages publiques ouvertes par Kamel à 16:40) :
+
+| Source | Constat | Décision |
+|---|---|---|
+| biougnach | Fiche à stock 0 (QA65S85FAEXMV) : « En rupture du stock », sans bouton d’achat ; fiche à stock 1 : bouton présent | La règle « stock 0 = épuisé » est juste, rien à changer |
+| carrefour | Page Promotions : 12 promos, toutes valables jusqu’au 06/01/2027, aucune échue | Règle des dates gardée |
+| inwi | Catalogue smartphones avec remises, mais 4 fiches sur 5 ouvertes en rupture (A06, Tab A9, S23, S24) ; une seule en stock (A25, 2 499 DH au lieu de 3 490, seul ou avec SIM) ; mention « Pour récompenser votre fidélité » | Téléphones non ajoutés maintenant |
+| kiabi | Page 6 du catalogue vide | Catalogue déjà lu en entier, code inchangé |
+| ab-maroc | Produit le plus récent : 24/11 | Aucun ajout depuis un mois |
+| aswakassalam | Produit le plus récent : 23/12 | Boutique active |
+| yves-rocher | Plan du site : 1 019 adresses, dont 5 pages « soldes-beaute » | À étudier |
+
+- Après la fusion : durée réelle de Bringo (estimée à 6 min 15), alerte de repli de la liste jusqu’au premier inventaire du dimanche, photo AVIF de lematelas publiée.
+- L’amendement 68 est réservé à RECH-2.
+
 ### À faire — suites de BIOU-2
 
 - Contrôler la collecte du 26/12 : photos de Biougnach lues, aucun incident sur le stockage Azure, brouillons sans photo rattrapés puis publiés.
