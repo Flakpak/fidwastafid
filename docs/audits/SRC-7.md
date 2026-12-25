@@ -6,8 +6,16 @@ Lecture seule, 25/12/2026. Aucun collecteur, aucune écriture en base, aucune co
 |---|---|---|
 | Partie 1, premier passage (26 boutiques) | `c302474` | [51818432729](https://github.com/Flakpak/fidwastafid/actions/runs/51818432729) |
 | Partie 1, second passage (7 boutiques) | `3aab94d` | [51822293468](https://github.com/Flakpak/fidwastafid/actions/runs/51822293468) |
+| Partie 2, tri de 26 revendeurs | `0d07488` | [51824355984](https://github.com/Flakpak/fidwastafid/actions/runs/51824355984) |
+| Partie 2, audit complet de 10 revendeurs | `de1ef2a` | [51824559733](https://github.com/Flakpak/fidwastafid/actions/runs/51824559733) |
+
+Le second passage de la partie 2 n'a pas été utilisé : les écarts restants se lisent dans les pages gardées.
 
 Classes : **A** prêt à brancher ; **B** un point manque ; **R** prix de référence, sans promotion ; **C** accès refusé ou contact nécessaire ; **X** écarté.
+
+**Aucune source n'est classée A.** Le critère figé demande « aucune alerte non expliquée », et toutes les sources lisibles ont une alerte
+sur la part du catalogue en promotion, ou un autre point manquant. Correction du rapport d'étape : De'Longhi et Braun y étaient en A,
+mais un seul prix barré confirmé par boutique ne suffit pas à expliquer 61 % et 97 % du catalogue en promotion. Elles passent en B.
 
 ## 1. Marques
 
@@ -15,11 +23,11 @@ Classes : **A** prêt à brancher ; **B** un point manque ; **R** prix de réfé
 
 | Marque | Boutique officielle | Preuve | En ligne | Classe |
 |---|---|---|---|---|
-| De'Longhi | delonghi.ma | SOCIMAR S.A., RC 10483 | oui | **A** |
-| Braun (maison) | braunhousehold.ma | SOCIMAR S.A., RC 10483 | oui | **A** |
+| De'Longhi | delonghi.ma | SOCIMAR S.A., RC 10483 (société seule) | oui | **B** |
+| Braun (maison) | braunhousehold.ma | SOCIMAR S.A., RC 10483 (société seule) | oui | **B** |
 | Skechers | skechers.ma | lien depuis skechers.com ; SPORFLEX, ICE 000101927000055 | oui | **B** |
 | Puma | ma.puma.com | sous-domaine de puma.com ; Planet Sport S.A., RC 92353 | oui | **B** |
-| Kenwood | kenwoodworld.ma | SOCIMAR S.A., RC 10483 | oui | **B** |
+| Kenwood | kenwoodworld.ma | SOCIMAR S.A., RC 10483 (société seule) | oui | **B** |
 | Total (outillage) | totaloutillage.com | BRICOLAB MAROC SARL, Salé (société seule) | oui | **B** |
 | Dolidol | dolidol.ma | Société Dolidol, RC 31765 | oui | **B** |
 | Sony | sonyworld.ma | AMSTERGI MOROCCO SARL (société seule) | oui | **B** |
@@ -83,6 +91,7 @@ Deux chiffres sont donnés pour les fiches : le contrôle **figé** avant l'exé
 
 | Boutique | Ce qui manque | Comment le lever |
 |---|---|---|
+| De'Longhi, Braun | part en promotion de 61 % et 97 %, un seul prix barré confirmé pour chacune | suivre les prix barrés deux à quatre semaines |
 | Skechers | tout l'échantillon hors promotions est aussi en promotion (29 sur 29) | suivre les prix barrés deux à quatre semaines ; prévoir une collecte lente |
 | Puma | la liste ne donne pas le stock : 3 fiches sur 10 épuisées dans la taille proposée | lire chaque fiche et choisir une taille en stock |
 | Kenwood | 42 produits sur 42 en promotion, aucun prix comparable trouvé | suivre les prix barrés, ou demander à SOCIMAR |
@@ -132,4 +141,71 @@ LG et Oppo : passes 1, 3 et 4 faites, sans prix ; la passe 2 (navigateur) était
 
 ## 4. Revendeurs
 
-À venir après ce rapport d'étape.
+### Audit complet des dix retenus
+
+Fiches : contrôle figé, puis après lecture des pages gardées. Les écarts : « occasion » lu dans « lors d'occasions spéciales » (Allobébé, Lhmiza) ;
+quatre tailles d'Elbarouki, confirmées en stock et au bon prix par la liste du site.
+
+| Revendeur | Société | En promotion | Offres gardées | Fiches | Part en promotion | Fiche inexistante | Photos | Collecte | Classe |
+|---|---|---:|---:|---|---|---|---|---:|---|
+| Casa Kids | Ilinnov SARL, identifiant 002143728000020, Casablanca | 876 | 762 | 10/10 | 50,5 % | **200** (renvoi vers `/404-page/`) | WebP | 16 s | **B** |
+| Gobébé | SOA GROUPE SARL AU, RC 556469, Casablanca | 695 | 355 | 10/10 | 50,9 % | 404 | WebP | 8 s | **B** |
+| King Jouet | PLANET JOUETS SARL, RC 110075, ICE 000079315000061 | 150 lues, liste incomplète | 149 | 10/10 | non mesurée ; 30 sur 36 dans un rayon | 404 | PNG | 1 min (estimé) | **B** |
+| Allobébé | « Webindustry », sans numéro | 1 012 | 835 | 9/10, puis 10/10 | 66 % | 404 | JPEG | 19 s | **B** |
+| Lhmiza | non identifiée | 152 lues sur 703 annoncées | 134 | 9/10, puis 10/10 | toutes les cartes lues | 404 | WebP | 4 min (estimé) | **B** |
+| Parkman | Parkman Sarl, Sidi Maarouf, sans numéro | 87 | 87 | 10/10 | 79 % | 404 | WebP | 2 s | **B** |
+| Gamer Store Maroc | ICE 003040101000031, RC Tanger 27475 | 353 | 66 au plus | 7/10 | non mesurée | 404 | WebP, supabase.co | 1 min | **B** |
+| StoreGSM | non identifiée (sa page CGV répond 500) | 57 | 57 | 10/10 | 33 % | 404 | WebP | 2 s | **B** |
+| Electrosalam | « ElectroSalam », sans numéro | 398 | 200 | 9/10 | 99,7 % | 404 | AVIF | 3 s | **X** |
+| Elbarouki | non identifiée | 196 | 160 | 6/10, puis 10/10 | 100 % | 404 | AVIF | 2 s | **X** |
+
+| Revendeur | Ce qui manque, ou raison | Comment le lever |
+|---|---|---|
+| Casa Kids, Gobébé | part en promotion juste au-dessus de 50 % | suivre les prix barrés deux à quatre semaines ; Casa Kids : traiter le renvoi vers `/404-page/` comme une fiche disparue |
+| King Jouet | part du catalogue en promotion non mesurée ; le stock n'est lu que sur la fiche | lire tout le catalogue une fois |
+| Allobébé | numéro de société ; part en promotion de 66 % | demander RC ou ICE |
+| Lhmiza | société : ses mentions légales sont un modèle non rempli (adresse à Phoenix, « Nom de la société »). Un produit affiché à 1 DH (rejeté par la règle) | demander RC ou ICE |
+| Parkman | RC ou ICE ; part en promotion de 79 % | demander ; marque propre, prix barrés non comparables ailleurs |
+| Gamer Store Maroc | des PC « Comme neuf, garantie 3 mois » sont vendus sans que le titre le dise (3 fiches sur 10) | lire l'état sur chaque fiche et ne garder que le neuf |
+| StoreGSM | société inconnue | demander RC ou ICE |
+| Electrosalam | prix barrés estimés par le vendeur : 12 produits portent l'étiquette « Prix estimé 30 % ». HP Victus 15 barré à 25 500 DH, contre 13 400 à 15 900 DH pour des Victus de Gamer Store Maroc. Société sans numéro. « extraction non autorisée […] strictement interdite » | à reprendre seulement si le vendeur corrige ses prix barrés et donne son accord |
+| Elbarouki | aucune société nommée, deux adresses différentes (Rabat et Témara), contact Gmail, 100 % du catalogue barré, surtout des HOKA « importées ». Authenticité non vérifiable ; aucune preuve de contrefaçon | société, et preuve d'achat auprès de la marque |
+
+- Mentions de copie : une fiche Lhmiza (« Type Dyson ») écartée. Une fiche Gobébé (« de type Jeep ») écartée aussi, à tort : c'est une description.
+- Prix comparés entre sources : trop peu de références communes en puériculture pour conclure.
+- Offres nouvelles par rapport à la base : **non mesuré**.
+
+### Tri des seize autres
+
+| Revendeur | Constat (8 requêtes au plus) | Suite |
+|---|---|---|
+| Connecto | NEW VISION MARKET, RC 367031 ; 158 promotions, 29 gardées sur 750 produits lus | premier suivant à auditer |
+| Evo Trading | RC 383103 ; 26 gardées sur la première page, les suivantes interdites par robots.txt | à auditer |
+| Link Solutions | RC 229789 ; 25 gardées, titres mal lus | à auditer |
+| Bébémaman | CHRONO BOX SARL, RC 347019 ; 25 gardées | à auditer |
+| Parfumerie El Hasnaoui | 6 gardées sur 750 produits lus ; société sans numéro | à auditer |
+| EDP | 2 gardées ; 133 produits annoncés en promotion, mal lus | lecture à compléter |
+| Sportera | 61 produits annoncés, cartes non lues | lecture à compléter |
+| Bikstoys | 10 promotions annoncées, aucune lue | lecture à compléter |
+| Keyza | aucune promotion lue, plateforme non reconnue | lecture à compléter |
+| Planet Sport | défi Cloudflare dès robots.txt | **C** : accord du site |
+| PC Gamer Casa, Next Level PC, La Maison du Bébé | 403, défi Cloudflare | **C** : accord du site |
+| Okaidi | 403, pare-feu Akamai | **C** : accord de la marque |
+| Flagances | interdit par robots.txt | **C** : accord du site |
+| Boutique Orange | l'accueil en https renvoie vers `http://…/offres-mobile`, connexion refusée | **C** : signaler la redirection à Orange, puis nouvel essai |
+
+lattafa.ma : aucune requête, accord de la marque nécessaire.
+
+## 5. Total et ordre conseillé
+
+| Groupe | Sources | Offres gardées |
+|---|---|---:|
+| 1. Il ne manque que la confirmation des prix barrés | De'Longhi 15, Braun 25, Kenwood 39, Casa Kids 762, Gobébé 355, King Jouet 149, Skechers 31 | 1 376 |
+| 2. Lecture plus fine nécessaire | Puma 164, Dolidol 37, Gamer Store Maroc 66 au plus | 267 |
+| 3. Société à identifier | Total outillage 337, Allobébé 835, Lhmiza 134, Parkman 87, StoreGSM 57, Asus Store 1 365 | 2 815 |
+| 4. Accord ou nouvel essai | Sony 48, Nespresso 6, Richbond (aucune fiche ouvrable) | 54 |
+| **Total brut** | | **4 512** |
+
+C'est un maximum : doublons avec la base non mesurés, stock de Puma à lire par taille, plafond de 100 nouvelles offres par enseigne et par passage.
+
+Durée ajoutée par le groupe 1 : environ 1 min 30 sans Skechers, 38 min avec (60 s imposées entre deux requêtes).
