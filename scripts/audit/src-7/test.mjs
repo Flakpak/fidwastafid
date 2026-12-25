@@ -127,7 +127,7 @@ await essai("site sans prix : passes 1, 3 et 4, puis pages HTML", async () => {
   assert.ok(r.passes.prixLus && r.passes.passe1.points.includes("/api/products?x=1") && r.passes.passe1.appels.length === 1);
 });
 await essai("listes : aucun doublon, plafonds", () => {
-  for (const f of ["partie-1.json", "tri-revendeurs.json"]) {
+  for (const f of ["partie-1.json", "tri-revendeurs.json", "partie-2.json"]) {
     const { sites } = JSON.parse(readFileSync(new URL(`./${f}`, import.meta.url), "utf8"));
     assert.equal(new Set(sites.map((s) => s.nom)).size, sites.length);
     assert.equal(new Set(sites.map((s) => cleSite(s.accueil))).size, sites.length);

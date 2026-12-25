@@ -69,3 +69,8 @@ vus en partie 1 : prix « À l'origine », prix barré sans « DH », produit si
 
 Choix des 10 à auditer : accès ouvert, prix et prix barrés lisibles, vente de neuf. Ordre : nombre d'offres gardées lues ou
 annoncées ; au moins un site par rayon s'il y en a un de lisible ; écartés d'office : copies ou parfums « inspirés ».
+
+Dix retenus (`partie-2.json`, budget = 40 moins les requêtes du tri), par offres gardées lues ou annoncées : Allobébé (1 034 annoncées),
+Casa Kids (877), Gobébé (697), Electrosalam (200), Elbarouki (160), Parkman (87), StoreGSM (57), Lhmiza (54), Gamer Store Maroc (37),
+King Jouet (33). Suivants, non audités : Connecto (29 sur 750 produits lus), Evo Trading (26), Link Solutions (25), Bébémaman (25),
+Parfumerie El Hasnaoui (6), EDP (2).
