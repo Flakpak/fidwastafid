@@ -11,11 +11,11 @@
 // en vigueur n'est pas touchée. Une lecture partielle ne retire aucun rayon.
 // ============================================================
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import * as cheerio from "cheerio";
 import { RefusRobots, requeter } from "./robots.mjs";
-import { estRemise, lireListe, MAGASIN, MAX_PAGES, NAVIGATION, parseProducts, urlRayon } from "./scraper-bringo.mjs";
+import { chargerListe, estRemise, lireListe, lireRoulement, MAGASIN, MARQUE_ROULEMENT, MAX_PAGES, NAVIGATION, parseProducts, urlRayon } from "./scraper-bringo.mjs";
 
 const THROTTLE_MS = 2000;
 /** Plafond de pages d'un inventaire. */
@@ -121,7 +121,15 @@ export function choisirRayons({ rayons, nonLus }, precedents = [], max = MAX_PAG
   return { choisis: choisis.sort(), ecartes: candidats.length };
 }
 
-export function formaterListe(slugs, date) {
+/** Rayons lus par roulement : tous les autres en promotion, et ceux du roulement en vigueur illisibles ou non lus. */
+export function choisirRoulement({ rayons, nonLus }, choisis, precedents = []) {
+  const lus = new Map(rayons.map((r) => [r.slug, r]));
+  const gardes = precedents.filter((s) => (lus.has(s) ? lus.get(s).illisible : nonLus > 0));
+  const enPromo = rayons.filter((r) => r.promos.length > 0).map((r) => r.slug);
+  return [...new Set([...enPromo, ...gardes])].filter((s) => !choisis.includes(s)).sort();
+}
+
+export function formaterListe(slugs, date, roulement = []) {
   return [
     "# FIDWASTAFID — Rayons Bringo à lire, première page seule (une URL par ligne),",
     "# SANS AUCUN PARAMÈTRE : robots.txt de bringo.ma interdit ?limit, ?page=, ?sorting.",
@@ -131,6 +139,7 @@ export function formaterListe(slugs, date) {
     "",
     ...slugs.map(urlRayon),
     "",
+    ...(roulement.length > 0 ? [`${MARQUE_ROULEMENT} : autres rayons en promotion, lus 60 par jour, à la suite.`, ...roulement.map(urlRayon), ""] : []),
   ].join("\n");
 }
 
@@ -141,7 +150,10 @@ export function differences(avant, apres) {
 async function main() {
   const [, , enVigueur, sortie = enVigueur] = process.argv;
   if (!enVigueur) throw new Error("usage : node inventaire-bringo.mjs <liste-en-vigueur.txt> [sortie.txt]");
-  const avant = existsSync(enVigueur) ? lireListe(readFileSync(enVigueur, "utf8")).map((u) => u.slice(MAGASIN.length)) : [];
+  const { texte, repli } = chargerListe(enVigueur);
+  if (repli) console.log(`::notice::${repli} : comparaison avec la liste du dépôt.`);
+  const slugs = (urls) => urls.map((u) => u.slice(MAGASIN.length));
+  const avant = slugs(lireListe(texte));
   const inventaire = await inventorier();
   const { rayons, nonLus } = inventaire;
   if (process.env.INVENTAIRE_JSON) writeFileSync(process.env.INVENTAIRE_JSON, JSON.stringify(inventaire));
@@ -154,14 +166,15 @@ async function main() {
   );
   for (const r of enPromo) console.log(`   ${r.slug} : ${r.promos.length} promotion(s) sur ${r.produits} produits`);
   if (nonLus > 0) console.log(`::warning::Inventaire Bringo tronqué à ${MAX_INVENTAIRE} pages : ${nonLus} rayon(s) non lu(s).`);
-  if (ecartes > 0) console.log(`::warning::Plafond de ${MAX_PAGES} rayons : ${ecartes} rayon(s) en promotion écarté(s).`);
+  const roulement = choisirRoulement(inventaire, choisis, slugs(lireRoulement(texte)));
+  if (ecartes > 0) console.log(`Au-delà des ${MAX_PAGES} rayons quotidiens : ${roulement.length} rayon(s) lus par roulement.`);
   if (choisis.length === 0) throw new Error("aucun rayon en promotion : liste en vigueur conservée");
 
   const { ajoutes, retires } = differences(avant, choisis);
   console.log(`Rayons ajoutés (${ajoutes.length}) : ${ajoutes.join(", ") || "aucun"}`);
   console.log(`Rayons retirés (${retires.length}) : ${retires.join(", ") || "aucun"}`);
-  writeFileSync(sortie, formaterListe(choisis, new Date().toISOString().slice(0, 10)), "utf8");
-  console.log(`→ Liste : ${sortie} (${choisis.length} rayons)`);
+  writeFileSync(sortie, formaterListe(choisis, new Date().toISOString().slice(0, 10), roulement), "utf8");
+  console.log(`→ Liste : ${sortie} (${choisis.length} rayons quotidiens, ${roulement.length} par roulement)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

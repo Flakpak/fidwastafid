@@ -174,10 +174,10 @@ const ENTETES = {
 
 /**
  * Message unique de fin de run, ≤ 2 000 caractères.
- * Priorité de conservation : en-tête, lien, bilan chiffré, sources en échec, étapes aval, puis le
- * reste ; ce qui ne tient pas est remplacé par « … et N autres ».
+ * Priorité de conservation : en-tête, lien, bilan chiffré, étapes aval, alertes, sources en échec,
+ * offres non publiées faute de photo, puis le reste ; ce qui ne tient pas est remplacé par « … et N autres ».
  */
-export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], resume = [], limite = LIMITE_DISCORD, mode = null }) {
+export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], alertes = [], photos = [], resume = [], limite = LIMITE_DISCORD, mode = null }) {
   const statut = statutRun(sources, aval);
   const collectees = sources.filter((s) => s.statut !== "echec").length;
   const inseresTotal = sources.reduce((n, s) => n + s.inseres, 0);
@@ -206,7 +206,9 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
   const fixes = [entete, run, ...bilan].filter(Boolean);
   const blocs = [
     { titre: null, lignes: aval.length ? [`Étapes aval en échec : ${aval.join(", ")}`] : [] },
+    { titre: null, lignes: alertes },
     { titre: "Sources en échec ou dégradées :", lignes: lignesSources(["echec", "degrade"]) },
+    { titre: null, lignes: photos },
     { titre: "Sans insertion :", lignes: sansInsertion.length ? [sansInsertion.join(", ")] : [] },
     { titre: "Sources ok :", lignes: lignesSources(["ok"]) },
     { titre: "Résumé du run :", lignes: resume },

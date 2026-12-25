@@ -30,6 +30,7 @@
 
 import sharp from "sharp";
 import { sniffImageMime } from "@fidwastafid/schemas";
+import { causeTelechargement } from "./_lib/photosNonLues.mjs";
 import { requeter } from "./robots.mjs";
 
 const TIMEOUT_MS = 10_000;
@@ -80,6 +81,15 @@ const MOTIF_ECHEC = {
 
 // Bilan du processus (un processus insert-deals = une source).
 const bilan = { traitees: 0, petites: 0, refus: {}, echecs: {} };
+/** Causes lisibles des photos non lues (message de fin de collecte, lot SOURCES-2). */
+let causes = {};
+const LIBELLE_REFUS = { [REFUS.formatInconnu]: "format non reconnu", [REFUS.illisible]: "image illisible" };
+const CAUSE_ETAPE = {
+  "reconnaissance": "image illisible",
+  "traitement sharp": "conversion impossible",
+  "upload storage": "dépôt en échec",
+  "mise à jour image_key": "écriture en échec",
+};
 const compter = (table, motif) => (table[motif] = (table[motif] ?? 0) + 1);
 
 /** Copie du bilan : images traitées (dont petites), refus et échecs par motif. */
@@ -87,12 +97,16 @@ export function bilanImages() {
   return { traitees: bilan.traitees, petites: bilan.petites, refus: { ...bilan.refus }, echecs: { ...bilan.echecs } };
 }
 
+/** Causes des photos non lues de ce processus : { cause: nombre }. */
+export const causesImages = () => ({ ...causes });
+
 /** Remise à zéro (tests). */
 export function reinitialiserBilanImages() {
   bilan.traitees = 0;
   bilan.petites = 0;
   bilan.refus = {};
   bilan.echecs = {};
+  causes = {};
 }
 
 /**
@@ -263,6 +277,7 @@ export async function preparerImage(deal, publicId, { telecharger = telechargerI
     etape = "reconnaissance";
     if (!verdict.ok) {
       compter(bilan.refus, verdict.motif);
+      compter(causes, LIBELLE_REFUS[verdict.motif] ?? verdict.motif);
       console.log(`  🖼️  ⚠️  [${publicId}] image refusée (${verdict.motif}) : ${deal.photo_url}`);
       return { statut: "refus", motif: verdict.motif };
     }
@@ -273,6 +288,7 @@ export async function preparerImage(deal, publicId, { telecharger = telechargerI
   } catch (err) {
     const motif = MOTIF_ECHEC[etape] ?? "image_echec";
     compter(bilan.echecs, motif);
+    compter(causes, CAUSE_ETAPE[etape] ?? causeTelechargement(err));
     console.log(`  🖼️  ⚠️  [${publicId}] échec image (${etape}) : ${err.message}`);
     return { statut: "echec", motif };
   }
@@ -283,7 +299,7 @@ export async function conclureImageApi(publicId, webp, deposer) {
   try {
     await deposer(webp);
   } catch (err) {
-    compter(bilan.echecs, MOTIF_ECHEC["upload storage"]);
+    compterEchecStockage();
     console.log(`  🖼️  ⚠️  [${publicId}] échec image (upload storage) : ${err.message}`);
     return { statut: "echec", motif: MOTIF_ECHEC["upload storage"], erreur: err };
   }
@@ -295,6 +311,7 @@ export async function conclureImageApi(publicId, webp, deposer) {
 /** Coupe-circuit (mode « api ») : une image non envoyée, ni même téléchargée, compte comme un échec de stockage. */
 export function compterEchecStockage() {
   compter(bilan.echecs, MOTIF_ECHEC["upload storage"]);
+  compter(causes, CAUSE_ETAPE["upload storage"]);
 }
 
 export async function traiterImage(deal, publicId, pool, { telecharger = telechargerImage, envoyerStockage = fetch } = {}) {
@@ -331,6 +348,7 @@ export async function traiterImage(deal, publicId, pool, { telecharger = telecha
     // reste inséré et valide sans image. Comptée, jamais muette.
     const motif = MOTIF_ECHEC[etape] ?? "image_echec";
     compter(bilan.echecs, motif);
+    compter(causes, CAUSE_ETAPE[etape]);
     console.log(`  🖼️  ⚠️  [${publicId}] échec image (${etape}) : ${err.message}`);
     return { statut: "echec", motif };
   }
