@@ -18,7 +18,7 @@
 #         verifier.sh --audience-lancer     lance tout de suite la collecte quotidienne d'audience (unité fws-audience)
 #         verifier.sh --audience-jour AAAA-MM-JJ  (ré)écrit le fichier d'audience de cette journée (idempotent)
 #         verifier.sh --audience-echec      démontre l'alerte d'échec (API volontairement injoignable, le jeton n'est pas touché)
-#         verifier.sh --base                preuves de la base de production et des sauvegardes (DATA-4a)
+#         verifier.sh --base                preuves de la base de production et des sauvegardes (DATA-4a, mises à jour automatiques et démarrage (MAJ-AUTO-2))
 #         verifier.sh --base-nas            dernières requêtes du NAS au point de récupération
 #         verifier.sh --secrets             github-dispatch, discord-alerte, resend-api-key : présence, root 0600, forme (aucune valeur affichée)
 #         verifier.sh --secrets --github    idem + un seul GET en lecture (liste des workflows) avec le jeton : code HTTP, aucun POST
@@ -123,16 +123,47 @@ verifier_pare_feu() {
   grep -q '^# Géré par fidwastafid' /etc/nftables.conf && ! systemctl is-enabled nftables.service >/dev/null 2>&1 && preuve nftables_service_origine_inactif OK "nftables.service (flush ruleset) désactivé" || preuve nftables_service_origine_inactif KO ""
 }
 
-verifier_correctifs_journaux() {
-  if unattended-upgrade --dry-run >/dev/null 2>&1; then preuve unattended_upgrades_simulation OK "simulation réussie"; else preuve unattended_upgrades_simulation KO ""; fi
-  systemctl is-enabled --quiet apt-daily-upgrade.timer && preuve unattended_upgrades_actif OK "minuterie apt-daily-upgrade active" || preuve unattended_upgrades_actif KO ""
-  # MAJ-AUTO : date du dernier passage réussi, prochain passage, délai de 30 min sur apt-daily seulement
+# MAJ-AUTO-2 : la simulation écrit la date de unattended-upgrades-stamp ; cette date est remise, seul un vrai passage la change.
+simuler_maj_auto() {
+  local t=/var/lib/apt/periodic/unattended-upgrades-stamp ref code=0
+  ref="$(mktemp)"
+  if [ -e "$t" ]; then touch -r "$t" "$ref"; unattended-upgrade --dry-run >/dev/null 2>&1 || code=1; touch -r "$ref" "$t"
+  else unattended-upgrade --dry-run >/dev/null 2>&1 || code=1; rm -f "$t"; fi
+  rm -f "$ref"
+  return "$code"
+}
+
+# MAJ-AUTO, MAJ-AUTO-2, LECTURE SEULE (aussi dans --base) : dernier passage réussi, prochain passage, délai de 30 min sur apt-daily seulement,
+# tâches bloquées, boucle de démarrage, pare-feu
+verifier_maj_auto() {
   # shellcheck source=ops/vps/bin/fws-sante-apt
   . /usr/local/sbin/fws-sante-apt
   local maj; maj="$(apt_resume "$(date +%s)")"
   preuve maj_auto_dernier_passage "${maj%%|*}" "${maj#*|}"
   [ "$(systemctl show -p TimeoutStartUSec --value apt-daily.service)" = "30min" ] && [ "$(systemctl show -p TimeoutStartUSec --value apt-daily-upgrade.service)" = "infinity" ] \
     && preuve maj_auto_delai_apt_daily OK "apt-daily.service : 30 min ; apt-daily-upgrade.service : aucun délai" || preuve maj_auto_delai_apt_daily KO "$(systemctl show -p TimeoutStartUSec --value apt-daily.service) / $(systemctl show -p TimeoutStartUSec --value apt-daily-upgrade.service)"
+  local maintenant file bloquees analyse code
+  maintenant="$(date +%s)"
+  if ! file="$(taches_attente "$maintenant")"; then preuve maj_auto_taches_bloquees KO "file de systemd illisible"
+  else
+    bloquees="$(taches_bloquees "$maintenant" "$file")"
+    if [ -n "$bloquees" ]; then preuve maj_auto_taches_bloquees KO "en attente depuis plus de 2 h : $bloquees"
+    elif [ -n "$file" ]; then preuve maj_auto_taches_bloquees OK "en file depuis moins de 2 h : $(cut -d'|' -f2 <<<"$file" | paste -sd' ' -)"
+    else preuve maj_auto_taches_bloquees OK "aucune tâche en attente"; fi
+  fi
+  # cloud-init.target est ajoutée au démarrage par un générateur, que « verify default.target » seul ignore
+  analyse="$(systemd-analyze verify default.target cloud-init.target 2>&1)"; code=$?
+  if grep -q 'ordering cycle' <<<"$analyse"; then preuve demarrage_sans_boucle KO "$(grep -m1 'deleted to break ordering cycle' <<<"$analyse" | cut -c1-200)"
+  elif [ "$code" -ne 0 ]; then preuve demarrage_sans_boucle KO "analyse incomplète (code $code) : $(head -n1 <<<"$analyse" | cut -c1-160)"
+  else preuve demarrage_sans_boucle OK "aucune boucle entre les unités (cloud-init comprise)"; fi
+  if systemctl is-active --quiet fws-nftables.service && nft list table inet fws >/dev/null 2>&1; then preuve pare_feu_actif OK "fws-nftables actif, table inet fws chargée"
+  else preuve pare_feu_actif KO "fws-nftables arrêté ou table inet fws absente"; fi
+}
+
+verifier_correctifs_journaux() {
+  if simuler_maj_auto; then preuve unattended_upgrades_simulation OK "simulation réussie"; else preuve unattended_upgrades_simulation KO ""; fi
+  systemctl is-enabled --quiet apt-daily-upgrade.timer && preuve unattended_upgrades_actif OK "minuterie apt-daily-upgrade active" || preuve unattended_upgrades_actif KO ""
+  verifier_maj_auto
   local cfg; cfg="$(apt-config dump)"
   # REDEM-1 : un seul mécanisme redémarre le serveur, la minuterie fws-redemarrage (03:30 Paris, sans rattrapage)
   grep -q 'Unattended-Upgrade::Automatic-Reboot "false"' <<<"$cfg" && systemctl is-active --quiet fws-redemarrage.timer && [ "$(systemctl show -p Persistent --value fws-redemarrage.timer)" = "no" ] && preuve redemarrage_planifie OK "Automatic-Reboot désactivé ; fws-redemarrage.timer actif, sans rattrapage, prochain : $(systemctl show -p NextElapseUSecRealtime --value fws-redemarrage.timer)" || preuve redemarrage_planifie KO ""
@@ -823,7 +854,7 @@ case "${1:-}" in
   --audience) verifier_audience; find /srv/fidwastafid/audience -name '*.json' 2>/dev/null | sort | tail -n 7 | while read -r f; do jq -c '{jour,visites,pages_vues}' "$f"; done; exit "$ECHECS" ;;
   --sante-test) exec /usr/local/sbin/fws-sante --test ;;
   --base-test) base_test; exit "$ECHECS" ;;
-  --base) verifier_base; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
+  --base) verifier_base; verifier_maj_auto; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --base-nas) requetes_nas; exit 0 ;;
   --acces-github)
     case "${2:-}" in ''|'public'|'prive') ;; *) echo "usage : --acces-github [public|prive]" >&2; exit 2 ;; esac
