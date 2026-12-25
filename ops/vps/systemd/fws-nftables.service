@@ -1,8 +1,13 @@
 [Unit]
 Description=Pare-feu Fidwastafid (table nftables inet fws)
 Documentation=file:///opt/fidwastafid/ops/vps/README.md
+# MAJ-AUTO-2 : sans les dépendances par défaut (After=sysinit.target). Avec elles, boucle au démarrage : sysinit > pare-feu >
+# network-pre > réseau > cloud-init-network > sysinit ; systemd supprimait une étape (cloud-init le 20/12/2026).
+DefaultDependencies=no
 Wants=network-pre.target
-Before=network-pre.target
+After=local-fs.target systemd-modules-load.service
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
 
 [Service]
 Type=oneshot

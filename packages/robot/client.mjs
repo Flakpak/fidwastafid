@@ -390,7 +390,9 @@ export function creerClient({
       if (res.status === 200) return { contenu: await res.text() };
       await res.body?.cancel();
       // Absent : site ouvert. Tout autre code est une erreur : rien n'est lu.
-      if (res.status === 404 || res.status === 410) return { contenu: "" };
+      // 400 compris (BIOU-2, 25/12/2026) : la RFC 9309 (2.3.1.3) range les 4xx dans « indisponible », et le stockage Azure
+      // des photos de Biougnach répond 400 à /robots.txt (run 51765909138). 401, 403, 429 et 451 restent des refus.
+      if ([400, 404, 410].includes(res.status)) return { contenu: "" };
       return { injoignable: `HTTP ${res.status}` };
     } catch (err) {
       if (err instanceof SignatureImpossible) throw err;

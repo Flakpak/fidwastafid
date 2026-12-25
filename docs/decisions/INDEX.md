@@ -72,8 +72,8 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 60 | 17/12/2026 | Charte de la page en arabe | Site | en vigueur (PR #385 fusionnée le 20/12/2026, SEO-11) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 61 | 20/12/2026 | Recherche par mots | Recherche | en vigueur (PR #397, fusionnée le 23/12/2026, RECH-1) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 62 | 20/12/2026 | Correctifs de sécurité automatiques | Sécurité / Exploitation | en brouillon (lot SEC-AUTO-1, PR en brouillon : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; le numéro 61 est réservé à une autre PR) | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
-| 64 | 23/12/2026 | Robot strictement signé | Collecte | en brouillon (lot BOT-2, PR en brouillon : en vigueur à sa fusion ; texte fourni mot pour mot par Kamel ; le numéro 63 est réservé à EV-MARQUAGE) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 66 | 24/12/2026 | Pages prix par type de produit | SEO | en brouillon (lot SEO-9, PR en brouillon : en vigueur à sa fusion ; texte fourni mot pour mot par Kamel ; 63 est réservé à EV-MARQUAGE, 65 à SRC-6, 67 à RECH-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 64 | 23/12/2026 | Robot strictement signé | Collecte | en vigueur (PR #431, fusionnée le 24/12/2026, BOT-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 66 | 24/12/2026 | Pages prix par type de produit | SEO | en vigueur (PR #435, fusionnée le 25/12/2026, SEO-9) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 

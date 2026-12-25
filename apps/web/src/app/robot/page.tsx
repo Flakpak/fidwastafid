@@ -60,7 +60,7 @@ export default function RobotPage() {
             Il lit le fichier robots.txt avant toute autre requête, puis le garde en mémoire pour la durée de la collecte, un jour au plus. S&apos;il existe des règles pour « FidwastafidBot », il suit uniquement celles-ci ; sinon, il suit les règles « User-agent: * ». Entre une règle Allow et une règle Disallow, la plus précise l&apos;emporte ; à égalité, Allow l&apos;emporte. Les caractères * et $ sont pris en compte.
           </p>
           <p className="text-sm text-ink-muted leading-relaxed">
-            Si le fichier n&apos;existe pas, le site est considéré comme ouvert. S&apos;il est refusé, en erreur ou injoignable, rien n&apos;est lu sur le site lors de cette lecture. En cas de redirection, il suit dix redirections au plus et vérifie les règles robots.txt de chaque adresse avant de la lire.
+            Si le fichier n&apos;existe pas, ou si le serveur répond que la demande n&apos;est pas valide (code 400), le site est considéré comme ouvert. S&apos;il est refusé, en erreur ou injoignable, rien n&apos;est lu sur le site lors de cette lecture. En cas de redirection, il suit dix redirections au plus et vérifie les règles robots.txt de chaque adresse avant de la lire.
           </p>
           <h2 className="text-lg font-bold">Refus et pannes</h2>
           <p className="text-sm text-ink-muted leading-relaxed">
