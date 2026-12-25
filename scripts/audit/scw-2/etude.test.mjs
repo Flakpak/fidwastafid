@@ -8,10 +8,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { creerApi } from "../scw-1/essai.mjs";
 import { ouvrirBucket, signerAdresse } from "./bucket.mjs";
+import { dechiffrer, ouvrirChiffre } from "./chiffre.mjs";
 import { etude, MAX_PAR_SITE, net, pagesGardees, PROGRAMME } from "./etude.mjs";
 
 const jwk = generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" });
 const cleRobot = JSON.stringify(jwk);
+const rsa = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
 const SECRET = "11111111-2222-4333-8444-555555555555";
 const ACCES = "SCWABCDEFGHJKLMNPQRS";
 const PROJET = "99999999-8888-4777-8666-555555555555";
@@ -76,7 +78,7 @@ function fausseApi({ code } = {}) {
     if (chemin.endsWith("/start")) {
       const id = crypto.randomUUID();
       const exit_code = code !== undefined ? code : await executer(JSON.parse(o.body).environment_variables);
-      j.runs[id] = { id, state: exit_code === 0 ? "succeeded" : exit_code === null ? "interrupted" : "failed", exit_code };
+      j.runs[id] = { id, state: exit_code === 0 ? "succeeded" : exit_code === null ? "interrupted" : "failed", exit_code: exit_code === 0 ? null : exit_code }; // 0 non écrit, comme la vraie API
       return rep(200, { job_runs: [{ id, state: "queued" }] });
     }
     if (chemin.startsWith("/job-runs/")) return rep(200, j.runs[chemin.split("/")[2]]);
@@ -90,10 +92,16 @@ const lancer = async (chemins, { avant = "aucun", apiOptions, regle = {}, ...plu
   bucketRegle = regle;
   const f = fausseApi(apiOptions);
   const dossier = mkdtempSync(join(tmpdir(), "scw2-"));
-  const b = await etude({ etape: { sites: { local: chemins } }, api: f.api, bucket, projet: PROJET, cleRobot, dossier, avant, origines: { local: ORIGINE }, arret: () => null, dormir: async () => {}, horaire: () => false, reglages: { DELAI_MS: "20", LIMITE_MS: "400", TAILLE_MAX: "5000" }, ...plus });
+  const b = await etude({ etape: { sites: { local: chemins } }, api: f.api, bucket, projet: PROJET, cleRobot, dossier, avant, origines: { local: ORIGINE }, clePublique: rsa.publicKey, arret: () => null, dormir: async () => {}, horaire: () => false, reglages: { DELAI_MS: "20", LIMITE_MS: "400", TAILLE_MAX: "5000" }, ...plus });
   bucketRegle = {};
   assert.ok(b.tacheSupprimee && !f.j.taches.length, "tâche supprimée");
   assert.equal(fichiers.size, 0, "bucket vide");
+  // Le dossier enregistré par GitHub : rien de lisible hors robots.txt, quelle que soit la fin.
+  for (const f of readdirSync(dossier)) {
+    const t = readFileSync(join(dossier, f), "utf8");
+    for (const x of ["<p>page", "été", "éééé", "Sorry"]) assert.ok(!t.includes(x) && !t.includes(Buffer.from(x).toString("base64").slice(0, 6)), `${f} : corps en clair`);
+    if (/^corps-.*\.txt$/.test(f)) assert.equal(t, robots);
+  }
   return { b, j: f.j, dossier, urls: recus.map((x) => x.url), s: b.sites.local, pages: pagesGardees(dossier) };
 };
 
@@ -102,7 +110,8 @@ const lancer = async (chemins, { avant = "aucun", apiOptions, regle = {}, ...plu
   assert.deepEqual(r.urls, ["/robots.txt", "/", "/a", "/404", "/vers", "/arrivee"]);
   assert.deepEqual(r.s.ecartees.map((x) => x.motif), ["interdite par robots.txt", "page privée", "autre hôte"]);
   assert.ok(!r.b.arret && r.b.bucketVide && r.s.faites === 6);
-  const corps = readdirSync(r.dossier).filter((f) => f.startsWith("corps-")).map((f) => readFileSync(join(r.dossier, f), "utf8"));
+  const enveloppe = readFileSync(join(r.dossier, "cle-du-run.txt"), "utf8");
+  const corps = readdirSync(r.dossier).filter((f) => f.endsWith(".enc")).map((f) => dechiffrer(rsa.privateKey, enveloppe, readFileSync(join(r.dossier, f))).toString("utf8"));
   assert.ok(corps.includes("<p>page /a été</p>"));
   assert.ok(!r.pages.some((p) => "set-cookie" in (p.entetes ?? {})), "cookie jamais gardé");
   const nonces = recus.map((x) => /nonce="([^"]+)"/.exec(x.e["signature-input"])[1]);
@@ -120,6 +129,28 @@ for (const [chemin, statut] of [["/refus", 403], ["/defi", 200], ["/500", 500], 
   assert.deepEqual(suite.urls, [], "site arrêté : plus rien à l'étape suivante");
 }
 ok("403, défi, 5xx et délai dépassé : arrêt du site, réponse gardée, étape suivante sans envoi");
+{
+  const page = Buffer.from("<html>été 1 299,00 DH\u0000</html>".repeat(500));
+  const [a, b] = [ouvrirChiffre(rsa.publicKey), ouvrirChiffre(rsa.publicKey)];
+  const paquet = a.chiffrer(page);
+  assert.ok(dechiffrer(rsa.privateKey, a.enveloppe, paquet).equals(page));
+  assert.ok(!paquet.includes("299,00 DH") && a.enveloppe !== b.enveloppe && !a.chiffrer(page).equals(paquet));
+  assert.throws(() => dechiffrer(rsa.privateKey, b.enveloppe, paquet), "une clé neuve par run");
+  paquet[40] ^= 1;
+  assert.throws(() => dechiffrer(rsa.privateKey, a.enveloppe, paquet), "page modifiée détectée");
+  const publique = readFileSync(new URL("./cle-publique.pem", import.meta.url), "utf8");
+  assert.ok(publique.startsWith("-----BEGIN PUBLIC KEY-----") && ouvrirChiffre(publique).enveloppe.length > 600);
+  ok("page chiffrée relue à l'identique avec la clé privée seulement, une clé neuve par run");
+}
+{
+  const vrai = robots;
+  robots = "<html><p>page de blocage</p></html>";
+  const r = await lancer(["/a"]).catch((e) => e);
+  assert.deepEqual(r.urls, ["/robots.txt"]);
+  assert.ok(/non lisible/.test(r.s.arret) && !readdirSync(r.dossier).some((f) => /^corps-.*txt$/.test(f)));
+  robots = vrai;
+  ok("faux robots.txt (page HTML) : chiffré, site non lu");
+}
 {
   const r = await lancer(["/gros"]);
   const p = r.pages.at(-1);
@@ -175,6 +206,9 @@ ok("403, défi, 5xx et délai dépassé : arrêt du site, réponse gardée, éta
   assert.ok(/code 61/.test(depot.b.arret) && depot.urls.length === 1);
   const panne = await lancer(["/a"], { apiOptions: { code: null } });
   assert.ok(/état interrupted/.test(panne.b.arret) && panne.urls.length === 0 && panne.b.bucketVide);
+  const sansCode = await lancer(["/a"]);
+  assert.ok(!sansCode.b.arret && sansCode.b.lancements.every((l) => l.etat === "succeeded" && l.code === 0));
+  ok("code absent : réussite avec l'état « succeeded », échec avec tout autre état");
   ok("dépôt refusé ou tâche interrompue : arrêt, tâche et bucket nettoyés");
 }
 {

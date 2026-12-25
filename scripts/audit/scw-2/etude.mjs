@@ -15,6 +15,7 @@ import { analyserCrawlDelay, USER_AGENT } from "../../../packages/robot/client.m
 import { creerSignataire, DUREE_MAX_S } from "../../../packages/robot/webBotAuth.mjs";
 import { creer, creerApi, horsHoraire, lancerTache, masquer, NEUTRES, releve, supprimer, taches } from "../scw-1/essai.mjs";
 import { ouvrirBucket } from "./bucket.mjs";
+import { ouvrirChiffre } from "./chiffre.mjs";
 
 const robotsParser = createRequire(new URL("../../../packages/robot/package.json", import.meta.url))("robots-parser");
 export const PROGRAMME = readFileSync(new URL("./programme.cjs", import.meta.url), "utf8");
@@ -36,7 +37,12 @@ export function pagesGardees(dossier) {
   return readdirSync(dossier, { recursive: true }).map(String).filter((f) => /meta-[^/\\]+\.json$/.test(f)).sort()
     .map((f) => ({ ...JSON.parse(readFileSync(join(dossier, f), "utf8")), fichier: join(dossier, f) }));
 }
-const corpsDe = (p) => readFileSync(p.fichier.replace(/meta-([^/\\]+)\.json$/, "corps-$1.txt"), "utf8");
+/** Corps gardé en clair : un vrai robots.txt seulement. Toute autre page est chiffrée, donc null ici. */
+const corpsDe = (p) => {
+  const f = p.fichier.replace(/meta-([^/\\]+)\.json$/, "corps-$1.txt");
+  return existsSync(f) ? readFileSync(f, "utf8") : null;
+};
+const vraiRobots = (fiche, corps) => fiche.statut === 200 && new URL(fiche.url).pathname === "/robots.txt" && !/<(?:html|head|body|script|!doctype)/i.test(corps) && /^[ \t\uFEFF]*user-agent[ \t]*:/im.test(corps);
 const refusee = (p) => Boolean(p.erreur) || [401, 403, 429].includes(p.statut) || p.statut >= 500 || /challenge/i.test(p.entetes?.["cf-mitigated"] ?? "");
 
 /** robots.txt : { permis(url), delaiS }. 404 et 410 : site ouvert, comme le client commun. */
@@ -50,8 +56,11 @@ export function reglesDe(origine, page, corps) {
 export async function etude({
   etape, api, bucket, projet, cleRobot, dossier, avant, origines = ORIGINES, arret = arretCollecte, maintenant = () => Date.now(), dormir = pause,
   horaire = horsHoraire, prefixe = `${PREFIXE}${Date.now()}/`, reglages = {}, signataire = creerSignataire(cleRobot, { duree: DUREE_MAX_S, maintenant }),
+  clePublique = readFileSync(new URL("./cle-publique.pem", import.meta.url), "utf8"),
 }) {
   mkdirSync(dossier, { recursive: true });
+  const chiffre = ouvrirChiffre(clePublique);
+  writeFileSync(join(dossier, "cle-du-run.txt"), chiffre.enveloppe);
   const bilan = { sites: {}, lancements: [], arret: null, tacheSupprimee: null, bucketVide: null };
   const connues = pagesGardees(avant);
   let n = 0;
@@ -72,15 +81,20 @@ export async function etude({
       const id = `${maintenant()}-${cle.slice(-8, -5)}-${nom}`;
       const page = { site: nom, ...fiche, fichier: join(dossier, `meta-${id}.json`) };
       writeFileSync(page.fichier, JSON.stringify({ site: nom, ...fiche }, null, 1));
-      writeFileSync(join(dossier, `corps-${id}.txt`), Buffer.from(corps ?? "", "base64"));
+      const clair = Buffer.from(corps ?? "", "base64");
+      if (vraiRobots(fiche, clair.toString("utf8"))) writeFileSync(join(dossier, `corps-${id}.txt`), clair);
+      else writeFileSync(join(dossier, `corps-${id}.enc`), chiffre.chiffrer(clair));
       pages.push(page);
       console.log(JSON.stringify({ site: nom, url: page.url, statut: page.statut ?? null, erreur: page.erreur, octets: page.octets, coupe: page.coupe || undefined, vers: page.entetes?.location }));
     }
     const r = { site: nom, demandees: urls.length, lues: pages.length, ...releve(run, lance) };
+    // L'API n'écrit pas exit_code quand il vaut 0 : l'état « succeeded » fait foi (constaté au run 51864843917).
+    const code = run.exit_code ?? (run.state === "succeeded" ? 0 : null);
+    r.code = code;
     bilan.lancements.push(r);
     console.log(JSON.stringify(r));
-    if (bloquee || ![0, 40, 60].includes(run.exit_code)) throw new Error(`lancement en échec : ${bloquee ?? ""} état ${r.etat}, raison ${r.raison}, message ${r.message}, code ${r.code}`);
-    if (run.exit_code === 0 && pages.length !== urls.length) throw new Error("fichier attendu absent du bucket");
+    if (bloquee || ![0, 40, 60].includes(code)) throw new Error(`lancement en échec : ${bloquee ?? ""} état ${r.etat}, raison ${r.raison}, message ${r.message}, code ${r.code}`);
+    if (code === 0 && pages.length !== urls.length) throw new Error("fichier attendu absent du bucket");
     return pages;
   };
 
