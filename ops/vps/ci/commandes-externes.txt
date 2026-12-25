@@ -26,6 +26,7 @@ mountpoint
 mv
 nft
 passwd
+paste
 pkill
 rm
 rmdir
