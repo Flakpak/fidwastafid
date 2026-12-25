@@ -780,6 +780,10 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 66 — Pages prix par type de produit.** Les adresses `/prix/air-fryer`, `/prix/lave-vaisselle` et `/prix/machine-a-laver` sont ouvertes. Chaque page réunit les offres publiées d'un seul type d'appareil : prix le plus bas par taille, liste des offres, répartition des prix, conseils et questions. Tous les chiffres sont calculés à partir des offres en ligne. Les accessoires, consommables, jouets et lots de plusieurs appareils sont écartés. Une taille absente du titre n'est jamais devinée. Deux liens au plus mènent à des guides d'organismes ou d'associations de consommateurs, après les offres, jamais à un comparateur ni à un site de promotions. Ces pages ont leur mise en page propre, avec la palette du site. Une page n'est indexée que si elle compte au moins cinq offres. Une nouvelle page de ce type demande un besoin réel, une vingtaine d'offres dans plusieurs enseignes et l'accord de Kamel.
 
+**Amendement du 25/12/2026 — photos AVIF (soixante-septième amendement).**
+
+67ᵉ amendement — Photos AVIF. Le pipeline reconnaît aussi le format AVIF à ses premiers octets, en plus de JPEG, PNG et WebP (43ᵉ amendement). L'image est convertie en WebP comme les autres. L'upload admin ne change pas.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

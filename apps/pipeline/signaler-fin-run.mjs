@@ -13,7 +13,8 @@
 import { lireBilanRun } from "@fidwastafid/ingestion/lib/lectures.mjs";
 import { analyserIncidents, etapesAvalEnEchec, evaluerSources, lireSourcesAttendues, messageFinRun } from "./_lib/messageFinRun.mjs";
 import { ligneAnomalie } from "./_lib/plafondInsertion.mjs";
-import { lireResume } from "./_lib/resumeRun.mjs";
+import { lignesPhotosNonLues } from "./_lib/photosNonLues.mjs";
+import { lireAlertes, lireResume } from "./_lib/resumeRun.mjs";
 import { envoyerAlerte } from "./_lib/verifierDisparus.mjs";
 import { lireIncidents } from "./robots.mjs";
 import { creerAcces, ErreurConfiguration } from "./_lib/acces.mjs";
@@ -82,6 +83,8 @@ const message = messageFinRun({
   sources,
   incidents,
   aval: etapesAvalEnEchec(etapes),
+  alertes: lireAlertes(RUNNER_TEMP),
+  photos: lignesPhotosNonLues(RUNNER_TEMP),
   resume: [...notes, ...Object.values(lireResume(RUNNER_TEMP))],
   mode: acces?.mode ?? "configuration invalide",
 });
