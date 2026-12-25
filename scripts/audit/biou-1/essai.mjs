@@ -50,7 +50,7 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const envois = [];
 let dernier = 0;
 const client = creerClient({
-  cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY ?? "",
+  cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY,
   observateur: {
     async avant(url) {
       const attente = dernier + INTERVALLE_MS - Date.now();

@@ -105,8 +105,10 @@ export default function ConfidentialitePage() {
 
           <Section titre="Où sont hébergées tes données">
             <p>
-              Le site est hébergé chez OVHcloud en Allemagne et la base de données chez Supabase en Irlande,
-              dans l&apos;Union européenne. Cloudflare assure la protection et la diffusion du site.
+              Le site, sa base de données et ses images sont hébergés chez OVHcloud en Allemagne, dans
+              l&apos;Union européenne. Une copie de l&apos;ancienne base, arrêtée au 22 décembre 2026, est
+              conservée temporairement chez Supabase en Irlande, dans l&apos;Union européenne. Cloudflare
+              assure la protection et la diffusion du site.
             </p>
           </Section>
 
@@ -151,17 +153,9 @@ export default function ConfidentialitePage() {
           </Section>
 
           <Section titre="Contact">
-            {/*
-             * REPÈRE — identité juridique du responsable de traitement.
-             * Obligatoire tant au Maroc (loi 09-08) que dans l'UE (RGPD,
-             * art. 13) : raison sociale, forme juridique, adresse du siège.
-             * À fournir par Kamel — volontairement NON inventée ici (aucune
-             * forme sociale, aucune adresse plausible écrite à sa place).
-             * Une fois fournie, l'ajouter en premier paragraphe de cette
-             * section, avant la phrase de contact ci-dessous.
-             */}
             <p>
-              Une question sur tes données ? Le responsable du traitement est Fidwastafid, joignable à{" "}
+              Une question sur tes données ? Fidwastafid est édité par Kamal Lazrek, à titre particulier, en
+              France. Il est responsable du traitement et joignable à{" "}
               <Link href="/contact" className="text-accent font-bold hover:underline">
                 contact@fidwastafid.com
               </Link>

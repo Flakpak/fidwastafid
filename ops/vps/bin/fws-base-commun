@@ -17,11 +17,15 @@ BASE_IMAGES=$ETAT/base-image.env
 CONTENEUR_PG=fws-base-postgres-1
 BASE=fidwastafid
 RACINE=/srv/fidwastafid
-IMAGE_PG=ghcr.io/flakpak/fidwastafid-postgres
 IDENTITE_PG='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/postgres-image\.yml@refs/heads/main$'
 EMETTEUR=https://token.actions.githubusercontent.com
 # comptages par table des trois schémas : sauvegardes (DATA-4a) et restauration (DATA-4r)
 REQUETE_COMPTAGES="select format('select %L, count(*) from %I.%I', n.nspname || '.' || c.relname, n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname in ('public', 'analytique', 'auth_app') order by 1 \\gexec"
+
+# PRIVE-1 : lecture des images avec une clé
+# shellcheck source=ops/vps/bin/fws-github-commun
+. /usr/local/sbin/fws-github-commun
+IMAGE_PG="$(github_image postgres)"
 
 journal() { logger -t "${FWS_JOURNAL:-fws-base}" -- "$*" 2>/dev/null || true; echo "$*"; }
 echec() { journal "ECHEC : $*"; exit 1; }

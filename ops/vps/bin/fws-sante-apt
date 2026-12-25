@@ -1,16 +1,41 @@
 #!/usr/bin/env bash
 # fws-sante-apt — surveillance des mises à jour automatiques (MAJ-AUTO). Bibliothèque lue par fws-sante et verifier.sh,
-# jamais lancée seule. Deux anomalies, qui suivent les règles de REDEM-1 (apparition, rappel à 24 h, fin) :
+# jamais lancée seule. Trois anomalies, qui suivent les règles de REDEM-1 (apparition, rappel à 24 h, fin) :
 #   « maj-auto »     mises à jour automatiques sans succès depuis plus de 48 h, d'après la date du dernier passage réussi
-#                    (fichier-témoin d'apt, mis à jour après un passage d'unattended-upgrade réussi) ; fichier absent = anomalie,
-#                    jamais un silence ;
+#                    (upgrade-stamp, écrit par apt-daily-upgrade.service seulement ; unattended-upgrades-stamp change aussi après
+#                    une simulation : MAJ-AUTO-2) ; fichier absent = anomalie, jamais un silence ;
 #   « maj-securite » mise à jour de sécurité en attente depuis plus de 48 h (première apparition retenue dans un fichier d'état,
-#                    effacé dès que plus rien n'est en attente).
-APT_STAMP=/var/lib/apt/periodic/unattended-upgrades-stamp
+#                    effacé dès que plus rien n'est en attente) ;
+#   « taches-attente » apt-daily, apt-daily-upgrade ou une étape cloud-init dans la file de systemd depuis plus de 2 h (MAJ-AUTO-2 :
+#                    un délai d'exécution ne compte pas pour une tâche qui attend).
+APT_STAMP=/var/lib/apt/periodic/upgrade-stamp
+TACHES_DEPUIS=/var/lib/fidwastafid/sante/taches-attente.depuis
+TACHES_SEUIL=7200
+BOOT_ID=/proc/sys/kernel/random/boot_id
 APT_DEPUIS=/var/lib/fidwastafid/sante/maj-securite.depuis
 APT_SEUIL_SECONDES=172800
 # commande qui liste les installations simulées ; en essai CI, une fonction la remplace
 apt_simulation() { apt-get -s dist-upgrade 2>/dev/null; }
+
+# file des tâches de systemd ; en essai CI, une fonction la remplace
+taches_file() { systemctl list-jobs --no-legend --plain --full 2>/dev/null; }
+
+# taches_attente <heure en secondes> : une ligne « première apparition|unité|tâche|démarrage » par tâche surveillée en file ; code 1 si
+# systemd ne répond pas. La première apparition vient du fichier d'état ; LECTURE SEULE (fws-verifier s'en sert aussi).
+taches_attente() {
+  local file num unite boot cle depuis
+  file="$(taches_file)" || return 1
+  boot="$(cat "$BOOT_ID")"
+  while read -r num unite _; do
+    [[ "$unite" =~ ^(apt-daily\.service|apt-daily-upgrade\.service|cloud-.*)$ ]] || continue
+    cle="$unite|$num|$boot"
+    depuis="$(awk -F'|' -v c="$cle" '$2"|"$3"|"$4 == c {print $1; exit}' "$TACHES_DEPUIS" 2>/dev/null || true)"
+    [[ "$depuis" =~ ^[0-9]+$ ]] || depuis="$1"
+    printf '%s|%s\n' "$depuis" "$cle"
+  done <<<"$file"
+}
+# unités de la liste en file depuis plus de 2 h, séparées par des espaces
+taches_bloquees() { awk -F'|' -v m="$1" -v s="$TACHES_SEUIL" 'NF && m - $1 > s {print $2}' <<<"$2" | sort | paste -sd' ' -; }
 
 # date (secondes) du dernier passage réussi, vide si inconnue
 apt_dernier_passage() { [ -f "$APT_STAMP" ] && stat -c %Y "$APT_STAMP" || true; }
@@ -18,7 +43,7 @@ apt_dernier_passage() { [ -f "$APT_STAMP" ] && stat -c %Y "$APT_STAMP" || true; 
 # apt_anomalies <heure en secondes> : remplit ANOM (déclaré par fws-sante-memoire, lu par memoire_anomalies)
 # shellcheck disable=SC2034
 apt_anomalies() {
-  local maintenant="$1" dernier depuis nb
+  local maintenant="$1" dernier depuis nb file bloquees
   dernier="$(apt_dernier_passage)"
   if [ -z "$dernier" ]; then
     ANOM["maj-auto"]="mises à jour automatiques : date du dernier passage réussi introuvable"
@@ -35,6 +60,14 @@ apt_anomalies() {
     fi
   else
     rm -f "$APT_DEPUIS"
+  fi
+  if ! file="$(taches_attente "$maintenant")"; then
+    ANOM["taches-attente"]="tâches de démarrage : file de systemd illisible"
+  elif [ -z "$file" ]; then rm -f "$TACHES_DEPUIS"
+  else
+    install -d -m 0750 "$(dirname "$TACHES_DEPUIS")"; printf '%s\n' "$file" > "$TACHES_DEPUIS"
+    bloquees="$(taches_bloquees "$maintenant" "$file")"
+    [ -z "$bloquees" ] || ANOM["taches-attente"]="tâches bloquées en attente depuis plus de 2 h : $bloquees"
   fi
 }
 

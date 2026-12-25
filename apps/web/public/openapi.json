@@ -2191,71 +2191,6 @@
         }
       }
     },
-    "/admin/deals/{publicId}/image-depuis-lien": {
-      "post": {
-        "summary": "Récupère l'image produit depuis le lien existant du deal (og:image, repli twitter:image/image_src) — CONTRAT-V1 §4, troisième amendement conscient du 19/07/2026. Garde SSRF stricte sur chaque fetch.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "tags": [
-          "admin"
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "publicId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK — image_key mis à jour",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DealAdmin"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Deal sans lien, lien non autorisé (SSRF), page sans og:image, image invalide",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Accès refusé (non-admin)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Deal introuvable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/admin/deals/{publicId}/image": {
       "get": {
         "summary": "Aperçu de l'image d'un deal, quel que soit son statut (trente-troisième amendement)",
@@ -2304,7 +2239,7 @@
         }
       },
       "post": {
-        "summary": "Téléverse manuellement une image (jpeg/png/webp, 5 Mo max) — fallback à image-depuis-lien pour les sources qui bloquent la récupération serveur (CONTRAT-V1 §4, troisième amendement conscient du 19/07/2026)",
+        "summary": "Téléverse manuellement une image (jpeg/png/webp, 5 Mo max) (CONTRAT-V1 §4, troisième amendement conscient du 19/07/2026)",
         "security": [
           {
             "bearerAuth": []

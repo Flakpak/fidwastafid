@@ -278,7 +278,7 @@ export type DealAdmin = z.infer<typeof dealAdminSchema>;
  * validation vit donc côté route, après lecture de la ligne existante.
  *
  * Champs jamais éditables ici (immuables ou pilotés par un autre flux) :
- * publicId, score, submitterId, imageKey (volet image-depuis-lien dédié) —
+ * publicId, score, submitterId, imageKey (route image dédiée) —
  * absents volontairement de ce schéma.
  */
 export const dealAdminUpdateSchema = z.object({

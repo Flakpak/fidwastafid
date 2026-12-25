@@ -20,6 +20,7 @@ import { VERSION_REGLES } from "./_lib/publicationAuto.mjs";
 import { etapePublierAuto } from "@fidwastafid/ingestion/lib/etapes.mjs";
 import { demarrer } from "./_lib/acces.mjs";
 import { lancerEtape, runDepuis } from "./_lib/collecteApi.mjs";
+import { noterNonPubliees } from "./_lib/photosNonLues.mjs";
 
 const interrupteur = process.env.AUTO_PUBLICATION;
 if (interrupteur !== "on") {
@@ -66,6 +67,7 @@ try {
     console.log(`   ${l.source} : ${l.programmes} programmé(s), ${l.ecartes} écarté(s) (${libelleMotifs(l.motifs)})`);
   }
   console.log(`RESUME_PUBLICATION_JSON=${JSON.stringify(resume)}`);
+  noterNonPubliees(resume);
 
   if (process.env.GITHUB_STEP_SUMMARY) {
     const lignes = resume.map((l) => `| ${l.source} | ${l.programmes} | ${l.ecartes} | ${libelleMotifs(l.motifs)} |`);

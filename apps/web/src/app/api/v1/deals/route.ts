@@ -256,8 +256,7 @@ export async function GET(request: Request): Promise<NextResponse> {
  * /api/v1/admin/deals/:publicId).
  *
  * Accepte `application/json` (inchangé) OU `multipart/form-data` avec un
- * champ "image" optionnel (photo terrain, ou contournement des sources qui
- * bloquent image-depuis-lien — même module partagé que l'admin,
+ * champ "image" optionnel (photo terrain — même module partagé que l'admin,
  * `_lib/dealImage.ts`, mêmes garanties : magic bytes, WebP seul stocké,
  * jamais l'original). Une soumission sans photo emprunte exactement le même
  * chemin qu'avant ce lot, quel que soit le Content-Type utilisé.

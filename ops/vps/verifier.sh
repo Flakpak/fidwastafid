@@ -10,6 +10,7 @@
 #         verifier.sh --deployer [--etiquette x]  lance un déploiement tout de suite et affiche son déroulement
 #         verifier.sh --logs-site           dernières lignes des journaux des conteneurs web et caddy
 #         verifier.sh --site                preuves du site seulement
+#         verifier.sh --repertoire-cles     répertoire de clés du robot : signature fraîche, valide, hors cache (BOT-2)
 #         verifier.sh --caddy-version [conteneur] [compose]   image, condensat et version de Caddy en service (CADDY-3)
 #         verifier.sh --recette             preuves de la recette seulement (REC-1) + ressources (mémoire, CPU, disque)
 #         verifier.sh --recette-pages       compare les pages principales de la recette et de la production (codes et contenu)
@@ -17,13 +18,17 @@
 #         verifier.sh --audience-lancer     lance tout de suite la collecte quotidienne d'audience (unité fws-audience)
 #         verifier.sh --audience-jour AAAA-MM-JJ  (ré)écrit le fichier d'audience de cette journée (idempotent)
 #         verifier.sh --audience-echec      démontre l'alerte d'échec (API volontairement injoignable, le jeton n'est pas touché)
-#         verifier.sh --base                preuves de la base de production et des sauvegardes (DATA-4a)
+#         verifier.sh --base                preuves de la base de production et des sauvegardes (DATA-4a, mises à jour automatiques et démarrage (MAJ-AUTO-2))
 #         verifier.sh --base-nas            dernières requêtes du NAS au point de récupération
 #         verifier.sh --secrets             github-dispatch, discord-alerte, resend-api-key : présence, root 0600, forme (aucune valeur affichée)
 #         verifier.sh --secrets --github    idem + un seul GET en lecture (liste des workflows) avec le jeton : code HTTP, aucun POST
+#         verifier.sh --acces-github [public|prive]  lecture du dépôt et des images AVEC et SANS clé, échéances ; l'argument est
+#                                           l'état attendu sans clé (sans argument : affiché, non jugé)
 #         verifier.sh --base-test          SELECT 1 sur DATABASE_URL (app-env), sans afficher la valeur
 set -u   # pas de pipefail : « grep -q » ferme le tube et ferait échouer des tests justes
 export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# PRIVE-1 : cosign lit les signatures avec la même connexion que les déploiements
+export DOCKER_CONFIG=/var/lib/fidwastafid/deployer-home/.docker
 ECHECS=0
 preuve() { # nom statut détail
   printf 'PREUVE|%s|%s|%s\n' "$1" "$2" "${3:-}"
@@ -118,16 +123,47 @@ verifier_pare_feu() {
   grep -q '^# Géré par fidwastafid' /etc/nftables.conf && ! systemctl is-enabled nftables.service >/dev/null 2>&1 && preuve nftables_service_origine_inactif OK "nftables.service (flush ruleset) désactivé" || preuve nftables_service_origine_inactif KO ""
 }
 
-verifier_correctifs_journaux() {
-  if unattended-upgrade --dry-run >/dev/null 2>&1; then preuve unattended_upgrades_simulation OK "simulation réussie"; else preuve unattended_upgrades_simulation KO ""; fi
-  systemctl is-enabled --quiet apt-daily-upgrade.timer && preuve unattended_upgrades_actif OK "minuterie apt-daily-upgrade active" || preuve unattended_upgrades_actif KO ""
-  # MAJ-AUTO : date du dernier passage réussi, prochain passage, délai de 30 min sur apt-daily seulement
+# MAJ-AUTO-2 : la simulation écrit la date de unattended-upgrades-stamp ; cette date est remise, seul un vrai passage la change.
+simuler_maj_auto() {
+  local t=/var/lib/apt/periodic/unattended-upgrades-stamp ref code=0
+  ref="$(mktemp)"
+  if [ -e "$t" ]; then touch -r "$t" "$ref"; unattended-upgrade --dry-run >/dev/null 2>&1 || code=1; touch -r "$ref" "$t"
+  else unattended-upgrade --dry-run >/dev/null 2>&1 || code=1; rm -f "$t"; fi
+  rm -f "$ref"
+  return "$code"
+}
+
+# MAJ-AUTO, MAJ-AUTO-2, LECTURE SEULE (aussi dans --base) : dernier passage réussi, prochain passage, délai de 30 min sur apt-daily seulement,
+# tâches bloquées, boucle de démarrage, pare-feu
+verifier_maj_auto() {
   # shellcheck source=ops/vps/bin/fws-sante-apt
   . /usr/local/sbin/fws-sante-apt
   local maj; maj="$(apt_resume "$(date +%s)")"
   preuve maj_auto_dernier_passage "${maj%%|*}" "${maj#*|}"
   [ "$(systemctl show -p TimeoutStartUSec --value apt-daily.service)" = "30min" ] && [ "$(systemctl show -p TimeoutStartUSec --value apt-daily-upgrade.service)" = "infinity" ] \
     && preuve maj_auto_delai_apt_daily OK "apt-daily.service : 30 min ; apt-daily-upgrade.service : aucun délai" || preuve maj_auto_delai_apt_daily KO "$(systemctl show -p TimeoutStartUSec --value apt-daily.service) / $(systemctl show -p TimeoutStartUSec --value apt-daily-upgrade.service)"
+  local maintenant file bloquees analyse code
+  maintenant="$(date +%s)"
+  if ! file="$(taches_attente "$maintenant")"; then preuve maj_auto_taches_bloquees KO "file de systemd illisible"
+  else
+    bloquees="$(taches_bloquees "$maintenant" "$file")"
+    if [ -n "$bloquees" ]; then preuve maj_auto_taches_bloquees KO "en attente depuis plus de 2 h : $bloquees"
+    elif [ -n "$file" ]; then preuve maj_auto_taches_bloquees OK "en file depuis moins de 2 h : $(cut -d'|' -f2 <<<"$file" | paste -sd' ' -)"
+    else preuve maj_auto_taches_bloquees OK "aucune tâche en attente"; fi
+  fi
+  # cloud-init.target est ajoutée au démarrage par un générateur, que « verify default.target » seul ignore
+  analyse="$(systemd-analyze verify default.target cloud-init.target 2>&1)"; code=$?
+  if grep -q 'ordering cycle' <<<"$analyse"; then preuve demarrage_sans_boucle KO "$(grep -m1 'deleted to break ordering cycle' <<<"$analyse" | cut -c1-200)"
+  elif [ "$code" -ne 0 ]; then preuve demarrage_sans_boucle KO "analyse incomplète (code $code) : $(head -n1 <<<"$analyse" | cut -c1-160)"
+  else preuve demarrage_sans_boucle OK "aucune boucle entre les unités (cloud-init comprise)"; fi
+  if systemctl is-active --quiet fws-nftables.service && nft list table inet fws >/dev/null 2>&1; then preuve pare_feu_actif OK "fws-nftables actif, table inet fws chargée"
+  else preuve pare_feu_actif KO "fws-nftables arrêté ou table inet fws absente"; fi
+}
+
+verifier_correctifs_journaux() {
+  if simuler_maj_auto; then preuve unattended_upgrades_simulation OK "simulation réussie"; else preuve unattended_upgrades_simulation KO ""; fi
+  systemctl is-enabled --quiet apt-daily-upgrade.timer && preuve unattended_upgrades_actif OK "minuterie apt-daily-upgrade active" || preuve unattended_upgrades_actif KO ""
+  verifier_maj_auto
   local cfg; cfg="$(apt-config dump)"
   # REDEM-1 : un seul mécanisme redémarre le serveur, la minuterie fws-redemarrage (03:30 Paris, sans rattrapage)
   grep -q 'Unattended-Upgrade::Automatic-Reboot "false"' <<<"$cfg" && systemctl is-active --quiet fws-redemarrage.timer && [ "$(systemctl show -p Persistent --value fws-redemarrage.timer)" = "no" ] && preuve redemarrage_planifie OK "Automatic-Reboot désactivé ; fws-redemarrage.timer actif, sans rattrapage, prochain : $(systemctl show -p NextElapseUSecRealtime --value fws-redemarrage.timer)" || preuve redemarrage_planifie KO ""
@@ -223,6 +259,49 @@ verifier_caddy_version() {
   fi
 }
 
+# BOT-2 (amendement 64) : répertoire de clés du robot, lu de l'EXTÉRIEUR (nom public, donc à travers Cloudflare). Clé absente de
+# app-env : ancienne réponse statique, rien à contrôler. Présente : deux lectures à 10 s d'écart, chacune de moins de 5 minutes, de
+# signature valide et différente, jamais servie par un cache. La clé elle-même n'est ni lue ni affichée.
+lecture_repertoire() { # dossier → vide si la lecture est conforme, sinon la cause ; écrit $1/signature
+  local d="$1" code entree params created maintenant cle keyid
+  code="$(curl -sS --max-time 15 -D "$d/entetes" -o "$d/corps" -w '%{http_code}' https://fidwastafid.com/.well-known/http-message-signatures-directory 2>/dev/null || true)"
+  [ "$code" = "200" ] || { echo "HTTP ${code:-aucune réponse}"; return; }
+  tr -d '\r' < "$d/entetes" > "$d/e"
+  if grep -qiE '^cf-cache-status: *(HIT|STALE|UPDATING|REVALIDATED|EXPIRED|MISS)' "$d/e" || grep -qiE '^age: *[1-9]' "$d/e"; then echo "réponse mise en cache par Cloudflare"; return; fi
+  grep -qiE '^cache-control:.*no-store' "$d/e" || { echo "Cache-Control: no-store absent"; return; }
+  entree="$(grep -i '^signature-input:' "$d/e" | head -n1 | cut -d: -f2- | sed 's/^ *//')"
+  params="${entree#sig1=}"
+  grep -i '^signature:' "$d/e" | head -n1 | sed 's/^[^:]*: *sig1=:\(.*\):$/\1/' > "$d/signature"
+  created="$(sed -n 's/.*;created=\([0-9]\{1,12\}\).*/\1/p' <<<"$params")"
+  maintenant="$(date +%s)"
+  [ -n "$created" ] && [ $((maintenant - created)) -lt 300 ] && [ $((created - maintenant)) -lt 60 ] || { echo "created absent ou de plus de 5 minutes"; return; }
+  cle="$(jq -r '.keys[0].x // empty' "$d/corps" 2>/dev/null)"
+  [[ "$cle" =~ ^[A-Za-z0-9_-]{43}$ ]] || { echo "clé publique illisible"; return; }
+  keyid="$(printf '{"crv":"Ed25519","kty":"OKP","x":"%s"}' "$cle" | openssl dgst -sha256 -binary | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+  [[ "$params" == *"keyid=\"$keyid\""* ]] || { echo "keyid différent de l'empreinte de la clé publiée"; return; }
+  # clé publique Ed25519 au format DER : préfixe fixe de 12 octets (RFC 8410), puis les 32 octets de x
+  { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf '%s=' "$cle" | tr -- '-_' '+/' | base64 -d; } > "$d/cle.der" 2>/dev/null
+  printf '"@authority";req: fidwastafid.com\n"@signature-params": %s' "$params" > "$d/base"
+  base64 -d "$d/signature" > "$d/sig" 2>/dev/null
+  openssl pkeyutl -verify -pubin -inkey "$d/cle.der" -keyform DER -rawin -in "$d/base" -sigfile "$d/sig" >/dev/null 2>&1 || { echo "signature invalide"; return; }
+}
+verifier_repertoire_cles() {
+  local d cause
+  if ! grep -q '^WEB_BOT_AUTH_PRIVATE_KEY=.' "$DIR_SECRETS/app-env" 2>/dev/null; then
+    preuve site_repertoire_cles OK "WEB_BOT_AUTH_PRIVATE_KEY absent de app-env : ancienne réponse statique, contrôle de fraîcheur sans objet"; return
+  fi
+  d="$(mktemp -d)"; mkdir "$d/1" "$d/2"
+  cause="$(lecture_repertoire "$d/1")"
+  if [ -z "$cause" ]; then
+    sleep 10
+    cause="$(lecture_repertoire "$d/2")"
+    [ -n "$cause" ] || ! cmp -s "$d/1/signature" "$d/2/signature" || cause="deux lectures à 10 s d'écart, même signature"
+  fi
+  rm -rf "${d:?}"
+  if [ -z "$cause" ]; then preuve site_repertoire_cles OK "deux lectures à 10 s d'écart : created de moins de 5 minutes, signatures différentes et valides, hors cache"
+  else preuve site_repertoire_cles KO "$cause"; fi
+}
+
 verifier_site() {
   local s=/etc/fidwastafid/secrets web=fws-web-1 caddy=fws-caddy-1 ip4
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
@@ -300,6 +379,7 @@ verifier_site() {
   systemctl is-enabled --quiet fws-caddy-deployer.timer && systemctl is-active --quiet fws-caddy-deployer.timer && preuve site_caddy_deployer_timer OK "installation de Caddy : un passage toutes les 10 minutes" || preuve site_caddy_deployer_timer KO ""
   local fin; fin="$(openssl x509 -in "$s/origine-cert" -noout -enddate 2>/dev/null | cut -d= -f2)"
   if [ -n "$fin" ] && [ "$(date -d "$fin" +%s)" -gt $(( $(date +%s) + 30*86400 )) ] && openssl x509 -in "$s/origine-cert" -noout -ext subjectAltName 2>/dev/null | grep -q 'fidwastafid.com'; then preuve site_certificat_origine OK "certificat d'origine pour fidwastafid.com, fin $fin"; else preuve site_certificat_origine KO ""; fi
+  verifier_repertoire_cles
   local u
   verifier_sonde
   for u in fws-sante fws-derive fws-cloudflare fws-deployer fws-caddy-deployer fws-sonde-site; do
@@ -496,7 +576,10 @@ verifier_base() {
   local img ip=172.30.21.10 sortie r
   img="$(image_base)"
   [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTENEUR_PG" 2>/dev/null)" = "healthy" ] \
-    && preuve base_conteneur_sain OK "$CONTENEUR_PG en service" || { preuve base_conteneur_sain KO "absent ou en mauvaise santé"; return; }
+    && preuve base_conteneur_sain OK "$CONTENEUR_PG en service" || { preuve base_conteneur_sain KO "absent ou en mauvaise santé"; /usr/local/sbin/fws-base image-etat; return; }
+  # PG-RETOUR : aucun changement d'image laissé au milieu (image précédente et condensat refusé : affichés par fws-base etat, plus bas)
+  [ ! -e "$ETAT/base-image-changement" ] && preuve base_changement_image OK "aucun changement d'image en suspens" \
+    || preuve base_changement_image KO "changement d'image interrompu : relancer fws-appliquer --base demarrer"
   if [[ "$img" =~ @sha256:[0-9a-f]{64}$ ]] && cosign verify --certificate-identity-regexp "$IDENTITE_PG" --certificate-oidc-issuer "$EMETTEUR" "$img" >/dev/null 2>&1 \
      && [ "$(docker inspect -f '{{.Config.Image}}' "$CONTENEUR_PG")" = "$img" ]; then
     preuve base_image_signee OK "cosign verify : image en service signée par le workflow de main"
@@ -607,6 +690,8 @@ secret_motif() { # nom → expression de forme attendue (première ligne du fich
     'discord-alerte') echo '^https://(discord|discordapp)\.com/api/webhooks/[^[:space:]]+$' ;;
     'resend-api-key') echo '^re_[A-Za-z0-9_]+$' ;;
     'hc-site') echo '^https://hc-ping\.com/[A-Za-z0-9/_-]+$' ;;
+    'depot-lecture') echo '^github_pat_[A-Za-z0-9_]{20,}$' ;;
+    'images-lecture') echo '^ghp_[A-Za-z0-9]{20,}$' ;;
   esac
 }
 secret_forme() { # nom → étiquette de la forme attendue (publique, sans valeur)
@@ -615,6 +700,8 @@ secret_forme() { # nom → étiquette de la forme attendue (publique, sans valeu
     'discord-alerte') echo 'adresse de webhook Discord' ;;
     'resend-api-key') echo 'préfixe re_' ;;
     'hc-site') echo 'adresse de signal Healthchecks.io' ;;
+    'depot-lecture') echo 'préfixe github_pat_' ;;
+    'images-lecture') echo 'préfixe ghp_' ;;
   esac
 }
 secret_forme_ok() { # nom → 0 si la première ligne a la forme attendue (rien n'est affiché)
@@ -622,7 +709,7 @@ secret_forme_ok() { # nom → 0 si la première ligne a la forme attendue (rien 
 }
 verifier_secrets() {
   local nom f droits detail ok
-  for nom in github-dispatch discord-alerte resend-api-key hc-site; do
+  for nom in github-dispatch discord-alerte resend-api-key hc-site depot-lecture images-lecture; do
     f="$DIR_SECRETS/$nom"; ok=1
     if [ ! -e "$f" ]; then preuve "secret_$nom" KO "absent"; continue; fi
     if [ ! -s "$f" ]; then preuve "secret_$nom" KO "présent mais vide"; continue; fi
@@ -660,6 +747,72 @@ verifier_secrets_github() {
   rm -f "${corps:?}"
 }
 
+# PRIVE-1 : le dépôt et chaque image utilisée se lisent AVEC la clé ; se lisent-ils SANS clé ? Échéance et portée des clés.
+# LECTURE SEULE : aucun téléchargement, aucun fichier écrit, aucune valeur affichée. Le dépôt est lu par « git ls-remote ».
+verifier_acces_github() { # [public|prive]
+  local attendu="${1:-}" etat image ref nom cle code fin portees reste maintenant config anciens utilise vus=""
+  # shellcheck source=ops/vps/bin/fws-github-commun
+  . /usr/local/sbin/fws-github-commun
+  # lecture seule : aucun refus n'est noté ici, l'état de fws-sante n'est pas modifié
+  github_refus() { echo "ACCES|$2"; }
+  github_retabli() { :; }
+  sans_cle() { # nom état
+    case "$attendu|$2" in
+      'public|ok'|'prive|refus') preuve "acces_$1_sans_cle" OK "sans clé : $([ "$2" = ok ] && echo lisible || echo refusé), attendu" ;;
+      '|ok') echo "ACCES|$1 sans clé : lisible (public)" ;;
+      '|refus') echo "ACCES|$1 sans clé : refusé (privé)" ;;
+      *) preuve "acces_$1_sans_cle" KO "sans clé : $2 (attendu : ${attendu:-lisible ou refusé})" ;;
+    esac
+  }
+  if ! github_cle_presente depot-lecture; then preuve acces_depot_avec_cle KO "clé depot-lecture absente"
+  elif github_depot_lire ls-remote --exit-code "$GITHUB_URL_DEPOT" refs/heads/main >/dev/null 2>&1; then preuve acces_depot_avec_cle OK "main lue avec la clé"
+  else preuve acces_depot_avec_cle KO "main non lue avec la clé (refusée, expirée ou GitHub injoignable)"; fi
+  code="$(curl -s --proto '=https' -m 20 -o /dev/null -w '%{http_code}' "$GITHUB_URL_DEPOT/info/refs?service=git-upload-pack")"
+  case "$code" in 200) etat=ok ;; 401|403|404) etat=refus ;; *) etat=reseau ;; esac
+  sans_cle depot "$etat"
+
+  # étiquettes suivies, puis images en service (par condensat)
+  while read -r image ref; do
+    [ -n "$ref" ] || continue
+    case " $vus " in *" $image@$ref "*) continue ;; esac
+    vus="$vus $image@$ref"
+    nom="image_${image##*-}_$(cut -c1-15 <<<"${ref#sha256:}")"
+    # anciens paquets (fidwastafid-*, publics) et nouveaux (fws-*, toujours privés) : ceux que le serveur n'utilise pas sont seulement décrits
+    anciens=non; case "$image" in */fidwastafid-*) anciens=oui ;; *) nom="nouveau_$nom" ;; esac
+    utilise=non; case "$anciens|$(github_paquets)" in 'oui|anciens'|'non|nouveaux') utilise=oui ;; esac
+    if [ "$utilise" = non ]; then
+      if github_cle_presente images-lecture; then echo "ACCES|$nom (paquet non utilisé par le serveur) avec la clé : $(github_image_etat avec "$image" "$ref")"; fi
+    elif ! github_cle_presente images-lecture; then preuve "acces_${nom}_avec_cle" KO "clé images-lecture absente"
+    else
+      etat="$(github_image_etat avec "$image" "$ref")"
+      [ "$etat" = ok ] && preuve "acces_${nom}_avec_cle" OK "manifeste lu avec la clé" || preuve "acces_${nom}_avec_cle" KO "avec la clé : $etat"
+    fi
+    etat="$(github_image_etat sans "$image" "$ref")"
+    if [ "$anciens" = oui ] && [ "$utilise" = oui ]; then sans_cle "$nom" "$etat"
+    elif [ "$anciens" = oui ]; then echo "ACCES|$nom (ancien paquet) sans clé : $etat"
+    elif [ "$etat" = refus ]; then preuve "acces_${nom}_sans_cle" OK "sans clé : refusé, attendu (paquet privé)"
+    else preuve "acces_${nom}_sans_cle" KO "sans clé : $etat (attendu : refusé, paquet privé)"; fi
+  done < <(github_images_suivies anciens; github_images_suivies nouveaux
+    sed -nE 's/^[A-Z]+_IMAGE=([^@]+)@(sha256:[0-9a-f]{64})$/\1 \2/p' /var/lib/fidwastafid/{image,caddy-image,base-image,recette-images}.env 2>/dev/null)
+
+  config="$GITHUB_DOCKER/config.json"
+  if github_cle_presente images-lecture; then
+    [ "$(stat -c '%a:%U' "$config" 2>/dev/null)" = "600:root" ] && jq -e --arg r "$GITHUB_REGISTRE" '.auths[$r].auth | length > 0' "$config" >/dev/null 2>&1 \
+      && preuve acces_connexion_docker OK "connexion à $GITHUB_REGISTRE écrite pour docker et cosign, root 0600" || preuve acces_connexion_docker KO "config.json absent, sans $GITHUB_REGISTRE ou droits autres que root 0600"
+  fi
+  for cle in depot-lecture images-lecture; do
+    github_cle_presente "$cle" || continue
+    IFS='|' read -r code fin portees <<<"$(github_cle_api "$cle")"
+    if [ "$code" != 200 ]; then preuve "acces_cle_$cle" KO "API GitHub : HTTP $code"; continue; fi
+    if [ "$cle" = images-lecture ]; then
+      [ "$portees" = "read:packages" ] && preuve acces_portee_images OK "portée read:packages seule" || preuve acces_portee_images KO "portées : ${portees:-aucune} (attendu : read:packages seule)"
+    fi
+    if [ -z "$fin" ]; then echo "ACCES|$cle : GitHub ne donne aucune échéance"; continue; fi
+    maintenant="$(date +%s)"; reste=$((fin - maintenant)); reste=$((reste / 86400))
+    [ "$reste" -ge "$GITHUB_SEUIL_JOURS" ] && preuve "acces_echeance_$cle" OK "échéance le $(date -u -d "@$fin" +%d/%m/%Y) (dans $reste jours)" || preuve "acces_echeance_$cle" KO "échéance le $(date -u -d "@$fin" +%d/%m/%Y) (dans $reste jours)"
+  done
+}
+
 logs_site() {
   local c f
   echo "== fichiers de secrets du site (taille, lignes BEGIN/END, retours chariot ; contenu non affiché)"
@@ -690,6 +843,7 @@ case "${1:-}" in
   --derive-reference) exec /usr/local/sbin/fws-derive --reference ;;
   --derive) exec /usr/local/sbin/fws-derive ;;
   --site) verifier_site; exit "$ECHECS" ;;
+  --repertoire-cles) verifier_repertoire_cles; exit "$ECHECS" ;;
   --caddy-version) shift; verifier_caddy_version "$@"; exit "$ECHECS" ;;
   --recette) verifier_recette; ressources_recette; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --recette-pages) shift; pages_recette "$@"; exit 0 ;;
@@ -700,8 +854,11 @@ case "${1:-}" in
   --audience) verifier_audience; find /srv/fidwastafid/audience -name '*.json' 2>/dev/null | sort | tail -n 7 | while read -r f; do jq -c '{jour,visites,pages_vues}' "$f"; done; exit "$ECHECS" ;;
   --sante-test) exec /usr/local/sbin/fws-sante --test ;;
   --base-test) base_test; exit "$ECHECS" ;;
-  --base) verifier_base; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
+  --base) verifier_base; verifier_maj_auto; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --base-nas) requetes_nas; exit 0 ;;
+  --acces-github)
+    case "${2:-}" in ''|'public'|'prive') ;; *) echo "usage : --acces-github [public|prive]" >&2; exit 2 ;; esac
+    verifier_acces_github "${2:-}"; echo "BILAN|échecs=$ECHECS"; exit "$ECHECS" ;;
   --secrets)
     verifier_secrets
     case "${2:-}" in

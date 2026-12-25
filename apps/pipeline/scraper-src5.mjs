@@ -32,7 +32,7 @@ const LIMITE_SHOPIFY = 250;
 const PAR_PAGE_WOO = 100;
 
 async function obtenir(url, accept) {
-  const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, signal: AbortSignal.timeout(60_000) });
+  const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: 60_000 });
   if (!res.ok) {
     await res.body?.cancel();
     throw new Error(`HTTP ${res.status} sur ${url}`);

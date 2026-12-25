@@ -25,7 +25,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import robotsParser from "../../apps/pipeline/node_modules/robots-parser/index.js";
-import { creerClient, RefusRobots, USER_AGENT as USER_AGENT_COMMUN } from "../../apps/pipeline/robots.mjs";
+import { arretCollecte, creerClient, RefusRobots, USER_AGENT as USER_AGENT_COMMUN } from "../../apps/pipeline/robots.mjs";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON non typé servi par des sites tiers (audit ponctuel).
 type Json = any;
@@ -62,7 +62,8 @@ const crawlParHote = new Map<string, number>();
 let envoisLecture: { url: string; statut?: number }[] = [];
 
 const client = creerClient({
-  cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY ?? "",
+  cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY,
+  arret: arretCollecte,
   observateur: {
     /** Budget et rythme de l'essai, après le délai minimal du client commun. */
     async avant(url: string) {
@@ -94,7 +95,7 @@ async function regles(origine: string): Promise<{ statut: number | string; conte
     crawlParHote.set(new URL(origine).hostname, typeof d === "number" && d > 0 ? d : 0);
     return { statut: 200, contenu: r.contenu };
   }
-  const code = /^HTTP (\d+)$/.exec(r.injoignable)?.[1];
+  const code = /^HTTP (\d+)/.exec(r.injoignable)?.[1];
   return { statut: code ? Number(code) : `erreur : ${r.injoignable}`, contenu: "" };
 }
 
@@ -124,7 +125,7 @@ async function lireReseau(url: string, accept: string): Promise<Reponse> {
   envoisLecture = [];
   let res: Response;
   try {
-    res = await client.requeter(url, { method: "GET", headers: { Accept: accept }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await client.requeter(url, { method: "GET", headers: { Accept: accept }, delaiMs: TIMEOUT_MS });
   } catch (err: Json) {
     if (err instanceof RefusRobots || err instanceof Refus) throw new Refus(err.message);
     const raison = err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message);

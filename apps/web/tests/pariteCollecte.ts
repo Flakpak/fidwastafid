@@ -16,7 +16,7 @@
  * PARITE_MODES (défaut A,B,C).
  */
 import { spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -48,6 +48,8 @@ const PRELOAD = pathToFileURL(path.join(import.meta.dirname, "pariteCollecte/pre
 const SOURCES_SECRETS = ["SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_PUBLISHABLE_KEY", "DISCORD_WEBHOOK_URL", "DISCORD_ALERTE_WEBHOOK", "DATABASE_URL", "TSX_TSCONFIG_PATH", "INGESTION_MODE", "INGESTION_URL", "INGESTION_JETON", "INGESTION_CLE_SIGNATURE", "WEB_BOT_AUTH_PRIVATE_KEY"];
 const sansSecret: NodeJS.ProcessEnv = { ...process.env };
 for (const k of SOURCES_SECRETS) delete sansSecret[k];
+// Le robot n'envoie rien sans signature (64ᵉ amendement) : clé d'essai, créée en mémoire et valable pour ce seul essai.
+sansSecret.WEB_BOT_AUTH_PRIVATE_KEY = JSON.stringify(generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" }));
 const log = (m: string) => appendFileSync(JOURNAL, `${new Date().toISOString()} ${m}\n`);
 
 function dossierJour(jour: string) {

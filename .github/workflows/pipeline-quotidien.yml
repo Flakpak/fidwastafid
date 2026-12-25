@@ -113,6 +113,8 @@ env:
   # Clé privée Web Bot Auth du robot (lot BOT-1, 45e amendement), lue par le
   # client unique apps/pipeline/robots.mjs, jamais affichée.
   WEB_BOT_AUTH_PRIVATE_KEY: ${{ secrets.WEB_BOT_AUTH_PRIVATE_KEY }}
+  # 64ᵉ amendement : aucun envoi du robot tant que l'étape « Contrôle de la clé du robot » n'a pas réussi.
+  CONTROLE_CLE_EXIGE: "oui"
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
   # Pas de CLAUDE_MODEL : le pipeline utilise sa valeur par défaut (non
   # utilisé par ce workflow de toute façon, extract-catalogue n'est pas
@@ -176,7 +178,9 @@ jobs:
 
     # `issues: write` pour la seule étape d'alerte en fin de job (le réglage
     # par défaut du dépôt est en lecture seule).
+    # `actions: read` : lire l'artefact de l'inventaire Bringo (SOURCES-2), avec le seul jeton du run.
     permissions:
+      actions: read
       contents: read
       issues: write
 
@@ -210,6 +214,15 @@ jobs:
       - name: Expiration des deals publiés (date de fin passée)
         run: pnpm --filter pipeline run expirer-publies
 
+      # Lot BOT-2 (64ᵉ amendement) : avant toute requête vers une enseigne. En échec : alerte Discord,
+      # et le client commun n'envoie plus rien, y compris dans les étapes « !cancelled() ».
+      - name: Contrôle de la clé du robot
+        id: cle_robot
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run controler-cle-robot
+
       # Incident du 20/07/2026 : `pnpm --filter pipeline run <script> -- <args>`
       # transmet le "--" LITTÉRALEMENT au script sous-jacent (constaté
       # empiriquement) — argv[2] devenait "--" au lieu du premier argument
@@ -235,27 +248,21 @@ jobs:
       # un autre : il avalerait AUSSI un fichier annoncé suivi d'une erreur
       # sans rapport avec le réseau (bug après écriture) — le code réel est
       # donc capturé dans `code` et revérifié juste après le premier `if`.
-      # Liste tenue par l'inventaire hebdomadaire (bringo-inventaire.yml, lot
-      # SRC-2) : la lire ici chaque jour empêche aussi GitHub de l'évincer.
-      # Absente (aucun inventaire encore, cache perdu) : liste du dépôt.
+      # Liste tenue par l'inventaire hebdomadaire (bringo-inventaire.yml) : artefact du dernier inventaire réussi, plus
+      # le cache GitHub, qui l'évinçait (SOURCES-2). Absente ou de plus de 8 jours : le collecteur prend la liste du
+      # dépôt et le signale dans le message de fin de collecte.
       - name: Liste des rayons Bringo
-        uses: actions/cache/restore@v6
-        with:
-          path: apps/pipeline/bringo-rayons.txt
-          key: bringo-rayons-${{ github.run_id }}
-          restore-keys: bringo-rayons-
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/liste-bringo.sh
 
       - name: Scraping Bringo (Casablanca)
         id: scraping
         continue-on-error: true
         run: |
           set -o pipefail
-          liste=bringo-rayons.txt
-          if [ ! -f "apps/pipeline/$liste" ]; then
-            liste=bringo-categories.txt
-            echo "::notice::Aucun inventaire Bringo en cache : liste du dépôt ($liste)."
-          fi
-          sortie=$(pnpm --filter pipeline run scraper-bringo "$liste" Casablanca | tee /dev/stderr) && code=0 || code=$?
+          sortie=$(pnpm --filter pipeline run scraper-bringo bringo-rayons.txt Casablanca | tee /dev/stderr) && code=0 || code=$?
 
           fichier_relatif=$(printf '%s\n' "$sortie" | sed -n 's/^→ Archive : //p' | tail -n1)
           if [ -z "$fichier_relatif" ]; then
@@ -1478,6 +1485,8 @@ jobs:
       # gabarit distinct — "0 runs consécutifs" serait un non-sens pour
       # l'opérateur qui lit l'issue. Même action, mêmes champs matrix,
       # seuls titre/corps divergent selon la cause.
+      # « deja_en_base » n'est pas un échec : le site est bien lu, sans nouvelle offre (BIOU-2). Son titre et sa
+      # première phrase le disent ; label, seuils et reste du corps sont communs. Essai : alerte-discord.test.mjs.
       - name: Alerte — source en série d'échecs
         if: matrix.alerte.cause != 'jamais_vue'
         uses: ./.github/actions/alerte-issue
@@ -1487,10 +1496,9 @@ jobs:
         with:
           label: alerte-source-${{ matrix.alerte.source }}
           depot: ${{ github.repository }}
-          titre: "Source ${{ matrix.alerte.source }} : ${{ matrix.alerte.serie }} runs consécutifs en échec (${{ matrix.alerte.cause }})"
+          titre: "${{ matrix.alerte.cause == 'deja_en_base' && format('Source {0} : aucune nouveauté depuis {1} collectes (site bien lu)', matrix.alerte.source, matrix.alerte.serie) || format('Source {0} : {1} runs consécutifs en échec ({2})', matrix.alerte.source, matrix.alerte.serie, matrix.alerte.cause) }}"
           corps: |
-            La source **${{ matrix.alerte.source }}** enchaîne **${{ matrix.alerte.serie }} run(s)**
-            avec la cause `${{ matrix.alerte.cause }}` (seuil de cette cause : ${{ matrix.alerte.seuil }}).
+            ${{ matrix.alerte.cause == 'deja_en_base' && format('La source **{0}** a été lue normalement, mais n''a proposé aucune nouvelle offre depuis **{1} collecte(s)** (seuil : {2}).', matrix.alerte.source, matrix.alerte.serie, matrix.alerte.seuil) || format('La source **{0}** enchaîne **{1} run(s)**{2}avec la cause `{3}` (seuil de cette cause : {4}).', matrix.alerte.source, matrix.alerte.serie, fromJSON('"\n"'), matrix.alerte.cause, matrix.alerte.seuil) }}
 
             | | |
             |---|---|

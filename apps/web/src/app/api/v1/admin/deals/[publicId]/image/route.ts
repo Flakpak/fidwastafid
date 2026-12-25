@@ -36,16 +36,14 @@ export const GET = withAuthErrors<Context>(async (request, { params }) => {
 
 /**
  * POST /api/v1/admin/deals/:publicId/image — requireAdmin, multipart/form-data
- * (champ "image"). Fallback manuel à image-depuis-lien pour les sources qui
- * bloquent la récupération serveur (Jumia et similaires renvoient 403 aux
- * IP datacenter, y compris depuis Vercel en prod) — CONTRAT-V1 §4, troisième
- * amendement conscient du 19/07/2026, extension upload manuel.
+ * (champ "image") — CONTRAT-V1 §4, troisième amendement conscient du
+ * 19/07/2026, extension upload manuel. Seule voie d'ajout d'une image par
+ * l'administration (64ᵉ amendement).
  *
- * Aucun filtre de statut ni de présence de `lien` : contrairement à
- * image-depuis-lien, ce endpoint fonctionne sur n'importe quel deal (en
+ * Aucun filtre de statut ni de présence de `lien` : ce endpoint fonctionne sur n'importe quel deal (en
  * ligne, magasin, hanout/terrain sans lien produit).
  *
- * Même traitement que image-depuis-lien (processAndStoreDealImage) : le
+ * Traitement commun (processAndStoreDealImage) : le
  * fichier reçu passe par le sniffing magic bytes puis le ré-encodage sharp
  * avant tout stockage — le fichier ORIGINAL envoyé par l'admin n'est jamais
  * conservé tel quel.
