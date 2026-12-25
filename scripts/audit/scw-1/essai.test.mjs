@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { createPublicKey, generateKeyPairSync, verify } from "node:crypto";
 import { createServer } from "node:http";
 import { creerSignataire, DUREE_MAX_S } from "../../../packages/robot/webBotAuth.mjs";
-import { creerApi, essai, horsHoraire, IMAGE, LECTURES, masquer, NOM, PROGRAMME, supprimer } from "./essai.mjs";
+import { creerApi, essai, horsHoraire, IMAGE, LECTURES, masquer, neutres, NEUTRES, NOM, PROGRAMME, releve, supprimer } from "./essai.mjs";
 
 const jwk = generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" });
 const cleRobot = JSON.stringify(jwk);
@@ -82,7 +82,8 @@ assert.ok(!PROGRAMME.includes("$"));
 ok("programme sans caractère remplacé par Scaleway");
 
 // ---------- API simulée ----------
-function fausseApi({ refus = {}, codes, etats, executerVraiment = false } = {}) {
+const code0 = (l) => l?.[0];
+function fausseApi({ refus = {}, codes, etats, message, executerVraiment = false } = {}) {
   const j = { appels: [], taches: [], runs: {}, corps: [] };
   const rep = (s, c) => new Response(c === null ? null : JSON.stringify(c), { status: s });
   const envoi = async (url, o) => {
@@ -102,9 +103,10 @@ function fausseApi({ refus = {}, codes, etats, executerVraiment = false } = {}) 
     if (cle === "POST /job-definitions/:id/start") {
       const id = crypto.randomUUID();
       const env = JSON.parse(o.body).environment_variables;
+      if (code0(codes) instanceof Response) return codes.shift();
       const code = executerVraiment ? (await executer(env)).code : codes.shift();
       const t = new Date().toISOString();
-      j.runs[id] = { id, state: etats ?? "failed", reason: "exited_with_error", exit_code: code, attempts: 1, created_at: t, started_at: t, terminated_at: t, environment_variables: env };
+      j.runs[id] = { id, state: etats ?? "failed", reason: "exited_with_error", error_message: message ?? null, exit_code: code, attempts: 1, created_at: t, started_at: t, terminated_at: t, environment_variables: env };
       return rep(200, { job_runs: [{ id, state: "queued", environment_variables: env }] });
     }
     if (cle === "GET /job-runs/:id") return rep(200, j.runs[chemin.split("/")[2]]);
@@ -167,7 +169,7 @@ const lancements = (j) => j.appels.filter((a) => a.endsWith("/start")).length;
 }
 {
   const { b, j } = await lancer({ codes: [null] });
-  assert.ok(/code absent/.test(b.arret) && b.supprimee && !j.taches.length);
+  assert.ok(/code null/.test(b.arret) && b.supprimee && !j.taches.length);
   const c = await lancer({ codes: [10, 1] });
   assert.ok(/marjane.*code 1/.test(c.b.arret) && c.b.supprimee && lancements(c.j) === 2);
   let t = NUIT;
@@ -192,6 +194,59 @@ const lancements = (j) => j.appels.filter((a) => a.endsWith("/start")).length;
   assert.deepEqual(["04:19", "04:20", "12:24", "12:25"].map((h) => horsHoraire(new Date(`2026-12-26T${h}:00Z`))), [false, true, true, false]);
   ok("contrôle de la clé et heures permises respectés");
 }
+const essayerNeutres = async (options, plus = {}) => {
+  const f = fausseApi(options);
+  const b = await neutres({ api: f.api, projet: PROJET, arret: () => null, dormir: async () => {}, maintenant: () => NUIT, ...plus });
+  sorties.push(JSON.stringify(b));
+  return { b, j: f.j };
+};
+{
+  const { b, j } = await essayerNeutres({ codes: [10] });
+  assert.equal(b.retenu.nom, "A");
+  assert.equal(lancements(j), 1);
+  const d = j.corps.find(([c]) => c === "POST /job-definitions")[1];
+  assert.deepEqual([d.image_uri, d.startup_command, d.args, d.cpu_limit, d.memory_limit, d.retry_policy.max_retries], [IMAGE, ["node"], ["-e", "process.exit(10)"], 140, 256, 0]);
+  assert.ok(j.corps.every(([, c]) => !("environment_variables" in c)), "aucune variable");
+  assert.ok(!/https?:|sig1|Signature/.test(JSON.stringify(j.corps)), "ni adresse ni signature");
+  ok("tâche neutre A : commande seule, sans variable, adresse ni signature ; arrêt au premier code 10");
+}
+{
+  const { b, j } = await essayerNeutres({ codes: [null, 1, 10] });
+  assert.deepEqual([b.neutres.map((x) => x.nom).join(""), b.retenu.nom, b.arret], ["ABC", "C", null]);
+  const corps = j.corps.filter(([c]) => c === "POST /job-definitions").map(([, c]) => [c.image_uri.includes("@"), c.cpu_limit, c.memory_limit]);
+  assert.deepEqual(corps, [[true, 140, 256], [false, 140, 256], [false, 1000, 2048]]);
+  const suite = j.appels.filter((a) => /^(POST|DELETE)/.test(a)).map((a) => a.split(" ")[0] + (a.endsWith("start") ? "s" : ""));
+  assert.deepEqual(suite, ["POST", "POSTs", "DELETE", "POST", "POSTs", "DELETE", "POST", "POSTs", "DELETE"]);
+  ok("réglages B et C : un lancement chacun, tâche supprimée avant la suivante");
+}
+{
+  const seuleD = await essayerNeutres({ codes: [null, null, null, 0] });
+  assert.ok(!seuleD.b.retenu && /seule la tâche D/.test(seuleD.b.arret) && seuleD.b.neutres[3].reussi);
+  assert.deepEqual(seuleD.j.corps.filter(([c]) => c === "POST /job-definitions").at(-1)[1].startup_command, ["ls"]);
+  const aucune = await essayerNeutres({ codes: [null, null, null, null] });
+  assert.ok(!aucune.b.retenu && /aucune tâche neutre/.test(aucune.b.arret) && lancements(aucune.j) === NEUTRES.length && !aucune.j.taches.length);
+  let t = NUIT;
+  const bloquees = await essayerNeutres({ codes: [10, 10, 10, 0], etats: "queued" }, { maintenant: () => (t += 60_000) });
+  assert.ok(!bloquees.b.retenu && bloquees.b.neutres.every((x) => x.bloquee && x.etat === "queued") && !bloquees.j.taches.length);
+  ok("seule D, aucune, ou exécutions bloquées : pas de réglage retenu, quatre lancements au plus");
+}
+{
+  const refus = (s) => new Response(JSON.stringify({ type: "x", message: "réglage" }), { status: s });
+  const invalide = await essayerNeutres({ codes: [refus(400), 10] });
+  assert.equal(invalide.b.retenu.nom, "B");
+  const droits = await essayerNeutres({ codes: [refus(403), 10] });
+  assert.ok(!droits.b.retenu && /HTTP 403/.test(droits.b.arret) && lancements(droits.j) === 1 && !droits.j.taches.length);
+  ok("réglage refusé (400) : suivant ; droit refusé (403) : arrêt, tâche supprimée");
+}
+{
+  const message = `échec du run ${SECRET} : Signature sig1=:${"Ab1+".repeat(22)}: image introuvable`;
+  const { b } = await lancer({ codes: [null], message });
+  assert.match(b.lectures[0].message, /échec du run \[id\].*\[…\].*image introuvable/);
+  assert.deepEqual([b.lectures[0].etat, b.lectures[0].raison, b.lectures[0].code], ["failed", "exited_with_error", null]);
+  assert.match(b.arret, /image introuvable/);
+  assert.ok(!("environment_variables" in releve({ state: "failed", environment_variables: { SIGNES: "x" }, id: PROJET }, NUIT)));
+  ok("état, raison, message et code affichés, identifiants et signatures masqués");
+}
 {
   const lectures = [{ nom: "pays", lecture: "pays", depart: `http://127.0.0.1:${port}/fr`, hotes }, { nom: "local", lecture: "robots", depart: `http://127.0.0.1:${port}/prevue`, hotes }];
   const { b } = await lancer({ executerVraiment: true }, { lectures, maintenant: () => Date.now(), horaire: () => false, reglages: { PAUSE_MS: "10" } });
@@ -200,7 +255,7 @@ const lancements = (j) => j.appels.filter((a) => a.endsWith("/start")).length;
 }
 {
   const tout = sorties.join("\n");
-  for (const interdit of [SECRET, PROJET, jwk.d, "sig1=", "keyid", "nonce"]) assert.ok(!tout.includes(interdit), "secret ou signature affiché");
+  for (const interdit of [SECRET, PROJET, jwk.d, "Ab1+Ab1+", "signature-input", "keyid", "nonce"]) assert.ok(!tout.includes(interdit), "secret ou signature affiché");
   assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/.test(tout), "aucun identifiant affiché");
   assert.equal(masquer(`x ${PROJET} y`), "x [id] y");
   ok("aucun secret, signature ni identifiant dans les sorties");

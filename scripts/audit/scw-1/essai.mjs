@@ -19,6 +19,18 @@ export const IMAGE = "docker.io/library/node:22-alpine@sha256:b68355f52e69a1401b
 export const TAILLE = { cpu_limit: 140, memory_limit: 256, local_storage_capacity: 1000 };
 const FINIS = ["succeeded", "failed", "interrupted"];
 const ATTENTE_MAX_MS = (DUREE_MAX_S + 130) * 1000; // au-delà : signature expirée et tâche à sa limite de 2 minutes
+const ATTENTE_NEUTRE_MS = 240_000;
+const IMAGE_ETIQUETTE = "docker.io/library/node:22-alpine";
+const GRANDE = { ...TAILLE, cpu_limit: 1000, memory_limit: 2048 };
+const SORTIE_10 = { startup_command: ["node"], args: ["-e", "process.exit(10)"], attendu: 10 };
+
+/** Tâches neutres : aucune adresse contactée, aucune signature, aucune variable. Dans l'ordre, un lancement chacune. */
+export const NEUTRES = [
+  { nom: "A", image: IMAGE, taille: TAILLE, ...SORTIE_10 },
+  { nom: "B", image: IMAGE_ETIQUETTE, taille: TAILLE, ...SORTIE_10 },
+  { nom: "C", image: IMAGE_ETIQUETTE, taille: GRANDE, ...SORTIE_10 },
+  { nom: "D", image: "docker.io/alpine:latest", taille: GRANDE, startup_command: ["ls"], args: [], attendu: 0 },
+];
 
 export const LECTURES = [
   { nom: "pays", lecture: "pays", depart: "https://fidwastafid.com/cdn-cgi/trace", hotes: ["fidwastafid.com"] },
@@ -40,7 +52,7 @@ export function horsHoraire(date = new Date()) {
   return t >= 5 * 60 + 20 && t < 13 * 60 + 25;
 }
 /** Texte sans identifiant : UUID et longues suites remplacés. */
-export const masquer = (t) => String(t ?? "").replace(/[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/gi, "[id]").replace(/[A-Za-z0-9+/=_-]{32,}/g, "[…]").slice(0, 300);
+export const masquer = (t) => String(t ?? "").replace(/[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/gi, "[id]").replace(/[A-Za-z0-9+/=_-]{32,}/g, "[…]").slice(0, 600);
 
 export class ErreurScaleway extends Error {}
 
@@ -87,56 +99,111 @@ export async function supprimer({ api, projet, dormir }) {
   }
 }
 
-export async function essai({
-  api, projet, cleRobot, lectures = LECTURES, arret = arretCollecte, maintenant = () => Date.now(),
-  dormir = (ms) => new Promise((r) => setTimeout(r, ms)), signataire = creerSignataire(cleRobot, { duree: DUREE_MAX_S, maintenant }), reglages = {}, horaire = horsHoraire,
-}) {
-  const bilan = { lectures: [], arret: null, supprimee: null, dureeMs: 0 };
-  const debut = maintenant();
-  let run = null;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const secondes = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 100) / 10 : null);
 
-  const lancer = async (tache, l) => {
-    // Signé juste avant le lancement, une signature par hôte admis ; la plus ancienne fixe l'expiration.
-    const expire = Math.floor(maintenant() / 1000) + DUREE_MAX_S;
-    const signes = Object.fromEntries(l.hotes.map((h) => [h, { "User-Agent": USER_AGENT, ...signataire.entetes(`${new URL(l.depart).protocol}//${h}/`) }]));
-    const lance = maintenant();
-    const rep = await api("lancement de la tâche", "POST", `/job-definitions/${tache.id}/start`, {
-      environment_variables: { LECTURE: l.lecture, DEPART: l.depart, SIGNES: JSON.stringify(signes), EXPIRE: String(expire), ...reglages }, replicas: 1,
-    });
-    run = rep.job_runs[0];
-    if (rep.job_runs.length !== 1) throw new ErreurScaleway("lancement : une seule exécution attendue");
-    let pannes = 0;
-    while (!FINIS.includes(run.state)) {
-      if (maintenant() - lance > ATTENTE_MAX_MS) throw new ErreurScaleway(`exécution non terminée (état ${run.state})`);
+/** Ce qui est affiché d'une exécution : jamais ses variables, ni un identifiant. */
+export const releve = (run, lance) => ({
+  lanceA: new Date(lance).toISOString(), etat: run.state ?? null, raison: run.reason ? masquer(run.reason) : null, message: run.error_message ? masquer(run.error_message) : null,
+  code: run.exit_code ?? null, tentatives: run.attempts ?? null, demarreeA: run.started_at ?? null, termineeA: run.terminated_at ?? null,
+  lancementDemarrageS: secondes(run.created_at, run.started_at), executionS: secondes(run.started_at, run.terminated_at),
+});
+
+const creer = async (api, projet, { image, taille, startup_command, args }) => {
+  const tache = await api("création de la tâche", "POST", "/job-definitions", {
+    name: NOM, project_id: projet, image_uri: image, ...taille, startup_command, args, description: "Essai temporaire", job_timeout: "120s", retry_policy: { max_retries: 0 },
+  });
+  if (tache.retry_policy?.max_retries) throw new ErreurScaleway("nouvelles tentatives non nulles");
+  if (tache.cron_schedule) throw new ErreurScaleway("planification inattendue");
+  return tache;
+};
+
+/** Un lancement, suivi jusqu'à sa fin. Trop long ou illisible : exécution arrêtée, `bloquee` vrai, dernier état connu rendu. */
+async function lancerTache({ api, tache, variables, maintenant, dormir, maxMs }) {
+  const lance = maintenant();
+  const rep = await api("lancement de la tâche", "POST", `/job-definitions/${tache.id}/start`, { ...(variables ? { environment_variables: variables } : {}), replicas: 1 });
+  let run = rep.job_runs[0];
+  let bloquee = null;
+  let pannes = 0;
+  while (!FINIS.includes(run.state) && !bloquee) {
+    if (maintenant() - lance > maxMs) bloquee = "exécution non terminée";
+    else {
       await dormir(2000);
       try {
         run = await api("lecture de l'exécution", "GET", `/job-runs/${run.id}`);
         pannes = 0;
       } catch (err) {
-        if (!err.passager || ++pannes >= 3) throw err; // lecture seule : trois pannes de suite au plus
+        if (!err.passager || ++pannes >= 3) bloquee = err.message; // lecture seule : trois pannes de suite au plus
       }
     }
-    const fini = run;
-    run = null;
-    const s = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 100) / 10 : null);
-    const r = { nom: l.nom, etat: fini.state, code: fini.exit_code ?? null, sens: SENS[fini.exit_code] ?? "code non prévu", tentatives: fini.attempts ?? null,
-      lancementDemarrageS: s(fini.created_at, fini.started_at), executionS: s(fini.started_at, fini.terminated_at), totalS: Math.round((maintenant() - lance) / 100) / 10 };
+  }
+  if (bloquee) await api("arrêt de l'exécution", "POST", `/job-runs/${run.id}/stop`, {}).catch((e) => console.error(e.message));
+  return { run, lance, bloquee };
+}
+
+/** Tâches neutres, l'une après l'autre, chacune supprimée avant la suivante. Rend le réglage Node retenu, ou null. */
+export async function neutres({ api, projet, reglages = NEUTRES, arret = arretCollecte, maintenant = () => Date.now(), dormir = pause, horaire = horsHoraire }) {
+  const bilan = { neutres: [], retenu: null, arret: null, supprimee: null };
+  try {
+    const motif = arret();
+    if (motif) throw new Error(motif);
+    if ((await taches(api, projet)).length) throw new ErreurScaleway("une tâche du même nom existe déjà");
+    for (const g of reglages) {
+      if (horaire(new Date(maintenant()))) throw new Error("hors des heures permises");
+      const r = { nom: g.nom, image: g.image.replace(/@sha256:.*/, "@empreinte"), cpu: g.taille.cpu_limit, memoire: g.taille.memory_limit, reussi: false };
+      bilan.neutres.push(r);
+      try {
+        const tache = await creer(api, projet, g);
+        const { run, lance, bloquee } = await lancerTache({ api, tache, maintenant, dormir, maxMs: ATTENTE_NEUTRE_MS });
+        Object.assign(r, releve(run, lance), bloquee ? { bloquee } : {}, { champsImage: Object.keys(run).filter((k) => /image|digest/i.test(k)) });
+        r.reussi = !bloquee && run.exit_code === g.attendu;
+      } catch (err) {
+        r.erreur = err instanceof ErreurScaleway ? err.message : masquer(err.message);
+        // Seul un réglage refusé (400) laisse essayer le suivant ; droits, quota ou panne : arrêt.
+        if (err.statut !== 400) throw err;
+      } finally {
+        console.log(JSON.stringify(r));
+        bilan.supprimee = await supprimer({ api, projet, dormir });
+      }
+      if (!bilan.supprimee) throw new ErreurScaleway("tâche neutre non supprimée");
+      if (r.reussi) {
+        if (g.attendu === 10) bilan.retenu = g;
+        else bilan.arret = "seule la tâche D (alpine, ls) réussit";
+        break;
+      }
+    }
+    if (!bilan.retenu && !bilan.arret) bilan.arret = "aucune tâche neutre ne réussit";
+  } catch (err) {
+    bilan.arret = err instanceof ErreurScaleway ? err.message : masquer(err.message);
+  }
+  return bilan;
+}
+
+export async function essai({
+  api, projet, cleRobot, lectures = LECTURES, arret = arretCollecte, maintenant = () => Date.now(), dormir = pause,
+  signataire = creerSignataire(cleRobot, { duree: DUREE_MAX_S, maintenant }), reglages = {}, horaire = horsHoraire, reglage = NEUTRES[0],
+}) {
+  const bilan = { lectures: [], arret: null, supprimee: null, dureeMs: 0 };
+  const debut = maintenant();
+
+  const lancer = async (tache, l) => {
+    // Signé juste avant le lancement, une signature par hôte admis ; la plus ancienne fixe l'expiration.
+    const expire = Math.floor(maintenant() / 1000) + DUREE_MAX_S;
+    const signes = Object.fromEntries(l.hotes.map((h) => [h, { "User-Agent": USER_AGENT, ...signataire.entetes(`${new URL(l.depart).protocol}//${h}/`) }]));
+    const variables = { LECTURE: l.lecture, DEPART: l.depart, SIGNES: JSON.stringify(signes), EXPIRE: String(expire), ...reglages };
+    const { run, lance, bloquee } = await lancerTache({ api, tache, variables, maintenant, dormir, maxMs: ATTENTE_MAX_MS });
+    const r = { nom: l.nom, ...releve(run, lance), sens: SENS[run.exit_code] ?? "aucun code prévu" };
     bilan.lectures.push(r);
     console.log(JSON.stringify(r));
-    if (!SENS[fini.exit_code]) throw new ErreurScaleway(`${l.nom} : état ${fini.state}, raison ${masquer(fini.reason)}, code ${fini.exit_code ?? "absent"}`);
-    return fini.exit_code;
+    if (bloquee || !SENS[run.exit_code]) throw new ErreurScaleway(`${l.nom} : ${bloquee ?? "exécution sans code prévu"} (état ${r.etat}, raison ${r.raison}, message ${r.message}, code ${r.code})`);
+    return run.exit_code;
   };
 
   try {
     const motif = arret();
     if (motif) throw new Error(motif);
     if ((await taches(api, projet)).length) throw new ErreurScaleway("une tâche du même nom existe déjà");
-    const tache = await api("création de la tâche", "POST", "/job-definitions", {
-      name: NOM, project_id: projet, image_uri: IMAGE, ...TAILLE, startup_command: ["node"], args: ["-e", PROGRAMME],
-      environment_variables: {}, description: "Essai temporaire", job_timeout: "120s", retry_policy: { max_retries: 0 },
-    });
-    if (tache.retry_policy?.max_retries) throw new ErreurScaleway("nouvelles tentatives non nulles");
-    if (tache.cron_schedule) throw new ErreurScaleway("planification inattendue");
+    const tache = await creer(api, projet, { ...reglage, startup_command: ["node"], args: ["-e", PROGRAMME] });
     for (const l of lectures) {
       if (horaire(new Date(maintenant()))) throw new Error("hors des heures permises");
       let code = await lancer(tache, l);
@@ -148,7 +215,6 @@ export async function essai({
     }
   } catch (err) {
     bilan.arret = err instanceof ErreurScaleway ? err.message : masquer(err.message);
-    if (run?.id) await api("arrêt de l'exécution", "POST", `/job-runs/${run.id}/stop`, {}).catch((e) => console.error(e.message));
   } finally {
     bilan.supprimee = await supprimer({ api, projet, dormir });
   }
@@ -165,7 +231,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`tâche supprimée : ${ok ? "oui" : "NON"}`);
     process.exit(ok ? 0 : 1);
   }
-  const b = await essai({ api, projet, cleRobot });
+  // Tâches neutres d'abord ; les cinq lectures seulement avec un réglage qui a rendu le code 10.
+  const { retenu, ...n } = await neutres({ api, projet });
+  const l = retenu ? await essai({ api, projet, cleRobot, reglage: retenu }) : null;
+  const b = { ...n, retenu: retenu?.nom ?? null, lectures: l?.lectures ?? [], arret: l ? l.arret : n.arret, supprimee: l ? l.supprimee : n.supprimee };
   console.log(JSON.stringify(b, null, 1));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, "```json\n" + JSON.stringify(b, null, 1) + "\n```\n");
   process.exit(b.supprimee && !b.arret ? 0 : 1);
