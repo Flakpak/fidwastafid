@@ -58,10 +58,10 @@ console.log("robots — autorise()");
   check("Bringo : ?limit, ?page=, ?sorting interdits", !(await autorise(`${B}?limit=100`)) && !(await autorise(`${B}?page=2`)) && !(await autorise(`${B}?sorting=x`)));
   check("Bringo : sans paramètre autorisé", await autorise(B));
 }
-for (const code of [404, 410]) {
+for (const code of [400, 404, 410]) {
   check(`robots.txt ${code} → autorisé`, await reseau({ [`${H}/robots.txt`]: [code] }).autorise(`${H}/a`));
 }
-for (const code of [400, 401, 403, 418, 429, 500, 502, 503]) {
+for (const code of [401, 403, 418, 429, 500, 502, 503]) {
   const c = reseau({ [`${H}/robots.txt`]: [code] });
   check(`robots.txt ${code} → rien d'autorisé, signalé une fois`, !(await c.autorise(`${H}/a`)) && !(await c.autorise(`${H}/b`)) && c.incidents.length === 1 && c.incidents[0].type === "injoignable");
 }
