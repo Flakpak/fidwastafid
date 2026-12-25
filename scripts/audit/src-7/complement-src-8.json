@@ -1,0 +1,175 @@
+{
+ "mode": "audit",
+ "sites": [
+  {
+   "nom": "Nespresso",
+   "marque": "Nespresso",
+   "categorieDefaut": "Électroménager",
+   "accueil": "https://www.nespresso.com/ma/fr",
+   "listes": [
+    "https://www.nespresso.com/ma/fr/coffee-machines/original",
+    "https://www.nespresso.com/ma/fr/coffee-machines/vertuo",
+    "https://www.nespresso.com/ma/fr/accessories",
+    "https://www.nespresso.com/ma/fr/travel-coffee-mugs"
+   ],
+   "exclure": "capsules?\\s*$|^(?!.*(machine|vertuo|pixie|citiz|essenza|lattissima|creatista|inissia|aeroccino|tasse|mug|verre)).*capsules|entreprise|professionnel",
+   "prefixe": "/ma/",
+   "htmlSeul": true,
+   "listesSeules": true,
+   "carte": {
+    "el": ".product-item",
+    "titre": ".product-item-name",
+    "lien": "a.product-item-link",
+    "prix": "[data-price-type=finalPrice]",
+    "barre": "[data-price-type=oldPrice]"
+   },
+   "budget": 40
+  },
+  {
+   "nom": "Karcher",
+   "marque": "Kärcher",
+   "categorieDefaut": "Maison",
+   "accueil": "https://karcher.ma/",
+   "listes": [
+    "https://karcher.ma/fr/home-garden.html",
+    "https://karcher.ma/fr/home-garden/pressure-washers.html",
+    "https://karcher.ma/fr/home-garden/vacuum-cleaners.html",
+    "https://karcher.ma/fr/home-garden/window-vac.html",
+    "https://karcher.ma/fr/professional.html",
+    "https://karcher.ma/fr/accessories-detergents.html"
+   ],
+   "htmlSeul": true,
+   "listesSeules": true,
+   "carte": {
+    "el": ".product-item",
+    "titre": ".product-item-name",
+    "lien": "a.product-item-link",
+    "prix": "[data-price-type=finalPrice]",
+    "barre": "[data-price-type=oldPrice]"
+   },
+   "legales": [
+    "https://karcher.ma/fr/terms-and-conditions"
+   ],
+   "budget": 40
+  },
+  {
+   "nom": "Tecno",
+   "marque": "Tecno",
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://ma-store.tecno.com/",
+   "listes": [],
+   "listeJson": "https://ma-store.tecno.com/api/mobile/shop/shop-product-base/lists?source_lang=fr",
+   "budget": 40
+  },
+  {
+   "nom": "Connecto",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://connecto.ma/",
+   "budget": 40
+  },
+  {
+   "nom": "Link Solutions",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://linksolutions.ma/",
+   "htmlSeul": true,
+   "listesSeules": true,
+   "carte": {
+    "el": "div.wd-product",
+    "titre": "h3.wd-entities-title",
+    "lien": "h3.wd-entities-title a[href], a.product-image-link",
+    "prix": ".ls-pk-p",
+    "barre": ".ls-pk-o1"
+   },
+   "listes": [
+    "https://linksolutions.ma/promotions/",
+    "https://linksolutions.ma/offres-fin-annee/"
+   ],
+   "budget": 40
+  },
+  {
+   "nom": "Evo Trading",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://evotrading.ma/",
+   "htmlSeul": true,
+   "listesSeules": true,
+   "carte": {
+    "el": "article.evo-card",
+    "titre": "h3",
+    "lien": "h3 a[href]",
+    "prix": ".evo-price",
+    "barre": ".line-through"
+   },
+   "listes": [
+    "https://evotrading.ma/bons-plans"
+   ],
+   "budget": 40
+  },
+  {
+   "nom": "Bébémaman",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://bebemaman.ma/",
+   "htmlSeul": true,
+   "listesSeules": true,
+   "carte": {
+    "el": "div.product",
+    "titre": "a.ip-shop-loop-title, h3",
+    "lien": "a.ip-shop-loop-title, a[href]",
+    "prix": ".price ins",
+    "barre": ".price del"
+   },
+   "listes": [
+    "https://www.bebemaman.ma/categorie-produit/promos/"
+   ],
+   "budget": 40
+  },
+  {
+   "nom": "Sportera",
+   "groupe": "baskets",
+   "revendeur": true,
+   "categorieDefaut": "Mode",
+   "accueil": "https://sportera.ma/",
+   "htmlSeul": true,
+   "listesSeules": true,
+   "carte": {
+    "el": ".card-wrapper",
+    "titre": ".card__heading",
+    "lien": ".card__heading a[href]",
+    "prix": ".sp-price2__now-value",
+    "barre": ".sp-price2__was"
+   },
+   "listes": [
+    "https://www.sportera.ma/collections/offres-de-la-semaine",
+    "https://www.sportera.ma/collections/promo"
+   ],
+   "budget": 40
+  },
+  {
+   "nom": "EDP",
+   "groupe": "parfums",
+   "revendeur": true,
+   "categorieDefaut": "Beauté",
+   "accueil": "https://edp.ma/",
+   "htmlSeul": true,
+   "listesSeules": true,
+   "carte": {
+    "el": "a.group[href*='/products/']",
+    "titre": "h3",
+    "lien": "soi",
+    "prix": ".mt-auto > span:first-child",
+    "barre": ".mt-auto .line-through"
+   },
+   "listes": [
+    "https://edp.ma/collections/promotions"
+   ],
+   "budget": 40
+  }
+ ]
+}

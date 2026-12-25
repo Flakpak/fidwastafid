@@ -1,0 +1,8 @@
+{
+ "mode": "audit",
+ "sites": [
+  { "nom": "Kenwood", "marque": "Kenwood", "categorieDefaut": "Électroménager", "accueil": "https://kenwoodworld.ma/", "listes": [], "mondial": "https://www.kenwoodworld.com/" },
+  { "nom": "Braun", "marque": "Braun (cuisine et linge)", "categorieDefaut": "Électroménager", "accueil": "https://braunhousehold.ma/", "listes": [], "mondial": "https://www.braunhousehold.com/" },
+  { "nom": "Casa Kids", "groupe": "enfants", "revendeur": true, "categorieDefaut": "Enfants & Jouets", "accueil": "https://casakids.ma/", "budget": 33, "listes": [] }
+ ]
+}
