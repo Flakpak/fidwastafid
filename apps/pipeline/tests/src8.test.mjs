@@ -15,6 +15,7 @@ import { categorieParRayon, SOURCES_SRC6 } from "../_lib/sourcesSrc6.mjs";
 import { entreesDuJour, modeleDuLien, SLUGS_SRC8, SOURCES_SRC8 } from "../_lib/sourcesSrc8.mjs";
 import { BUDGETS_PAR_SOURCE_MS, REGLES } from "../_lib/verifierDisparus.mjs";
 import { collecter, limiterNouvelles, SOURCES_COLLECTEUR } from "../scraper-src5.mjs";
+import { deciderPipeline } from "../../../.github/scripts/verrou-quotidien.mjs";
 
 let echecs = 0;
 function check(nom, condition) {
@@ -167,9 +168,38 @@ console.log("SRC-8 — registre, workflow, migration");
   check("les six sont attendues, en dernier", attendues.slice(23).join() === SLUGS_SRC8.join());
   check("migration idempotente : enseignes et liste", SLUGS_SRC8.every((s) => sql.includes(`('${s}', '${C[s].nom.replace("'", "''")}')`)) && /on conflict \(slug\) do nothing/.test(sql) && !/\b(drop|delete|update)\b/i.test(sql.replace(/^--.*$/gm, "")));
   const skechers = yml.slice(yml.indexOf("\n  skechers:\n"), yml.indexOf("\n  verification-disparus:\n"));
-  check("Skechers : son propre job, 15 minutes au plus de collecte et d'insertion", SOURCES_AUTRE_JOB.join() === "skechers" && [...skechers.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].reduce((t, m) => t + Number(m[1]), 0) === 15);
-  check("la vérification attend la fin de Skechers, avec un budget réduit", /verification-disparus:\n(?: +#.*\n)* +needs: \[verrou, pipeline, skechers\]/.test(yml) && BUDGETS_PAR_SOURCE_MS.skechers + 5 * 60_000 < 17 * 60_000);
+  check("Skechers : son propre job, 15 minutes au plus de collecte et d'insertion", [...skechers.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].reduce((t, m) => t + Number(m[1]), 0) === 15);
+  check("la vérification attend la fin de Skechers, avec un budget réduit", /verification-disparus:\n(?: +#.*\n)* +needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]/.test(yml) && BUDGETS_PAR_SOURCE_MS.skechers + 5 * 60_000 < 17 * 60_000);
   check("contrôle de la clé avant la collecte de Skechers", skechers.indexOf("controler-cle-robot") > 0 && skechers.indexOf("controler-cle-robot") < skechers.indexOf("scraper-skechers"));
+
+  // Les cinq autres : un job à part, lancé en même temps que « pipeline ».
+  const tranche = (nom, suivant) => yml.slice(yml.indexOf(`\n  ${nom}:\n`), yml.indexOf(`\n  ${suivant}:\n`));
+  const pipeline = tranche("pipeline", "nouvelles-enseignes");
+  const cinq = tranche("nouvelles-enseignes", "skechers");
+  const verification = tranche("verification-disparus", "verification-sources");
+  const CINQ = SLUGS_SRC8.filter((s) => s !== "skechers");
+  const collectees = (bloc) => [...bloc.matchAll(/run scraper-([a-z-]+) \|/g)].map((m) => m[1]);
+  const ligneSi = (bloc) => bloc.match(/^ {4}if: (.*)$/m)[1];
+  check("cinq enseignes dans leur job, aucune dans « pipeline » ni dans « skechers », chacune une seule fois", collectees(cinq).join() === CINQ.join() && [...pipeline.matchAll(/scraper-(delonghi|puma|dolidol|king-jouet|gobebe|skechers)/g)].length === 0 && collectees(skechers).join() === "skechers");
+  check("lancé en même temps que « pipeline », mêmes conditions que « skechers »", /^ {4}needs: verrou$/m.test(cinq) && ligneSi(cinq) === ligneSi(skechers));
+  check("limites : 35 minutes, « pipeline » reste à 70", /^ {4}timeout-minutes: 35$/m.test(cinq) && /^ {4}timeout-minutes: 70$/m.test(pipeline));
+  const limite = (id) => Number(cinq.match(new RegExp(`id: ${id}\n {8}timeout-minutes: (\\d+)\n`))?.[1]);
+  check("une enseigne bloquée s'arrête avant la limite du job : budget de lecture plus une minute, 7 minutes d'insertion", CINQ.every((s) => { const u = s.replace("-", "_"); return limite(`scraping_${u}`) === C[s].budgetMs / 60_000 + 1 && limite(`insertion_${u}`) === 7; }));
+  check("lecture des cinq : 18 minutes au plus", CINQ.reduce((t, s) => t + C[s].budgetMs, 0) === 18 * 60_000);
+  check("contrôle de la clé avant la première enseigne", cinq.indexOf("run controler-cle-robot") > 0 && cinq.indexOf("run controler-cle-robot") < cinq.indexOf("scraper-delonghi"));
+  check("la vérification des offres et celle des sources attendent les trois jobs", (yml.match(/^ {4}needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]$/gm) ?? []).length === 2);
+  const recus = [...verification.matchAll(/name: (etat-robot-\S+ \S+ \S+)/g)].map((m) => m[1]);
+  const envoyes = [cinq, skechers, pipeline].map((b) => b.match(/name: (etat-robot-\S+ \S+ \S+)/)?.[1]);
+  check("état du robot des trois jobs reçu, celui de « pipeline » en dernier", envoyes.every((n) => recus.includes(n)) && recus.length === 3 && recus.at(-1) === envoyes[2]);
+  check("noms d'archives distincts entre les trois jobs", new Set([cinq, skechers, pipeline].map((b) => b.match(/name: (extractions-\S+ \S+ \S+)/)?.[1])).size === 3);
+  check("échec du job : alerte Discord, avec le droit d'ouvrir l'alerte", /if: failure\(\)\n\s+uses: \.\/\.github\/actions\/alerte-issue/.test(cinq) && /^ {6}issues: write$/m.test(cinq) && /DISCORD_ALERTE_WEBHOOK: \$\{\{ secrets\.DISCORD_ALERTE_WEBHOOK \}\}\n {8}with:\n {10}label: alerte-nouvelles-enseignes/.test(cinq));
+  check("job coupé par sa limite : alerte envoyée par le job de vérification", verification.includes("if: ${{ !cancelled() && needs.nouvelles-enseignes.result == 'cancelled' }}"));
+
+  // Verrou du jour : les trois jobs portent le même numéro de run, la règle ne change pas.
+  const lignes = attendues.map((source) => ({ run_id: "7", source, cause: "ok", interrompu: false }));
+  const decider = (l, forcer = false) => deciderPipeline({ forcer, runCourant: "8", sourcesAttendues: attendues, lignes: l }).executer;
+  check("verrou : 29 sources déposées par les trois jobs → déjà faite aujourd'hui ; relance forcée possible", decider(lignes) === false && decider(lignes, true) === true);
+  check("verrou : une des cinq enseignes manque → une nouvelle collecte reste possible", CINQ.every((s) => decider(lignes.filter((l) => l.source !== s)) === true));
 
   // Interrupteur : la commande réelle de chaque étape, jouée par bash avec un faux « pnpm ».
   const jouer = (s, coupees) => {
@@ -186,6 +216,12 @@ console.log("SRC-8 — registre, workflow, migration");
     return r.code === 0 && r.sortie.includes(`enregistrer-echec-scraping ${s} coupee`) && !r.sortie.includes(`run scraper-${s}`);
   }));
   check("non coupée : son collecteur est lancé", SLUGS_SRC8.every((s) => jouer(s, "").sortie.includes(`run scraper-${s}`)));
+  check("sources d'un autre job : exactement celles qui ne sont pas dans « pipeline »", [...SOURCES_AUTRE_JOB].sort().join() === [...SLUGS_SRC8].sort().join());
+  const bilan = (l) => evaluerSources({ attendues: ["kiabi", ...CINQ], lignes: [{ source: "kiabi", cause: "ok", inseres: 1, interrompu: false }, ...l], etapes: { scraping: { outcome: "success" } } });
+  const finies = bilan(CINQ.map((source, i) => ({ source, cause: "ok", inseres: 10 + i, interrompu: false })));
+  check("message : job à part déjà fini → les cinq enseignes avec leurs vrais nombres, run complet", statutRun(finies) === "complet" && finies.slice(1).map((s) => s.inseres).join() === "10,11,12,13,14");
+  const enCours = bilan([{ source: "delonghi", cause: "ok", inseres: 10, interrompu: false }]);
+  check("message : job à part pas fini → « pas encore de résultat », jamais « complet »", statutRun(enCours) === "partiel" && enCours.slice(2).every((s) => s.detail === "pas encore de résultat (job à part)"));
   const sources = evaluerSources({ attendues: ["kiabi", "skechers"], lignes: [{ source: "kiabi", cause: "ok", inseres: 1, interrompu: false }] });
   check("message de fin de run : Skechers sans résultat est signalé, jamais annoncé « complet »", statutRun(sources) === "partiel" && /job à part/.test(sources[1].detail));
 }

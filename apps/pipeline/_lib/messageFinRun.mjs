@@ -56,8 +56,8 @@ export const ETAPES_SOURCES = {
   skechers: ["scraping_skechers", "insertion_skechers"],
 };
 
-/** Sources collectées dans leur propre job : leurs étapes ne sont pas celles du job « pipeline », qui envoie le message. */
-export const SOURCES_AUTRE_JOB = ["skechers"];
+/** Sources collectées par un autre job (nouvelles-enseignes, skechers) : leurs étapes ne sont pas celles du job « pipeline », qui envoie le message. */
+export const SOURCES_AUTRE_JOB = ["delonghi", "puma", "dolidol", "king-jouet", "gobebe", "skechers"];
 
 /** Étapes aval : exécutées quel que soit le résultat des sources (50ᵉ amendement). */
 export const ETAPES_AVAL = {
