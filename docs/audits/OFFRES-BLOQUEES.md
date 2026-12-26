@@ -187,7 +187,7 @@ Comptage par mots-clés, donc approché, remises insuffisantes comprises. Ces of
 
 | Ordre | Changement | Offres gagnées le 26/12 |
 |---|---|---|
-| 1 | Trois pages Yves Rocher en plus (`/soldes_50`, `/promotion-only-web`, `/promotion_cosmetique`) + « lait corps » hors Alimentaire | 29 ou 30 |
+| 1 | Trois pages Yves Rocher en plus (`/soldes_50`, `/promotion-only-web`, `/promotion_cosmetique`) + « lait corps » hors Alimentaire | 30 |
 | 2 | Table des rayons et règles de titre du § 3 | 10 |
 | 3 | Règles « mode », « console » et « meuble TV » corrigées (§ 5) | 0, mais bons rayons |
 | 4 | Titres validés dans le collecteur, et mise à jour tracée des brouillons automatiques | 3 (23 avec l'option B) |
