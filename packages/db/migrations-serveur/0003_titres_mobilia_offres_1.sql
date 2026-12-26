@@ -1,7 +1,7 @@
 -- 0003 — Titres de 21 brouillons Mobilia Home, correction unique (OFFRES-1, partie C, 26/12/2026).
 -- Titres validés mot pour mot par Kamel. Une offre n'est renommée que si elle est ENCORE, au moment du passage : un brouillon
 -- automatique, au lien exact, aux deux prix de l'étude, en stock au dernier relevé (deux jours au plus). Sinon elle est laissée
--- telle quelle : jamais d'exception, le compte est écrit dans le journal de la base. La collecte ne réécrit jamais le titre d'une
+-- telle quelle : jamais d'exception, le compte s'affiche pendant fws-appliquer. La collecte ne réécrit jamais le titre d'une
 -- fiche existante et la reconnaît par son lien : ni retour à l'ancien titre, ni doublon.
 -- Retour en arrière : scripts/audit/offres-1/retour.sql (d'après journal_audit, lot « OFFRES-1 »).
 -- Transaction : assurée par fws-base (une par fichier).
@@ -58,6 +58,7 @@ begin
          jsonb_build_object('champs', jsonb_build_object('titre', jsonb_build_object('avant', avant, 'apres', apres)), 'acteur', 'correction-unique', 'lot', 'OFFRES-1')
     from maj;
   get diagnostics corriges = row_count;
-  raise notice '0003 : % titre(s) corrigé(s) sur 21, les autres laissés (absents, plus en brouillon, épuisés ou à un autre prix)', corriges;
+  -- « warning » : fws-base masque les simples notices, et ce compte doit se lire pendant fws-appliquer.
+  raise warning '0003 : % titre(s) corrigé(s) sur 21, les autres laissés (absents, plus en brouillon, épuisés ou à un autre prix)', corriges;
 end
 $$;

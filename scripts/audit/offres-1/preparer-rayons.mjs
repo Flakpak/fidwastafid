@@ -56,7 +56,8 @@ begin
          jsonb_build_object('champs', jsonb_build_object('categorie', jsonb_build_object('avant', avant, 'apres', apres)), 'acteur', 'correction-unique', 'lot', 'OFFRES-1')
     from maj;
   get diagnostics corriges = row_count;
-  raise notice '0004 : % offre(s) changée(s) de rayon, ${online.length} en ligne attendues au plus et ${attente.length} liens hors ligne', corriges;
+  -- « warning » : fws-base masque les simples notices, et ce compte doit se lire pendant fws-appliquer.
+  raise warning '0004 : % offre(s) changée(s) de rayon, ${online.length} en ligne attendues au plus et ${attente.length} liens hors ligne', corriges;
 end
 $$;
 `
