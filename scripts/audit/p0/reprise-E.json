@@ -1,0 +1,4401 @@
+{
+ "cmumqcf68005cfan2zftybc3a:5": {
+  "temps": 17.28,
+  "jetons": [
+   7836,
+   1552
+  ],
+  "cout": 0.01559,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Ananas import Costa Rica",
+    "prix_promo": 16.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 au 29 novembre 2026",
+    "photo": [
+     160.35714285714283,
+     25.771683673469386,
+     322.14604591836735,
+     200.44642857142856
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Clémentine Agadir",
+    "prix_promo": 6.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 au 29 novembre 2026",
+    "photo": [
+     644.2920918367347,
+     25.771683673469386,
+     966.4381377551019,
+     200.44642857142856
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Mangue import Espagne",
+    "prix_promo": 21.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 au 29 novembre 2026",
+    "photo": [
+     25.771683673469386,
+     207.60522959183672,
+     322.14604591836735,
+     386.5752551020408
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Pomme Golden locale Gros calibre Sefrou",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 au 29 novembre 2026",
+    "photo": [
+     336.4636479591837,
+     207.60522959183672,
+     632.8380102040816,
+     386.5752551020408
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Kaki local Marrakech",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 au 29 novembre 2026",
+    "photo": [
+     647.155612244898,
+     207.60522959183672,
+     966.4381377551019,
+     386.5752551020408
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Pomme Gala locale Sefrou",
+    "prix_promo": 9.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     673.1460459183673,
+     250.5580357142857,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Poire Rocha (60-55) El Gharb",
+    "prix_promo": 17.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     250.5580357142857,
+     673.1460459183673,
+     501.1160714285714,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Carotte Oulad Ziane",
+    "prix_promo": 5.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     680.0860969387754,
+     673.1460459183673,
+     1122.5,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Pomme de terre rouge non lavée",
+    "prix_promo": 5.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     930.5816326530612,
+     250.5580357142857,
+     1088.0752551020407
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Avocat local",
+    "prix_promo": 18.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     250.5580357142857,
+     1088.0752551020407,
+     501.1160714285714,
+     1245.5688775510203
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Pomme de terre rouge non lavée Oulad Ziane",
+    "prix_promo": 5.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1224.311224489796,
+     243.39923469387753,
+     1424.7576530612246
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Avocat local El Gharb",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     486.79846938775506,
+     1224.311224489796,
+     730.1977040816327,
+     1424.7576530612246
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumqcf68005cfan2zftybc3a:8": {
+  "temps": 19.16,
+  "jetons": [
+   7836,
+   2092
+  ],
+  "cout": 0.01829,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Jebli Pack de 2 fromage frais 190g x 2",
+    "prix_promo": 21.5,
+    "prix_barre": 26.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     153.9142219387755,
+     46.53220663265306,
+     343.6224489795918,
+     164.65242346938774
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Camembert Président 250g",
+    "prix_promo": 45.9,
+    "prix_barre": 57.45,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     640.7126913265306,
+     25.771683673469386,
+     818.250956632653,
+     157.49362244897958
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Fromage à tartiner Puck 240g",
+    "prix_promo": 16.9,
+    "prix_barre": 31.4,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     27.203443877551017,
+     171.8112244897959,
+     231.22927295918365,
+     300.66964285714283
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Fromage fondu Kiri 36 portions",
+    "prix_promo": 51.95,
+    "prix_barre": 56,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     239.81983418367346,
+     171.8112244897959,
+     443.8456632653061,
+     300.66964285714283
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Fromage fondu goût Cheddar La Hollandaise 64 portions",
+    "prix_promo": 61.95,
+    "prix_barre": 72.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     640.7126913265306,
+     171.8112244897959,
+     818.250956632653,
+     300.66964285714283
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Puck Fromage à tartiner 240g",
+    "prix_promo": 16.9,
+    "prix_barre": 31,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     39.373405612244895,
+     368.8970025510204,
+     189.70822704081633,
+     508.4936224489796
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Kiri Fromage fondu 36 portions",
+    "prix_promo": 51.95,
+    "prix_barre": 56,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     221.92283163265304,
+     368.8970025510204,
+     508.2748724489796,
+     508.4936224489796
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "La Hollandaise Fromage fondu goût Cheddar 64 portions",
+    "prix_promo": 61.95,
+    "prix_barre": 72.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     680.0860969387754,
+     368.8970025510204,
+     966.4381377551019,
+     508.4936224489796
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Fromagio bloc Paysan Breton au kg",
+    "prix_promo": 29.95,
+    "prix_barre": 35.45,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     39.373405612244895,
+     522.8112244897959,
+     340.0430484693877,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Maasdam Kroon au kg",
+    "prix_promo": 13.95,
+    "prix_barre": 17.45,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     340.0430484693877,
+     522.8112244897959,
+     640.7126913265306,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Gouda cumin/nature Kroon au kg",
+    "prix_promo": 13.95,
+    "prix_barre": 18.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     640.7126913265306,
+     522.8112244897959,
+     966.4381377551019,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Fromage en tranches Cheddar/Hamburger/Mozzarella/Emmental/light Or Blanc 200g",
+    "prix_promo": 13.95,
+    "prix_barre": 15.45,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     26.487563775510203,
+     858.9936224489795,
+     286.3520408163265,
+     1002.1696428571429
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fromage l'Oréal Extra Fondant Président 200g",
+    "prix_promo": 42.9,
+    "prix_barre": 53.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     286.3520408163265,
+     858.9936224489795,
+     546.2165178571428,
+     1002.1696428571429
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Emmental râpé Entremont 100g",
+    "prix_promo": 18.95,
+    "prix_barre": 28.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     546.2165178571428,
+     858.9936224489795,
+     806.0809948979592,
+     1002.1696428571429
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fromage en tranches Cheddar / Hamburger / Mozzarella / Emmental / light Or Blanc 200g",
+    "prix_promo": 13.95,
+    "prix_barre": 15.45,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1052.5,
+     340.75892857142856,
+     1224.311224489796
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Fromage l'Ovale l'Extra Fondant Président 200g",
+    "prix_promo": 42.9,
+    "prix_barre": 53.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     341.47480867346934,
+     1052.5,
+     529.7512755102041,
+     1224.311224489796
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Pack de 2 fromage à la crème Jben Kiri 180g x 2",
+    "prix_promo": 19.95,
+    "prix_barre": 30.45,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1224.311224489796,
+     340.75892857142856,
+     1754.0625
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Fromage Mascarpone Zanetti 250g",
+    "prix_promo": 39.95,
+    "prix_barre": 64.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     341.47480867346934,
+     1224.311224489796,
+     529.7512755102041,
+     1754.0625
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Ponite de Parmigiano Reggiano AOP Carrefour Extra 200g",
+    "prix_promo": 76.95,
+    "prix_barre": 77.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     530.4671556122448,
+     1224.311224489796,
+     1122.5,
+     1754.0625
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumqcf68005cfan2zftybc3a:10": {
+  "temps": 21.58,
+  "jetons": [
+   7836,
+   2126
+  ],
+  "cout": 0.01846,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Funfries Pommes de terre Rissolées 1kg",
+    "prix_promo": 23.9,
+    "prix_barre": 38.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     26.487563775510203,
+     68.00860969387755,
+     319.9984056122449,
+     332.8842474489796
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Les Délices Fingers de poulet pané de la Fermière 300g",
+    "prix_promo": 23.9,
+    "prix_barre": 39.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     360.0876913265306,
+     26.487563775510203,
+     652.8826530612245,
+     314.98724489795916
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Sahel Cordon bleu de poulet pané 400g",
+    "prix_promo": 32.9,
+    "prix_barre": 47.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     692.2560586734693,
+     26.487563775510203,
+     985.766900510204,
+     314.98724489795916
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Funfries Pommes de terre Crinkles 1kg",
+    "prix_promo": 32.9,
+    "prix_barre": 38.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     360.0876913265306,
+     329.3048469387755,
+     652.8826530612245,
+     701.5625
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Kokiriki Nuggets vegan/vegan swiss 150g",
+    "prix_promo": 46.9,
+    "prix_barre": 59.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     692.2560586734693,
+     329.3048469387755,
+     985.766900510204,
+     701.5625
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Les Rissolées Pommes de terre Frites Crinkles 1kg",
+    "prix_promo": 32.9,
+    "prix_barre": 38.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     17.897002551020407,
+     351,
+     196.8670280612245,
+     522.8112244897959
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Funfries Crinkles 1kg",
+    "prix_promo": 32.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     239.81983418367346,
+     351,
+     526.171875,
+     522.8112244897959
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Napoli Gran Gourmet Pizza de 4 fromage/pizza bufalina 380g",
+    "prix_promo": 49.9,
+    "prix_barre": 59.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     17.897002551020407,
+     565.7640306122448,
+     196.8670280612245,
+     766.2104591836735
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Town View Calamars en rondelles 800g",
+    "prix_promo": 29.95,
+    "prix_barre": 61.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     239.81983418367346,
+     565.7640306122448,
+     526.171875,
+     766.2104591836735
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Town View Cocktail de fruits de mer surgelés 400g",
+    "prix_promo": 17.95,
+    "prix_barre": 29.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     676.5066964285713,
+     565.7640306122448,
+     930.6441326530612,
+     766.2104591836735
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Napoli Gran Gourmet Pizza de 4 fromage / pizza bufalina 380g",
+    "prix_promo": 49.9,
+    "prix_barre": 59.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     39.373405612244895,
+     701.5,
+     319.9984056122449,
+     858.9936224489795
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Town View Crevettes rouges décortiquées 800g",
+    "prix_promo": 32.9,
+    "prix_barre": 69.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     39.373405612244895,
+     873.3112244897959,
+     319.9984056122449,
+     1052.28125
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Häagen-Dazs Pack de 8 mini cups de crème glacée 100ml x 8",
+    "prix_promo": 139.9,
+    "prix_barre": 189.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     353.64477040816325,
+     873.3112244897959,
+     634.2697704081633,
+     1052.28125
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "La Menounara Bâtonnet glacé Diverses saveurs 90ml",
+    "prix_promo": 15.9,
+    "prix_barre": 21.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     667.9161352040816,
+     873.3112244897959,
+     948.5411352040816,
+     1052.28125
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Town View Crevettes rouges décortiquées 100/200 800g",
+    "prix_promo": 32.9,
+    "prix_barre": 69.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1052.5,
+     168.94770408163265,
+     1209.9936224489795
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "La Menorquina Bâtonnet glacé 90ml Diverses saveurs",
+    "prix_promo": 15.9,
+    "prix_barre": 21.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     522.5924744897959,
+     1052.5,
+     641.4285714285713,
+     1209.9936224489795
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Franui Framboises enrobées de chocolat au lait / noir 150g",
+    "prix_promo": 65.9,
+    "prix_barre": 89.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1224.311224489796,
+     168.94770408163265,
+     1410.4400510204082
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Titan Crème glacée 500ml Diverses saveurs",
+    "prix_promo": 36.9,
+    "prix_barre": 44.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     211.1846301020408,
+     1224.311224489796,
+     343.6224489795918,
+     1410.4400510204082
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Carrefour Bio Epinards en branches 600g",
+    "prix_promo": 29.9,
+    "prix_barre": 32.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     522.5924744897959,
+     1224.311224489796,
+     641.4285714285713,
+     1410.4400510204082
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumqcf68005cfan2zftybc3a:16": {
+  "temps": 19.79,
+  "jetons": [
+   7836,
+   2047
+  ],
+  "cout": 0.01806,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Heinz Lot de 2 ketchups 342g x 2",
+    "prix_promo": 28.95,
+    "prix_barre": 34.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     27.203443877551017,
+     26.487563775510203,
+     241.9674744897959,
+     314.98724489795916
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Mario Pack mixte de 4 thon 3 huile végétale + 1 sauce tomate/sauce pimentée 800g",
+    "prix_promo": 32.5,
+    "prix_barre": 44.95,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     324.29368622448976,
+     26.487563775510203,
+     539.0577168367347,
+     314.98724489795916
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "TAM Pack de 3 thon à l'huile végétale Tam 80g x 3",
+    "prix_promo": 23.95,
+    "prix_barre": 27.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     621.3839285714286,
+     26.487563775510203,
+     836.1479591836734,
+     314.98724489795916
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Pascoli Lot de 3 sauces tomate 350g x 3",
+    "prix_promo": 19.95,
+    "prix_barre": 29.9,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     324.29368622448976,
+     325.7254464285714,
+     539.0577168367347,
+     614.2251275510204
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Solis Lot de 3 sauces tomate frito 200g x 3",
+    "prix_promo": 16.95,
+    "prix_barre": 24,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     621.3839285714286,
+     325.7254464285714,
+     836.1479591836734,
+     614.2251275510204
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Florelli Petits piments farcis au thon 280g",
+    "prix_promo": 68.95,
+    "prix_barre": 72.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     25.05580357142857,
+     558.6052295918367,
+     375.83705357142856,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Mojo Picon Sauce Tapas 180g",
+    "prix_promo": 33.95,
+    "prix_barre": 36.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     377.2688137755102,
+     558.6052295918367,
+     603.4869260204081,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Florelli Sauce pesto 190g",
+    "prix_promo": 45.5,
+    "prix_barre": 47.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     653.5985331632653,
+     558.6052295918367,
+     967.1540178571428,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Everyday Petits oignons au vinaigre 320g",
+    "prix_promo": 18.5,
+    "prix_barre": 20.45,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     17.897002551020407,
+     858.9936224489795,
+     164.65242346938774,
+     944.8992346938776
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Florelli Pasta et bruschetta olives vertes, ricotta, épinards 190g",
+    "prix_promo": 42.5,
+    "prix_barre": 45.4,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     336.4636479591837,
+     858.9936224489795,
+     501.1160714285714,
+     944.8992346938776
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Florelli Tapenade d'olives vertes 190g",
+    "prix_promo": 45,
+    "prix_barre": 46.4,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     655.0302933673469,
+     858.9936224489795,
+     801.7857142857142,
+     944.8992346938776
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Florelli Pasta et bruschetta olives, vertes, ricotta, épinards 190g",
+    "prix_promo": 42.5,
+    "prix_barre": 45.8,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     236.24043367346937,
+     1052.5,
+     415.21045918367344,
+     1209.9936224489795
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Tartufi Jimmy Sauce habanero à la truffe/piquante tabasco/jalapeno 115g",
+    "prix_promo": 91.95,
+    "prix_barre": 109,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     57.2704081632653,
+     1224.311224489796,
+     200.44642857142856,
+     1367.487244897959
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Albert Ménès Confit d'ail de la Drôme 90g",
+    "prix_promo": 48,
+    "prix_barre": 49.8,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     236.24043367346937,
+     1224.311224489796,
+     415.21045918367344,
+     1367.487244897959
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Albert Ménès Crème forestière au parmesan 100g",
+    "prix_promo": 65,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     451.0044642857143,
+     1224.311224489796,
+     629.9744897959183,
+     1367.487244897959
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmuml8gga003zfan21xomrkmz:2": {
+  "temps": 16.66,
+  "jetons": [
+   7836,
+   2000
+  ],
+  "cout": 0.01784,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 59.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 novembre au 29 novembre 2026",
+    "photo": [
+     26.487563775510203,
+     25.771683673469386,
+     219.7751913265306,
+     171.8112244897959
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Haut de cuisse de poulet",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 novembre au 29 novembre 2026",
+    "photo": [
+     264.1597576530612,
+     25.771683673469386,
+     531.8989158163265,
+     171.8112244897959
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Saucisse de dinde/poulet",
+    "prix_promo": 42.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 novembre au 29 novembre 2026",
+    "photo": [
+     660.7573341836734,
+     25.771683673469386,
+     980.7557397959183,
+     171.8112244897959
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Noix",
+    "prix_promo": 24.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 novembre au 29 novembre 2026",
+    "photo": [
+     26.487563775510203,
+     214.76403061224488,
+     219.7751913265306,
+     343.6224489795918
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Lentilles corail",
+    "prix_promo": 5.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 novembre au 29 novembre 2026",
+    "photo": [
+     264.1597576530612,
+     214.76403061224488,
+     531.8989158163265,
+     343.6224489795918
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Riz",
+    "prix_promo": 6.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19 novembre au 29 novembre 2026",
+    "photo": [
+     660.7573341836734,
+     214.76403061224488,
+     980.7557397959183,
+     343.6224489795918
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 24.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     0,
+     351,
+     334.3160076530612,
+     637.3520408163265
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Lentilles extra",
+    "prix_promo": 5.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     334.3160076530612,
+     351,
+     668.6320153061224,
+     637.3520408163265
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Riz jaune / blanc",
+    "prix_promo": 6.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     668.6320153061224,
+     351,
+     1122.5,
+     637.3520408163265
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Noix décortiqués",
+    "prix_promo": 24.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     0,
+     637.3520408163265,
+     334.3160076530612,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Coriandre fraîche",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     668.6320153061224,
+     637.3520408163265,
+     1122.5,
+     1052.5625
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Avocat local",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     71.58801020408163,
+     830.358418367347,
+     429.52806122448976,
+     1045.1224489795918
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ananas import",
+    "prix_promo": 16.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     572.704081632653,
+     830.358418367347,
+     930.6441326530612,
+     1045.1224489795918
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Safro",
+    "prix_promo": 9.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     71.58801020408163,
+     1095.234056122449,
+     357.94005102040813,
+     1309.998086734694
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Mraekch",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     429.52806122448976,
+     1095.234056122449,
+     715.8801020408163,
+     1309.998086734694
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Oeufs zain",
+    "prix_promo": 5.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     751.6741071428571,
+     1095.234056122449,
+     1038.0261479591836,
+     1309.998086734694
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ananas import",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     658.609693877551,
+     1052.5,
+     1122.5,
+     1195.6760204081634
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Pomme gala locale",
+    "prix_promo": 9.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1252.9464285714284,
+     336.4636479591837,
+     1754.0625
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Kaki local",
+    "prix_promo": 15.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     336.4636479591837,
+     1252.9464285714284,
+     658.609693877551,
+     1754.0625
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Carotte",
+    "prix_promo": 5.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     658.609693877551,
+     1195.6760204081634,
+     1122.5,
+     1754.0625
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmuml8gga003zfan21xomrkmz:3": {
+  "temps": 24.09,
+  "jetons": [
+   7836,
+   2427
+  ],
+  "cout": 0.01996,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Jaouda Flan Caramel/Dessert Gourmand Chocolat 90g x 8",
+    "prix_promo": 15.5,
+    "prix_barre": 19.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     14.317602040816325,
+     14.317602040816325,
+     207.60522959183672,
+     110.96141581632652
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Perly Fromage Frais Nature Sucré Sans Sucre 80g x 8",
+    "prix_promo": 18.95,
+    "prix_barre": 22.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     386.5752551020408,
+     14.317602040816325,
+     579.8628826530612,
+     110.96141581632652
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Danone Yaourt Vélouté Diverses Saveurs 110g x 8",
+    "prix_promo": 15.5,
+    "prix_barre": 20,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     758.8329081632653,
+     14.317602040816325,
+     952.1205357142857,
+     110.96141581632652
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Janouba Lait Entier UHT Pack de 6",
+    "prix_promo": 9.32,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     386.5752551020408,
+     157.49362244897958,
+     952.1205357142857,
+     415.21045918367344
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Janouba Lait Entier UHT Pack de 6 (5+1 Offert)",
+    "prix_promo": 55.66,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     386.5752551020408,
+     157.49362244897958,
+     952.1205357142857,
+     415.21045918367344
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Jaouda Dessert Gourmand Chocolat 90g x 8",
+    "prix_promo": 15.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": null,
+    "bande": 1
+   },
+   {
+    "titre": "Perly Nature Sucré Sans Sucre 80g x 8",
+    "prix_promo": 18.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": null,
+    "bande": 1
+   },
+   {
+    "titre": "Véloute Danone 110g x 8 Diverses Saveurs",
+    "prix_promo": 15.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": null,
+    "bande": 1
+   },
+   {
+    "titre": "Press Up Jaouda Nectar d'Orange 920g",
+    "prix_promo": 8.5,
+    "prix_barre": 9.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     35.79400510204081,
+     422.5880102040816,
+     214.76403061224488,
+     601.5580357142857
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Jaouda Pack de 6 Lait Entier UHT 1L x 6",
+    "prix_promo": 55.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     345.7700892857143,
+     397.5322066326531,
+     916.3265306122448,
+     651.6696428571429
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Chergui Raibi Pack de 8 Yaourts à Boire au Lait 170g x 8",
+    "prix_promo": 13,
+    "prix_barre": 19.3,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     35.79400510204081,
+     694.6224489795918,
+     250.5580357142857,
+     959.4980867346939
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Lot de Sauce Tacos + Crem Pro 900ml",
+    "prix_promo": 33,
+    "prix_barre": 39.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     272.0344387755102,
+     694.6224489795918,
+     486.79846938775506,
+     959.4980867346939
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Beurre Pasteurisé 250g",
+    "prix_promo": 17.95,
+    "prix_barre": 19.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     651.4508928571428,
+     694.6224489795918,
+     866.2149234693877,
+     959.4980867346939
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Chergui Raibi Pack de 8 yaourts à boire au lait diverses saveurs 170g x 8",
+    "prix_promo": 13.95,
+    "prix_barre": 19.3,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     0,
+     773.0880102040817,
+     178.97002551020407,
+     952.0580357142857
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Gastro Mixte Lot de sauce tacos + Crem Pro 900ml",
+    "prix_promo": 33.95,
+    "prix_barre": 39.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     250.5580357142857,
+     773.0880102040817,
+     465.3220663265306,
+     952.0580357142857
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Carrefour Beurre gastronomique demi-sel 80%MG 250g",
+    "prix_promo": 45.95,
+    "prix_barre": 49.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     987.8520408163265,
+     178.97002551020407,
+     1166.8220663265306
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Del Pacha Bâtonnets de surimi saveur crabe 160g",
+    "prix_promo": 15.95,
+    "prix_barre": 25.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     250.5580357142857,
+     987.8520408163265,
+     465.3220663265306,
+     1166.8220663265306
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Dindy Lot de 2 luncheons poulet + dinde 600g x 2",
+    "prix_promo": 26.95,
+    "prix_barre": 35.95,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     572.704081632653,
+     987.8520408163265,
+     751.6741071428571,
+     1166.8220663265306
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Dindy Lot de filet + cuisse de dinde fumée + jambon de dinde fumée 80g x 3",
+    "prix_promo": 16.95,
+    "prix_barre": 22.95,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     28.63520408163265,
+     1274.422831632653,
+     272.0344387755102,
+     1517.8220663265306
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Scandimar Miettes de saumon fumé 100g",
+    "prix_promo": 21.9,
+    "prix_barre": 35.6,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     365.0988520408163,
+     1274.422831632653,
+     608.4980867346939,
+     1517.8220663265306
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Fisher King Anchois marinés Diverses saveurs 180g",
+    "prix_promo": 29.95,
+    "prix_barre": 33.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     658.609693877551,
+     1274.422831632653,
+     894.8501275510204,
+     1517.8220663265306
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmuml8gga003zfan21xomrkmz:5": {
+  "temps": 23.25,
+  "jetons": [
+   7836,
+   2493
+  ],
+  "cout": 0.02029,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Ain soltane - Eau minérale naturelle 1,5L x 6",
+    "prix_promo": 24.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     57.2704081632653,
+     0,
+     221.92283163265304,
+     157.49362244897958
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Sidi Ali - Eau minérale naturelle 1,5L x 6",
+    "prix_promo": 24.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     264.87563775510205,
+     0,
+     429.52806122448976,
+     157.49362244897958
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Aquafina - Eau de table 1,5L x 4",
+    "prix_promo": 17.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     57.2704081632653,
+     171.8112244897959,
+     221.92283163265304,
+     314.98724489795916
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Ain Saiss - Eau minérale",
+    "prix_promo": 11.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     264.87563775510205,
+     171.8112244897959,
+     429.52806122448976,
+     314.98724489795916
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Pack de 3 boissons gazeuses - Assortiment (Fanta, 7Up, Pepsi)",
+    "prix_promo": 12,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     651.4508928571428,
+     0,
+     916.3265306122448,
+     214.76403061224488
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Ain soltane eau minéralisée 1,5L x 6",
+    "prix_promo": 17.5,
+    "prix_barre": 24.95,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     35.79400510204081,
+     351,
+     178.97002551020407,
+     479.8584183673469
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Aquafina eau de table minéralisée 2L x 4",
+    "prix_promo": 17.5,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     35.79400510204081,
+     351,
+     178.97002551020407,
+     479.8584183673469
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Ain Saiss eau minérale naturelle 5L",
+    "prix_promo": 10.95,
+    "prix_barre": 11.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     214.76403061224488,
+     351,
+     357.94005102040813,
+     479.8584183673469
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Sidi Ali eau minérale naturelle 1,5L x 6",
+    "prix_promo": 10.95,
+    "prix_barre": 24.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     214.76403061224488,
+     351,
+     357.94005102040813,
+     479.8584183673469
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Ain Aqtlas eau minérale 1,5L x 12",
+    "prix_promo": 17.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     35.79400510204081,
+     479.8584183673469,
+     178.97002551020407,
+     623.0344387755101
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Coca-Cola boissons gazeuses 4x1L",
+    "prix_promo": 28.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     393.734056122449,
+     479.8584183673469,
+     536.9100765306122,
+     623.0344387755101
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Pepsi + 7up + Mirinda pack de 3 boissons gazeuses 1L x 3",
+    "prix_promo": 12.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     572.704081632653,
+     351,
+     715.8801020408163,
+     479.8584183673469
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Elishan nectar d'orange 1L",
+    "prix_promo": 10.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     572.704081632653,
+     479.8584183673469,
+     715.8801020408163,
+     623.0344387755101
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Aquafina Eau minéralisée 2L x 4",
+    "prix_promo": 17.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     701.5,
+     200.44642857142856,
+     787.405612244898
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Pepsi + Mirinda Pack 1L x 3",
+    "prix_promo": 12.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     515.4336734693877,
+     701.5,
+     701.5625,
+     787.405612244898
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ain Atlas Eau minérale 330ml x 12",
+    "prix_promo": 17.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     794.5644132653061,
+     200.44642857142856,
+     909.1052295918367
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Coca-Cola / Coca-Cola Zéro Pack 1L x 4",
+    "prix_promo": 28.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     264.87563775510205,
+     794.5644132653061,
+     465.3220663265306,
+     909.1052295918367
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Al Boustane Nectar d'orange 1L",
+    "prix_promo": 10.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     515.4336734693877,
+     794.5644132653061,
+     701.5625,
+     909.1052295918367
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Frut Jus d'orange 1L x 4",
+    "prix_promo": 19.95,
+    "prix_barre": 23.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     916.2640306122448,
+     200.44642857142856,
+     1030.8048469387754
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Marrakech Pur jus Diverses saveurs 1L",
+    "prix_promo": 13.95,
+    "prix_barre": 15.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     264.87563775510205,
+     916.2640306122448,
+     465.3220663265306,
+     1030.8048469387754
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Lipton Thé glacé pêche / fruits rouges 50cl",
+    "prix_promo": 4.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     515.4336734693877,
+     916.2640306122448,
+     701.5625,
+     1030.8048469387754
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ain Atlas Frut 1L x 4",
+    "prix_promo": 19.95,
+    "prix_barre": 23.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1052.5,
+     250.5580357142857,
+     1252.9464285714284
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Coca-Cola Zéro Marrakech 1L x 2",
+    "prix_promo": 13.95,
+    "prix_barre": 15.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     300.66964285714283,
+     1052.5,
+     587.0216836734694,
+     1252.9464285714284
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Al Boustane Thé glacé pêche/fruits rouges Lipton 50cl",
+    "prix_promo": 4.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     651.4508928571428,
+     1052.5,
+     887.6913265306122,
+     1252.9464285714284
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Carrefour Boisson gazeuse Tonic Zero 1,5L",
+    "prix_promo": 12.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1281.5816326530612,
+     250.5580357142857,
+     1696.7920918367347
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Hell Boissons énergisantes Classic 250ml x 2",
+    "prix_promo": 16.5,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     300.66964285714283,
+     1281.5816326530612,
+     587.0216836734694,
+     1696.7920918367347
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Monster Energy Ultra Paradise/Pipeline Punch 50cl",
+    "prix_promo": 16.75,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     651.4508928571428,
+     1281.5816326530612,
+     887.6913265306122,
+     1696.7920918367347
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmuml8gga003zfan21xomrkmz:8": {
+  "temps": 20.12,
+  "jetons": [
+   7836,
+   2311
+  ],
+  "cout": 0.01939,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Garnier Ultra Doux Shampooing 600ml + 200ml",
+    "prix_promo": 61.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     26.487563775510203,
+     25.771683673469386,
+     337.17952806122446,
+     200.44642857142856
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Cadum Shampooing 620ml + 190ml Divers parfums",
+    "prix_promo": 28.95,
+    "prix_barre": 190,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     388.0070153061224,
+     25.771683673469386,
+     589.1693239795918,
+     200.44642857142856
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Le Petit Marseillais Lait de vanille 250ml x 2 - Pack de 2 gels douche",
+    "prix_promo": 39.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     691.5401785714286,
+     25.771683673469386,
+     773.1505102040816,
+     200.44642857142856
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Taous Savon liquide 470ml x 2",
+    "prix_promo": 26.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     361.51945153061223,
+     244.83099489795916,
+     561.9658801020407,
+     445.2774234693877
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Signal White Now Dentifrice 120ml x 2 - Pack de 2 dentifrices Colgate Fluoride et Calcium",
+    "prix_promo": 24.5,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     691.5401785714286,
+     244.83099489795916,
+     773.1505102040816,
+     445.2774234693877
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Ultra Doux Lot de 2 shampoings 600ml + 200ml",
+    "prix_promo": 61.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     351,
+     107.38201530612244,
+     465.5408163265306
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Carefree Lot de 2 packs protèges-slip Large 20 unités x 2",
+    "prix_promo": 28.5,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     0,
+     465.5408163265306,
+     214.76403061224488,
+     637.3520408163265
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Mia Maxi Pack de serviettes périodiques long 18/16/20 unités",
+    "prix_promo": 18.9,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     382.9958545918367,
+     465.5408163265306,
+     608.4980867346939,
+     601.5580357142857
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Exet Pack de 2 liquides vaisselle 750ml x 2",
+    "prix_promo": 13.95,
+    "prix_barre": 15.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     715.8801020408163,
+     479.8584183673469,
+     966.4381377551019,
+     594.3992346938776
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Carefree Large protège-slip 20 unités x 2",
+    "prix_promo": 28.5,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     0,
+     701.5,
+     157.49362244897958,
+     901.9464285714286
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Mia Maxi long serviettes périodiques 18/16/20 unités",
+    "prix_promo": 18.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     343.6224489795918,
+     701.5,
+     529.7512755102041,
+     858.9936224489795
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Exet liquide vaisselle 750ml x 2",
+    "prix_promo": 13.95,
+    "prix_barre": 16.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     572.704081632653,
+     701.5,
+     787.468112244898,
+     873.3112244897959
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Sango nettoyant sol 1L x 3",
+    "prix_promo": 22.95,
+    "prix_barre": 30.85,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     0,
+     923.422831632653,
+     243.39923469387753,
+     1131.0280612244896
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Selpak Essuie-tout 3 plis 4 unités",
+    "prix_promo": 14.95,
+    "prix_barre": 25.5,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     343.6224489795918,
+     873.3112244897959,
+     529.7512755102041,
+     1080.9164540816328
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Selpak Papier hygiénique 3 plis 16 unités",
+    "prix_promo": 39.95,
+    "prix_barre": 69.95,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     572.704081632653,
+     873.3112244897959,
+     787.468112244898,
+     1088.0752551020407
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Essusie-tout Selpak 3 plis 4 unités",
+    "prix_promo": 14.95,
+    "prix_barre": 25.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     393.734056122449,
+     1052.5,
+     608.4980867346939,
+     1159.8820153061224
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Papier hygiénique Selpak 3 plis 16 unités",
+    "prix_promo": 39.95,
+    "prix_barre": 69.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     751.6741071428571,
+     1052.5,
+     1122.5,
+     1159.8820153061224
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Ariel Pack de 2 lessives liquides 1.8kg x 2",
+    "prix_promo": 92.95,
+    "prix_barre": 167,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1159.8820153061224,
+     250.5580357142857,
+     1374.6460459183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Tamara Lot de 2 boites de mouchoirs 3 plis 2 unités",
+    "prix_promo": 12.95,
+    "prix_barre": 28.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     322.14604591836735,
+     1159.8820153061224,
+     608.4980867346939,
+     1374.6460459183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Boite de mouchoirs Confort 110 unités",
+    "prix_promo": 11.95,
+    "prix_barre": 13.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     644.2920918367347,
+     1159.8820153061224,
+     1122.5,
+     1374.6460459183672
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumrenoy005zfan2qzrq8133:3": {
+  "temps": 24.27,
+  "jetons": [
+   7836,
+   2351
+  ],
+  "cout": 0.01959,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Sultan Khayeh Lot de 3 thé vert 200g x 3",
+    "prix_promo": 29.95,
+    "prix_barre": 34.5,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     90.16071428571429,
+     89.44515306122449,
+     360.64285714285717,
+     196.77933673469389
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Ferrero Rocher Bouchées au chocolat 200g",
+    "prix_promo": 59.95,
+    "prix_barre": 79.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     626.8316326530612,
+     89.44515306122449,
+     897.3137755102041,
+     196.77933673469389
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Sultan Khayech thé vert Lot de 3 200g x 3",
+    "prix_promo": 29.95,
+    "prix_barre": 34.8,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     351,
+     178.89030612244898,
+     458.3341836734694
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Diwan thé vert Lot de 2 chaâra 200g + 100g",
+    "prix_promo": 26.95,
+    "prix_barre": 30.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     35.7780612244898,
+     494.11224489795916,
+     214.6683673469388,
+     673.0025510204082
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Bellar Golden Black thé noir infusion Lot de 2 25 sachets x 2",
+    "prix_promo": 18.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     250.44642857142858,
+     494.11224489795916,
+     393.55867346938777,
+     673.0025510204082
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Asta Arabica café moulu Lot de 3 200g x 2 + 100g",
+    "prix_promo": 67.95,
+    "prix_barre": 85.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     465.11479591836735,
+     494.11224489795916,
+     644.0051020408164,
+     673.0025510204082
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Asta Black Gold café soluble Lot de 2 190g + 45g",
+    "prix_promo": 67.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     715.5612244897959,
+     494.11224489795916,
+     894.4515306122449,
+     673.0025510204082
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Diwan thé vert chââra Lot de 2 200g + 100g",
+    "prix_promo": 26.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     773.0561224489796,
+     178.89030612244898,
+     866.079081632653
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Asta Arabica Lot de 3 café moulu 200g x 2 + 100g",
+    "prix_promo": 67.95,
+    "prix_barre": 85.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     515.2040816326531,
+     701.5,
+     715.5612244897959,
+     808.8341836734694
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Asta Black Gold Lot de 2 café soluble 190g + 45g",
+    "prix_promo": 67.95,
+    "prix_barre": 74.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     751.3392857142858,
+     701.5,
+     1122,
+     808.8341836734694
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "L'Or Espresso Lot de 2 packs de café en capsules 10 unités x 2 Diverses saveurs",
+    "prix_promo": 79.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     0,
+     887.545918367347,
+     250.44642857142858,
+     1023.5025510204082
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Nestlé Cerelac daqiq blé Céréales de blé 500g",
+    "prix_promo": 41.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     264.7576530612245,
+     887.545918367347,
+     443.6479591836735,
+     1023.5025510204082
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Revey Lot de 2 céréales caramel 400g + balls 150g thico",
+    "prix_promo": 29.95,
+    "prix_barre": 36.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     515.2040816326531,
+     887.545918367347,
+     715.5612244897959,
+     1023.5025510204082
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Emco Lot de 2 packs de flocons d'avoine petites feuilles 500g x 2",
+    "prix_promo": 24.5,
+    "prix_barre": 29.95,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     751.3392857142858,
+     887.545918367347,
+     1122,
+     1023.5025510204082
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Lot de 2 packs de café en capsules L'Or Espresso - 10 unités x 2",
+    "prix_promo": 79.95,
+    "prix_barre": 99.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     36.49362244897959,
+     1052.5,
+     157.42346938775512,
+     1124.0561224489795
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Nestlé Cerelac Daqiq Hboub Céréales de blé - 500g",
+    "prix_promo": 41.5,
+    "prix_barre": 50,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     168.87244897959184,
+     1052.5,
+     289.80229591836735,
+     1166.9897959183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Revey Lot de 2 céréales caramel + balls - 400g + 150g",
+    "prix_promo": 29.95,
+    "prix_barre": 36.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     343.46938775510205,
+     1052.5,
+     597.4936224489796,
+     1166.9897959183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Emco Lot de 2 packs de flocons d'avoine petites feuilles - 500g x 2",
+    "prix_promo": 24.5,
+    "prix_barre": 29.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     651.1607142857143,
+     1052.5,
+     1122,
+     1166.9897959183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Carrefour Bisccottes Biscuites au froment sans sel - 40g x 2",
+    "prix_promo": 24.5,
+    "prix_barre": 25.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     36.49362244897959,
+     1209.9234693877552,
+     200.35714285714286,
+     1338.7244897959183
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Bimo Tagger Pack de 10 gaufrettes fourrées et enrobées au cacao - 35g x 10",
+    "prix_promo": 15.95,
+    "prix_barre": 20,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     211.0905612244898,
+     1209.9234693877552,
+     374.23852040816325,
+     1338.7244897959183
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Merendina Big M Pack de 10 génoise - 52g x 10",
+    "prix_promo": 24.5,
+    "prix_barre": 29.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     461.5369897959184,
+     1209.9234693877552,
+     597.4936224489796,
+     1338.7244897959183
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Mary Trini Lot de 3 packs de madeleines - 270g + 250g",
+    "prix_promo": 23.5,
+    "prix_barre": 25.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     651.1607142857143,
+     1209.9234693877552,
+     1122,
+     1374.5025510204082
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumrenoy005zfan2qzrq8133:6": {
+  "temps": 23.65,
+  "jetons": [
+   7836,
+   2539
+  ],
+  "cout": 0.02052,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Marabacca Frut - Jus d'orange 1L x 4",
+    "prix_promo": 19.95,
+    "prix_barre": 23.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     57.244897959183675,
+     21.466836734693878,
+     300.5357142857143,
+     171.73469387755102
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Pepsi + 7up + Mirinda - Pack de 3 boissons gazeuses 1L x 3",
+    "prix_promo": 12.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     586.7602040816327,
+     21.466836734693878,
+     830.0510204081633,
+     171.73469387755102
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Pack de 4 boissons d'orange Fruit 1L x 4",
+    "prix_promo": 19.95,
+    "prix_barre": 23,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     351,
+     508.0484693877551,
+     422.5561224489796
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Pack de 3 boissons gazeuses Pepsi + 7up + Mirinda 1L x 3",
+    "prix_promo": 12.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     508.0484693877551,
+     351,
+     1122,
+     422.5561224489796
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Pack de 4 boissons gazeuses Coca-Cola / Coca-Cola Zéro 1L x 4",
+    "prix_promo": 28.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     422.5561224489796,
+     254.02423469387756,
+     637.2244897959183
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Thé glacé pêche Lipton 500ml Diverses saveurs",
+    "prix_promo": 4.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     254.02423469387756,
+     422.5561224489796,
+     508.0484693877551,
+     637.2244897959183
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Eau de table Ghayt 6L",
+    "prix_promo": 9.95,
+    "prix_barre": 12.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     508.0484693877551,
+     422.5561224489796,
+     751.3392857142858,
+     637.2244897959183
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Eau minérale naturelle Ain Saïss 5L",
+    "prix_promo": 10.95,
+    "prix_barre": 11.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     751.3392857142858,
+     422.5561224489796,
+     1122,
+     637.2244897959183
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Eau minérale Slaïmain",
+    "prix_promo": 4.16,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     637.2244897959183,
+     254.02423469387756,
+     887.670918367347
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Eau minérale",
+    "prix_promo": 4.38,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     254.02423469387756,
+     637.2244897959183,
+     508.0484693877551,
+     887.670918367347
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Boisson énergisante",
+    "prix_promo": 1.49,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     508.0484693877551,
+     637.2244897959183,
+     751.3392857142858,
+     887.670918367347
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Boisson énergisante",
+    "prix_promo": 8.25,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     751.3392857142858,
+     637.2244897959183,
+     1122,
+     887.670918367347
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Coca-Cola / Coca-Cola Zéro Pack de 4 boissons gazeuses 1L x 4",
+    "prix_promo": 28.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     701.5,
+     228.9795918367347,
+     830.3010204081633
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Lipton Thé glacé pêche 500ml Diverses saveurs",
+    "prix_promo": 4.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     264.7576530612245,
+     701.5,
+     465.11479591836735,
+     830.3010204081633
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ghayt Eau de table 6L",
+    "prix_promo": 9.95,
+    "prix_barre": 12.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     486.58163265306126,
+     701.5,
+     686.9387755102041,
+     830.3010204081633
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ain Saiss Eau minérale naturelle 5L",
+    "prix_promo": 10.95,
+    "prix_barre": 11.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     708.405612244898,
+     701.5,
+     908.7627551020408,
+     830.3010204081633
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ain soltane Pack de 6 bouteilles d'eau minérale naturelle 1,5L x 6",
+    "prix_promo": 24.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     0,
+     837.4566326530612,
+     228.9795918367347,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Aquafina Pack de 4 bouteilles d'eau de table minéralisée 2L x 4",
+    "prix_promo": 17.5,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     264.7576530612245,
+     837.4566326530612,
+     465.11479591836735,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ain Atlas Eau minéral naturelle Pack de 12 bouteilles 330ml x 12",
+    "prix_promo": 17.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     486.58163265306126,
+     837.4566326530612,
+     686.9387755102041,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Hell Boissons énergisantes Pack de 2 250ml x 2",
+    "prix_promo": 16.5,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     708.405612244898,
+     837.4566326530612,
+     908.7627551020408,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Ain softane - Eau minérale naturelle - 1.5L x 6",
+    "prix_promo": 24.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     0,
+     1052.5,
+     157.42346938775512,
+     1181.3010204081634
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Aquafina - Eau de table minéralisée - 2L x 4",
+    "prix_promo": 17.5,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     157.42346938775512,
+     1052.5,
+     314.84693877551024,
+     1181.3010204081634
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Ain Atlas - Eau minérale naturelle - 330ml x 12",
+    "prix_promo": 17.95,
+    "prix_barre": null,
+    "type": "multi",
+    "periode": null,
+    "photo": [
+     457.9591836734694,
+     1052.5,
+     615.3826530612245,
+     1181.3010204081634
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Hell - Boisson énergisante - 250ml x 2",
+    "prix_promo": 16.5,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     758.4948979591837,
+     1052.5,
+     915.9183673469388,
+     1181.3010204081634
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Marrakech - Pur jus d'orange - 1L x 2",
+    "prix_promo": 13.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1224.234693877551,
+     157.42346938775512,
+     1353.0357142857142
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Al Boustane - Nectar d'orange - 1L",
+    "prix_promo": 10.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     314.84693877551024,
+     1224.234693877551,
+     472.2704081632653,
+     1353.0357142857142
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Sirop Siroc - Menthe - 1L",
+    "prix_promo": 29.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     615.3826530612245,
+     1224.234693877551,
+     758.4948979591837,
+     1353.0357142857142
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Carrefour - Boisson saveur pomme poire - 2L",
+    "prix_promo": 35.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     758.4948979591837,
+     1224.234693877551,
+     915.9183673469388,
+     1353.0357142857142
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumrenoy005zfan2qzrq8133:10": {
+  "temps": 21.17,
+  "jetons": [
+   7836,
+   2126
+  ],
+  "cout": 0.01846,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Jibal Jben Pack de 3 fromages à tartiner 160g x 3",
+    "prix_promo": 25.5,
+    "prix_barre": 33.55,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     114.48979591836735,
+     28.622448979591837,
+     271.91326530612247,
+     200.35714285714286
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Milky Food Fromage blanc nature / cream cheese 700g",
+    "prix_promo": 29.95,
+    "prix_barre": 35.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     508.0484693877551,
+     28.622448979591837,
+     737.0280612244898,
+     200.35714285714286
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Jibal Jiben Pack de 3 fromages à tartiner 160g x 3",
+    "prix_promo": 25.5,
+    "prix_barre": 33.55,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     351,
+     286.2244897959184,
+     458.3341836734694
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Milky Food Fromage blanc nature/cream cheese 700g",
+    "prix_promo": 29.95,
+    "prix_barre": 35.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     572.4489795918367,
+     351,
+     1122,
+     458.3341836734694
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "El Mejor Chef Fromage fondu 64 portions",
+    "prix_promo": 32.95,
+    "prix_barre": 51.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     35.7780612244898,
+     494.11224489795916,
+     250.44642857142858,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "La Hollandaise Fromage fondu carré 40 portions",
+    "prix_promo": 43.9,
+    "prix_barre": 55,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     271.91326530612247,
+     494.11224489795916,
+     486.58163265306126,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Or Blanc Emmental râpé 200g",
+    "prix_promo": 23.9,
+    "prix_barre": 37,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     508.0484693877551,
+     494.11224489795916,
+     722.7168367346939,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Coeur de lait Fromage fondu cheddar 64 portions",
+    "prix_promo": 57.9,
+    "prix_barre": 71.45,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     744.1836734693878,
+     494.11224489795916,
+     958.8520408163265,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Fromage fondu El Mejor 64 portions",
+    "prix_promo": 32.95,
+    "prix_barre": 51.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     701.5,
+     246.8686224489796,
+     787.3673469387755
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fromage fondu carré La Hollandaise 40 portions",
+    "prix_promo": 43.9,
+    "prix_barre": 55,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     246.8686224489796,
+     701.5,
+     493.7372448979592,
+     787.3673469387755
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Emmental râpé Or Blanc 200g",
+    "prix_promo": 23.9,
+    "prix_barre": 37,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     493.7372448979592,
+     701.5,
+     740.6058673469388,
+     787.3673469387755
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fromage fondu cheddar Coeur de lait 64 portions",
+    "prix_promo": 57.9,
+    "prix_barre": 71.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     740.6058673469388,
+     701.5,
+     987.4744897959184,
+     787.3673469387755
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Mozzarella Puck au kg",
+    "prix_promo": 6.9,
+    "prix_barre": 7.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     71.5561224489796,
+     873.2346938775511,
+     250.44642857142858,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fromage Maasdam Irish au kg",
+    "prix_promo": 9.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     250.44642857142858,
+     873.2346938775511,
+     429.3367346938776,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fromage Edam boule Acheese au kg",
+    "prix_promo": 8.95,
+    "prix_barre": 12.25,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     429.3367346938776,
+     873.2346938775511,
+     608.2270408163265,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fromage Gouda nature cumin Irish au kg",
+    "prix_promo": 12.95,
+    "prix_barre": 15.5,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     608.2270408163265,
+     873.2346938775511,
+     787.1173469387755,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fromage Gouda nature / cumin Irish au kg",
+    "prix_promo": 12.95,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     322.0025510204082,
+     1052.5,
+     429.3367346938776,
+     1159.8341836734694
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Fromage Baby Edam Kroon 900g",
+    "prix_promo": 104.95,
+    "prix_barre": 143.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1195.6122448979593,
+     178.89030612244898,
+     1374.5025510204082
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Fromage fondu en tranches spécial burger Viva 24 tranches",
+    "prix_promo": 17.5,
+    "prix_barre": 23.9,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     178.89030612244898,
+     1195.6122448979593,
+     357.78061224489795,
+     1374.5025510204082
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Lot de 2 fromage jben frais Jebli 190g x 2",
+    "prix_promo": 21.5,
+    "prix_barre": 26.95,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     357.78061224489795,
+     1195.6122448979593,
+     536.670918367347,
+     1374.5025510204082
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Emmental râpé Simpl 200g",
+    "prix_promo": 24.95,
+    "prix_barre": 25.25,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     536.670918367347,
+     1195.6122448979593,
+     715.5612244897959,
+     1374.5025510204082
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumrenoy005zfan2qzrq8133:13": {
+  "temps": 17.72,
+  "jetons": [
+   7836,
+   1575
+  ],
+  "cout": 0.01571,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Epaule de boeuf",
+    "prix_promo": 104.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     17.8890306122449,
+     207.5127551020408,
+     189.62372448979593,
+     343.46938775510205
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Merguez de boeuf",
+    "prix_promo": 79.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     347.047193877551,
+     171.73469387755102,
+     991.0522959183673,
+     343.46938775510205
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Tajine à os de boeuf varié",
+    "prix_promo": 89.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     17.8890306122449,
+     522.7346938775511,
+     279.0688775510204,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Brochettes de boeuf",
+    "prix_promo": 129.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     343.46938775510205,
+     522.7346938775511,
+     608.2270408163265,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Viande hachée de boeuf",
+    "prix_promo": 99.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": "du 19/11 au 29/11/2026",
+    "photo": [
+     651.1607142857143,
+     522.7346938775511,
+     944.5408163265306,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Osso bucco de dinde",
+    "prix_promo": 39.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     26.47576530612245,
+     887.545918367347,
+     329.8737244897959,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Filet de dinde",
+    "prix_promo": 59.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     344.18494897959187,
+     887.545918367347,
+     647.5829081632653,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Saucisses de dinde / poulet",
+    "prix_promo": 42.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     661.8941326530612,
+     887.545918367347,
+     965.2920918367347,
+     1044.9693877551022
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Viande hachée de dinde / poulet",
+    "prix_promo": 42.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1260.0127551020407,
+     323.43367346938777,
+     1453.2142857142858
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Haut de cuisse de poulet nature",
+    "prix_promo": 29.9,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     344.18494897959187,
+     1260.0127551020407,
+     1122,
+     1453.2142857142858
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumrfkvx0062fan243yj3yv3:3": {
+  "temps": 20.91,
+  "jetons": [
+   7836,
+   1959
+  ],
+  "cout": 0.01762,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "LG Machine à laver F2Y1HYP6J.AMBPEMC - Silver 7kg",
+    "prix_promo": 3199,
+    "prix_barre": 4299,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     93.02295918367348,
+     39.35586734693878,
+     400.7142857142857,
+     282.6466836734694
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "ZENYA KITCHENLUX Machine à laver FR ZWM07100S",
+    "prix_promo": 1899,
+    "prix_barre": 2699,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     715.5612244897959,
+     35.7780612244898,
+     951.6964285714286,
+     271.91326530612247
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "ZENYA KITCHENLUX Machine à laver FR ZWM0710OS",
+    "prix_promo": 1899,
+    "prix_barre": 2699,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     486.58163265306126,
+     351,
+     880.140306122449,
+     458.3341836734694
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Taurus Machine à laver WM80A212 gris 12kg 1400T",
+    "prix_promo": 2799,
+    "prix_barre": 3699,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     422.5561224489796,
+     286.2244897959184,
+     673.0025510204082
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Whirlpool Machine à laver FR FFWB8248SBS Silver",
+    "prix_promo": 4499,
+    "prix_barre": 5699,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     300.5357142857143,
+     422.5561224489796,
+     586.7602040816327,
+     673.0025510204082
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "BOSCH Machine à laver WAN2420XME/WAN2821XME Silver",
+    "prix_promo": 4699,
+    "prix_barre": 5999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     601.0714285714286,
+     422.5561224489796,
+     887.295918367347,
+     673.0025510204082
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Taurus Machine à laver WM120A212 - gris - WM120B215 12kg 1400T",
+    "prix_promo": 2799,
+    "prix_barre": 5499,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     46.51147959183674,
+     701.5,
+     339.8915816326531,
+     808.8341836734694
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Whirlpool Machine à laver FR FFWB8248SBS - Silver",
+    "prix_promo": 4499,
+    "prix_barre": 5599,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     412.87882653061223,
+     701.5,
+     706.2589285714286,
+     808.8341836734694
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Bosch Machine à laver WAN2420XME/WAN2821XME - Silver",
+    "prix_promo": 4699,
+    "prix_barre": 6999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     779.2461734693878,
+     701.5,
+     1072.626275510204,
+     808.8341836734694
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Arthur Martin Machine à laver AWW8024P3SC - Silver",
+    "prix_promo": 5699,
+    "prix_barre": 6299,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     46.51147959183674,
+     858.9234693877552,
+     339.8915816326531,
+     1080.7474489795918
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Arthur Martin Lave vaisselle AFF1360VSA Demi charge inox - Silver",
+    "prix_promo": 3499,
+    "prix_barre": 3999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     412.87882653061223,
+     858.9234693877552,
+     706.2589285714286,
+     1080.7474489795918
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Whirlpool Lave vaisselle WFE2B19S - Silver",
+    "prix_promo": 3799,
+    "prix_barre": 4399,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     779.2461734693878,
+     858.9234693877552,
+     1072.626275510204,
+     1080.7474489795918
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Whirlpool Lave vaisselle WFE2B19X - Silver",
+    "prix_promo": 3799,
+    "prix_barre": 4299,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     561.7155612244898,
+     1052.5,
+     783.5395408163265,
+     1224.234693877551
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "CANDY Machine à laver EY 29B8G-15 PW 100 Silver",
+    "prix_promo": 2799,
+    "prix_barre": 3099,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     42.933673469387756,
+     1267.1683673469388,
+     257.60204081632656,
+     1467.5255102040817
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "CANDY Lave vaisselle CF 3E7L0S inox",
+    "prix_promo": 2799,
+    "prix_barre": 3099,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     279.0688775510204,
+     1267.1683673469388,
+     422.1811224489796,
+     1467.5255102040817
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "BOSCH Lave vaisselle S4 SMS46IN20V - Inox",
+    "prix_promo": 4299,
+    "prix_barre": 5699,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     522.3596938775511,
+     1267.1683673469388,
+     744.1836734693878,
+     1467.5255102040817
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumrfkvx0062fan243yj3yv3:10": {
+  "temps": 16.42,
+  "jetons": [
+   7836,
+   1530
+  ],
+  "cout": 0.01547,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "KITCHENLAB Panini Grille KL-903 4 tranches",
+    "prix_promo": 199,
+    "prix_barre": 399,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     200.35714285714286,
+     57.244897959183675,
+     393.55867346938777,
+     228.9795918367347
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Tefal Friteuse EY245810 easy fry Max digitale 5L 1500W",
+    "prix_promo": 999,
+    "prix_barre": 1999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     586.7602040816327,
+     42.933673469387756,
+     751.3392857142858,
+     200.35714285714286
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Tefal Friteuse EY245810 easy fry Max digitale",
+    "prix_promo": 999,
+    "prix_barre": 1999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     515.2040816326531,
+     351,
+     887.295918367347,
+     436.86734693877554
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Bosch Airfryer MAF671BO Serie 6 noir",
+    "prix_promo": 1499,
+    "prix_barre": 1799,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     28.622448979591837,
+     451.17857142857144,
+     286.2244897959184,
+     651.5357142857142
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Carrteck Blender BLO6 bol en verre 5 vitesses",
+    "prix_promo": 199,
+    "prix_barre": 249,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     343.46938775510205,
+     451.17857142857144,
+     601.0714285714286,
+     651.5357142857142
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Severin Panini grill viande KG 2389",
+    "prix_promo": 799,
+    "prix_barre": 999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     658.3163265306123,
+     451.17857142857144,
+     915.9183673469388,
+     651.5357142857142
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "BOSCH Airfryer MAF671B0 Serie 6 noir",
+    "prix_promo": 1499,
+    "prix_barre": 1799,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     14.311224489795919,
+     701.5,
+     307.69132653061223,
+     765.9005102040817
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "CARRTECK Blender BL06 bol en verre 5 vitesses",
+    "prix_promo": 199,
+    "prix_barre": 249,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     322.0025510204082,
+     701.5,
+     586.7602040816327,
+     765.9005102040817
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Carrefour Home Bouilloire électrique HWKP17-25",
+    "prix_promo": 169,
+    "prix_barre": 249,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     14.311224489795919,
+     780.2117346938776,
+     307.69132653061223,
+     930.4795918367347
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "taurus Presse agrumes TC 500 TC600",
+    "prix_promo": 139,
+    "prix_barre": 199,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     322.0025510204082,
+     780.2117346938776,
+     586.7602040816327,
+     930.4795918367347
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Whirlpool Micro Onde MWP 103 SB",
+    "prix_promo": 1399,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     601.0714285714286,
+     780.2117346938776,
+     865.8290816326531,
+     930.4795918367347
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Taurus Presse agrumes TC600",
+    "prix_promo": 139,
+    "prix_barre": 199,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     150.26785714285714,
+     1052.5,
+     300.5357142857143,
+     1159.8341836734694
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Lucky Four électrique LLOVK50CLD",
+    "prix_promo": 699,
+    "prix_barre": 1399,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     150.26785714285714,
+     1195.6122448979593,
+     429.3367346938776,
+     1517.6147959183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Carrefour Home Petrin HSM1300BH-25",
+    "prix_promo": 599,
+    "prix_barre": 969,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     644.0051020408164,
+     1302.9464285714287,
+     858.6734693877552,
+     1517.6147959183672
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumrfkvx0062fan243yj3yv3:16": {
+  "temps": 20.2,
+  "jetons": [
+   7836,
+   2000
+  ],
+  "cout": 0.01783,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Samsung LED 75\" Smart UA75U8000HUXMV",
+    "prix_promo": 7790,
+    "prix_barre": 11099,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     46.51147959183674,
+     93.02295918367348,
+     422.1811224489796,
+     300.5357142857143
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "LG LED 55\" Smart 55NUB50B6LA/840B6LA/830BLA UHD",
+    "prix_promo": 4799,
+    "prix_barre": 5199,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     665.4719387755102,
+     67.97831632653062,
+     951.6964285714286,
+     203.93494897959184
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "LED 55\" Smart 55NU850B6LA/840B6LA/830BLA UHD",
+    "prix_promo": 399,
+    "prix_barre": 5199,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     666.9030612244898,
+     351,
+     953.1275510204082,
+     436.86734693877554
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "LED 55\" Smart Haier H55K85GUX -15 4K",
+    "prix_promo": 391,
+    "prix_barre": 5699,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     8.58673469387755,
+     472.6454081632653,
+     316.2780612244898,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "QLED 55\" Smart Haier H55Q80FUX",
+    "prix_promo": 458,
+    "prix_barre": 6999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     346.3316326530612,
+     472.6454081632653,
+     654.0229591836735,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "LED 65\" Smart Samsung UA65U8000HUXMV",
+    "prix_promo": 426,
+    "prix_barre": 7290,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     666.9030612244898,
+     472.6454081632653,
+     953.1275510204082,
+     708.780612244898
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Hisense LED 55\" Smart H55K85GUX -15 4K",
+    "prix_promo": 4699,
+    "prix_barre": 5699,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     215.38392857142858,
+     701.5,
+     325.58035714285717,
+     773.0561224489796
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Hisense QLED 55\" Smart H55Q80FUX",
+    "prix_promo": 5499,
+    "prix_barre": 6999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     528.0841836734694,
+     701.5,
+     638.280612244898,
+     773.0561224489796
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Hisense LED 65\" Smart UA65U8000HUXMV",
+    "prix_promo": 6390,
+    "prix_barre": 7790,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     840.7844387755102,
+     701.5,
+     950.9808673469388,
+     773.0561224489796
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Fullteck LED 65\" Smart 65QV6-F2 Google TV",
+    "prix_promo": 4999,
+    "prix_barre": 7499,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     215.38392857142858,
+     858.9234693877552,
+     325.58035714285717,
+     973.4132653061224
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "LG QNED 65\" Smart 65QNED70BGT/72BGT",
+    "prix_promo": 6699,
+    "prix_barre": 8999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     528.0841836734694,
+     858.9234693877552,
+     638.280612244898,
+     973.4132653061224
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Hisense LED 75\" Smart 75NU850B6LA/840B6LA/830BLA",
+    "prix_promo": 7999,
+    "prix_barre": 8999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     840.7844387755102,
+     858.9234693877552,
+     950.9808673469388,
+     973.4132653061224
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "LED 65\" Smart 650V6-F2 Google TV",
+    "prix_promo": 4999,
+    "prix_barre": 7495,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     0,
+     1052.5,
+     322.0025510204082,
+     1181.3010204081634
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "QNED 65\" Smart QNED65QNED70B6T/72B6T",
+    "prix_promo": 6699,
+    "prix_barre": 8999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     322.0025510204082,
+     1052.5,
+     644.0051020408164,
+     1181.3010204081634
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "LED 75\" Smart 75NU850B6LA/840B6LA/830BLA",
+    "prix_promo": 7999,
+    "prix_barre": 8999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     644.0051020408164,
+     1052.5,
+     1122,
+     1181.3010204081634
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Haier 85\" Smart Google TV",
+    "prix_promo": 9799,
+    "prix_barre": 14499,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     42.933673469387756,
+     1267.1683673469388,
+     343.46938775510205,
+     1517.6147959183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "QLED 85\" Smart QLED H85S80CUX-15 60HZ 120HZ / QLED 75\" H75S80CUX-15",
+    "prix_promo": 9799,
+    "prix_barre": 14499,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     343.46938775510205,
+     1267.1683673469388,
+     644.0051020408164,
+     1517.6147959183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "MINILED 75\" Smart UA75M70HAUXMV",
+    "prix_promo": 9990,
+    "prix_barre": 12690,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     715.5612244897959,
+     1517.6147959183672,
+     1122,
+     1732.283163265306
+    ],
+    "bande": 3
+   }
+  ]
+ },
+ "cmumrfkvx0062fan243yj3yv3:19": {
+  "temps": 16.44,
+  "jetons": [
+   7836,
+   1539
+  ],
+  "cout": 0.01552,
+  "stop": [
+   "end_turn",
+   "end_turn",
+   "end_turn",
+   "end_turn"
+  ],
+  "offres": [
+   {
+    "titre": "Samsung Galaxy A07 SM A075F Smartphone",
+    "prix_promo": 1499,
+    "prix_barre": 1799,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     71.5561224489796,
+     50.089285714285715,
+     372.0918367346939,
+     300.5357142857143
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Samsung A57 SM-A576BLB Smartphone",
+    "prix_promo": 474.91,
+    "prix_barre": 5699,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     536.670918367347,
+     71.5561224489796,
+     644.0051020408164,
+     250.44642857142858
+    ],
+    "bande": 0
+   },
+   {
+    "titre": "Samsung Smartphone A57 SM-A576BLB",
+    "prix_promo": 5699,
+    "prix_barre": null,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     572.4489795918367,
+     351,
+     1122,
+     458.3341836734694
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Samsung Smartphone Galaxy S26 FE 8-256",
+    "prix_promo": 7399,
+    "prix_barre": 7990,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     35.7780612244898,
+     479.80102040816325,
+     271.91326530612247,
+     723.091836734694
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Morein Powerbank PB02 Mol 10000mAh",
+    "prix_promo": 159,
+    "prix_barre": 179,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     429.3367346938776,
+     479.80102040816325,
+     608.2270408163265,
+     723.091836734694
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Sony Manette PS5 Dualsense V2",
+    "prix_promo": 890,
+    "prix_barre": 990,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     822.8954081632653,
+     479.80102040816325,
+     1037.563775510204,
+     651.5357142857142
+    ],
+    "bande": 1
+   },
+   {
+    "titre": "Samsung Smartphone Galaxy S26 FE 8-256G",
+    "prix_promo": 7399,
+    "prix_barre": 7990,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     28.622448979591837,
+     701.5,
+     300.5357142857143,
+     765.9005102040817
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Morein Powerbank PB02",
+    "prix_promo": 159,
+    "prix_barre": 179,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     429.3367346938776,
+     701.5,
+     701.25,
+     765.9005102040817
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "HP Pc Portable 14 AI U5-225U 16-512G CZ2X6EA 14-HC0001NK",
+    "prix_promo": 6890,
+    "prix_barre": 7899,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     28.622448979591837,
+     873.2346938775511,
+     343.46938775510205,
+     1087.9030612244899
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Carrefour Casque bluetooth PSHP02-25 Noir OOSS",
+    "prix_promo": 89,
+    "prix_barre": 199,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     429.3367346938776,
+     873.2346938775511,
+     701.25,
+     1087.9030612244899
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "Carrefour Ecouteurs bluetooth OpenAir TWS PSTTWS205 OOSS",
+    "prix_promo": 89,
+    "prix_barre": 149,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     787.1173469387755,
+     873.2346938775511,
+     1059.030612244898,
+     1087.9030612244899
+    ],
+    "bande": 2
+   },
+   {
+    "titre": "POSS Casque bluetooth PSHP02-25 Noir",
+    "prix_promo": 89,
+    "prix_barre": 199,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     307.69132653061223,
+     1052.5,
+     565.2933673469388,
+     1166.9897959183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "POSS OpenAir TWS Ecouteurs bluetooth PSTWS205",
+    "prix_promo": 89,
+    "prix_barre": 149,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     772.8061224489796,
+     1052.5,
+     930.2295918367347,
+     1166.9897959183672
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "Samsung Tablette A11 X135G Wifi",
+    "prix_promo": 1349,
+    "prix_barre": 1999,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     150.26785714285714,
+     1163.4119897959183,
+     300.5357142857143,
+     1288.6352040816328
+    ],
+    "bande": 3
+   },
+   {
+    "titre": "POSS Enceinte bluetooth BTS20 Noir/Blanche",
+    "prix_promo": 79,
+    "prix_barre": 119,
+    "type": "simple",
+    "periode": null,
+    "photo": [
+     765.6505102040817,
+     1224.234693877551,
+     930.2295918367347,
+     1345.8801020408164
+    ],
+    "bande": 3
+   }
+  ]
+ }
+}
