@@ -50,7 +50,7 @@ async function obtenir(url, accept) {
   const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: 60_000 });
   if (!res.ok) {
     await res.body?.cancel();
-    throw new Error(`HTTP ${res.status} sur ${url}`);
+    throw Object.assign(new Error(`HTTP ${res.status} sur ${url}`), { statut: res.status });
   }
   return res;
 }
@@ -60,7 +60,7 @@ async function obtenir(url, accept) {
  * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
  */
 export async function collecter(source, cfg, { lire, budget, enLigne = null, jour = Math.floor(Date.now() / 86_400_000), journaliser = console.log, signaux = null }) {
-  const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false };
+  const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false, disparues: [], nouvelles: [] };
   const max = MAX_PAGES[cfg.methode];
   /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
   const epuise = () => {
@@ -81,6 +81,11 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
     try {
       return await lire(url, accept);
     } catch (err) {
+      if (cfg.entreesFacultatives && [404, 410].includes(err.statut)) {
+        journaliser(`   ::warning::page disparue (${err.message}) — sautée, les autres pages sont lues.`);
+        etat.disparues.push(url);
+        return null;
+      }
       if (etat.requetes === 1) throw err; // page 1 : source inexploitable
       journaliser(`   ::warning::page en échec (${err.message}) — arrêt de la pagination.`);
       etat.interrompu = true;
@@ -126,7 +131,9 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
   } else {
     // PrestaShop ou Yves Rocher : une ou plusieurs pages d'entrée, suite par `rel=next` (PrestaShop).
     const vus = new Set();
-    for (const entree of entreesDuJour(cfg, jour)) {
+    const entrees = entreesDuJour(cfg, jour);
+    const aLire = [...entrees];
+    for (const entree of aLire) {
       let url = entree;
       let pages = 0;
       while (url && pages < max && !vus.has(url)) {
@@ -138,12 +145,20 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
         if (html === null) break;
         const lu = LECTEURS_HTML[cfg.methode](html, source, cfg, url);
         ajouter(lu, lu.lus);
+        if (lu.incomplete) etat.plafond = true;
         url = lu.suivante && new URL(lu.suivante).hostname === new URL(entree).hostname ? lu.suivante : null;
         if (!url) etat.finCatalogue = true;
         else if (pages === max) etat.plafond = true;
       }
       if (etat.partiel || etat.interrompu) break;
+      if (entree === entrees.at(-1)) aLire.push(...(await nouvellesPages(cfg, jour, { appel, epuise, etat, journaliser })));
     }
+  }
+  if (cfg.entreesFacultatives) {
+    if (etat.lus === 0 && etat.disparues.length > 0 && !etat.interrompu && !etat.partiel) throw new Error(`aucune page lisible (${etat.disparues.length} disparue(s))`);
+    // Une page disparue ne dit rien de ses offres : aucune expiration par absence, le contrôle des fiches tranche.
+    if (etat.disparues.length > 0) etat.plafond = true;
+    unParLien(etat);
   }
   // Pages lues par tranches : ce qui manque aujourd'hui n'a pas disparu, aucune expiration par absence.
   if (cfg.entreesTournantes) etat.plafond = true;
@@ -153,6 +168,29 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
   if (cfg.unParModele) garderUnParModele(etat, (d) => (cfg.modele ?? ((t) => t.toLowerCase()))(d.titre), journaliser);
   if (cfg.nouvellesParPassage) limiterNouvelles(etat, cfg.nouvellesParPassage, journaliser);
   return etat;
+}
+
+/** Offre présente sur plusieurs pages : une seule fois, la première lue. */
+function unParLien(etat) {
+  for (const cle of ["deals", "releves"]) etat[cle] = [...new Map(etat[cle].toReversed().map((d) => [d.lien, d])).values()].toReversed();
+}
+
+/** Le lundi, après les pages habituelles : pages de promotions du plan du site absentes de la liste connue, lues ce jour-là et signalées au résumé. */
+export async function nouvellesPages(cfg, jour, { appel, epuise, etat, journaliser = console.log }) {
+  const plan = cfg.planDuSite;
+  // Jour 0 = jeudi 1er janvier 1970 : le lundi vaut 4.
+  if (!plan || jour % 7 !== 4 || epuise()) return [];
+  const xml = await appel(plan.url, "application/xml,text/xml");
+  if (xml === null) return [];
+  const connues = new Set(plan.connues);
+  const hote = new URL(plan.url).host;
+  const pages = [...new Set([...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1]))].filter((u) => {
+    const { host, pathname, search } = new URL(u);
+    return host === hote && search === "" && plan.motif.test(pathname) && !connues.has(pathname.slice(1)) && !cfg.entrees.includes(u);
+  });
+  etat.nouvelles = pages;
+  journaliser(`🗺️ Plan du site : ${pages.length} nouvelle(s) page(s) de promotions${pages.length ? ` : ${pages.join(" ")}` : ""}.`);
+  return pages.slice(0, plan.maxNouvelles);
 }
 
 /**
@@ -321,6 +359,9 @@ async function main() {
   } catch (err) {
     console.error(`❌ ${source} : ${err.message}`);
     process.exit(1);
+  }
+  if (etat.disparues.length || etat.nouvelles.length) {
+    noterResume({ [`pages-${source}`]: `⚠️ ${source} : ${etat.disparues.length} page(s) de promotions disparue(s), ${etat.nouvelles.length} nouvelle(s) ${[...etat.disparues, ...etat.nouvelles].map((u) => new URL(u).pathname).join(" ")}`.slice(0, 300) });
   }
   await signaux?.lirePages({ domaine: cfg.domaine, lireJson: lecteurJson(requeter), epuise: () => budget.epuise() });
   const d = delais()[cfg.domaine.toLowerCase()] ?? Object.values(delais())[0] ?? null;

@@ -507,6 +507,9 @@ export function parsePresta16(html, source, cfg, urlPage) {
 }
 
 /** Page Yves Rocher (cartes `.prod-tile`, microdonnées) → { deals, rejets, releves, lus }. */
+/** « /fiche?s=26792 » et « /fiche » sont la même offre. */
+const sansParametres = (u) => `${u.origin}${u.pathname}`;
+
 export function parseYvesRocher(html, source, cfg, urlPage) {
   const $ = cheerio.load(html);
   const deals = [];
@@ -519,7 +522,7 @@ export function parseYvesRocher(html, source, cfg, urlPage) {
     lus++;
     const titre = decoderEntitesHtml(c.find("[itemprop=name]").first().text().replace(/\s+/g, " ").trim());
     const lienBrut = c.find("meta[itemprop=url]").attr("content") || c.find("a[href]").first().attr("href") || "";
-    const lien = lienBrut ? new URL(lienBrut, urlPage).href : null;
+    const lien = lienBrut ? sansParametres(new URL(lienBrut, urlPage)) : null;
     if (!lien || titre.length < 3) {
       rejets.push({ nom: titre || "(sans nom)", raison: "nom ou lien introuvable" });
       return;
@@ -532,7 +535,8 @@ export function parseYvesRocher(html, source, cfg, urlPage) {
     const disponible = c.hasClass("unavailable") || c.find(".unavailable").length > 0 || /OutOfStock/.test(dispo ?? "") ? false : /InStock/.test(dispo ?? "") ? true : null;
     const origine = (c.find("meta[itemprop=category]").attr("content") || "").trim();
     const origines = origine ? [origine] : [];
-    const categorie = categoriser(source, cfg, titre, origines);
+    const rayonLu = categoriser(source, cfg, titre, origines);
+    const categorie = cfg.rayonsImpossibles?.includes(rayonLu) ? cfg.categorieDefaut : rayonLu;
     const photo = c.find("meta[itemprop=image]").attr("content") || null;
     if (prix !== null) releves.push({ titre, prix, prixNormal: barre, lien, dateFin: null, photoUrl: photo, categorie, origine: origine || null, sku: c.find("meta[itemprop=sku]").first().attr("content") || null, disponible });
     if (prix === null || barre === null) {
@@ -545,5 +549,6 @@ export function parseYvesRocher(html, source, cfg, urlPage) {
     }
     deals.push({ titre, prix_promo: prix, prix_normal: barre, categorie, rayon: origine || null, description: null, photo_url: photo, lien, date_fin: null, disponible });
   });
-  return { deals, rejets, releves, lus, suivante: null };
+  // Les pages suivantes (« /page/2/ ») ne sont pas lues : ce qui manque ici n'a pas disparu de l'enseigne.
+  return { deals, rejets, releves, lus, suivante: null, incomplete: $(".result-list-products-pagination li.next a[href]").length > 0 };
 }

@@ -263,6 +263,50 @@ console.log("SRC-5 — collecte (faux réseau, horloge simulée)");
     check("WooCommerce : 2 pages (x-wp-totalpages), URL on_sale=true&per_page=100&page=N", m.urls.length === 2 && m.urls[0].endsWith("/wp-json/wc/store/v1/products?on_sale=true&per_page=100&page=1") && e.finCatalogue);
   }
   {
+    // Yves Rocher (OFFRES-1) : plusieurs pages, offres en double, page disparue, plan du site le lundi.
+    const cfg = SOURCES_SRC5["yves-rocher"];
+    const page = lire("yves-rocher-liste.html");
+    const base = "https://www.yves-rocher.ma/";
+    const lireYr = (corps) => {
+      const urls = [];
+      return { urls, lire: async (u) => {
+        urls.push(u);
+        const r = corps(u);
+        if (typeof r === "number") throw Object.assign(new Error(`HTTP ${r} sur ${u}`), { statut: r });
+        return r;
+      } };
+    };
+    const budget = { epuise: () => false };
+    const MARDI = 5, LUNDI = 4;
+    const seule = parseYvesRocher(page, "yves-rocher", cfg, base);
+    const a = lireYr(() => page);
+    const ea = await collecter("yves-rocher", cfg, { lire: a.lire, budget, jour: MARDI, journaliser: sans });
+    check(`Yves Rocher : ${a.urls.length} pages lues, une offre vue partout ne compte qu'une fois (relevés compris)`, a.urls.length === 16 && ea.deals.length === seule.deals.length && ea.releves.length === seule.releves.length && !ea.interrompu && ea.plafond === false);
+    check("Yves Rocher : les trois pages demandées sont lues, /c/soldes-beaute jamais", ["soldes_50", "promotion-only-web", "promotion_cosmetique"].every((p) => a.urls.includes(base + p)) && !a.urls.some((u) => u.includes("/c/")));
+    const b = lireYr((u) => (u.endsWith("/soldes_50") || u.endsWith("/promotion_gd") ? 404 : page));
+    const eb = await collecter("yves-rocher", cfg, { lire: b.lire, budget, jour: MARDI, journaliser: sans });
+    check("Yves Rocher : deux pages disparues (dont la première) : les 14 autres sont lues, source ni arrêtée ni interrompue", b.urls.length === 16 && !eb.interrompu && eb.disparues.length === 2 && eb.deals.length === seule.deals.length);
+    check("Yves Rocher : page disparue : aucune expiration par absence", eb.plafond === true);
+    const c = lireYr((u) => (u.endsWith("/soldes_50") ? 403 : page));
+    const ec = await collecter("yves-rocher", cfg, { lire: c.lire, budget, jour: MARDI, journaliser: sans });
+    check("Yves Rocher : refus (403) en cours de route : lecture arrêtée aussitôt, marquée interrompue", c.urls.length === 3 && ec.interrompu);
+    let toutes = null;
+    await collecter("yves-rocher", cfg, { lire: lireYr(() => 404).lire, budget, jour: MARDI, journaliser: sans }).catch((e) => (toutes = e.message));
+    check("Yves Rocher : toutes les pages disparues : échec signalé, jamais une collecte vide", /aucune page lisible/.test(toutes ?? ""));
+    const plan = ["promotion_gd", "offre-cosmetique-privee-01-2027", "promotion_saint_valentin", "coffret_nouveau_parfum", "c/soldes-beaute", "c/soldes-beaute?f=1", "soldes_50?p=2"].map((p) => `<url><loc>${base}${p}</loc></url>`).join("");
+    const d = lireYr((u) => (u.endsWith("sitemap.xml") ? `<urlset>${plan}</urlset>` : page));
+    const ed = await collecter("yves-rocher", cfg, { lire: d.lire, budget, jour: LUNDI, journaliser: sans });
+    check("Yves Rocher, lundi : plan du site relu, seules les deux nouvelles pages de promotions sont ajoutées, après les autres", d.urls.length === 19 && d.urls[16].endsWith("sitemap.xml") && ed.nouvelles.join() === [`${base}offre-cosmetique-privee-01-2027`, `${base}promotion_saint_valentin`].join());
+    check("Yves Rocher : un crayon de maquillage est en « Beauté »", (() => {
+      const p = parseYvesRocher(page.replaceAll("Eco-Recharge Bain Douche Noix de Coco", "Crayon Sourcils 02. Cendré Crayon 1G"), "yves-rocher", cfg, base);
+      return p.releves.some((r) => r.titre.startsWith("Crayon Sourcils") && r.categorie === "Beauté");
+    })());
+    check("Yves Rocher : page suivante annoncée mais non lue : aucune expiration par absence ; « ?s= » retiré du lien", (() => {
+      const p = parseYvesRocher(page.replace("noix_de_coco\"", "noix_de_coco?s=26792\"").replace("</body>", '<nav class="result-list-products-pagination"><ul><li class="next"><a href="/x/page/2/cid/0">2</a></li></ul></nav></body>'), "yves-rocher", cfg, base);
+      return p.incomplete === true && seule.incomplete === false && p.releves.every((r) => !r.lien.includes("?"));
+    })());
+  }
+  {
     // PrestaShop : suite par rel=next, arrêt sans suivante ; Crawl-delay 90 s : partiel dès que le budget est épuisé.
     const cfg = SOURCES_SRC5.excellence;
     const page = (n) => lire("excellence-liste.html").replace(/<link rel="next"[^>]*>/, n < 41 ? `<link rel="next" href="https://excellence.ma/promotions?page=${n + 1}">` : "");
