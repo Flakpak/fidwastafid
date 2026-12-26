@@ -35,6 +35,7 @@ import { lireFicheSource } from "./_lib/lecteursProduit.mjs";
 import { evaluerRemise } from "./remise.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
 import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher } from "./_lib/collecteSrc5.mjs";
+import { creerSignaux, lecteurJson } from "./_lib/evenementsCollecte.mjs";
 
 export const MAX_PAGES = { shopify: 20, woo: 30, prestashop: 40, presta16: 1, yvesrocher: 4 };
 
@@ -45,7 +46,7 @@ const LIMITE_SHOPIFY = 250;
 const PAR_PAGE_WOO = 100;
 
 async function obtenir(url, accept) {
-  const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, signal: AbortSignal.timeout(60_000) });
+  const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: 60_000 });
   if (!res.ok) {
     await res.body?.cancel();
     throw new Error(`HTTP ${res.status} sur ${url}`);
@@ -57,7 +58,7 @@ async function obtenir(url, accept) {
  * Parcourt la source. `lire(url)` rend le corps de l'URL (texte). Retourne tout ce que lit le collecteur ;
  * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
  */
-export async function collecter(source, cfg, { lire, budget, enLigne = null, journaliser = console.log }) {
+export async function collecter(source, cfg, { lire, budget, enLigne = null, journaliser = console.log, signaux = null }) {
   const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false };
   const max = MAX_PAGES[cfg.methode];
   /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
@@ -101,6 +102,7 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
         break;
       }
       ajouter(parseShopify(payload, source, cfg), n);
+      signaux?.produitsShopify(payload.products, cfg.domaine);
       if (page === max) etat.plafond = true;
     }
   } else if (cfg.methode === "woo") {
@@ -262,14 +264,17 @@ async function main() {
   const debut = Date.now();
   const budget = creerBudgetTemps(cfg.budgetMs ? { budgetMs: cfg.budgetMs } : {});
   const lire = lecteurReseau(cfg);
+  // Événements (amendement 63) : null hors fenêtre ou EVENEMENTS_MARQUAGE=off, la collecte est alors inchangée.
+  const signaux = creerSignaux(source);
   let etat;
   try {
     const enLigne = cfg.stockSurFiche && !simulation ? await chargerDejaEnLigne(source) : null;
-    etat = await collecter(source, cfg, { lire, budget, enLigne });
+    etat = await collecter(source, cfg, { lire, budget, enLigne, signaux });
   } catch (err) {
     console.error(`❌ ${source} : ${err.message}`);
     process.exit(1);
   }
+  await signaux?.lirePages({ domaine: cfg.domaine, lireJson: lecteurJson(requeter), epuise: () => budget.epuise() });
   const d = delais()[cfg.domaine.toLowerCase()] ?? Object.values(delais())[0] ?? null;
   const crawlDelayS = d?.crawlDelayS ?? null;
   console.log(
@@ -295,6 +300,7 @@ async function main() {
     releves: etat.releves,
     partielCrawlDelay: etat.partiel,
     crawlDelayS,
+    ...(signaux ? { evenements: signaux.champ({ interrompu: etat.interrompu || etat.partiel }) } : {}),
   };
   console.log(`\n✅ ${deals.length} deal(s) ${cfg.nom} retenu(s) sur ${etat.lus} produit(s) lu(s) | ${etat.rejets} écarté(s)`);
   if (simulation) {

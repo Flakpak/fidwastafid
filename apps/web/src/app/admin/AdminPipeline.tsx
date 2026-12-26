@@ -692,24 +692,10 @@ export function AdminPipeline({ enseignes }: { enseignes: Enseigne[] }) {
     }
   }
 
-  /** Volet image (CONTRAT-V1 §4, troisième amendement conscient du
-   *  19/07/2026) — pas de `pending` global ici : l'état "en cours" reste
-   *  local à AdminDealItem, un fetch externe (page + image) peut prendre
-   *  plusieurs secondes et ne doit pas geler le reste du pipeline. */
-  async function fetchImageFromLink(publicId: string): Promise<ImageFetchResult> {
-    const res = await fetch(`/api/v1/admin/deals/${publicId}/image-depuis-lien`, { method: "POST" });
-    if (!res.ok) {
-      const body = (await res.json()) as ApiErrorBody;
-      return { ok: false, message: body.error?.message ?? "Récupération de l'image impossible." };
-    }
-    await rafraichir();
-    return { ok: true };
-  }
-
-  /** Fallback manuel (extension du troisième amendement conscient, même
-   *  date) — sources qui bloquent image-depuis-lien (Jumia et similaires,
-   *  403 sur IP datacenter). Pas de header Content-Type : le navigateur
-   *  pose lui-même le boundary multipart pour un FormData. */
+  /** Téléversement manuel (CONTRAT-V1 §4, troisième amendement conscient) —
+   *  pas de `pending` global : l'état « en cours » reste local à
+   *  AdminDealItem. Pas de header Content-Type : le navigateur pose
+   *  lui-même le boundary multipart pour un FormData. */
   async function uploadImage(publicId: string, file: File): Promise<ImageFetchResult> {
     const formData = new FormData();
     formData.append("image", file);
@@ -1455,7 +1441,6 @@ export function AdminPipeline({ enseignes }: { enseignes: Enseigne[] }) {
                 pending={pending}
                 onAction={(statut, motifRejet) => updateStatut(deal.publicId, statut, motifRejet)}
                 onSaveFields={(fields) => saveDeal(deal.publicId, deal.statut, fields)}
-                onFetchImageFromLink={() => fetchImageFromLink(deal.publicId)}
                 onUploadImage={(file) => uploadImage(deal.publicId, file)}
                 onDiffuser={(canal, mode) => diffuser(deal.publicId, canal, mode)}
                 onAnnulerDiffusion={(canal) => annulerDiffusion(deal.publicId, canal)}

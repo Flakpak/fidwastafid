@@ -3,6 +3,7 @@ import { dealUrlSlug, type Deal } from "@fidwastafid/schemas";
 import { formatPrix } from "../../lib/format.js";
 import { nettoyerTitre } from "../../lib/titre.js";
 import { remisePct, texteRemise } from "../../lib/evenementVisuel.js";
+import { Badge } from "../Badge.js";
 import { Lune } from "./Decor.js";
 
 /** Image d'un deal, ou rien (fond blanc) : jamais d'image inventée. */
@@ -71,15 +72,20 @@ export function BandeDefilante({ children, className = "" }: { children: React.R
  * prefers-reduced-motion). Commerce : Anton vert, séparateur « ★ » vert.
  * Autres événements : Scheherazade gras --ev-texte ; séparateur croissant safran
  * de 14 px pour les fêtes religieuses, « ★ » vert (neutre) sinon.
- * Rien sous 3 remises.
+ * Rien sous 3 remises. `badge` : sur les `nombreRattachees` premières remises,
+ * celles des offres que l'enseigne rattache à l'événement (amendement 63).
  */
 export function BandeauRemises({
   remises,
+  nombreRattachees = 0,
+  badge,
   commerce,
   lunaire,
   classeAnton,
 }: {
   remises: readonly number[];
+  nombreRattachees?: number;
+  badge?: string;
   commerce: boolean;
   lunaire: boolean;
   classeAnton: string;
@@ -93,6 +99,11 @@ export function BandeauRemises({
           className={`flex items-center gap-4 pr-4 text-lg ${commerce ? `${classeAnton} text-(--ev-vert)` : "font-arabic font-bold text-(--ev-texte)"}`}
         >
           <span className="tabular-nums">{texteRemise(r)}</span>
+          {badge && i < nombreRattachees && (
+            <Badge variant="accent" className="-ml-2 font-sans">
+              {badge}
+            </Badge>
+          )}
           {lunaire ? <Lune lueur={false} className="h-[14px] w-[14px] shrink-0" /> : <span className={commerce ? undefined : "text-(--ev-vert)"}>★</span>}
         </span>
       ))}
@@ -110,8 +121,11 @@ export function CarteDealGrille({
   deal,
   bordure,
   horsTabulation = false,
+  badge,
 }: {
   deal: Deal;
+  /** Offre que l'enseigne rattache à l'événement (amendement 63). */
+  badge?: string;
   bordure: "fine" | "vert";
   horsTabulation?: boolean;
 }) {
@@ -134,6 +148,11 @@ export function CarteDealGrille({
         <Image deal={deal} alt={titre} largeur={156} hauteur={156} className="max-h-full max-w-full" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
+        {badge && (
+          <Badge variant="accent" className="self-start">
+            {badge}
+          </Badge>
+        )}
         <h3 className="line-clamp-2 text-sm font-bold leading-snug">{titre}</h3>
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2">
           <span className="text-base font-black tabular-nums">{formatPrix(deal.prixPromo)} DH</span>

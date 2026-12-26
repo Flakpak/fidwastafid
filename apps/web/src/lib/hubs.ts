@@ -64,33 +64,77 @@ export function descriptionCategorie(hub: HubCategorie, nombre: number): string 
   return `${nombre} promos ${nomMinuscule(hub)} en cours au Maroc, avec prix d'origine et remise. Mis à jour chaque jour.`;
 }
 
-export function evenementParSlug(slug: string): HubEvenement | null {
-  return HUBS_EVENEMENTS.find((e) => e.slug === slug) ?? null;
+export function evenementParSlug(slug: string, evenements: readonly HubEvenement[] = HUBS_EVENEMENTS): HubEvenement | null {
+  return evenements.find((e) => e.slug === slug) ?? null;
 }
+
+/** Édition ouverte ou fermée automatiquement (amendement 63), telle que lue en base. */
+export interface EditionConstatee {
+  evenement: string;
+  annee: number;
+  /** Premier jour constaté chez une enseigne. */
+  debut: string;
+  finFenetre: string;
+  fermee: boolean;
+}
+
+/** Les événements du site, complétés des éditions constatées. Aucune date de fin, aucun texte n'est ajouté. */
+export function avecEditionsConstatees(
+  constatees: readonly EditionConstatee[],
+  evenements: readonly HubEvenement[] = HUBS_EVENEMENTS
+): readonly HubEvenement[] {
+  return evenements.map((e) => {
+    const siennes = constatees.filter((c) => c.evenement === e.slug).sort((a, b) => a.debut.localeCompare(b.debut));
+    if (siennes.length === 0) return e;
+    return {
+      ...e,
+      editions: [
+        ...e.editions,
+        ...siennes.map(
+          ({ annee, debut, finFenetre, fermee }): EditionEvenement => ({
+            debut,
+            fin: null,
+            jourJ: null,
+            darija: null,
+            messagePeuDeDeals: null,
+            automatique: { annee, fermee, finFenetre },
+          })
+        ),
+      ],
+    };
+  });
+}
+
+/** Dernier jour où une édition peut compter ; "" si elle est fermée. Jamais affiché pour une édition automatique. */
+export const dernierJourEdition = (ed: EditionEvenement): string =>
+  ed.automatique ? (ed.automatique.fermee ? "" : ed.automatique.finFenetre) : (ed.fin ?? "");
 
 /**
  * Édition dont la fenêtre contient `aujourdhui` (AAAA-MM-JJ, jour de
  * Casablanca fourni par Postgres — jamais calculé côté Node, cf. PR #190).
  */
 export function editionEnCours(evenement: HubEvenement, aujourdhui: string): EditionEvenement | null {
-  return evenement.editions.find((ed) => ed.debut <= aujourdhui && aujourdhui <= ed.fin) ?? null;
+  return evenement.editions.find((ed) => ed.debut <= aujourdhui && aujourdhui <= dernierJourEdition(ed)) ?? null;
 }
 
-/** Année d'une édition, déduite de sa date de début. */
+/** Année d'une édition : la sienne si elle est automatique, sinon celle de sa date de début. */
 export function anneeEdition(edition: EditionEvenement): number {
-  return Number(edition.debut.slice(0, 4));
+  return edition.automatique?.annee ?? Number(edition.debut.slice(0, 4));
 }
 
 /**
  * Année de la prochaine édition : celle de `aujourdhui`, ou la suivante si la
  * fin de fenêtre (mois et jour de la dernière édition configurée, sinon
- * `finHabituelle`) est passée. null sans l'une ni l'autre.
+ * `finHabituelle`) est passée. null sans l'une ni l'autre. Une édition
+ * automatique déjà fermée n'est jamais annoncée comme la prochaine.
  */
 export function anneeProchaineEdition(evenement: HubEvenement, aujourdhui: string): number | null {
-  const fin = evenement.editions.at(-1)?.fin.slice(5) ?? evenement.finHabituelle;
+  const fin = evenement.editions.findLast((ed) => ed.fin !== null)?.fin?.slice(5) ?? evenement.finHabituelle;
   if (!fin) return null;
   const annee = Number(aujourdhui.slice(0, 4));
-  return aujourdhui.slice(5) > fin ? annee + 1 : annee;
+  const calculee = aujourdhui.slice(5) > fin ? annee + 1 : annee;
+  const passees = evenement.editions.flatMap((ed) => (ed.automatique?.fermee && ed.debut <= aujourdhui ? [ed.automatique.annee + 1] : []));
+  return Math.max(calculee, ...passees);
 }
 
 /** `titre` = title et H1 ; `intro` = meta description et intro visible. */

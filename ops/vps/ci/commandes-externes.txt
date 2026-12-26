@@ -26,6 +26,7 @@ mountpoint
 mv
 nft
 passwd
+paste
 pkill
 rm
 rmdir
@@ -84,3 +85,6 @@ gunzip
 cmp
 seq
 tee
+env
+compgen
+sync

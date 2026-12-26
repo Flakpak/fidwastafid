@@ -13,9 +13,9 @@ import {
   titreCalendrier,
 } from "../../lib/calendrier.js";
 import { parRemise, rubriquesCalendrier } from "../../lib/evenementVisuel.js";
-import { LIMITE_DEALS_EVENEMENT_EN_COURS } from "../../lib/hubs.js";
 import { lienWhatsApp } from "../../lib/liens.js";
-import { fetchDealsEvenement, jourDeLaPage } from "../api/v1/_lib/hubs.js";
+import { evenementsDuSite, vitrineEvenement } from "../api/v1/_lib/evenements.js";
+import { jourDeLaPage } from "../api/v1/_lib/hubs.js";
 import { CLASSE_ANTON } from "../polices.js";
 
 /**
@@ -29,7 +29,7 @@ type PageParams = { searchParams: Promise<Record<string, string | string[] | und
 
 export async function generateMetadata({ searchParams }: PageParams): Promise<Metadata> {
   const { jour } = await jourDeLaPage(await searchParams);
-  const title = titreCalendrier(anneeCalendrier(jour));
+  const title = titreCalendrier(anneeCalendrier(jour, await evenementsDuSite()));
   return {
     title: { absolute: title },
     description: DESCRIPTION_CALENDRIER,
@@ -40,19 +40,23 @@ export async function generateMetadata({ searchParams }: PageParams): Promise<Me
 
 export default async function CalendrierPage({ searchParams }: PageParams) {
   const { jour } = await jourDeLaPage(await searchParams);
-  const rubriques = rubriquesCalendrier(jour);
-  const deals = rubriques?.vedette.etat === "en-cours" ? await fetchDealsEvenement(LIMITE_DEALS_EVENEMENT_EN_COURS) : [];
+  const evenements = await evenementsDuSite();
+  const rubriques = rubriquesCalendrier(jour, evenements);
+  const { deals, nombre } =
+    rubriques?.vedette.etat === "en-cours"
+      ? await vitrineEvenement(rubriques.vedette.ligne.slug, jour, evenements)
+      : { deals: [], nombre: 0 };
 
   return (
     <div className="min-h-screen bg-surface-base text-ink">
       <SiteHeader jour={jour} />
       <main className="mx-auto flex max-w-6xl flex-col gap-5 p-4">
         <FilAriane maillons={[{ nom: "Accueil", chemin: "/" }, { nom: NOM_CALENDRIER }]} />
-        <h1 className="text-2xl font-black">{h1Calendrier(anneeCalendrier(jour))}</h1>
+        <h1 className="text-2xl font-black">{h1Calendrier(anneeCalendrier(jour, evenements))}</h1>
         <ListeCalendrier
           rubriques={rubriques}
           aujourdhui={jour}
-          nombre={deals.length}
+          nombre={nombre}
           vignettes={parRemise(deals).slice(0, 3)}
           whatsapp={lienWhatsApp()}
           classeAnton={CLASSE_ANTON}

@@ -19,6 +19,8 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/flakpak/fidwastafid-web
+  # PRIVE-1 : nouveau paquet, privé dès sa création. Les deux reçoivent la même image (même condensat) le temps de la bascule du serveur.
+  NOUVELLE: ghcr.io/flakpak/fws-web
   # Valeurs publiques : adresse de la recette (réseau privé Tailscale) et clé de site Turnstile de TEST de Cloudflare.
   NEXT_PUBLIC_SITE_URL: https://fws-app.tail8dc3a2.ts.net:8444
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
@@ -92,6 +94,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # paquet créé vide et vérifié privé AVANT d'y envoyer une vraie image ; sinon seul l'ancien paquet est publié et le job finit en échec
+      - name: "PRIVE-1 : nouveau paquet privé dès sa création"
+        id: prive
+        continue-on-error: true
+        run: bash ops/images/paquet-prive.sh "$NOUVELLE"
+
       - name: Publier l'image de recette
         id: publier
         uses: docker/build-push-action@v7
@@ -99,7 +107,9 @@ jobs:
           context: .
           file: apps/web/Dockerfile
           push: true
-          tags: ${{ env.IMAGE }}:${{ steps.etiquette.outputs.valeur }}
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.etiquette.outputs.valeur }}
+            ${{ steps.prive.outputs.prive == 'oui' && format('{0}:{1}', env.NOUVELLE, steps.etiquette.outputs.valeur) || '' }}
           build-args: |
             NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ env.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
@@ -114,8 +124,15 @@ jobs:
       - name: Signer l'image (cosign sans clé, identité de ce workflow)
         env:
           DIGEST: ${{ steps.publier.outputs.digest }}
+          PRIVE: ${{ steps.prive.outputs.prive }}
         run: |
           set -euo pipefail
           [ -n "$DIGEST" ] || { echo "aucun digest à signer"; exit 1; }
-          cosign sign --yes "${IMAGE}@${DIGEST}"
-          echo "signé : ${IMAGE}@${DIGEST}"
+          images=("$IMAGE"); if [ "$PRIVE" = "oui" ]; then images+=("$NOUVELLE"); fi
+          for image in "${images[@]}"; do cosign sign --yes "$image@$DIGEST"; echo "signé : $image@$DIGEST"; done
+
+      - name: "PRIVE-1 : nouveau paquet non privé ou illisible, rien n'y a été publié"
+        if: ${{ steps.prive.outcome == 'failure' }}
+        run: |
+          echo "nouveau paquet : voir l'étape « nouveau paquet privé dès sa création » ; l'ancien paquet est publié et signé"
+          exit 1

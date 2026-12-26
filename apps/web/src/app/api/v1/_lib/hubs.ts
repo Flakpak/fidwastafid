@@ -2,7 +2,7 @@ import { cache } from "react";
 import { query } from "@fidwastafid/db";
 import { CATEGORIES, type Deal } from "@fidwastafid/schemas";
 import { DEAL_SELECT, DEAL_FROM, toDeal, type DealRow } from "./deals.js";
-import type { HubCategorie } from "../../../../../content/hubs.js";
+import type { EditionEvenement, HubCategorie } from "../../../../../content/hubs.js";
 import { hubParCategorie, estCategorieIndexable } from "../../../../lib/hubs.js";
 import { evaluerRemise } from "../../../../../../pipeline/remise.mjs";
 import { choisirOffresAr } from "../../../../lib/selectionAr.js";
@@ -137,6 +137,7 @@ interface LigneSelection {
   prix_normal: string;
   categorie: string;
   enseigne: string | null;
+  enseigne_nom: string | null;
   updated_at: string;
 }
 
@@ -144,8 +145,9 @@ interface LigneSelection {
 async function selectionEvenement(): Promise<LigneSelection[]> {
   const rows = await query<LigneSelection>(
     `select d.public_id, d.prix_promo, d.prix_normal, d.categorie, d.updated_at,
-            (select e.slug from enseignes e where e.id = d.enseigne_id) as enseigne
+            e.slug as enseigne, e.nom as enseigne_nom
        from deals d
+       left join enseignes e on e.id = d.enseigne_id
       where ${CANDIDATS_EVENEMENT}
       ${ORDRE_REMISE}`
   );
@@ -209,11 +211,16 @@ const lignesEvenement = enCache(
 
 /**
  * Liste d'une page événement (amendement 54), pour la page et pour
- * GET /api/v1/deals?evenement= : `edition` dit si les offres rattachées
- * comptent. `null` : curseur d'un autre filtre.
+ * GET /api/v1/deals?evenement= : les offres rattachées comptent pendant
+ * l'édition en cours seulement. `null` : curseur d'un autre filtre.
  */
-export async function fetchListeEvenement(edition: boolean, filtreBrut: unknown, curseur: CurseurListe | null = null) {
-  const annonces = edition ? await fetchDealsAnnonces() : [];
+export async function fetchListeEvenement(
+  evenement: string,
+  edition: EditionEvenement | null,
+  filtreBrut: unknown,
+  curseur: CurseurListe | null = null
+) {
+  const annonces = edition?.automatique ? await lignesAnnonces(evenement, edition.automatique.annee) : [];
   const rattaches = new Set(annonces.map((d) => d.publicId));
   const autres = (await lignesEvenement()).filter((l) => !rattaches.has(l.publicId));
   const liste = composerListe<LigneListe>(annonces, autres, filtreBrut, curseur);
@@ -232,14 +239,75 @@ export async function fetchListeEvenement(edition: boolean, filtreBrut: unknown,
   };
 }
 
+type LigneAnnonce = LigneListe & { enseigne: string | null; enseigneNom: string | null };
+
 /**
- * Bloc « Offres annoncées par les enseignes » (amendement 54) : deals que
- * l'enseigne rattache elle-même à l'événement. Aucune donnée tant que le
- * marquage à la collecte (lot EV-MARQUAGE) n'est pas livré : liste vide, bloc
- * masqué. Jamais alimenté par une déduction du site (date, remise, catégorie).
+ * Offres que l'enseigne rattache elle-même à l'édition (amendements 54 et 63) : la sélection
+ * habituelle (statut, 48 heures, remise), limitée aux rattachements écrits par l'ingestion et
+ * reconstatés depuis moins de 48 heures. Jamais une déduction du site (date, remise, catégorie).
  */
-export async function fetchDealsAnnonces(): Promise<DealEvenement[]> {
-  return [];
+const lignesAnnonces = enCache(
+  async (evenement: string, annee: number): Promise<LigneAnnonce[]> => {
+    const [selection, rattachees] = await Promise.all([
+      selectionEvenement(),
+      query<{ public_id: string }>(
+        `select d.public_id
+           from deal_evenements de
+           join deals d on d.id = de.deal_id
+          where de.evenement = $1 and de.edition = $2
+            and de.derniere_constatation >= now() - interval '48 hours'`,
+        [evenement, String(annee)]
+      ),
+    ]);
+    const ids = new Set(rattachees.map((r) => r.public_id));
+    return selection
+      .filter((r) => ids.has(r.public_id))
+      .map((r) => ({
+        publicId: r.public_id,
+        prixPromo: Number(r.prix_promo),
+        prixNormal: Number(r.prix_normal),
+        categorie: r.categorie as Deal["categorie"],
+        enseigne: r.enseigne,
+        enseigneNom: r.enseigne_nom,
+      }));
+  },
+  "lignes-annonces",
+  { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
+);
+
+const lireAnnonces = enCache(
+  async (evenement: string, annee: number, limite: number): Promise<DealEvenement[]> =>
+    lireDeals((await lignesAnnonces(evenement, annee)).slice(0, limite).map((l) => l.publicId)),
+  "deals-annonces",
+  { revalidate: DUREE_LISTE, tags: () => [TAGS.accueil] }
+);
+
+/** Bloc « Offres annoncées par les enseignes » : les plus fortes remises d'abord ; vide sans édition automatique. */
+export async function fetchDealsAnnonces(evenement: string, edition: EditionEvenement | null, limite: number): Promise<DealEvenement[]> {
+  return edition?.automatique ? lireAnnonces(evenement, edition.automatique.annee, limite) : [];
+}
+
+export interface ResumeAnnonces {
+  nombre: number;
+  /** Enseignes ayant au moins une offre rattachée affichable, de la plus à la moins fournie. */
+  enseignes: { slug: string; nom: string }[];
+}
+
+export async function resumeAnnonces(evenement: string, edition: EditionEvenement | null): Promise<ResumeAnnonces> {
+  const lignes = edition?.automatique ? await lignesAnnonces(evenement, edition.automatique.annee) : [];
+  const parSlug = new Map<string, { slug: string; nom: string; offres: number }>();
+  for (const { enseigne, enseigneNom } of lignes) {
+    if (!enseigne || !enseigneNom) continue;
+    const e = parSlug.get(enseigne) ?? { slug: enseigne, nom: enseigneNom, offres: 0 };
+    e.offres++;
+    parSlug.set(enseigne, e);
+  }
+  return {
+    nombre: lignes.length,
+    enseignes: [...parSlug.values()]
+      .sort((a, b) => b.offres - a.offres || a.nom.localeCompare(b.nom))
+      .map(({ slug, nom }) => ({ slug, nom })),
+  };
 }
 
 /** lastmod d'un hub événement : mêmes règles de sélection que la page. */

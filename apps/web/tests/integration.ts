@@ -46,7 +46,6 @@ import { GET as getAdminDealsCompte } from "../src/app/api/v1/admin/deals/compte
 import { GET as getAdminExport } from "../src/app/api/v1/admin/export/route.js";
 import { exporterCsv, PLAFOND_EXPORT } from "../src/app/api/v1/_lib/export.js";
 import { POST as postBulk } from "../src/app/api/v1/admin/deals/bulk/route.js";
-import { POST as postImageDepuisLien } from "../src/app/api/v1/admin/deals/[publicId]/image-depuis-lien/route.js";
 import { GET as getDealImage, POST as postDealImage } from "../src/app/api/v1/admin/deals/[publicId]/image/route.js";
 import { GET as getImgProxy } from "../src/app/img/deals/[publicId]/route.js";
 import { GET as getOgImage } from "../src/app/img/deals/[publicId]/[version]/og.jpg/route.js";
@@ -884,38 +883,6 @@ async function main() {
     { params: Promise.resolve({ publicId: terrainPublicId }) }
   );
   check("enseigneSlug inconnu -> 400 VALIDATION_ERROR", enseigneInconnueRes.status === 400);
-
-  console.log("\nimage-depuis-lien — garde SSRF et cas d'erreur (CONTRAT-V1 §4, troisième amendement conscient)");
-  const imgSansLienRes = await postImageDepuisLien(
-    authedRequest(`http://localhost/api/v1/admin/deals/${DEAL_PUBLIC_ID}/image-depuis-lien`, token, {
-      method: "POST",
-    }),
-    { params: Promise.resolve({ publicId: DEAL_PUBLIC_ID }) }
-  );
-  check("image-depuis-lien sur un deal sans lien -> 400", imgSansLienRes.status === 400);
-
-  await patchAdminDeal(
-    authedRequest(`http://localhost/api/v1/admin/deals/${DEAL_PUBLIC_ID}`, token, {
-      method: "PATCH",
-      body: JSON.stringify({ statut: "publie", lien: "http://127.0.0.1:9/produit" }),
-    }),
-    { params: Promise.resolve({ publicId: DEAL_PUBLIC_ID }) }
-  );
-  const imgSsrfRes = await postImageDepuisLien(
-    authedRequest(`http://localhost/api/v1/admin/deals/${DEAL_PUBLIC_ID}/image-depuis-lien`, token, {
-      method: "POST",
-    }),
-    { params: Promise.resolve({ publicId: DEAL_PUBLIC_ID }) }
-  );
-  const imgSsrfBody = (await imgSsrfRes.json()) as { error?: { message?: string } };
-  check("image-depuis-lien vers une IP privée -> 400 (SSRF bloqué)", imgSsrfRes.status === 400);
-  check("image-depuis-lien SSRF -> message d'erreur clair", typeof imgSsrfBody.error?.message === "string");
-
-  const imgNotFoundRes = await postImageDepuisLien(
-    authedRequest(`http://localhost/api/v1/admin/deals/${PUBLIC_ID_INEXISTANT}/image-depuis-lien`, token, { method: "POST" }),
-    { params: Promise.resolve({ publicId: PUBLIC_ID_INEXISTANT }) }
-  );
-  check("image-depuis-lien deal inconnu -> 404", imgNotFoundRes.status === 404);
 
   console.log("\nupload manuel d'image — POST /api/v1/admin/deals/:publicId/image (fallback Jumia)");
 

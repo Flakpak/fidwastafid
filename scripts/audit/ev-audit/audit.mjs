@@ -21,7 +21,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { creerClient, RefusRobots } from "../../../packages/robot/client.mjs";
+import { creerClient, HoteSuspendu, RefusRobots, SignatureImpossible } from "../../../packages/robot/client.mjs";
 import { SOURCES } from "./sources.mjs";
 import { campagneAutre, champIndice, classer, evenementsDe, extrait, natureAdresse, parcourir } from "./regles.mjs";
 
@@ -43,7 +43,7 @@ export const dansDomaine = (url, domaine) => {
   return h === domaine || h.endsWith(`.${domaine}`);
 };
 
-export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_MS, cleSignature, horloge } = {}) {
+export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_MS, cleSignature, essaiSansSignature = false, horloge } = {}) {
   const debut = Date.now();
   const journal = [];
   const pages = [];
@@ -62,6 +62,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
     ...(envoyer ? { envoyer } : {}),
     ...(horloge ? { horloge } : {}),
     cleSignature,
+    essaiSansSignature,
     delaiMinMs,
     observateur: {
       avant(url) {
@@ -106,7 +107,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
         ecartees.push(url);
         return null;
       }
-      const res = await client.requeter(url, { method: "GET", headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const res = await client.requeter(url, { method: "GET", headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: TIMEOUT_MS });
       if ([401, 403, 429].includes(res.status) || res.headers.get("cf-mitigated")) {
         throw new Bloque(`HTTP ${res.status}${res.headers.get("cf-mitigated") ? " (challenge)" : ""} sur ${url}`);
       }
@@ -115,6 +116,11 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
       pages.push({ url, statut: res.status, taille: octets.length });
       return res.ok ? corps : null;
     } catch (err) {
+      if (err instanceof SignatureImpossible) throw err;
+      if (err instanceof HoteSuspendu) {
+        inaccessible = `${err.motif} sur ${url}`;
+        return null;
+      }
       if (err instanceof Bloque) {
         inaccessible = err.message;
         return null;
@@ -303,7 +309,7 @@ export async function auditer(nom, cfg, { dossier, envoyer, delaiMinMs = DELAI_M
     hors_domaine_bloquees: horsDomaine,
     hotes: [...new Set(journal.map((l) => new URL(l.url).host))],
     delais: client.delais(),
-    signature: cleSignature === undefined ? null : client.signe(),
+    signature: essaiSansSignature ? null : client.signe(),
     notes,
     campagnes_autres: [...campagnes],
     badges_et_etiquettes: [...badges],

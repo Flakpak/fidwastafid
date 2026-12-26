@@ -12,7 +12,7 @@
 // sont jamais candidats : leur vu_le n'a pas de sens, ou rien n'est vérifiable.
 // ============================================================
 
-import { requeter } from "../robots.mjs";
+import { HoteSuspendu, requeter, SignatureImpossible } from "../robots.mjs";
 import { apiCarrefour, slugCarrefour } from "./lienCarrefour.mjs";
 import { evaluerRemise } from "../remise.mjs";
 import { codeDepuisLien } from "../scraper-biougnach.mjs";
@@ -58,11 +58,6 @@ export const DELAI_MS = 10_000;
 /** Intervalle minimal entre deux requêtes d'un même domaine. */
 export const INTERVALLE_DEFAUT_MS = 1_000;
 export const INTERVALLES_MS = { "kiabi.ma": 3_000 };
-/** 429 consécutifs sur un domaine : on l'abandonne pour ce run. */
-export const MAX_429 = 3;
-/** Attente après un 429 sans Retry-After ; au-delà du plafond, domaine abandonné. */
-export const ATTENTE_429_MS = 10_000;
-export const RETRY_AFTER_MAX_MS = 120_000;
 export const PART_MAX_EXPIRATIONS = 0.25;
 export const PART_MAX_INCONCLUSIFS = 0.25;
 export const NB_TEMOINS = 5;
@@ -307,18 +302,23 @@ export const plafonner = (decision, age) =>
   decision === "inconclusif" && age > JOURS_NON_REVU ? "non_revu_21j" : decision;
 
 
-/** Vérifie un deal : lien, puis offre. Ne lève jamais. */
+/**
+ * Vérifie un deal : lien, puis offre. Ne lève que SignatureImpossible (la vérification s'arrête).
+ * Site laissé pour ce run (`reponse.laisse`) : toujours inconclusif, sans plafond de 21 jours — un
+ * arrêt du robot n'expire jamais un deal (64ᵉ amendement).
+ */
 export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SANS_EXTRACTION) {
   const regle = REGLES[deal.source];
   const reponse = await ouvrirUrl(deal.lien);
   const verifieLe = new Date().toISOString();
   const lien = classerLien({ source: deal.source, url: deal.lien, reponse });
+  let laisse = reponse.laisse === true;
   const rendre = (decision, offre = null, erreur = reponse.erreur) => ({
     deal,
     verifieLe,
     reponse: { ...reponse, erreur },
     offre,
-    decision: plafonner(decision, deal.age),
+    decision: laisse ? "inconclusif" : plafonner(decision, deal.age),
   });
   if (lien !== "page") return rendre(lien);
   // Page 200 sans produit (fiche inexistante servie en 200) : disparu, d'après le contenu et non le statut HTTP.
@@ -329,6 +329,7 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
   let api;
   if (regle.api) {
     const r = await ouvrirUrl(regle.api(deal.lien));
+    laisse = r.laisse === true;
     if (regle.absenceParApi) {
       const etat = classerApi(regle, r);
       if (etat === "absent") return rendre(ABSENT_API, null, "absent de l'API produit");
@@ -345,64 +346,46 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
   }
 }
 
-/** Un GET par le client unique (robots.txt, User-Agent), redirections suivies. Ne lève jamais : toute panne devient `erreur`. */
+/**
+ * Un GET par le client unique (robots.txt, signature, Retry-After), redirections suivies. Toute panne
+ * devient `erreur`, avec `laisse` si le site est laissé pour ce run ; seule SignatureImpossible est levée.
+ */
 export async function ouvrir(url, envoyer = requeter) {
   try {
     const res = await envoyer(url, {
       method: "GET",
-      signal: AbortSignal.timeout(DELAI_MS),
+      delaiMs: DELAI_MS,
     });
-    const retryAfter = res.headers?.get?.("retry-after") ?? null;
     if (res.status !== 200) {
       await res.body?.cancel();
-      return { code: res.status, urlFinale: res.url || url, retryAfter };
+      return { code: res.status, urlFinale: res.url || url };
     }
     return { code: 200, urlFinale: res.url || url, texte: await res.text() };
   } catch (err) {
+    if (err instanceof SignatureImpossible) throw err;
+    if (err instanceof HoteSuspendu) return { erreur: err.raison, laisse: true };
     return { erreur: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message ?? "erreur réseau") };
   }
 }
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Retry-After (secondes ou date HTTP) en millisecondes ; null si absent ou illisible. */
-export function delaiRetryAfter(valeur, maintenant) {
-  if (!valeur) return null;
-  if (/^\d+$/.test(valeur.trim())) return Number(valeur) * 1000;
-  const date = Date.parse(valeur);
-  return Number.isNaN(date) ? null : Math.max(0, date - maintenant);
-}
-
 /**
- * Ouvreur à débit limité : intervalle minimal par domaine, une seule requête à
- * la fois par domaine ; les domaines avancent en parallèle. Un 429 attend
- * Retry-After puis réessaie ; après 3 réponses 429 consécutives, ou une attente
- * demandée trop longue, le domaine est abandonné pour ce run.
+ * Ouvreur à débit limité : intervalle minimal par domaine, une seule requête à la fois par domaine ;
+ * les domaines avancent en parallèle. 429, 503, Retry-After et réessais : client commun, nulle part ailleurs.
  */
 export function creerOuvreur({ envoyer = requeter, pause = attendre, maintenant = Date.now, intervalles = INTERVALLES_MS } = {}) {
   const files = new Map();
-  const etats = new Map();
+  const pasAvant = new Map();
   return (url) => {
     const domaine = hote(url);
-    if (!etats.has(domaine)) etats.set(domaine, { pasAvant: -Infinity, consecutifs: 0, arrete: false });
-    const etat = etats.get(domaine);
     const tache = async () => {
-      for (;;) {
-        if (etat.arrete) return { erreur: "domaine abandonné pour ce run (429)" };
-        const reste = etat.pasAvant - maintenant();
-        if (reste > 0) await pause(reste);
-        const debut = maintenant();
-        const reponse = await ouvrir(url, envoyer);
-        etat.pasAvant = debut + (intervalles[domaine] ?? INTERVALLE_DEFAUT_MS);
-        if (reponse.code !== 429) {
-          etat.consecutifs = 0;
-          return reponse;
-        }
-        etat.consecutifs++;
-        const attente = delaiRetryAfter(reponse.retryAfter, maintenant()) ?? ATTENTE_429_MS;
-        if (etat.consecutifs >= MAX_429 || attente > RETRY_AFTER_MAX_MS) etat.arrete = true;
-        else etat.pasAvant = Math.max(etat.pasAvant, maintenant() + attente);
-      }
+      const reste = (pasAvant.get(domaine) ?? -Infinity) - maintenant();
+      if (reste > 0) await pause(reste);
+      const debut = maintenant();
+      const reponse = await ouvrir(url, envoyer);
+      pasAvant.set(domaine, debut + (intervalles[domaine] ?? INTERVALLE_DEFAUT_MS));
+      return reponse;
     };
     const suite = (files.get(domaine) ?? Promise.resolve()).then(tache);
     files.set(domaine, suite);
@@ -447,12 +430,17 @@ export async function trancherAbsentsApi(source, lot, temoins, { ouvrirUrl, hasa
   if (absents.length === 0) return [];
   const regle = REGLES[source];
   const etats = [];
-  for (const t of tirer(temoins, NB_TEMOINS, hasard)) etats.push(classerApi(regle, await ouvrirUrl(regle.api(t.lien))));
+  let laisse = false;
+  for (const t of tirer(temoins, NB_TEMOINS, hasard)) {
+    const r = await ouvrirUrl(regle.api(t.lien));
+    laisse ||= r.laisse === true;
+    etats.push(classerApi(regle, r));
+  }
   const apiFiable = etats.filter((e) => e === "trouve").length >= TEMOINS_API_OK;
   for (const v of absents) {
     if (apiFiable) v.decision = "disparu_enseigne";
     else {
-      v.decision = plafonner("inconclusif", v.deal.age);
+      v.decision = laisse ? "inconclusif" : plafonner("inconclusif", v.deal.age);
       v.reponse = { ...v.reponse, erreur: "API produit : témoins non trouvés" };
     }
   }

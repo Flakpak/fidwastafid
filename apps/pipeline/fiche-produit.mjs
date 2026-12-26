@@ -83,16 +83,7 @@ function tronquer(texte, max = MAX_LONGUEUR) {
 export async function extraireDescription(lienFiche) {
   let res;
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    try {
-      res = await requeter(lienFiche, {
-        headers: { "Accept-Language": "fr-FR,fr;q=0.9" },
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
+    res = await requeter(lienFiche, { headers: { "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: TIMEOUT_MS });
   } catch (err) {
     console.error(`  ⚠️  fiche-produit [fetch] ${lienFiche} — ${err.message}`);
     return null;

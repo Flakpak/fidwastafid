@@ -22,11 +22,13 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: postgres-image-${{ github.ref }}
+  group: postgres-image-${{ github.ref }}${{ github.event.pull_request.draft && '-brouillon' || '' }} # même raison que ci.yml
   cancel-in-progress: ${{ github.event_name == 'pull_request' }} # jamais pendant une publication ou une signature
 
 env:
   IMAGE: ghcr.io/flakpak/fidwastafid-postgres
+  # PRIVE-1 : nouveau paquet, privé dès sa création. Les deux reçoivent la même image (même condensat) le temps de la bascule du serveur.
+  NOUVELLE: ghcr.io/flakpak/fws-postgres
 
 jobs:
   image:
@@ -94,6 +96,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # paquet créé vide et vérifié privé AVANT d'y envoyer une vraie image ; sinon seul l'ancien paquet est publié et le job finit en échec
+      - name: "PRIVE-1 : nouveau paquet privé dès sa création"
+        id: prive
+        if: ${{ github.event_name != 'pull_request' }}
+        continue-on-error: true
+        run: bash ops/images/paquet-prive.sh "$NOUVELLE"
+
       - name: Publier l'image PostgreSQL
         id: publier
         if: ${{ github.event_name != 'pull_request' }}
@@ -104,6 +113,8 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:17
             ${{ env.IMAGE }}:17-${{ github.sha }}
+            ${{ steps.prive.outputs.prive == 'oui' && format('{0}:{1}', env.NOUVELLE, '17') || '' }}
+            ${{ steps.prive.outputs.prive == 'oui' && format('{0}:{1}', env.NOUVELLE, format('17-{0}', github.sha)) || '' }}
 
       - uses: sigstore/cosign-installer@v4.1.4
         if: ${{ github.event_name != 'pull_request' }}
@@ -112,8 +123,15 @@ jobs:
         if: ${{ github.event_name != 'pull_request' }}
         env:
           DIGEST: ${{ steps.publier.outputs.digest }}
+          PRIVE: ${{ steps.prive.outputs.prive }}
         run: |
           set -euo pipefail
           [ -n "$DIGEST" ] || { echo "aucun digest à signer"; exit 1; }
-          cosign sign --yes "${IMAGE}@${DIGEST}"
-          echo "signé : ${IMAGE}@${DIGEST}"
+          images=("$IMAGE"); if [ "$PRIVE" = "oui" ]; then images+=("$NOUVELLE"); fi
+          for image in "${images[@]}"; do cosign sign --yes "$image@$DIGEST"; echo "signé : $image@$DIGEST"; done
+
+      - name: "PRIVE-1 : nouveau paquet non privé ou illisible, rien n'y a été publié"
+        if: ${{ steps.prive.outcome == 'failure' }}
+        run: |
+          echo "nouveau paquet : voir l'étape « nouveau paquet privé dès sa création » ; l'ancien paquet est publié et signé"
+          exit 1

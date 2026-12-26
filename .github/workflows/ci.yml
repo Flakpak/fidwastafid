@@ -46,8 +46,10 @@ permissions:
 
 # Un nouvel envoi remplace le passage précédent de la MÊME PR. Sur main (et la nuit, et à la demande), chaque passage a son
 # propre groupe : il n'est jamais annulé, même en attente.
+# Brouillon et « prête » ont chacun leur groupe : un envoi suivi aussitôt de « prête à relire » lance deux passages sur le même
+# commit ; dans un seul groupe, l'un annulait l'autre et ses contrôles annulés bloquaient la fusion (PR 424, 23/12/2026).
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.pull_request.draft && 'brouillon' || 'prete') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

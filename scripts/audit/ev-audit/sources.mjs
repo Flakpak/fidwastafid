@@ -35,6 +35,7 @@ const CARREFOUR_API = "https://backend.carrefour.ma/api/products?status=active&i
 const BIOUGNACH = [75, 76, 21, 74, 13, 52, 15, 19, 6, 2, 38, 45, 41, 3];
 
 const RAYONS_BRINGO = readFileSync(new URL("../../../apps/pipeline/bringo-categories.txt", import.meta.url), "utf8")
+  .split("# Roulement")[0]
   .split("\n")
   .map((l) => l.trim())
   .filter((l) => l.startsWith("https://"))

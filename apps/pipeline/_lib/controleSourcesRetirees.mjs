@@ -6,7 +6,7 @@
 // de référence si robots.txt l'autorise — toutes deux par le client signé du robot.
 // ============================================================
 
-import { RefusRobots } from "../robots.mjs";
+import { RefusRobots, SignatureImpossible } from "../robots.mjs";
 
 export const DELAI_REQUETE_MS = 15_000;
 
@@ -20,8 +20,9 @@ export const DELAI_REQUETE_MS = 15_000;
 export async function evaluerAccessibilite(def, { requeter, reconnaitre }) {
   let res;
   try {
-    res = await requeter(def.url, { ...def.options, signal: AbortSignal.timeout(DELAI_REQUETE_MS) });
+    res = await requeter(def.url, { ...def.options, delaiMs: DELAI_REQUETE_MS });
   } catch (err) {
+    if (err instanceof SignatureImpossible) throw err; // rien n'a été demandé : aucun état à écrire
     if (err instanceof RefusRobots) return { accessible: false, detail: err.raison };
     return { accessible: false, detail: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message ?? "erreur réseau") };
   }

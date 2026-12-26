@@ -4,6 +4,8 @@ import {
   bilanImages,
   examinerImage,
   obtenirImage,
+  preparerImage,
+  reconnaitrePhoto,
   REFUS,
   reinitialiserBilanImages,
   SEUIL_PETITE_PX,
@@ -68,6 +70,36 @@ const vLarge = await examinerImage(large);
 check("1000 × 150 → acceptée, petite (plus petit côté)", vLarge.ok && vLarge.petite === true);
 const leger = await image("webp", 1000, { quality: 80 });
 check(`WebP 1000 px de ${(leger.length / 1024).toFixed(1)} Ko (< 4,6 Ko) → accepté, le poids n'est pas un critère`, leger.length < 4710 && (await examinerImage(leger)).ok);
+
+console.log("AVIF (soixante-septième amendement) : pipeline seulement");
+const bruit = Buffer.from(Array.from({ length: 300 * 200 * 3 }, (_, i) => (i * 7919 + Math.floor(i / 997) * 31) % 256));
+const avif = await sharp(bruit, { raw: { width: 300, height: 200, channels: 3 } }).avif().toBuffer();
+const lirePhoto = (octets) => preparerImage({ photo_url: "https://exemple.test/p.avif" }, "avif", { telecharger: async () => octets });
+const marquer = (marques) => {
+  const entete = Buffer.alloc(16 + 4 * (marques.length - 1));
+  entete.writeUInt32BE(entete.length, 0);
+  entete.write("ftyp" + marques[0], 4, "latin1");
+  marques.slice(1).forEach((m, i) => entete.write(m, 16 + 4 * i, "latin1"));
+  return Buffer.concat([entete, avif.subarray(avif.readUInt32BE(0))]);
+};
+const vAvif = await examinerImage(avif);
+check("AVIF valide → accepté, dimensions lues", vAvif.ok && vAvif.mime === "image/avif" && vAvif.largeur === 300 && vAvif.hauteur === 200);
+const lu = await lirePhoto(avif);
+const luMeta = lu.webp && (await sharp(lu.webp).metadata());
+check("AVIF valide → converti en WebP, mêmes dimensions", lu.statut === "pret" && sniffImageMime(lu.webp) === "image/webp" && luMeta.width === 300 && luMeta.height === 200);
+check("AVIF à marque principale mif1 → accepté", (await examinerImage(marquer(["mif1", "avif", "miaf"]))).ok);
+check("AVIF tronqué dans l'en-tête → image_illisible", (await examinerImage(avif.subarray(0, 60))).motif === REFUS.illisible);
+for (const part of [0.1, 0.5, 0.99]) {
+  reinitialiserBilanImages();
+  const r = await lirePhoto(avif.subarray(0, Math.floor(avif.length * part)));
+  const b = bilanImages();
+  check(`AVIF tronqué à ${part * 100} % → refusé et compté, aucun WebP`, r.statut !== "pret" && !r.webp && Object.values({ ...b.refus, ...b.echecs }).join() === "1");
+}
+for (const marques of [["heic", "mif1", "heic"], ["mif1", "heic"], ["heix", "avif"], ["mif1", "miaf"]]) {
+  check(`HEIC ou autre HEIF (${marques.join(", ")}) → image_format_inconnu`, (await examinerImage(marquer(marques))).motif === REFUS.formatInconnu);
+}
+check("fonction partagée avec l'admin : AVIF toujours inconnu", sniffImageMime(avif) === null && reconnaitrePhoto(avif) === "image/avif");
+check("JPEG, PNG, WebP : même réponse que la fonction partagée", [jpeg, png, webp, html].every((o) => reconnaitrePhoto(o) === sniffImageMime(o)));
 
 console.log("traiterImage : type stocké, refus comptés, rien de muet");
 process.env.SUPABASE_URL = "https://stockage.test";

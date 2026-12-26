@@ -2,29 +2,36 @@
 // FIDWASTAFID — robots.txt et client HTTP unique (lot SRC-1, CONTRAT-V1 §3,
 // trente-deuxième amendement)
 //
-// Module partagé (lot BOT-1b) : le pipeline (apps/pipeline/robots.mjs), les
-// scripts d'essai et d'audit et le site (apps/web, route d'admin
-// image-depuis-lien) utilisent ce même code, jamais une copie.
+// Module partagé (lot BOT-1b) : le pipeline (apps/pipeline/robots.mjs) et les
+// scripts d'essai et d'audit utilisent ce même code, jamais une copie. Le site
+// (apps/web) n'envoie aucune requête du robot (64ᵉ amendement).
 //
 // TOUTE requête vers une enseigne ou son CDN passe par `requeter` : robots.txt
 // vérifié avant chaque requête, redirections comprises, et User-Agent déclaré.
 // Une URL refusée lève RefusRobots, comptée et signalée sur Discord en fin de
-// run (signaler-fin-run.mjs). Aucun contournement : ni autre User-Agent, ni
-// nouvel essai. robots.txt injoignable (TLS, DNS, délai, 5xx) : le domaine est
-// abandonné pour le reste du run (50ᵉ amendement) — RefusRobots.abandon vaut vrai,
-// l'incident « injoignable » est compté une seule fois, aucun refus par URL.
+// run (signaler-fin-run.mjs). Aucun contournement. robots.txt injoignable (TLS,
+// DNS, délai, erreur) : le domaine est abandonné pour le reste du run (50ᵉ
+// amendement) — RefusRobots.abandon vaut vrai, l'incident « injoignable » est
+// compté une seule fois, aucun refus par URL.
 //
-// Signature Web Bot Auth (lot BOT-1, quarante-cinquième amendement) : chaque
-// envoi, robots.txt et sauts de redirection compris, est signé
-// (webBotAuth.mjs). Secret absent ou signature impossible : incident
-// « signature » (alerte Discord de fin de run) et requête envoyée NON signée
-// avec le même User-Agent — le robot reste identifié, rien n'est silencieux.
-// Délai minimal d'une seconde entre deux envois vers un même hôte, pour tous
-// les émetteurs (45ᵉ amendement) ; les délais plus longs des sources restent.
+// Robot strictement signé (45ᵉ et 64ᵉ amendements, lot BOT-2) :
+//  - chaque envoi, robots.txt et sauts de redirection compris, est signé
+//    (webBotAuth.mjs) ; clé absente, clé invalide ou erreur de signature :
+//    SignatureImpossible, AUCUN envoi, incident « signature » ;
+//  - premier 401, premier 403 ou premier défi (cf-mitigated: challenge, quel que
+//    soit le code) : HoteSuspendu, plus aucune requête vers le site pour ce run,
+//    étapes suivantes comprises ;
+//  - 429 et 503 : Retry-After respecté en entier (10 s sans Retry-After), deux
+//    réessais au plus par requête ; attente plus longue que le budget de temps du site
+//    ou que le reste du plafond commun à toute la collecte (8 minutes, tous
+//    sites et toutes étapes), ou réessais épuisés : le site est laissé pour ce
+//    run, de la même façon. Une attente n'est jamais raccourcie ;
+//  - une seule requête à la fois par hôte, une par seconde au plus, Crawl-delay
+//    respecté.
 //
-// robots.txt : lu une fois par run et par domaine. Les étapes du run sont des
-// processus distincts : le cache et les incidents sont des fichiers de
-// RUNNER_TEMP, propre à chaque job GitHub. Hors GitHub : mémoire du processus.
+// Les étapes du run sont des processus distincts : robots.txt (un jour au plus),
+// sites laissés, derniers envois et incidents sont des fichiers de RUNNER_TEMP,
+// propre à chaque job GitHub. Hors GitHub : mémoire du processus.
 // ============================================================
 
 import { createHash } from "node:crypto";
@@ -39,8 +46,17 @@ export const DELAI_ROBOTS_MS = 10_000;
 export const DELAI_MIN_PAR_HOTE_MS = 1000;
 const HORLOGE_REELLE = { maintenant: () => Date.now(), dormir: (ms) => new Promise((r) => setTimeout(r, ms)) };
 const MAX_REDIRECTIONS = 10;
-/** Réponses 401/403 consécutives d'un domaine : il bloque le robot, il est suspendu. */
-export const MAX_BLOCAGES = 3;
+/** Réessais au plus pour une requête, redirections comprises (64ᵉ amendement). */
+export const REESSAIS_MAX = 2;
+/** Attente après un 429 ou un 503 sans Retry-After lisible. */
+export const ATTENTE_SANS_RETRY_AFTER_MS = 10_000;
+/**
+ * Plafond des attentes demandées par les sites (429, 503), au total pour toute la collecte : le job
+ * GitHub s'arrête à 45 minutes. L'attente normale (une seconde, Crawl-delay) n'y compte pas.
+ */
+export const PLAFOND_ATTENTES_MS = 8 * 60 * 1000;
+/** Durée de vie maximale d'un robots.txt lu. */
+export const ROBOTS_VALABLE_MS = 24 * 60 * 60 * 1000;
 
 /** Jeton de produit du robot, tel qu'un groupe User-agent de robots.txt le nomme. */
 export const JETON_ROBOT = "fidwastafidbot";
@@ -57,7 +73,7 @@ export function analyserCrawlDelay(contenu) {
   const groupes = []; // { agents: [], delai: nombre | null (première directive valide) }
   let courant = null;
   let enTete = false; // vrai tant que les lignes lues sont des User-agent consécutifs
-  for (const brute of String(contenu ?? "").split(/\r?\n/)) {
+  for (const brute of String(contenu ?? "").split(/\r\n|\r|\n/)) {
     const ligne = brute.replace(/#.*$/, "").trim();
     const m = /^([A-Za-z-]+)\s*:\s*(.*)$/.exec(ligne);
     if (!m) continue;
@@ -108,14 +124,52 @@ export class RefusRobots extends Error {
   }
 }
 
+/** La requête ne peut pas être signée : elle n'est pas envoyée, et aucune autre ne le sera (64ᵉ amendement). */
+export class SignatureImpossible extends Error {
+  constructor(raison) {
+    super(`signature impossible, aucune requête envoyée (${raison})`);
+    this.name = "SignatureImpossible";
+    this.raison = raison;
+    /** Comme RefusRobots.abandon : inutile de continuer le parcours. */
+    this.abandon = true;
+  }
+}
+
+/** Le site a refusé le robot, ou demande une attente trop longue : laissé jusqu'à la collecte suivante. */
+export class HoteSuspendu extends RefusRobots {
+  constructor(url, { motif, statut = null }) {
+    super(url, `site laissé jusqu'à la prochaine collecte : ${motif}`);
+    this.name = "HoteSuspendu";
+    this.motif = motif;
+    this.statut = statut;
+    this.abandon = true;
+  }
+}
+
+/** Retry-After (secondes ou date HTTP) en millisecondes ; null si absent ou illisible. */
+export function delaiRetryAfter(valeur, maintenant) {
+  const v = String(valeur ?? "").trim();
+  if (!v) return null;
+  if (/^\d+$/.test(v)) return Number(v) * 1000;
+  const date = Date.parse(v);
+  return Number.isNaN(date) ? null : Math.max(0, date - maintenant);
+}
+
+/** Motif de refus d'une réponse (401, 403, défi quel que soit le code), ou null. */
+function motifRefus(res) {
+  if (/^\s*challenge\s*$/i.test(res.headers.get("cf-mitigated") ?? "")) return `vérification anti-robot, HTTP ${res.status}`;
+  return res.status === 401 || res.status === 403 ? `HTTP ${res.status}` : null;
+}
+
 const estRedirection = (code) => [301, 302, 303, 307, 308].includes(code);
 
 /** Suit les redirections à la main, pour contrôler chaque saut. */
 async function suivre(url, envoyer, options, avant) {
+  const essais = { faits: 0 }; // réessais de cette requête, tous sauts confondus
   let courante = url;
   for (let i = 0; i <= MAX_REDIRECTIONS; i++) {
     await avant?.(courante);
-    const res = await envoyer(courante, { ...options, redirect: "manual" });
+    const res = await envoyer(courante, { ...options, redirect: "manual" }, essais);
     const vers = estRedirection(res.status) ? res.headers.get("location") : null;
     if (!vers) return { res, url: courante };
     await res.body?.cancel();
@@ -130,9 +184,15 @@ async function suivre(url, envoyer, options, avant) {
 /**
  * `dossier` : cache et incidents partagés entre les processus d'un même run ;
  * null = mémoire seule.
- * `cleSignature` : JWK privé Ed25519 (texte). `undefined` = signature non
- * configurée (clients de test seulement) ; toute autre valeur, vide comprise,
- * active la signature et le signalement de son échec.
+ * `dossierHotes` : sites laissés et derniers envois, partagés de même ; par
+ * défaut `dossier`.
+ * `cleSignature` : JWK privé Ed25519 (texte). Absente ou invalide : aucun envoi.
+ * `arret` : fonction qui rend un motif d'arrêt de la collecte, ou null (contrôle
+ * de la clé en début de run) ; un motif interdit tout envoi.
+ * `essaiSansSignature` : TESTS SEULEMENT, avec un envoi simulé (`envoyer`).
+ * `budgetMs` : temps disponible par hôte pour respecter un Retry-After.
+ * `plafondAttentesMs` : total des attentes de ce genre, tous hôtes et tous
+ * processus du run confondus (partagé par `dossierHotes`).
  * `delaiMinMs` : délai minimal entre deux envois vers un même hôte (un délai
  * plus long s'ajoute en amont, ou dans `observateur.avant`).
  * `horloge` : { maintenant, dormir } (tests).
@@ -142,19 +202,26 @@ async function suivre(url, envoyer, options, avant) {
  * remplace jamais l'envoi du client.
  */
 export function creerClient({
-  envoyer: envoyerBrut = (...a) => fetch(...a),
+  envoyer: envoiFourni,
   dossier = null,
+  dossierHotes = dossier,
   cleSignature,
+  arret = () => null,
+  essaiSansSignature = false,
+  budgetMs = BUDGET_SOURCE_MS,
+  plafondAttentesMs = PLAFOND_ATTENTES_MS,
   maintenant,
   delaiMinMs = DELAI_MIN_PAR_HOTE_MS,
   horloge = HORLOGE_REELLE,
   observateur = null,
 } = {}) {
-  const enMemoire = new Map();
-  const blocages = new Map();
+  if (essaiSansSignature && !envoiFourni) throw new Error("essaiSansSignature : réservé aux tests, avec un envoi simulé");
+  const envoyerBrut = envoiFourni ?? ((...a) => fetch(...a));
+  const enMemoire = new Map(); // origine → { lu, regles: promesse }
   const incidents = [];
   const base = dossier ? join(dossier, "fidwastafid-robots") : null;
-  if (base) mkdirSync(base, { recursive: true });
+  const baseHotes = dossierHotes ? join(dossierHotes, "fidwastafid-robots") : null;
+  for (const d of [base, baseHotes]) if (d) mkdirSync(d, { recursive: true });
 
   const signaler = (incident) => {
     incidents.push(incident);
@@ -162,136 +229,234 @@ export function creerClient({
     if (base) appendFileSync(join(base, "incidents.jsonl"), JSON.stringify(incident) + "\n");
   };
 
-  // Signature : préparée une fois ; un échec est signalé une seule fois par processus.
+  // Signature : préparée au premier envoi (un processus qui n'envoie rien ne signale rien) ; un échec
+  // est définitif et signalé une seule fois par processus.
   let signataire = null;
-  let echecSignature = false;
-  const echec = (raison) => {
-    if (echecSignature) return;
-    echecSignature = true;
-    signaler({ type: "signature", detail: `requêtes envoyées non signées (${raison})` });
+  let echecSignature = null;
+  const refuserSignature = (raison) => {
+    if (!echecSignature) {
+      echecSignature = new SignatureImpossible(raison);
+      signaler({ type: "signature", detail: `signature impossible, aucune requête envoyée (${raison})` });
+    }
+    throw echecSignature;
   };
-  // Préparée au premier envoi : un processus qui n'envoie rien ne signale rien.
-  let prepare = false;
-  const preparer = () => {
-    if (prepare || cleSignature === undefined) return;
-    prepare = true;
+  const exigerSignature = () => {
+    if (echecSignature) throw echecSignature;
+    const motif = arret();
+    if (motif) refuserSignature(motif);
+    if (essaiSansSignature || signataire) return;
     try {
       signataire = creerSignataire(cleSignature, maintenant ? { maintenant } : {});
     } catch (err) {
-      echec(err.message);
+      // SyntaxError de JSON.parse cite le texte lu : jamais recopié, ce serait la clé.
+      refuserSignature(err instanceof SyntaxError ? "clé illisible" : err.message);
     }
   };
-  /** En-têtes d'un envoi : User-Agent imposé, en-têtes Web Bot Auth ajoutés si possible. */
+  /** En-têtes d'un envoi : User-Agent imposé et en-têtes Web Bot Auth. Lève si la signature échoue. */
   const entetesEnvoi = (url, initiaux) => {
-    preparer();
+    exigerSignature();
     const headers = new Headers(initiaux);
     headers.set("User-Agent", USER_AGENT);
     if (signataire) {
       try {
         for (const [k, v] of Object.entries(signataire.entetes(url))) headers.set(k, v);
       } catch (err) {
-        echec(err.message);
+        refuserSignature(err.message);
       }
     }
     return headers;
   };
-  // Délai minimal par hôte (45ᵉ amendement) : chaque envoi réserve son créneau
-  // au moment de l'appel, même en parallèle ; les délais plus longs des sources
-  // (THROTTLE_MS des extracteurs) s'ajoutent en amont et restent inchangés.
-  // 52ᵉ amendement : intervalle d'un hôte = max(delaiMinMs, Crawl-delay déclaré). Le créneau
-  // de chaque envoi est mémorisé (`dernierCreneau`) : l'intervalle appris après la lecture de
-  // robots.txt s'applique dès l'envoi suivant, y compris celui qui suit robots.txt lui-même.
-  const dernierCreneau = new Map();
+
+  // État d'un hôte, en mémoire et, dans un run, en fichier : lu avant chaque envoi, donc vu par
+  // les étapes suivantes (les étapes d'un job s'exécutent l'une après l'autre).
+  const etats = new Map();
+  const nomEtat = (genre, cle) => `${genre}-${createHash("sha256").update(cle).digest("hex")}`;
+  const lireEtat = (genre, cle) => {
+    const nom = nomEtat(genre, cle);
+    const fichier = baseHotes && join(baseHotes, `${nom}.json`);
+    return fichier ? (existsSync(fichier) ? JSON.parse(readFileSync(fichier, "utf8")) : null) : (etats.get(nom) ?? null);
+  };
+  const ecrireEtat = (genre, cle, valeur) => {
+    const nom = nomEtat(genre, cle);
+    if (baseHotes) writeFileSync(join(baseHotes, `${nom}.json`), JSON.stringify(valeur));
+    else etats.set(nom, valeur);
+  };
+  const hoteDe = (url) => new URL(url).host.toLowerCase();
+  // Un site refusé l'est avec et sans « www. ».
+  const siteDe = (url) => hoteDe(url).replace(/^www\./, "");
+
+  const verifierSuspension = (url) => {
+    const s = lireEtat("suspendu", siteDe(url));
+    if (s) throw new HoteSuspendu(url, s);
+  };
+  /** Laisse le site pour tout le run. Un robots.txt en cause est déjà compté « injoignable ». */
+  const suspendre = (url, motif, statut) => {
+    ecrireEtat("suspendu", siteDe(url), { motif, statut });
+    if (new URL(url).pathname !== "/robots.txt") {
+      signaler({ type: "blocage", detail: `${new URL(url).origin} (${motif}, site laissé jusqu'à la prochaine collecte)` });
+    }
+    return new HoteSuspendu(url, { motif, statut });
+  };
+
+  // Rythme par hôte : intervalle = max(delaiMinMs, Crawl-delay déclaré) (45ᵉ et 52ᵉ amendements) ;
+  // les délais plus longs des sources (THROTTLE_MS des extracteurs) s'ajoutent en amont. Le créneau
+  // de chaque envoi est mémorisé : l'intervalle appris après la lecture de robots.txt s'applique
+  // dès l'envoi suivant. `pasAvant` : fin d'un Retry-After.
   const intervalles = new Map(); // hôte → { declare (s) | null, ms }
-  const intervalle = (hote) => intervalles.get(hote)?.ms ?? delaiMinMs;
-  /** Attend le créneau de `url` sur son hôte : jamais deux envois à moins de l'intervalle de l'hôte. */
+  const premierEnvoi = new Map(); // hôte → début de son budget de temps dans ce processus
   const patienter = async (url) => {
-    const hote = new URL(url).host.toLowerCase();
-    const precedent = dernierCreneau.get(hote);
-    const t = Math.max(horloge.maintenant(), precedent === undefined ? -Infinity : precedent + intervalle(hote));
-    dernierCreneau.set(hote, t);
-    const attente = t - horloge.maintenant();
-    if (attente > 0) await horloge.dormir(attente);
+    const hote = hoteDe(url);
+    const present = horloge.maintenant();
+    if (!premierEnvoi.has(hote)) premierEnvoi.set(hote, present);
+    const { dernier = -Infinity, pasAvant = -Infinity, statut = null } = lireEtat("creneau", hote) ?? {};
+    if (pasAvant > present && pasAvant - premierEnvoi.get(hote) > budgetMs) {
+      throw suspendre(url, `HTTP ${statut}, attente demandée de ${Math.ceil((pasAvant - present) / 1000)} s`, statut);
+    }
+    const normal = Math.max(present, dernier + (intervalles.get(hote)?.ms ?? delaiMinMs));
+    if (pasAvant > normal) {
+      // Réservé avant d'attendre : deux sites qui attendent en même temps ne se partagent pas le même reste.
+      const { totalMs = 0 } = lireEtat("attentes", "run") ?? {};
+      const attente = pasAvant - normal;
+      if (totalMs + attente > plafondAttentesMs) {
+        const s = (ms) => Math.ceil(ms / 1000);
+        throw suspendre(url, `HTTP ${statut}, attente demandée de ${s(pasAvant - present)} s, plafond commun de ${s(plafondAttentesMs)} s (déjà ${s(totalMs)} s)`, statut);
+      }
+      ecrireEtat("attentes", "run", { totalMs: totalMs + attente });
+    }
+    const t = Math.max(normal, pasAvant);
+    ecrireEtat("creneau", hote, { dernier: t });
+    if (t > present) await horloge.dormir(t - present);
   };
   /** Applique (et journalise une fois) le Crawl-delay lu dans robots.txt pour `origine`. */
   const appliquerCrawlDelay = (origine, contenu) => {
     const hote = new URL(origine).host.toLowerCase();
-    if (intervalles.has(hote) || contenu === undefined) return;
+    if (contenu === undefined) return;
     const declare = analyserCrawlDelay(contenu);
+    if (intervalles.has(hote) && intervalles.get(hote).declare === declare) return;
     const ms = Math.max(delaiMinMs, declare === null ? 0 : declare * 1000);
     intervalles.set(hote, { declare, ms });
     console.log(`ℹ️ robots — Crawl-delay ${hote} : ${declare === null ? "non déclaré" : `${declare} s`}, intervalle appliqué ${ms / 1000} s`);
   };
-  /** Envoi unique : tout passe ici, robots.txt et redirections compris. Signé après l'attente. */
-  const envoyer = async (url, options = {}) => {
-    await patienter(url);
-    await observateur?.avant?.(url);
-    let res;
-    try {
-      res = await envoyerBrut(url, { ...options, headers: entetesEnvoi(url, options.headers) });
-    } catch (err) {
-      observateur?.apres?.(url, { erreur: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message) });
-      throw err;
-    }
-    observateur?.apres?.(url, { statut: res.status });
-    return res;
+  /** Une seule requête en cours par hôte : après un refus, aucune autre n'est déjà partie. */
+  const files = new Map();
+  const enFile = (hote, tache) => {
+    const suite = (files.get(hote) ?? Promise.resolve()).then(tache);
+    files.set(hote, suite.catch(() => {}));
+    return suite;
   };
-  /** Pour un client qui n'envoie pas lui-même (navigateur de discover-site.mjs) : attente puis en-têtes. */
-  const entetes = async (url, initiaux = {}) => {
-    await patienter(url);
-    return Object.fromEntries(entetesEnvoi(url, initiaux));
-  };
+  /**
+   * Envoi unique : tout passe ici, robots.txt et redirections compris. Signé après l'attente.
+   * `delaiMs` : délai de chaque tentative (les attentes demandées par le site n'y comptent pas).
+   */
+  const envoyer = (url, { delaiMs, ...options }, essais) =>
+    enFile(hoteDe(url), async () => {
+      for (;;) {
+        exigerSignature();
+        verifierSuspension(url);
+        await patienter(url);
+        verifierSuspension(url);
+        await observateur?.avant?.(url);
+        const headers = entetesEnvoi(url, options.headers);
+        let res;
+        try {
+          res = await envoyerBrut(url, { ...options, headers, ...(delaiMs ? { signal: AbortSignal.timeout(delaiMs) } : {}) });
+        } catch (err) {
+          observateur?.apres?.(url, { erreur: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message) });
+          throw err;
+        }
+        observateur?.apres?.(url, { statut: res.status });
+        const refuse = motifRefus(res);
+        if (refuse) {
+          await res.body?.cancel();
+          throw suspendre(url, refuse, res.status);
+        }
+        if (res.status !== 429 && res.status !== 503) return res;
+        await res.body?.cancel();
+        if (essais.faits >= REESSAIS_MAX) throw suspendre(url, `HTTP ${res.status} après ${REESSAIS_MAX} réessais`, res.status);
+        essais.faits++;
+        const present = horloge.maintenant();
+        const attente = delaiRetryAfter(res.headers.get("retry-after"), present) ?? ATTENTE_SANS_RETRY_AFTER_MS;
+        ecrireEtat("creneau", hoteDe(url), { ...lireEtat("creneau", hoteDe(url)), pasAvant: present + attente, statut: res.status });
+      }
+    });
 
   /** { contenu } (règles), ou { injoignable } (rien d'autorisé). */
   async function telecharger(origine) {
     try {
       const { res } = await suivre(`${origine}/robots.txt`, envoyer, {
         headers: { "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(DELAI_ROBOTS_MS),
+        delaiMs: DELAI_ROBOTS_MS,
       });
       if (res.status === 200) return { contenu: await res.text() };
       await res.body?.cancel();
-      // Absent (RFC 9309 : 4xx) : autorisé. 401/403/429 : le robot est bloqué ou
-      // freiné, ce n'est pas une absence.
-      if (res.status >= 400 && res.status < 500 && ![401, 403, 429].includes(res.status)) return { contenu: "" };
+      // Absent : site ouvert. Tout autre code est une erreur : rien n'est lu.
+      // 400 compris (BIOU-2, 25/12/2026) : la RFC 9309 (2.3.1.3) range les 4xx dans « indisponible », et le stockage Azure
+      // des photos de Biougnach répond 400 à /robots.txt (run 51765909138). 401, 403, 429 et 451 restent des refus.
+      if ([400, 404, 410].includes(res.status)) return { contenu: "" };
       return { injoignable: `HTTP ${res.status}` };
     } catch (err) {
+      if (err instanceof SignatureImpossible) throw err;
+      if (err instanceof HoteSuspendu) return { injoignable: err.motif };
       return { injoignable: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message ?? "erreur réseau") };
     }
   }
 
+  const perime = (lu) => horloge.maintenant() - lu >= ROBOTS_VALABLE_MS;
+
   async function chargerRegles(origine) {
     const fichier = base && join(base, `${createHash("sha256").update(origine).digest("hex")}.json`);
-    if (fichier && existsSync(fichier)) return JSON.parse(readFileSync(fichier, "utf8"));
-    const regles = await telecharger(origine);
+    if (fichier && existsSync(fichier)) {
+      const connues = JSON.parse(readFileSync(fichier, "utf8"));
+      if (!perime(connues.lu)) return connues;
+    }
+    const regles = { ...(await telecharger(origine)), lu: horloge.maintenant() };
     if (fichier) writeFileSync(fichier, JSON.stringify(regles));
     if (regles.injoignable) signaler({ type: "injoignable", detail: `${origine}/robots.txt (${regles.injoignable})` });
     return regles;
   }
 
-  function lire(origine) {
-    if (!enMemoire.has(origine)) enMemoire.set(origine, chargerRegles(origine));
-    return enMemoire.get(origine);
+  async function lire(origine) {
+    const connues = await enMemoire.get(origine);
+    if (connues && !perime(connues.lu)) return connues;
+    // Relecture après l'attente : un autre appel peut avoir déjà lancé le chargement.
+    const enCours = enMemoire.get(origine);
+    if (enCours && (await enCours) !== connues) return enCours;
+    const chargement = chargerRegles(origine);
+    enMemoire.set(origine, chargement);
+    return chargement;
   }
 
   /** Raison du refus, ou null si la requête est permise. */
   async function refus(url) {
     const { origin: origine, protocol } = new URL(url);
     if (!/^https?:$/.test(protocol)) return "protocole";
-    if ((blocages.get(origine) ?? 0) >= MAX_BLOCAGES) return "domaine suspendu : il bloque le robot";
+    exigerSignature();
+    verifierSuspension(url);
     const regles = await lire(origine);
+    verifierSuspension(url);
     appliquerCrawlDelay(origine, regles.contenu);
     if (regles.injoignable) return `${RAISON_ABANDON} : ${regles.injoignable}`;
     return robotsParser(`${origine}/robots.txt`, regles.contenu).isAllowed(url, USER_AGENT) ? null : "interdit par robots.txt";
   }
 
-  const autorise = async (url) => (await refus(url)) === null;
+  /** Vrai si l'URL peut être demandée. Lève SignatureImpossible : aucune réponse ne serait vraie. */
+  const autorise = async (url) => {
+    try {
+      return (await refus(url)) === null;
+    } catch (err) {
+      if (err instanceof HoteSuspendu) return false;
+      throw err;
+    }
+  };
 
-  /** fetch, avec robots.txt contrôlé à chaque saut et User-Agent imposé. */
+  /**
+   * fetch, avec robots.txt contrôlé à chaque saut, User-Agent imposé et signature. `delaiMs` : délai
+   * de chaque tentative, à utiliser à la place de `signal`, qui couperait l'attente d'un Retry-After.
+   */
   async function requeter(url, options = {}) {
     const headers = new Headers(options.headers);
     headers.set("User-Agent", USER_AGENT);
-    const { res, url: finale } = await suivre(String(url), envoyer, { ...options, headers }, async (u) => {
+    const { res } = await suivre(String(url), envoyer, { ...options, headers }, async (u) => {
       const raison = await refus(u);
       if (!raison) return;
       const erreur = new RefusRobots(u, raison);
@@ -301,14 +466,6 @@ export function creerClient({
       if (!erreur.abandon) signaler({ type: "refus", detail: `${u} (${raison})` });
       throw erreur;
     });
-    const origine = new URL(finale).origin;
-    if (res.status === 401 || res.status === 403) {
-      const n = (blocages.get(origine) ?? 0) + 1;
-      blocages.set(origine, n);
-      if (n === MAX_BLOCAGES) signaler({ type: "blocage", detail: `${origine} (${n} réponses 401/403 consécutives, domaine suspendu)` });
-    } else {
-      blocages.set(origine, 0);
-    }
     return res;
   }
 
@@ -322,5 +479,5 @@ export function creerClient({
   /** Crawl-delay déclaré et intervalle appliqué par hôte (journal du run, simulations). */
   const delais = () => Object.fromEntries([...intervalles].map(([h, v]) => [h, { crawlDelayS: v.declare, intervalleMs: v.ms }]));
 
-  return { autorise, requeter, entetes, regles, delais, incidents, signe: () => signataire !== null && !echecSignature };
+  return { autorise, requeter, regles, delais, incidents, signe: () => signataire !== null && !echecSignature };
 }

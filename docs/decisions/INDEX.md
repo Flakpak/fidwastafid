@@ -12,7 +12,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 |---|---|---|---|---|---|
 | 1 | 16/07/2026 | Espace membre : accès, rectification, effacement (loi 09-08) | Membres | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 2 | 18/07/2026 | Consentement WhatsApp public | Membres | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine), [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
-| 3 | 19/07/2026 | Édition curateur complète et récupération d'image | Admin | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine), [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 3 | 19/07/2026 | Édition curateur complète et récupération d'image | Admin | modifié par 64 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine), [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 4 | 20/07/2026 | Cron quotidien et route `/api/revalidate` | Pipeline | en vigueur | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
 | 5 | 21/07/2026 | Taxonomie v2 | Catégories | modifié par 22 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 6 | 22/07/2026 | Surface plateforme (RLS) | Sécurité | en vigueur | [§9](../CONTRAT-V1.md#9--sécurité-by-design) |
@@ -54,7 +54,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 42 | 05/12/2026 | Sources high-tech | Collecte | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 43 | 06/12/2026 | Images du pipeline | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 44 | 06/12/2026 | Seuil de remise, disjoncteur et journal des écartés | Pipeline | en partie remplacé par 56 (PR #268, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 45 | 06/12/2026 | Robot signé (Web Bot Auth) et délai minimal d'une seconde par site | Collecte | en vigueur (PR #271, fusionnée le 08/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 45 | 06/12/2026 | Robot signé (Web Bot Auth) et délai minimal d'une seconde par site | Collecte | modifié par 64 (PR #271, fusionnée le 08/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 46 | 07/12/2026 | Fiches de deals expirés et doublons | Site | en vigueur (PR #280, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 47 | 07/12/2026 | Sauvegarde externe et surveillance des tâches | Exploitation | en vigueur (PR #286, fusionnée le 08/12/2026, migration 0049) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 48 | 07/12/2026 | Historique du prix sur la fiche deal | Site | en vigueur (PR #287, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
@@ -72,7 +72,11 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 60 | 17/12/2026 | Charte de la page en arabe | Site | en vigueur (PR #385 fusionnée le 20/12/2026, SEO-11) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 61 | 20/12/2026 | Recherche par mots | Recherche | en vigueur (PR #397, fusionnée le 23/12/2026, RECH-1) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 62 | 20/12/2026 | Correctifs de sécurité automatiques | Sécurité / Exploitation | en brouillon (lot SEC-AUTO-1, PR en brouillon : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; le numéro 61 est réservé à une autre PR) | [§4](../CONTRAT-V1.md#4--contrat-api-v1) |
+| 63 | 23/12/2026 | Offres rattachées à un événement | Domaine | en vigueur (PR #428, fusionnée le 26/12/2026, EV-MARQUAGE) ; texte fourni mot pour mot par Kamel | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 64 | 23/12/2026 | Robot strictement signé | Collecte | en vigueur (PR #431, fusionnée le 24/12/2026, BOT-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 65 | 23/12/2026 | Nouvelles enseignes et revendeurs vérifiés | Collecte | en brouillon (lot SRC-6, PR en brouillon : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; 63 est réservé à EV-MARQUAGE, 64 à BOT-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 66 | 24/12/2026 | Pages prix par type de produit | SEO | en vigueur (PR #435, fusionnée le 25/12/2026, SEO-9) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 67 | 25/12/2026 | Photos AVIF | Pipeline | en vigueur à la fusion de la PR #438 (SOURCES-2) ; texte validé par Kamel mot pour mot | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 

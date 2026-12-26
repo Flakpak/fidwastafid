@@ -12,6 +12,17 @@
 
 export const LIMITE_DISCORD = 2000;
 
+/**
+ * Sépare du résumé les ouvertures et fermetures d'édition (clés « edition-… », amendement 63) : elles partent dans
+ * leur propre message, car le résumé est le dernier bloc du message de fin de run, le premier coupé à 2 000 caractères.
+ */
+export function separerEditions(resume) {
+  const editions = [];
+  const reste = [];
+  for (const [cle, texte] of Object.entries(resume)) (cle.startsWith("edition-") ? editions : reste).push(texte);
+  return { editions: editions.map((t) => t.slice(0, LIMITE_DISCORD)), reste };
+}
+
 /** Étapes du workflow de chaque source attendue : [scraping, insertion] (ids du job `pipeline`). */
 export const ETAPES_SOURCES = {
   "bringo-casablanca": ["scraping", "insertion"],
@@ -83,12 +94,12 @@ const LIBELLES_CAUSE = {
 };
 
 /** Incidents du robot en une ligne, ou null (vérification des disparus : job séparé, après le message de fin de run). */
-export function ligneIncidents({ domaines, urlsRefusees, suspendus, nonSignes }) {
+export function ligneIncidents({ domaines, urlsRefusees, suspendus, sansSignature }) {
   const parties = [
     domaines.size ? `domaines injoignables : ${[...domaines].map(([h, c]) => `${h} (${c})`).join(", ")}` : null,
     urlsRefusees.length ? `URL refusées par robots.txt : ${urlsRefusees.length}` : null,
     suspendus ? `domaines suspendus : ${suspendus}` : null,
-    nonSignes ? `incidents de signature (Web Bot Auth) : ${nonSignes}` : null,
+    sansSignature ? `signature impossible (Web Bot Auth), aucune requête envoyée : ${sansSignature} étape(s)` : null,
   ].filter(Boolean);
   return parties.length ? `🤖 ${parties.join(" · ")}` : null;
 }
@@ -114,7 +125,7 @@ export function analyserIncidents(incidents = []) {
   const domaines = new Map(); // hôte → cause
   const refus = [];
   let suspendus = 0;
-  let nonSignes = 0;
+  let sansSignature = 0;
   for (const i of incidents) {
     if (i.type === "injoignable") {
       const hote = hoteDe(i.detail) ?? i.detail;
@@ -125,11 +136,11 @@ export function analyserIncidents(incidents = []) {
     } else if (i.type === "blocage") {
       suspendus++;
     } else if (i.type === "signature") {
-      nonSignes++;
+      sansSignature++;
     }
   }
   const urlsRefusees = [...new Set(refus)];
-  return { domaines, urlsRefusees, suspendus, nonSignes };
+  return { domaines, urlsRefusees, suspendus, sansSignature };
 }
 
 /**
@@ -182,7 +193,7 @@ export function statutRun(sources, etapesAvalEnEchec = []) {
 
 /** Étapes aval dont le résultat n'est ni « success » ni « skipped » par choix : libellés des échecs. */
 export function etapesAvalEnEchec(etapes = {}) {
-  return Object.entries(ETAPES_AVAL)
+  return Object.entries({ cle_robot: "contrôle de la clé du robot", ...ETAPES_AVAL })
     .filter(([id]) => ["failure", "cancelled"].includes(etapes[id]?.outcome))
     .map(([, libelle]) => libelle);
 }
@@ -195,10 +206,10 @@ const ENTETES = {
 
 /**
  * Message unique de fin de run, ≤ 2 000 caractères.
- * Priorité de conservation : en-tête, lien, bilan chiffré, sources en échec, étapes aval, puis le
- * reste ; ce qui ne tient pas est remplacé par « … et N autres ».
+ * Priorité de conservation : en-tête, lien, bilan chiffré, étapes aval, alertes, sources en échec,
+ * offres non publiées faute de photo, puis le reste ; ce qui ne tient pas est remplacé par « … et N autres ».
  */
-export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], resume = [], limite = LIMITE_DISCORD, mode = null }) {
+export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], alertes = [], photos = [], resume = [], limite = LIMITE_DISCORD, mode = null }) {
   const statut = statutRun(sources, aval);
   const collectees = sources.filter((s) => s.statut !== "echec").length;
   const inseresTotal = sources.reduce((n, s) => n + s.inseres, 0);
@@ -210,7 +221,7 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
   const bilan = [
     `Domaines injoignables : ${incidents.domaines.size}${domaines.length ? ` — ${domaines.join(", ")}` : ""}`,
     `URL refusées par robots.txt : ${incidents.urlsRefusees.length} · domaines suspendus : ${incidents.suspendus}` +
-      (incidents.nonSignes ? ` · requêtes NON signées (Web Bot Auth) : ${incidents.nonSignes} incident(s)` : ""),
+      (incidents.sansSignature ? ` · signature impossible (Web Bot Auth), aucune requête envoyée : ${incidents.sansSignature} étape(s)` : ""),
   ];
   const lignesSources = (statuts) =>
     sources
@@ -227,7 +238,9 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
   const fixes = [entete, run, ...bilan].filter(Boolean);
   const blocs = [
     { titre: null, lignes: aval.length ? [`Étapes aval en échec : ${aval.join(", ")}`] : [] },
+    { titre: null, lignes: alertes },
     { titre: "Sources en échec ou dégradées :", lignes: lignesSources(["echec", "degrade"]) },
+    { titre: null, lignes: photos },
     { titre: "Sans insertion :", lignes: sansInsertion.length ? [sansInsertion.join(", ")] : [] },
     { titre: "Sources ok :", lignes: lignesSources(["ok"]) },
     { titre: "Résumé du run :", lignes: resume },

@@ -22,6 +22,7 @@ const leve = async (f) => {
 function reseau(pages, dossier = null) {
   const envois = [];
   const client = creerClient({
+    essaiSansSignature: true,
     delaiMinMs: 0, // délai par hôte éprouvé à part (web-bot-auth.test.mjs)
     dossier,
     envoyer: async (url, options) => {
@@ -57,10 +58,10 @@ console.log("robots — autorise()");
   check("Bringo : ?limit, ?page=, ?sorting interdits", !(await autorise(`${B}?limit=100`)) && !(await autorise(`${B}?page=2`)) && !(await autorise(`${B}?sorting=x`)));
   check("Bringo : sans paramètre autorisé", await autorise(B));
 }
-for (const code of [404, 400, 410]) {
+for (const code of [400, 404, 410]) {
   check(`robots.txt ${code} → autorisé`, await reseau({ [`${H}/robots.txt`]: [code] }).autorise(`${H}/a`));
 }
-for (const code of [500, 503, 403, 429]) {
+for (const code of [401, 403, 418, 429, 500, 502, 503]) {
   const c = reseau({ [`${H}/robots.txt`]: [code] });
   check(`robots.txt ${code} → rien d'autorisé, signalé une fois`, !(await c.autorise(`${H}/a`)) && !(await c.autorise(`${H}/b`)) && c.incidents.length === 1 && c.incidents[0].type === "injoignable");
 }
@@ -86,17 +87,7 @@ console.log("robots — client unique");
   check("redirection permise suivie", (await c.requeter(`${H}/b`)).status === 200 && c.envois.at(-1).url === `${H}/c`);
   check("redirection d'un POST refusée", (await leve(() => c.requeter(`${H}/b`, { method: "POST" }))) !== null);
 }
-{
-  const c = reseau({ [`${H}/x`]: [403] });
-  for (let i = 0; i < 3; i++) await c.requeter(`${H}/x`);
-  const n = c.envois.length;
-  check("3 réponses 403 → domaine suspendu, aucune autre requête", (await leve(() => c.requeter(`${H}/a`))) instanceof RefusRobots && c.envois.length === n && c.incidents.some((i) => i.type === "blocage"));
-}
-{
-  const c = reseau({ [`${H}/x`]: [403] });
-  for (const u of ["x", "x", "a", "x", "x"]) await c.requeter(`${H}/${u}`);
-  check("403 non consécutifs → pas de suspension", c.incidents.length === 0);
-}
+// Arrêt au premier refus, Retry-After et réessais : bot-2.test.mjs.
 
 console.log("robots — partage entre processus et alerte");
 {

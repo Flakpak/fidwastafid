@@ -11,9 +11,10 @@
 // ============================================================
 
 import { lireBilanRun } from "@fidwastafid/ingestion/lib/lectures.mjs";
-import { analyserIncidents, etapesAvalEnEchec, evaluerSources, lireSourcesAttendues, messageFinRun } from "./_lib/messageFinRun.mjs";
+import { analyserIncidents, etapesAvalEnEchec, evaluerSources, lireSourcesAttendues, messageFinRun, separerEditions } from "./_lib/messageFinRun.mjs";
 import { ligneAnomalie } from "./_lib/plafondInsertion.mjs";
-import { lireResume } from "./_lib/resumeRun.mjs";
+import { lignesPhotosNonLues } from "./_lib/photosNonLues.mjs";
+import { lireAlertes, lireResume } from "./_lib/resumeRun.mjs";
 import { envoyerAlerte } from "./_lib/verifierDisparus.mjs";
 import { lireIncidents } from "./robots.mjs";
 import { creerAcces, ErreurConfiguration } from "./_lib/acces.mjs";
@@ -76,19 +77,24 @@ if (anomalie) notes.push(anomalie);
 const incidents = analyserIncidents(lireIncidents(RUNNER_TEMP));
 const sources = evaluerSources({ attendues, lignes, etapes, incidents });
 const jour = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
+const { editions, reste } = separerEditions(lireResume(RUNNER_TEMP));
 const message = messageFinRun({
   jour,
   run: RUN_URL,
   sources,
   incidents,
   aval: etapesAvalEnEchec(etapes),
-  resume: [...notes, ...Object.values(lireResume(RUNNER_TEMP))],
+  alertes: lireAlertes(RUNNER_TEMP),
+  photos: lignesPhotosNonLues(RUNNER_TEMP),
+  resume: [...notes, ...reste],
   mode: acces?.mode ?? "configuration invalide",
 });
-console.log(message);
-try {
-  await envoyerAlerte(message, DISCORD_ALERTE_WEBHOOK);
-} catch (err) {
-  console.error(`::error::${err.message}`);
-  process.exitCode = 1;
+for (const texte of [message, ...editions]) {
+  console.log(texte);
+  try {
+    await envoyerAlerte(texte, DISCORD_ALERTE_WEBHOOK);
+  } catch (err) {
+    console.error(`::error::${err.message}`);
+    process.exitCode = 1;
+  }
 }

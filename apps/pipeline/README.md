@@ -120,7 +120,7 @@ que de les interpréter lui-même.
 
 `.github/workflows/pipeline-quotidien.yml` est déclenché chaque jour à 05:07 UTC
 (heure marocaine) par pg_cron (migration 0036), cron GitHub de 05:00 en secours, + `workflow_dispatch` pour un run manuel de test :
-`expirer-auto-draft` → `scraper-bringo` (Casablanca, `bringo-categories.txt`)
+`expirer-auto-draft` → `scraper-bringo` (Casablanca, liste du dernier inventaire réussi ; `bringo-categories.txt` en repli, avec alerte)
 → `insert-deals` → trois sources secondaires **isolées** (`scraper-inwi`,
 `scraper-universparadiscount`, `scraper-decathlon`, chacune suivie de son
 `insert-deals` ; `continue-on-error` sur chacune : un échec d'une source

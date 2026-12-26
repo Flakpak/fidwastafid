@@ -38,6 +38,8 @@ const FICHE = deal(30);
 const ANNONCE = deal(35);
 let jour = "2026-12-16";
 let annonces: Deal[] = [];
+let enseignes: { slug: string; nom: string }[] = [];
+let constatees: { evenement: string; annee: number; debut: string; finFenetre: string; fermee: boolean }[] = [];
 
 const simuler = (chemin: string, exports: Record<string, unknown>) =>
   mock.module(new URL(chemin, import.meta.url).href, { namedExports: exports });
@@ -59,8 +61,14 @@ simuler("../src/app/api/v1/_lib/hubs.ts", {
   compterEnseignes: async () => [],
   fetchDealsEvenement: async () => DEALS,
   fetchDealsAnnonces: async () => annonces,
+  resumeAnnonces: async () => ({ nombre: annonces.length, enseignes }),
   fetchListeEvenement: async () => ({ data: annonces, nextCursor: null, complement: DEALS, total: 6, categories: [], petitPrix: false }),
   jourDeLaPage: async () => ({ jour, maintenant: Date.parse(`${jour}T12:00:00Z`) }),
+});
+const { avecEditionsConstatees } = await import("../src/lib/hubs.js");
+simuler("../src/app/api/v1/_lib/evenements.ts", {
+  evenementsDuSite: async () => avecEditionsConstatees(constatees),
+  vitrineEvenement: async () => ({ deals: DEALS, nombre: DEALS.length, edition: null }),
 });
 simuler("../src/app/api/v1/_lib/votes.ts", { fetchMesVotes: async () => ({}) });
 simuler("../src/app/api/v1/_lib/deals.ts", {
@@ -128,6 +136,16 @@ await check(
 jour = "2027-02-15";
 annonces = [ANNONCE];
 await check("Ramadan, avec offre rattachée", evenement("ramadan"), `h1 h2 ${cartes("h3", 14)} h2 h3 h2 ${cartes("h3", 5)}`);
+// Édition constatée des soldes d'hiver (amendement 63) : l'offre rattachée entre aussi dans la ligne
+// (6 cartes, leur copie, 4 fixes) ; le bloc des enseignes s'ajoute à partir de deux.
+jour = "2027-01-05";
+constatees = [{ evenement: "soldes-hiver", annee: 2027, debut: "2027-01-02", finFenetre: "2027-02-28", fermee: false }];
+enseignes = [{ slug: "marjane", nom: "Marjane" }];
+await check("soldes d'hiver en édition, une enseigne", evenement("soldes-hiver"), `h1 h2 ${cartes("h3", 16)} h2 h3 h2 ${cartes("h3", 5)} h2 ${cartes("h3", 4)}`);
+enseignes = [...enseignes, { slug: "kiabi", nom: "Kiabi" }];
+await check("soldes d'hiver en édition, deux enseignes", evenement("soldes-hiver"), `h1 h2 ${cartes("h3", 16)} h2 h2 h3 h2 ${cartes("h3", 5)} h2 ${cartes("h3", 4)}`);
+constatees = [];
+enseignes = [];
 jour = "2026-12-16";
 annonces = [];
 await check("fiche deal", () => Fiche({ params: p({ slugAndId: `produit-${FICHE.titre.split(" ")[1]}-${FICHE.publicId}` }) }), "h1 h2 h3 h3 h2");

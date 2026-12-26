@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Deal, VoteSens } from "@fidwastafid/schemas";
 import { DealCard } from "../components/DealCard.js";
+import { VoirAussiPrix } from "../components/VoirAussiPrix.js";
+import { produitPourRecherche } from "../lib/pagesPrixRecherche.js";
 import { construireParamsFeed, fusionnerSansDoublon, messageErreurFeed } from "../lib/feedPagination.js";
 import {
   ANCRE_RESULTATS,
@@ -308,6 +310,7 @@ export function Feed({
   // du badge ni de « Réinitialiser » : c'est la page elle-même.
   const nbActifs = nbFiltresActifs(categorieFigee ? { ...filtres, categorie: "" } : filtres);
   const resume = resumeFiltres(filtres);
+  const produitRecherche = produitPourRecherche(filtres.q);
   // Même raison que nbActifs : sur une page catégorie vide sans autre filtre,
   // « Élargir » ramènerait à la même page — c'est un feed vide, pas une
   // recherche infructueuse.
@@ -411,6 +414,8 @@ export function Feed({
           </div>
 
           <main className={`${MARGES_CONTENU} py-4`}>
+            {/* Recherche d'un produit qui a sa page prix (amendement 66) : lien au-dessus des résultats. */}
+            {produitRecherche && <VoirAussiPrix produits={[produitRecherche]} className="mb-3" />}
             <div className="flex flex-col gap-3">
             {deals.length === 0 && !chargement && !erreur && (
               // État vide EXPLIQUÉ : ce qui a été filtré, et de quoi élargir.
