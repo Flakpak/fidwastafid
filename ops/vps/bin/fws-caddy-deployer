@@ -29,6 +29,10 @@ COURANT="$ETAT/caddy-image.env"
 IMAGE="$(github_image caddy)"
 ECHEC="$ETAT/caddy-image-echec"
 compose() { docker compose -f "$ETC/compose.yml" "$@"; }
+# Options du conteneur jetable de validation : celles du service (NET_BIND_SERVICE) ; sans elle, le binaire de notre image
+# (setcap cap_net_bind_service) ne s'exécute pas avec « --cap-drop ALL » (« exec /usr/bin/caddy: operation not permitted »).
+# Une seule ligne : la CI la lit (caddy-image.yml) pour valider l'image construite avec exactement ces options.
+OPTIONS_VALIDATION=(--rm --network none --cap-drop ALL --cap-add NET_BIND_SERVICE)
 
 alerte() { "$ALERTE" "$*" || true; }
 journal() { logger -t fws-caddy-deployer -- "$*"; echo "$*"; }
@@ -122,7 +126,7 @@ case "$version" in
     exit 1
     ;;
 esac
-if ! docker run --rm --network none --cap-drop ALL \
+if ! docker run "${OPTIONS_VALIDATION[@]}" \
   -v "$ETC/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$ETC/secrets/origine-cert:/certs/origine.pem:ro" -v "$ETC/secrets/origine-cle:/certs/origine.key:ro" \
   -v "$ETC/cloudflare-aop-ca.pem:/certs/cloudflare-aop-ca.pem:ro" -v "$ETC/maintenance:/maint:ro" -v /srv/fidwastafid/sauvegardes:/sauvegardes:ro \
   "$nouveau" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then

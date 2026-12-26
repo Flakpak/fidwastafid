@@ -132,4 +132,9 @@ echo reouverte > "$T/etat/bascule/etat"
 lancer || ko "installation refusée après la bascule ($(cat "$T/sortie"))"
 [ "$(n_appels 'cosign verify')" -eq 1 ] && [ "$(n_appels COMPOSE-UP)" -eq 1 ] && ok "témoin : maintenance levée et bascule terminée, l'installation reprend au passage suivant" || ko "l'installation ne reprend pas"
 
+# 8. options du conteneur de validation : NET_BIND_SERVICE obligatoire (binaire avec setcap, vu en production le 21/12/2026)
+etat_initial
+lancer || ko "installation refusée ($(cat "$T/sortie"))"
+grep -E '^docker run ' "$T/appels" | grep -q -- '--cap-drop ALL --cap-add NET_BIND_SERVICE' && ok "validation : conteneur jetable lancé avec --cap-add NET_BIND_SERVICE" || ko "validation sans NET_BIND_SERVICE"
+
 echo "caddy-deployer : tout est passé"
