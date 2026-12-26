@@ -83,10 +83,10 @@ export const CATEGORIES_ORIGINE = {
       "accessoires-de-maison",
     ]),
     ...vers("Beauté", ["deodorants-hommes", "deodorants-femmes", "cremes-gels-tout-usage", "masques-huiles", "mousse-gel-a-raser"]),
-    ...vers("Électroménager", ["appareils-de-coiffure", "seche-cheveux", "lisseurs-brosses-fers-a-boucler", "fer-a-repasser-defroisseurs"]),
-    ...vers("Alimentaire", ["gateaux-tartes", "eaux-gazeuses"]),
-    ...vers("Mode", ["bagagerie"]),
-    ...vers("Enfants & Jouets", ["pampers", "dodot"]), // couches
+    ...vers("Électroménager", ["appareils-de-coiffure", "seche-cheveux", "lisseurs-brosses-fers-a-boucler", "fer-a-repasser-defroisseurs", "pese-personne"]),
+    ...vers("Alimentaire", ["gateaux-tartes", "eaux-gazeuses", "mexicain", "emmental-comte-gouda", "fromages-a-la-coupe", "poulet", "produits-festifs"]),
+    ...vers("Mode", ["bagagerie", "pulls"]),
+    ...vers("Enfants & Jouets", ["pampers", "dodot", "puericultures"]), // couches, puériculture
     ...vers("Bricolage & Jardin", ["piles-alcalines"]), // comme « AUTO, BRICO » / « PILES » d'Aswak
     // Pas de catégorie « Animaux » dans l'enum.
     ...vers(null, ["accessoires-pour-chiens", "accessoires-pour-chats", "chiens", "chats", "animaux"]),

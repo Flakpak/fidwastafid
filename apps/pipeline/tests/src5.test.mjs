@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { creerClient, creerBudgetTemps } from "@fidwastafid/robot";
 import { SOURCES_SRC5, SLUGS_SRC5 } from "../_lib/sourcesSrc5.mjs";
-import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher, parsePrix, produitsJsonLd } from "../_lib/collecteSrc5.mjs";
+import { categoriser, parseShopify, parseWoo, parsePrestashop, parseYvesRocher, parsePrix, produitsJsonLd } from "../_lib/collecteSrc5.mjs";
 import { collecter, MAX_PAGES } from "../scraper-src5.mjs";
 import { evaluerRemise } from "../remise.mjs";
 import { lirePrestashop, lireYvesRocher, lireShopifyJs, ficheProduitPrestashop } from "../_lib/lecteursProduit.mjs";
@@ -241,6 +241,12 @@ console.log("SRC-5 — collecte (faux réseau, horloge simulée)");
     const e = await collecter("mobilia", SOURCES_SRC5.mobilia, { lire: m.lireReseau(SOURCES_SRC5.mobilia), budget: m.budget, journaliser: sans });
     check(`Crawl-delay 60 s : arrêt à 15 minutes avec ce qui est lu (${m.urls.length} pages), « partiel »`, e.partiel && m.urls.length >= 14 && m.urls.length <= 16 && e.deals.length > 0 && m.client.delais()["mobilia.ma"].intervalleMs === 60_000);
     check("Crawl-delay : le délai n'est jamais réduit (tous les écarts ≥ 60 s)", m.temps() >= (m.urls.length - 1) * 60_000);
+  }
+  {
+    // OFFRES-1 : « CONSOLE » et « COSMO-TV » chez un marchand de meubles.
+    const c = (source, titre) => categoriser(source, SOURCES_SRC5[source], titre, []);
+    check("magasin de meubles : console et meuble TV en « Maison »", ["CONSOLE", "COSMO-TV", "Console Cortado - Noyer", "Commode"].every((t) => c("mobilia", t) === "Maison" && c("guzelhome", t) === "Maison"));
+    check("autres sources : une console reste en « High-Tech »", c("electrobousfiha", "CONSOLE") === "High-Tech");
   }
   {
     // Crawl-delay 2 s : tout est lu dans le budget, non partiel.

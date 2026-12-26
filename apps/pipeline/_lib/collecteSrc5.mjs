@@ -39,8 +39,12 @@ export function categoriser(source, cfg, titre, origines) {
   if (cfg.rayons) return categorieParRayon(cfg, origines) ?? mapCategorie("", titre, origines.join(" "), { source, origines });
   const rayon = origines.join(" ");
   const c = mapCategorie("", titre, rayon, { source, origines });
+  // OFFRES-1 : un magasin de meubles ne vend ni télévision ni console de jeux (« CONSOLE », « COSMO-TV »).
+  if (c === "High-Tech" && cfg.categorieDefaut === "Maison" && MEUBLE_NOMME_TV.test(titre.toLowerCase())) return cfg.categorieDefaut;
   return c === "Autre" ? cfg.categorieDefaut : c;
 }
+
+const MEUBLE_NOMME_TV = /(?<!\p{L})(?:console|tv)(?!\p{L})/u;
 
 // ---------- Shopify ----------
 
