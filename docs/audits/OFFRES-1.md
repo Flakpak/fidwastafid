@@ -18,9 +18,33 @@ Une page n'est gardée que si elle apporte une offre qu'aucune autre page gardé
 - **Doublons** : une offre vue sur plusieurs pages compte une fois ; les paramètres du lien (`?s=…`) sont retirés.
 - **Rayon** : « Crayon Sourcils », « Lait Protecteur » ou « Découverte Vanille » tombaient en fournitures scolaires, alimentaire ou maison ; tout reste en Beauté.
 
-**Pages suivantes non lues.** Neuf pages annoncent une suite (`/page/2/…`, jusqu'à 9 pages pour le maquillage). La limite de 40 demandes n'a pas permis de les vérifier : elles ne sont pas lues. Une offre peut donc passer en page 2 : l'expiration par absence est coupée pour cette source tant qu'une suite est annoncée, le contrôle des fiches prend le relais.
+**Liens.** Sur les 12 collectes archivées depuis l'arrivée de l'enseigne (14 au 26/12, celle du 18 manque), 19 offres enregistrées, **aucune avec un lien à paramètres** ; aucune non plus parmi les 5 en ligne. Rien à corriger. Un essai en base le garantit pour la suite (`offres-1-db.test.mjs`) : même fiche annoncée avec `?s=26792`, puis `?s=1` au même prix, puis sans paramètre à un autre prix. Une seule fiche, toujours en ligne, adresse et historique des prix gardés.
 
-**Promotion permanente ?** Sur les 19 offres suivies du 14 au 26/12, 13 promotions se sont terminées (retour au prix barré). Cinq sont restées en promotion à chaque lecture : L'Evidence, Comme une Evidence, Granit Bleu, Huile Nacrée Monoï, Huile tradition Monoï. Treize jours ne suffisent pas pour conclure ; aucun prix barré n'a été relevé en hausse.
+**Pages suivantes.** Dix listes gardées annoncent une suite, 57 pages en tout (et non neuf, comme écrit d'abord). Seconde lecture signée le 26/12, exécution 52002947788 : 40 demandes, aucun refus, 39 pages lues. Elles apportent **118 offres valables, en stock et jamais lues**, remise moyenne 44 %, en plus des 104 des premières pages (105 annoncées d'abord : l'une avait déjà été relevée sans être remisée).
+
+| Liste | Pages lues | Offres jamais lues, par page | De plus, sans les pages déjà comptées |
+|---|---|---|---|
+| promotion_solaire | 2 | 2 | 2 |
+| coffrets_beaute | 2, 3 | 10, 0 | 10, 0 |
+| collection_fin_dannee_2026 | 2, 3 | 5, 0 | 5, 0 |
+| promotion_parfum | 2, 3 | 15, 6 | 15, 6 |
+| promotion_idee_cadeau | 2 à 4 | 14, 7, 4 | 14, 7, 0 |
+| promotion_soins_visage | 2 à 4 | 1, 11, 1 | 1, 11, 1 |
+| promotion_soin_visage | 2 à 4 | 4, 5, 8 | 1, 2, 1 |
+| promotion_maquillage | 2 à 9 | 7, 6, 2, 4, 2, 3, 4, 0 | 7, 3, 0, 0, 0, 2, 0, 0 |
+| soldes_50 | 2 à 10 | 10, 5, 9, 7, 9, 10, 9, 6, 6 | 0, 0, 0, 0, 7, 7, 9, 1, 0 |
+| promotion_cosmetique | 2 à 7 sur 25 | 3, 3, 3, 5, 3, 7 | 2, 0, 1, 2, 0, 1 |
+
+- Les pages 8 à 25 de `promotion_cosmetique` n'ont pas été lues : leur apport n'est pas connu.
+- **Lecture ajoutée** : 30 pages suivantes au plus par jour, à tour de rôle ; les 57 sont donc lues en deux jours, avant les 2,5 jours où la vérification reprend une offre non revue. Le nombre de pages est relu chaque jour sur la première page de chaque liste.
+- **Expiration par absence** : coupée tant qu'une page annoncée n'a pas été lue le jour même, donc aujourd'hui tous les jours. Un refus arrête la lecture ; une page disparue est sautée.
+- Rejeu sur les pages gardées : 28 puis 29 pages suivantes, 222 offres jamais lues en deux jours. Avec 100 nouvelles offres au plus par jour, elles entrent en trois jours.
+
+**Promotion permanente ?** Sur les 19 offres suivies du 14 au 26/12, 13 promotions se sont terminées (retour au prix barré). Cinq sont restées en promotion à chaque lecture : L'Evidence, Comme une Evidence, Granit Bleu, Huile Nacrée Monoï, Huile tradition Monoï. Treize jours ne suffisent pas pour conclure ; aucun prix barré n'a été relevé en hausse. **À relire vers le 10/01/2027** ; elles restent en ligne d'ici là :
+
+| Offre | À regarder |
+|---|---|
+| L'Evidence, Comme une Evidence, Granit Bleu, Huile Nacrée Monoï, Huile tradition Monoï | jours sans promotion depuis le 14/12, et prix barré, dans les relevés de prix. Aucun jour au prix barré : promotion permanente probable, à décider avec Kamel |
 
 ## B. Rayons
 
@@ -85,7 +109,9 @@ Fiche `pack-gold` relue : « Lit 160 x 200 cm + sommier + coffre + 2 tables de c
 | Duo tables basses ([a](https://mobilia.ma/products/duo-tables-basses-18), [b](https://mobilia.ma/products/duo-tables-basses-15)) | 4 590 | 6 990 et 5 390 | 10 | mêmes tables |
 | Table LINEN ([a](https://mobilia.ma/products/table-a-manger-linen), [b](https://mobilia.ma/products/table-a-manger-linen-1)) | 2 590 | 3 990 et 2 990 | 30 | probablement la même |
 
-Aucun seuil ne les sépare : de vrais produits distincts ont un écart plus faible (fauteuils bleu et turquoise : 5 ; clic-clac noir et jaune : 7). La règle « lien et photo différents » de l'amendement 70 publierait donc le même meuble deux fois, parfois avec deux prix barrés.
+Aucun seuil ne les sépare : de vrais produits distincts ont un écart plus faible (fauteuils bleu et turquoise : 5 ; clic-clac noir et jaune : 7). La règle demandée, « lien et photo différents », publierait donc le même meuble deux fois, parfois avec deux prix barrés.
+
+**Raison de l'arrêt : même meuble, deux adresses, deux photos.** L'amendement prévu pour cette règle est retiré du contrat et de l'INDEX, son numéro redevient libre. La règle actuelle ne change pas : même titre et même prix, la seconde offre reste écartée.
 
 Dix exemples, avec leurs deux photos :
 
@@ -104,14 +130,24 @@ Dix exemples, avec leurs deux photos :
 
 Coût mesuré, si la partie reprenait : environ une seconde par photo ; 114 photos ont pris 76 secondes, sites lus en parallèle.
 
-L'amendement 70 est dans la branche, comme demandé, mais **aucun code ne l'applique** : à décider avant la fusion.
-
 ## Parité, durée, retour en arrière
 
 | Partie | Effet sur les autres sources | Durée ajoutée | Retour en arrière |
 |---|---|---|---|
-| A | aucun : options lues chez Yves Rocher seulement | 14 demandes par jour, 1 s d'intervalle ; le lundi, 1 à 11 de plus | annuler le commit A |
-| B | les changements de rayon ci-dessus, rien d'autre | aucune | annuler le commit B ; `scripts/audit/offres-1/retour.sql` pour les offres corrigées |
+| A | aucun : options lues chez Yves Rocher seulement | 42 à 43 demandes de plus par jour (14 premières pages, 28 ou 29 suivantes), environ 45 s ; le lundi, 1 à 11 demandes de plus | pages suivantes seules : annuler `5f3eb77`, ou `suitesParJour: 0` ; toute la partie : annuler `5f3eb77` puis `362a579` |
+| B | les changements de rayon ci-dessus, rien d'autre | aucune | annuler `75b33e1` (conflit attendu sur `rejeu-categories.mjs`, un script d'audit : accepter sa suppression) ; `scripts/audit/offres-1/retour.sql` pour les offres corrigées |
 | C | aucun | aucune | `scripts/audit/offres-1/retour.sql` |
 
-Les fichiers `0003` et `0004` s'exécutent **tout seuls** à la prochaine mise en ligne du serveur. Relancer `preparer-rayons.mjs` juste avant : la liste vieillit.
+**Durée de la collecte complète, un jour chargé.** Estimation, à partir des 13 collectes du 14 au 26/12 (1,6 s par photo) et des estimations de SRC-6 et SRC-8. La vérification est déjà déduite : SRC-6 la met dans un job à part.
+
+| Part | Premiers jours, base du 19/12 | Une fois les stocks entrés, base du 19/12 | Une fois les stocks entrés, base du 26/12 |
+|---|---|---|---|
+| 18 sources actuelles | 32 min | 32 min | 14 min |
+| SRC-6 | 20 min | 12 min | 12 min |
+| SRC-8 (Skechers à part) | 21 min | 15 min | 15 min |
+| OFFRES-1 | 1 min de lecture, 3 min de photos | 1 min | 1 min |
+| Total | **77 min** | **60 min** | **42 min** |
+
+**La limite de 60 minutes n'est donc pas garantie un jour chargé**, et ne le serait pas non plus sans OFFRES-1 (73 min les premiers jours, au-delà de la limite du job, 70 min). Ce lot n'y pèse que 1 à 4 minutes. Conséquence : mettre OFFRES-1 en ligne seulement quand la collecte, SRC-6 et SRC-8 compris, tient en 55 minutes.
+
+Les fichiers `0003` et `0004` s'exécutent **tout seuls** à la prochaine mise en ligne du serveur, et chacun affiche son compte. Refaire la liste des rayons juste avant (`bash scripts/audit/offres-1/refaire-liste.sh`, environ 30 secondes) : elle vieillit. Refaite le 26/12 au soir, elle est identique ; elle couvre aussi les enseignes de SRC-6 et SRC-8, qui seront entrées avec les anciennes règles.
