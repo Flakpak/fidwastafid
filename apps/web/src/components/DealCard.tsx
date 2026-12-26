@@ -54,8 +54,11 @@ export function DealCard({
   monVote,
   variant,
   vuLe,
+  badge,
 }: {
   deal: Deal;
+  /** Offre que l'enseigne rattache à l'événement (amendement 63) : pages événement seulement. */
+  badge?: string;
   monVote?: VoteSens | null;
   /** "evenement" (CONTRAT-V1 §3, vingt-septième amendement) : âge depuis `vuLe`, sans description. */
   variant?: "evenement";
@@ -124,8 +127,10 @@ export function DealCard({
       <div className="flex-1 min-w-0 flex flex-col gap-1.5 p-3">
         {/* a. Ligne haute : pilule de vote + urgence/tendance. */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2">
+          {/* Sur téléphone, le badge d'événement passe sous le vote au lieu d'être coupé par la carte. */}
+          <div className={`flex items-center gap-2${badge ? " flex-wrap" : ""}`}>
             <CardVote publicId={deal.publicId} initialScore={deal.score} monVote={monVote} />
+            {badge && <Badge variant="accent">{badge}</Badge>}
             {isHot && (
               <Badge variant="hot">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true" className="w-3 h-3">

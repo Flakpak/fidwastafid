@@ -33,6 +33,7 @@ import { estPurgeSql } from "./rejetPurge.mjs";
 import { chargerFiches, choisirLigneReactivable, porteeRejet, reactiverLigne, reconcilierActives } from "./ficheProduit.mjs";
 import { chargerPrixAilleurs, clesPlates, clesProduit, prixBarreGonfle } from "./prixBarreGonfle.mjs";
 import { estEpuise, indexerReleves } from "./disponibilite.mjs";
+import { marquerEvenements } from "./evenementsBase.mjs";
 
 // ---------- Description depuis la fiche produit (Bringo uniquement) ----------
 const BRINGO_LIEN_RE = /^https:\/\/(www\.)?bringo\.ma\//i;
@@ -118,6 +119,29 @@ export function creerEffetsApi({ imagesActives = true } = {}) {
 }
 
 /**
+ * Marquage des événements (amendement 63) : jamais bloquant. Un échec est annulé seul, puis noté : les deals, les prix
+ * et le bilan du dépôt restent écrits. Mode API : le dépôt est déjà dans une transaction, d'où le point de reprise.
+ */
+async function marquerSansBloquer(client, { dansTransaction, noter, journal, ...p }) {
+  const [debut, fin, annuler] = dansTransaction
+    ? ["savepoint marquage", "release savepoint marquage", "rollback to savepoint marquage"]
+    : ["begin", "commit", "rollback"];
+  const lignes = [];
+  await client.query(debut);
+  try {
+    await marquerEvenements(client, { ...p, journal, noter: (l) => lignes.push(l) });
+    await client.query(fin);
+  } catch (err) {
+    await client.query(annuler);
+    const texte = `⚠️ Marquage des événements ${p.source} non fait : ${err.message}`.slice(0, 300);
+    journal(texte);
+    noter({ [`evenement-${p.source}`]: texte });
+    return;
+  }
+  for (const l of lignes) noter(l); // seulement une fois le marquage acquis
+}
+
+/**
  * Traite une source entière. Lève en cas d'échec (le run échoue, aucun repli silencieux).
  *
  * @param {import("pg").Client | import("pg").PoolClient} client
@@ -127,11 +151,12 @@ export function creerEffetsApi({ imagesActives = true } = {}) {
  *   budget: ReturnType<typeof import("./plafondInsertion.mjs").creerBudget> | ((enseigneId: unknown) => unknown),
  *   effets: object,
  *   purgerEcartes?: boolean,
+ *   jourEvenements?: string | null,   // essais seulement : jour simulé du marquage des événements
  *   noter?: (lignes: Record<string, string>) => void,
  *   journal?: (ligne: string) => void,
  * }} p
  */
-export async function traiterDepot(client, { source, runId, archive, trace, budget, effets, purgerEcartes = true, uneSeuleLigneParRunEtSource = false, erreursBloquantes = false, noter = () => {}, journal = console.log }) {
+export async function traiterDepot(client, { source, runId, archive, trace, budget, effets, purgerEcartes = true, uneSeuleLigneParRunEtSource = false, erreursBloquantes = false, jourEvenements = null, noter = () => {}, journal = console.log }) {
   const deals = archive;
   const imagesActivees = Boolean(effets?.image);
 
@@ -391,6 +416,16 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
       noter({ [`qualite-${source}`]: `⚠️ Qualité des relevés ${source} non écrite : ${err.message}`.slice(0, 300) });
     }
   }
+
+  await marquerSansBloquer(client, {
+    dansTransaction: erreursBloquantes,
+    source,
+    enseigneId: enseigneTrace,
+    evenements: trace.evenements,
+    jour: jourEvenements ?? (await jourMarocSql(client)),
+    noter,
+    journal,
+  });
 
   if (reclasses > 0) journal(`🗂️  ${reclasses} brouillon(s) « Autre » reclassé(s).`);
   const inconnues = compterOrigines(dealsEnCours.filter((d) => d.categorie === "Autre").map((d) => ({ source, rayon: d.rayon })));

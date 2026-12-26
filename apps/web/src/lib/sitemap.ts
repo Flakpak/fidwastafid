@@ -4,7 +4,7 @@ import { query } from "@fidwastafid/db";
 import { dealUrlSlug } from "@fidwastafid/schemas";
 import { SITE_URL } from "./siteUrl.js";
 import { estActifSeo } from "../app/api/v1/_lib/deals.js";
-import { HUBS_EVENEMENTS } from "../../content/hubs.js";
+import { evenementsDuSite } from "../app/api/v1/_lib/evenements.js";
 import { CHEMIN_CALENDRIER } from "./calendrier.js";
 import { CHEMIN_AR } from "./ar.js";
 import { etatEvenement, estCategorieIndexable } from "./hubs.js";
@@ -160,7 +160,7 @@ export async function entreesHubs(): Promise<UrlEntry[]> {
   ]);
 
   const evenements: UrlEntry[] = [];
-  for (const evenement of HUBS_EVENEMENTS) {
+  for (const evenement of await evenementsDuSite()) {
     const { edition, indexable } = etatEvenement(evenement, aujourdhui);
     if (!indexable) continue;
     // Même sélection que la page, en saison comme hors saison.

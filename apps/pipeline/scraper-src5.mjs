@@ -25,6 +25,7 @@ import { SOURCES_SRC5 } from "./_lib/sourcesSrc5.mjs";
 import { evaluerRemise } from "./remise.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
 import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher } from "./_lib/collecteSrc5.mjs";
+import { creerSignaux, lecteurJson } from "./_lib/evenementsCollecte.mjs";
 
 export const MAX_PAGES = { shopify: 20, woo: 30, prestashop: 40, yvesrocher: 4 };
 const LIMITE_SHOPIFY = 250;
@@ -43,7 +44,7 @@ async function obtenir(url, accept) {
  * Parcourt la source. `lire(url)` rend le corps de l'URL (texte). Retourne tout ce que lit le collecteur ;
  * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
  */
-export async function collecter(source, cfg, { lire, budget, journaliser = console.log }) {
+export async function collecter(source, cfg, { lire, budget, journaliser = console.log, signaux = null }) {
   const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false };
   const max = MAX_PAGES[cfg.methode];
   /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
@@ -87,6 +88,7 @@ export async function collecter(source, cfg, { lire, budget, journaliser = conso
         break;
       }
       ajouter(parseShopify(payload, source, cfg), n);
+      signaux?.produitsShopify(payload.products, cfg.domaine);
       if (page === max) etat.plafond = true;
     }
   } else if (cfg.methode === "woo") {
@@ -189,13 +191,16 @@ async function main() {
   const debut = Date.now();
   const budget = creerBudgetTemps();
   const lire = lecteurReseau(cfg);
+  // Événements (amendement 63) : null hors fenêtre ou EVENEMENTS_MARQUAGE=off, la collecte est alors inchangée.
+  const signaux = creerSignaux(source);
   let etat;
   try {
-    etat = await collecter(source, cfg, { lire, budget });
+    etat = await collecter(source, cfg, { lire, budget, signaux });
   } catch (err) {
     console.error(`❌ ${source} : ${err.message}`);
     process.exit(1);
   }
+  await signaux?.lirePages({ domaine: cfg.domaine, lireJson: lecteurJson(requeter), epuise: () => budget.epuise() });
   const d = delais()[cfg.domaine.toLowerCase()] ?? Object.values(delais())[0] ?? null;
   const crawlDelayS = d?.crawlDelayS ?? null;
   console.log(
@@ -221,6 +226,7 @@ async function main() {
     releves: etat.releves,
     partielCrawlDelay: etat.partiel,
     crawlDelayS,
+    ...(signaux ? { evenements: signaux.champ({ interrompu: etat.interrompu || etat.partiel }) } : {}),
   };
   console.log(`\n✅ ${deals.length} deal(s) ${cfg.nom} retenu(s) sur ${etat.lus} produit(s) lu(s) | ${etat.rejets} écarté(s)`);
   if (simulation) {

@@ -30,7 +30,9 @@ import {
   fetchDealsEvenement,
   fetchListeEvenement,
   jourDeLaPage,
+  resumeAnnonces,
 } from "../../api/v1/_lib/hubs.js";
+import { evenementsDuSite } from "../../api/v1/_lib/evenements.js";
 import { CLASSE_ANTON } from "../../polices.js";
 
 /**
@@ -61,7 +63,7 @@ type PageParams = {
 
 export async function generateMetadata({ params, searchParams }: PageParams): Promise<Metadata> {
   const { evenement: slug } = await params;
-  const evenement = evenementParSlug(slug);
+  const evenement = evenementParSlug(slug, await evenementsDuSite());
   if (!evenement) return { title: "Événement introuvable" };
 
   const { jour } = await jourDeLaPage(await searchParams);
@@ -80,7 +82,8 @@ export async function generateMetadata({ params, searchParams }: PageParams): Pr
 
 export default async function EvenementPage({ params, searchParams }: PageParams) {
   const { evenement: slug } = await params;
-  const evenement = evenementParSlug(slug);
+  const evenements = await evenementsDuSite();
+  const evenement = evenementParSlug(slug, evenements);
   if (!evenement) notFound();
 
   const brut = await searchParams;
@@ -88,10 +91,11 @@ export default async function EvenementPage({ params, searchParams }: PageParams
   const { edition } = etatEvenement(evenement, jour);
   const { intro } = textesEvenement(evenement, jour);
   const limite = edition ? LIMITE_DEALS_EVENEMENT_EN_COURS : LIMITE_DEALS_HORS_SAISON;
-  const [deals, annonces, liste, indexables, utilisateurCourant] = await Promise.all([
+  const [deals, annonces, { enseignes }, liste, indexables, utilisateurCourant] = await Promise.all([
     fetchDealsEvenement(limite),
-    edition ? fetchDealsAnnonces() : Promise.resolve([]),
-    fetchListeEvenement(edition !== null, brut.filtre),
+    fetchDealsAnnonces(slug, edition, limite),
+    resumeAnnonces(slug, edition),
+    fetchListeEvenement(slug, edition, brut.filtre),
     categoriesIndexables(),
     resolveCurrentUser(),
   ]);
@@ -116,6 +120,7 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           note={edition ? noteEdition(edition, new Set([...annonces, ...deals].map((d) => d.publicId)).size) : null}
           deals={deals}
           annonces={annonces}
+          enseignes={enseignes}
           liste={liste}
           titrePrincipal={h1Evenement(evenement, jour)}
           filtreBrut={brut.filtre}
@@ -126,8 +131,8 @@ export default async function EvenementPage({ params, searchParams }: PageParams
           titreLiens="Parcourir par catégorie"
           liens={indexables.map((c) => ({ href: `/categorie/${c.hub.slug}`, libelle: c.hub.categorie, nombre: c.nombre }))}
           joursAvantAid={edition && evenement.slug === "ramadan" ? joursAvantAidElFitr(jour) : null}
-          joursAvantDebut={edition ? null : joursAvantProchainRendezVous(evenement.slug, jour)}
-          secondesRestantes={edition && estBlackFriday(evenement.slug) ? secondesRestantes(edition.fin, maintenant) : 0}
+          joursAvantDebut={edition ? null : joursAvantProchainRendezVous(evenement.slug, jour, evenements)}
+          secondesRestantes={edition?.fin && estBlackFriday(evenement.slug) ? secondesRestantes(edition.fin, maintenant) : 0}
           whatsapp={lienWhatsApp()}
           classeAnton={CLASSE_ANTON}
         />

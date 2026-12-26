@@ -42,6 +42,8 @@ grant select, insert, update, delete on all tables in schema auth_app to fws_web
 -- export et indicateurs de l'admin (apps/web/src/app/api/v1/_lib/export.ts)
 grant select on all tables in schema analytique to fws_web;
 grant select on public.releves_prix_mensuels, public.runs_qualite, public.pipeline_ecartes to fws_web;
+-- EV-MARQUAGE (amendement 63) : éditions d'événement et offres rattachées, lecture seule pour le site
+grant select on public.evenement_editions, public.evenement_constats, public.deal_evenements to fws_web;
 grant execute on function analytique.rechercher_produits to fws_web;
 grant execute on function analytique.premier_jour_fiable() to fws_web, fws_lecture;
 grant execute on function public.jour_maroc to fws_web, fws_ingestion, fws_lecture;
@@ -58,6 +60,8 @@ grant select on public.enseignes, public.memoire_curation, public.deals_protecti
 grant select, insert, update on public.sources_retirees_etat, public.ingestion_depots to fws_ingestion;
 grant select, insert on public.ingestion_nonces, public.verifications_liens to fws_ingestion;
 grant select, update on public.ingestion_jetons to fws_ingestion;
+-- EV-MARQUAGE (amendement 63) : aucun DELETE, un rattachement est purgé avec son deal (cascade)
+grant select, insert, update on public.evenement_editions, public.evenement_constats, public.deal_evenements to fws_ingestion;
 
 -- séquences : seulement celles des tables où le rôle insère
 do $$

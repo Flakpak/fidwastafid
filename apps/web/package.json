@@ -14,7 +14,7 @@
     "test:integration": "tsx tests/integration.ts",
     "test:recherche": "tsx tests/recherche.ts && tsx tests/recherche2.ts && tsx tests/rechercheMemoire.ts",
     "test:local": "tsx --tsconfig tests/tsconfig.json --experimental-test-module-mocks tests/compteLocal.ts",
-    "test:ingestion": "tsx --tsconfig tests/tsconfig.json tests/ingestion.ts"
+    "test:ingestion": "tsx --tsconfig tests/tsconfig.json tests/ingestion.ts && tsx --tsconfig tests/tsconfig.json tests/evenementsBase.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.3.0",

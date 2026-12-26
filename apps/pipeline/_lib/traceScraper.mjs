@@ -40,7 +40,7 @@ export function ecrireArchiveEtTrace(fichierArchive, deals, trace) {
   const partielCrawlDelay = trace.partielCrawlDelay === true;
   const crawlDelayS = trace.crawlDelayS ?? null;
   writeFileSync(fichierArchive, JSON.stringify(deals, null, 2), "utf8");
-  writeFileSync(cheminTrace(fichierArchive), JSON.stringify({ lus, plafondAtteint, interrompu, enseigne, releves, partielCrawlDelay, crawlDelayS }), "utf8");
+  writeFileSync(cheminTrace(fichierArchive), JSON.stringify({ lus, plafondAtteint, interrompu, enseigne, releves, partielCrawlDelay, crawlDelayS, ...champEvenements(trace) }), "utf8");
   console.log(
     `→ Trace : ${lus} élément(s) lu(s) | plafond atteint : ${plafondAtteint ? "oui" : "non"} | interrompu : ${interrompu ? "oui" : "non"}`
   );
@@ -80,5 +80,9 @@ export function lireTrace(fichierArchive) {
     releves: t.releves,
     partielCrawlDelay: t.partielCrawlDelay === true,
     crawlDelayS: t.crawlDelayS ?? null,
+    ...champEvenements(t),
   };
 }
+
+/** Signaux d'événement (amendement 63) : champ facultatif, absent quand le marquage est coupé ou hors fenêtre. */
+const champEvenements = (t) => (t.evenements === undefined || t.evenements === null ? {} : { evenements: t.evenements });
