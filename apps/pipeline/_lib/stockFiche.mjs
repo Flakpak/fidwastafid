@@ -125,7 +125,7 @@ export async function confirmerStock(deals, { lire, lireFiche, budget, enLigne =
         continue;
       }
       bilan.enStock++;
-      confirmes.push({ ...d, titre: `${d.titre} – ${offre.variante.libelle}`, lien: offre.variante.lien, prix_promo: offre.prix, prix_normal: offre.barre, disponible: true, photo_url: offre.photo ?? d.photo_url ?? null });
+      confirmes.push({ ...d, titre: `${d.titre} – ${offre.variante.libelle}`, lien: offre.variante.lien, prix_promo: offre.prix, prix_normal: offre.barre, disponible: true, photo_url: offre.photo ?? d.photo_url ?? null, ...(offre.dateFin === undefined ? {} : { date_fin: offre.dateFin }) });
       continue;
     }
     const barreIdentique = offre.barre === undefined || (offre.barre !== null && memePrix(offre.barre, d.prix_normal));

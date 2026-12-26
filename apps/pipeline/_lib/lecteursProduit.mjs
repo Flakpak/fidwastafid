@@ -15,7 +15,7 @@ import * as cheerio from "cheerio";
 import { evaluerRemise } from "../remise.mjs";
 import { choisirVariante } from "../scraper-kiabi.mjs";
 import { prixDepuisCentimes } from "./wooStoreApi.mjs";
-import { dateFinPrestashop, rapprocherDates } from "./dateFinFiche.mjs";
+import { dateFinPrestashop, dateFinWoo, rapprocherDates } from "./dateFinFiche.mjs";
 
 /**
  * Sources SANS extraction fiable du prix d'UN produit : leurs deals expirent à
@@ -388,6 +388,13 @@ export function varianteDuLien(lien) {
   return p.length > 0 ? p : null;
 }
 
+/** Dolidol : fin de promotion, absente du texte affiché mais écrite dans les données de la fiche. `{}` si elle manque. */
+export function dateFinDolidol(html, aujourdhui = undefined) {
+  const iso = cheerio.load(html)("meta[property='product:sale_price_dates:end']").attr("content");
+  const dateFin = dateFinWoo({ iso, jusquAu: offreJsonLd(html)?.priceValidUntil }, aujourdhui);
+  return dateFin === undefined ? {} : { dateFin };
+}
+
 /**
  * Dolidol : chaque dimension a son prix, son prix barré et son stock ; ils sont lus ENSEMBLE (69ᵉ amendement).
  *  - lien d'une offre en ligne (avec sa dimension) : cette dimension-là, jamais une voisine ; disparue = indisponible ;
@@ -402,7 +409,7 @@ export function lireDolidol(html, lien, categorie = null) {
   if (voulue) {
     const v = variantes.find((x) => voulue.every(([k, val]) => (x.attributs[k] ?? "") === val));
     if (!v || !v.disponible) return { disponible: false, prix: v?.prix ?? null, barre: undefined };
-    return { disponible: true, prix: v.prix, barre: v.barre !== null && v.barre > v.prix ? v.barre : null, photo: v.photo };
+    return { disponible: true, prix: v.prix, barre: v.barre !== null && v.barre > v.prix ? v.barre : null, photo: v.photo, ...dateFinDolidol(html) };
   }
   const enStock = variantes.filter((v) => v.disponible && v.prix !== null);
   if (enStock.length === 0) return { disponible: false, prix: null, barre: undefined };
@@ -419,7 +426,7 @@ export function lireDolidol(html, lien, categorie = null) {
     .join(", ");
   const url = new URL(lien);
   for (const [k, val] of precises(v)) url.searchParams.set(k, val);
-  return { disponible: true, prix: v.prix, barre: v.barre, photo: v.photo, variante: { libelle, lien: url.href } };
+  return { disponible: true, prix: v.prix, barre: v.barre, photo: v.photo, variante: { libelle, lien: url.href }, ...dateFinDolidol(html) };
 }
 
 /** Lecteurs de fiche des sources dont le stock se lit avant l'insertion. */

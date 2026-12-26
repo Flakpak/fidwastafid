@@ -1,9 +1,9 @@
 // Dates de fin des promotions, lues sur la fiche déjà ouverte pour le stock (SRC-6). Pages réelles réduites au nécessaire.
 import { readFileSync } from "node:fs";
-import { dateAffichee, dateFinPrestashop, rapprocherDates } from "../_lib/dateFinFiche.mjs";
-import { lireLeMobilier, lirePlaystore } from "../_lib/lecteursProduit.mjs";
+import { dateAffichee, dateFinPrestashop, dateFinWoo, rapprocherDates } from "../_lib/dateFinFiche.mjs";
+import { dateFinDolidol, lireDolidol, lireLeMobilier, lirePlaystore } from "../_lib/lecteursProduit.mjs";
 import { promoTerminee, retirerPromosTerminees } from "@fidwastafid/ingestion/lib/promoTerminee.mjs";
-import { evaluer, verifierDeal } from "../_lib/verifierDisparus.mjs";
+import { evaluer, REGLES, verifierDeal } from "../_lib/verifierDisparus.mjs";
 import { lireStockSurFiche } from "../scraper-src5.mjs";
 
 let echecs = 0;
@@ -52,6 +52,28 @@ console.log("Playstore : champ réel, vide au 23/12/2026");
   check("0000-00-00 : date nulle", o.prix === 48 && o.dateFin === null);
   check("une date remplie serait lue", lirePlaystore(f("playstore-fiche-date.html").replace("to&quot;:&quot;0000-00-00 00:00:00", "to&quot;:&quot;2027-01-31 23:59:59")).dateFin === "2027-01-31");
   check("fiche sans données : aucune date", !("dateFin" in lirePlaystore(f("playstore-fiche.html"))));
+}
+
+console.log("Dolidol (SRC-8) : date absente du texte, présente dans les données de la fiche");
+{
+  const g = (nom) => readFileSync(new URL(`fixtures/src8/${nom}`, import.meta.url), "utf8");
+  const simple = g("dolidol-date-simple.html");
+  const dimensions = g("dolidol-date-dimensions.html");
+  check("produit simple : 22:59:59 UTC est le 31 décembre au Maroc", dateFinDolidol(simple, NOEL).dateFin === "2026-12-31");
+  check("produit à dimensions : date du prix soldé", dateFinDolidol(dimensions, NOEL).dateFin === "2026-12-31");
+  check("31 décembre de l'année suivante : valeur automatique de WooCommerce, ignorée", !("dateFin" in dateFinDolidol(dimensions.replaceAll("2026-12-31", "2027-12-31"), NOEL)));
+  check("fin en 2027 autre que la valeur automatique : lue", dateFinWoo({ jusquAu: "2027-01-31" }, NOEL) === "2027-01-31");
+  check("aucune donnée ou date illisible : aucune date, sans erreur", !("dateFin" in dateFinDolidol("<html></html>", NOEL)) && dateFinWoo({ iso: "bientôt", jusquAu: "2026-02-31" }, NOEL) === undefined);
+  const fiche = g("dolidol-fiche.html") + dimensions;
+  const lien = "https://dolidol.ma/produit/matelas-kinedorsal-tonic/";
+  check("la date accompagne la dimension retenue", lireDolidol(fiche, lien, "Maison").dateFin === "2026-12-31");
+  const etat = { deals: [{ titre: "Matelas Kinedorsal Tonic", prix_promo: 3399, prix_normal: null, categorie: "Maison", rayon: null, lien, photo_url: null, date_fin: null, disponible: null, a_variantes: true }], releves: [], requetes: 1 };
+  let lues = 0;
+  await lireStockSurFiche("dolidol", etat, { lire: async () => (lues++, fiche), budget: { epuise: () => false }, journaliser: () => {} });
+  check("et suit l'offre jusqu'au dépôt, une seule fiche ouverte", etat.deals[0]?.date_fin === "2026-12-31" && lues === 1);
+  const api = JSON.stringify([{ prices: { price: "28900", regular_price: "46000", currency_minor_unit: 2 }, on_sale: true, is_in_stock: true }]);
+  const o = REGLES.dolidol.lire({ api, html: simple, deal: { lien: "https://dolidol.ma/produit/oreiller-kinedorsal-prima/" } });
+  check("vérification d'un produit simple : prix par l'API, date sur la page déjà ouverte", o.prix === 289 && o.barre === 460 && o.dateFin === "2026-12-31");
 }
 
 console.log("De la fiche au dépôt");

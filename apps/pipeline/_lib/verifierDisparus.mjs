@@ -52,7 +52,7 @@ export { JOURS_CANDIDAT, PLAFOND_VERIFICATIONS, BUDGET_SITE_MS, MOTIFS, expire, 
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
 import { SOURCES_SRC8 } from "./sourcesSrc8.mjs";
-import { lireDolidol, lirePageWoo, lirePuma, varianteDuLien } from "./lecteursProduit.mjs";
+import { dateFinDolidol, lireDolidol, lirePageWoo, lirePuma, varianteDuLien } from "./lecteursProduit.mjs";
 
 export const JOURS_SANS_EXTRACTION = 7;
 export const JOURS_NON_REVU = 21;
@@ -257,11 +257,13 @@ REGLES.delonghi = {
   lire: ({ api, deal }) => lireShopifyJs(api, deal.prix),
 };
 REGLES.puma = { hote: SOURCES_SRC8.puma.domaine, identifiant: idPrestashop, lire: ({ html }) => lirePuma(html), pageSansProduit: (html) => !ficheProduitPrestashop(html) };
+/** Produit sans dimension : prix et stock par l'API, date de fin sur la page déjà ouverte pour le lien. */
+const avecFinDolidol = (offre, html) => offre && { ...offre, ...dateFinDolidol(html) };
 REGLES.dolidol = {
   hote: SOURCES_SRC8.dolidol.domaine,
   identifiant: apres("produit"),
   api: apiWoo(SOURCES_SRC8.dolidol.domaine, apres("produit")),
-  lire: ({ api, html, deal }) => (varianteDuLien(deal.lien) ? lireDolidol(html, deal.lien) : lireWoo(api, html)),
+  lire: ({ api, html, deal }) => (varianteDuLien(deal.lien) ? lireDolidol(html, deal.lien) : avecFinDolidol(lireWoo(api, html), html)),
 };
 REGLES["king-jouet"] = {
   hote: SOURCES_SRC8["king-jouet"].domaine,
