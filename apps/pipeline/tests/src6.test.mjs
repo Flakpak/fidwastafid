@@ -275,7 +275,7 @@ console.log("SRC-6 — registre, workflow, interrupteur, migration");
   check("cinq sources, distinctes de SRC-5, toutes lues par un collecteur", SLUGS_SRC6.length === 5 && SLUGS_SRC6.every((s) => !(s in SOURCES_SRC5) && (s === "decathlon" || s in SOURCES_COLLECTEUR)));
   check("publication, étapes, hôtes, script npm et règle des disparus pour chacune", SLUGS_SRC6.every((s) => SOURCES_CRON.includes(s) && ETAPES_SOURCES[s] && HOTES_SOURCES[s] && pkg.scripts[`scraper-${s}`] && REGLES[s]));
   const attendues = lireSourcesAttendues(yml.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1]);
-  check("les cinq sont attendues, après les 18 premières", attendues.slice(18).join() === SLUGS_SRC6.join());
+  check("les cinq sont attendues, après les 18 premières", attendues.slice(18, 23).join() === SLUGS_SRC6.join());
   check("budgets de lecture : 17 min au plus pour les cinq", SLUGS_SRC6.reduce((t, s) => t + SOURCES_SRC6[s].budgetMs, 0) <= 17 * 60_000);
   check("migration : enseignes, motif et cause", ["'iStyle'", "'Playstore'", "'Le Mobilier'", "'Mojaa'", "'non_neuf'", "'produit_pirate'", "'coupee'"].every((x) => sql.includes(x)));
 

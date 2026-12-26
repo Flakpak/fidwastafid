@@ -1,0 +1,471 @@
+[
+ {
+  "id": 8925,
+  "name": "Oreiller KINEDORSAL PRIMA",
+  "slug": "oreiller-kinedorsal-prima",
+  "parent": 0,
+  "type": "simple",
+  "variation": "",
+  "permalink": "https://dolidol.ma/produit/oreiller-kinedorsal-prima/",
+  "sku": "",
+  "global_unique_id": "0",
+  "on_sale": true,
+  "prices": {
+   "price": "28900",
+   "regular_price": "46000",
+   "sale_price": "28900",
+   "price_range": null,
+   "currency_code": "MAD",
+   "currency_symbol": "Dh",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "",
+   "currency_suffix": " Dh"
+  },
+  "price_html": "<del aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\">460,00&nbsp;<span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">Dh</span></span></del> <span class=\"screen-reader-text\">Le prix initial était : 460,00&nbsp;Dh.</span><ins aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\">289,00&nbsp;<span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">Dh</span></span></ins><span class=\"screen-reader-text\">Le prix actuel est : 289,00&nbsp;Dh.</span>",
+  "average_rating": "0",
+  "review_count": 0,
+  "categories": [
+   {
+    "id": 1684,
+    "name": "Oreillers",
+    "slug": "oreillers",
+    "link": "https://dolidol.ma/literie/oreillers-linge-de-lit/oreillers/"
+   }
+  ],
+  "tags": [
+   {
+    "id": 1573,
+    "name": "Kinedorsal",
+    "slug": "kinedorsal",
+    "link": "https://dolidol.ma/etiquette-produit/kinedorsal/"
+   },
+   {
+    "id": 1683,
+    "name": "oreiller",
+    "slug": "oreiller",
+    "link": "https://dolidol.ma/etiquette-produit/oreiller/"
+   },
+   {
+    "id": 1707,
+    "name": "oreiller viscoélastique",
+    "slug": "oreiller-viscoelastique",
+    "link": "https://dolidol.ma/etiquette-produit/oreiller-viscoelastique/"
+   }
+  ],
+  "brands": [
+   {
+    "id": 1930,
+    "name": "Kinedorsal",
+    "slug": "kinedorsal",
+    "link": "https://dolidol.ma/marque/kinedorsal/"
+   }
+  ],
+  "attributes": [],
+  "variations": [],
+  "grouped_products": [],
+  "has_options": false,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Ajouter au panier",
+   "description": "Ajouter au panier : &ldquo;Oreiller KINEDORSAL PRIMA&rdquo;",
+   "url": "https://dolidol.ma/produit/oreiller-kinedorsal-prima/?add-to-cart=8925",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 9999,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {},
+  "_links": {
+   "self": [
+    {
+     "href": "https://dolidol.ma/wp-json/wc/store/v1/products/8925",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://dolidol.ma/wp-json/wc/store/v1/products"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://dolidol.ma/wp-json/wc/store/v1/products?related=8925&per_page=10"
+    }
+   ]
+  },
+  "images": [
+   {
+    "id": 12647,
+    "src": "https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?fit=900%2C720&ssl=1",
+    "thumbnail": "https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?fit=247%2C198&ssl=1",
+    "srcset": "https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?w=900&ssl=1 900w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?resize=500%2C400&ssl=1 500w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?resize=768%2C614&ssl=1 768w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?resize=247%2C198&ssl=1 247w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?resize=510%2C408&ssl=1 510w",
+    "sizes": "(max-width: 900px) 100vw, 900px",
+    "thumbnail_srcset": "https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?w=900&ssl=1 900w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?resize=500%2C400&ssl=1 500w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?resize=768%2C614&ssl=1 768w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?resize=247%2C198&ssl=1 247w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/oreiller_kinedorsal_prima_1.jpg?resize=510%2C408&ssl=1 510w",
+    "thumbnail_sizes": "(max-width: 247px) 100vw, 247px",
+    "name": "oreiller_kinedorsal_prima_1",
+    "alt": "Oreiller Kinedorsal Prima"
+   }
+  ]
+ },
+ {
+  "id": 8817,
+  "name": "Matelas KINEDORSAL TONIC",
+  "slug": "matelas-kinedorsal-tonic",
+  "parent": 0,
+  "type": "variable",
+  "variation": "",
+  "permalink": "https://dolidol.ma/produit/matelas-kinedorsal-tonic/",
+  "sku": "",
+  "global_unique_id": "0",
+  "on_sale": true,
+  "prices": {
+   "price": "339900",
+   "regular_price": "380000",
+   "sale_price": "339900",
+   "price_range": {
+    "min_amount": "339900",
+    "max_amount": "469900"
+   },
+   "currency_code": "MAD",
+   "currency_symbol": "Dh",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "",
+   "currency_suffix": " Dh"
+  },
+  "price_html": "<del><span class=\"woocommerce-Price-amount amount\">3.800,00&nbsp;<span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">Dh</span></span></del> <ins>A partir de                                  <span class=\"woocommerce-Price-amount amount\">3.399,00&nbsp;<span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">Dh</span></span></ins>",
+  "average_rating": "0",
+  "review_count": 0,
+  "categories": [
+   {
+    "id": 1582,
+    "name": "Matelas",
+    "slug": "matelas",
+    "link": "https://dolidol.ma/literie/matelas/"
+   }
+  ],
+  "tags": [
+   {
+    "id": 1545,
+    "name": "Dolidol",
+    "slug": "dolidol",
+    "link": "https://dolidol.ma/etiquette-produit/dolidol/"
+   },
+   {
+    "id": 1573,
+    "name": "Kinedorsal",
+    "slug": "kinedorsal",
+    "link": "https://dolidol.ma/etiquette-produit/kinedorsal/"
+   },
+   {
+    "id": 1583,
+    "name": "matelas",
+    "slug": "matelas",
+    "link": "https://dolidol.ma/etiquette-produit/matelas/"
+   },
+   {
+    "id": 1607,
+    "name": "Matelas en mousse",
+    "slug": "matelas-en-mousse",
+    "link": "https://dolidol.ma/etiquette-produit/matelas-en-mousse/"
+   },
+   {
+    "id": 1816,
+    "name": "Tonic",
+    "slug": "tonic",
+    "link": "https://dolidol.ma/etiquette-produit/tonic/"
+   }
+  ],
+  "brands": [
+   {
+    "id": 1930,
+    "name": "Kinedorsal",
+    "slug": "kinedorsal",
+    "link": "https://dolidol.ma/marque/kinedorsal/"
+   }
+  ],
+  "attributes": [
+   {
+    "id": 8,
+    "name": "Confort",
+    "taxonomy": "pa_confort",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 1660,
+      "name": "Moelleux",
+      "slug": "moelleux"
+     }
+    ]
+   },
+   {
+    "id": 17,
+    "name": "Dimensions",
+    "taxonomy": "pa_dimensions",
+    "has_variations": true,
+    "terms": [
+     {
+      "id": 1909,
+      "name": "190 x 140 cm",
+      "slug": "190-x-140-cm"
+     },
+     {
+      "id": 1910,
+      "name": "190 x 160 cm",
+      "slug": "190-x-160-cm"
+     },
+     {
+      "id": 1911,
+      "name": "190 x 90 cm",
+      "slug": "190-x-90-cm"
+     },
+     {
+      "id": 1912,
+      "name": "200 x 160 cm",
+      "slug": "200-x-160-cm"
+     },
+     {
+      "id": 1913,
+      "name": "200 x 180 cm",
+      "slug": "200-x-180-cm"
+     },
+     {
+      "id": 1914,
+      "name": "200 x 200 cm",
+      "slug": "200-x-200-cm"
+     }
+    ]
+   },
+   {
+    "id": 19,
+    "name": "Marque",
+    "taxonomy": "pa_marque",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 1915,
+      "name": "Kinédorsal",
+      "slug": "kinedorsal"
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "name": "Hauteur",
+    "taxonomy": "pa_hauteur",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 1461,
+      "name": "26 cm",
+      "slug": "26-cm"
+     }
+    ]
+   },
+   {
+    "id": 9,
+    "name": "Technologie",
+    "taxonomy": "pa_technologie",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 1663,
+      "name": "Mousse",
+      "slug": "mousse"
+     }
+    ]
+   },
+   {
+    "id": 5,
+    "name": "Traitement",
+    "taxonomy": "pa_traitement",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 1492,
+      "name": "Anti-acariens",
+      "slug": "anti-acariens"
+     },
+     {
+      "id": 1496,
+      "name": "Antibactérien",
+      "slug": "antibacterien"
+     }
+    ]
+   },
+   {
+    "id": 13,
+    "name": "Type de tissus",
+    "taxonomy": "pa_type-de-tissus",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 1806,
+      "name": "Tissu hypoallergénique",
+      "slug": "tissu-hypoallergenique"
+     }
+    ]
+   },
+   {
+    "id": 4,
+    "name": "Garantie",
+    "taxonomy": "pa_garantie",
+    "has_variations": false,
+    "terms": [
+     {
+      "id": 1384,
+      "name": "10 ans",
+      "slug": "10-ans"
+     }
+    ]
+   }
+  ],
+  "variations": [
+   {
+    "id": 9031,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "190-x-90-cm"
+     }
+    ]
+   },
+   {
+    "id": 9029,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "190-x-140-cm"
+     }
+    ]
+   },
+   {
+    "id": 9030,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "190-x-160-cm"
+     }
+    ]
+   },
+   {
+    "id": 9032,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "200-x-160-cm"
+     }
+    ]
+   },
+   {
+    "id": 9033,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "200-x-180-cm"
+     }
+    ]
+   },
+   {
+    "id": 9034,
+    "attributes": [
+     {
+      "name": "Dimensions",
+      "value": "200-x-200-cm"
+     }
+    ]
+   }
+  ],
+  "grouped_products": [],
+  "has_options": true,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Choix des options",
+   "description": "Sélectionner les options pour &ldquo;Matelas KINEDORSAL TONIC&rdquo;",
+   "url": "https://dolidol.ma/produit/matelas-kinedorsal-tonic/",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 9999,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {},
+  "_links": {
+   "self": [
+    {
+     "href": "https://dolidol.ma/wp-json/wc/store/v1/products/8817",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://dolidol.ma/wp-json/wc/store/v1/products"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://dolidol.ma/wp-json/wc/store/v1/products?related=8817&per_page=10"
+    }
+   ]
+  },
+  "images": [
+   {
+    "id": 12604,
+    "src": "https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?fit=900%2C720&ssl=1",
+    "thumbnail": "https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?fit=247%2C198&ssl=1",
+    "srcset": "https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?w=900&ssl=1 900w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?resize=500%2C400&ssl=1 500w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?resize=768%2C614&ssl=1 768w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?resize=247%2C198&ssl=1 247w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?resize=510%2C408&ssl=1 510w",
+    "sizes": "(max-width: 900px) 100vw, 900px",
+    "thumbnail_srcset": "https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?w=900&ssl=1 900w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?resize=500%2C400&ssl=1 500w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?resize=768%2C614&ssl=1 768w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?resize=247%2C198&ssl=1 247w, https://i0.wp.com/dolidol.ma/wp-content/uploads/2024/11/matelas_kinedorsal_tonic_2.jpg?resize=510%2C408&ssl=1 510w",
+    "thumbnail_sizes": "(max-width: 247px) 100vw, 247px",
+    "name": "matelas_kinedorsal_tonic_2",
+    "alt": "Matelas Kinedorsal Tonic"
+   }
+  ]
+ }
+]

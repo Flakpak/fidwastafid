@@ -70,6 +70,13 @@ export const IDENTIFIANTS_PAR_SOURCE = {
   istyle: ["ean", "sku", "marque"],
   mojaa: ["ean", "sku", "marque"],
   decathlon: ["marque"],
+  // Lot SRC-8 : Shopify, Store API ; listes HTML : référence du bouton d'achat (Skechers, King Jouet), marque (Puma).
+  delonghi: ["ean", "sku", "marque"],
+  puma: ["marque"],
+  dolidol: ["sku", "marque"],
+  "king-jouet": ["sku"],
+  gobebe: ["sku", "marque"],
+  skechers: ["sku"],
 };
 
 /** EAN-8, UPC-A (12) ou EAN-13 à somme de contrôle juste, sinon null. */

@@ -4216,9 +4216,9 @@ async function main() {
       const ecartsSources = async () =>
         (await client.query<{ m: string[] }>("select http_prive.ecarts_sources() as m")).rows[0]!.m;
       const attendues = (await client.query<{ s: string[] }>("select http_prive.sources_attendues() as s")).rows[0]!.s;
-      check("23 sources attendues (8 + 10 du lot SRC-5 + 5 du lot SRC-6, migration 0055), bringo-casablanca en tête", attendues.length === 23 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
+      check("29 sources attendues (8 + 10 du lot SRC-5 + 5 du lot SRC-6 + 6 du lot SRC-8, migration 0056), bringo-casablanca en tête", attendues.length === 29 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
       const manquantes = await ecartsSources();
-      check("une seule source avec ligne du jour → 22 écarts", manquantes.length === 22 && !manquantes.some((m) => m.includes("source kiabi ")));
+      check("une seule source avec ligne du jour → 28 écarts", manquantes.length === 28 && !manquantes.some((m) => m.includes("source kiabi ")));
       check(
         "écart par source : message exact sans run connu",
         manquantes[0] === `⚠️ fidwastafid — source bringo-casablanca : aucune ligne pipeline_runs depuis 05:07 UTC (${jour}) ; aucun run connu`
@@ -4239,8 +4239,8 @@ async function main() {
       check("toutes les sources attendues ont une ligne du jour → 0 écart", (await ecartsSources()).length === 0);
       await client.query("delete from public.pipeline_runs where run_id in (2, 3)");
       check(
-        "verifier_declenchements compte les écarts de sources (22 de plus que sans contrôle par source)",
-        (await client.query<{ n: number }>("select cardinality(http_prive.ecarts_du_jour() || http_prive.ecarts_sources()) - cardinality(http_prive.ecarts_du_jour()) as n")).rows[0]!.n === 22
+        "verifier_declenchements compte les écarts de sources (28 de plus que sans contrôle par source)",
+        (await client.query<{ n: number }>("select cardinality(http_prive.ecarts_du_jour() || http_prive.ecarts_sources()) - cardinality(http_prive.ecarts_du_jour()) as n")).rows[0]!.n === 28
       );
       await client.query("update public.declenchements set demande_le = demande_le - interval '1 day'");
       check("204 de la veille → écart", (await ecarts()).length === 2);

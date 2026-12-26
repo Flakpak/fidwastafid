@@ -788,6 +788,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 67ᵉ amendement — Photos AVIF. Le pipeline reconnaît aussi le format AVIF à ses premiers octets, en plus de JPEG, PNG et WebP (43ᵉ amendement). L'image est convertie en WebP comme les autres. L'upload admin ne change pas.
 
+**Amendement 69 — Boutiques de marques et nouvelles enseignes.** Sources ajoutées à la collecte : De'Longhi, Skechers, Puma, Dolidol, King Jouet et Gobébé. Une source n'est ajoutée que si sa société est identifiée et si rien n'indique que ses promotions sont permanentes. Une source dont les prix barrés se révèlent permanents est suspendue. Pour un produit vendu en plusieurs tailles, coloris ou dimensions, le prix, le prix barré et le stock affichés sont ceux d'une même variante.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
