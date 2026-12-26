@@ -138,16 +138,15 @@ Coût mesuré, si la partie reprenait : environ une seconde par photo ; 114 phot
 | B | les changements de rayon ci-dessus, rien d'autre | aucune | annuler `75b33e1` (conflit attendu sur `rejeu-categories.mjs`, un script d'audit : accepter sa suppression) ; `scripts/audit/offres-1/retour.sql` pour les offres corrigées |
 | C | aucun | aucune | `scripts/audit/offres-1/retour.sql` |
 
-**Durée de la collecte complète, un jour chargé.** Estimation, à partir des 13 collectes du 14 au 26/12 (1,6 s par photo) et des estimations de SRC-6 et SRC-8. La vérification est déjà déduite : SRC-6 la met dans un job à part.
+**Durée du job `pipeline`, un jour chargé.** Estimation, à partir des 13 collectes du 14 au 26/12 (1,6 s par photo) et de celle de SRC-6. La vérification a son job (SRC-6), les six enseignes de SRC-8 ont les leurs, lancés en même temps.
 
 | Part | Premiers jours, base du 19/12 | Une fois les stocks entrés, base du 19/12 | Une fois les stocks entrés, base du 26/12 |
 |---|---|---|---|
 | 18 sources actuelles | 32 min | 32 min | 14 min |
 | SRC-6 | 20 min | 12 min | 12 min |
-| SRC-8 (Skechers à part) | 21 min | 15 min | 15 min |
 | OFFRES-1 | 1 min de lecture, 3 min de photos | 1 min | 1 min |
-| Total | **77 min** | **60 min** | **42 min** |
+| Total | **56 min** | **45 min** | **27 min** |
 
-**La limite de 60 minutes n'est donc pas garantie un jour chargé**, et ne le serait pas non plus sans OFFRES-1 (73 min les premiers jours, au-delà de la limite du job, 70 min). Ce lot n'y pèse que 1 à 4 minutes. Conséquence : mettre OFFRES-1 en ligne seulement quand la collecte, SRC-6 et SRC-8 compris, tient en 55 minutes.
+L'objectif de 60 minutes est tenu, sous la limite de 70. Avant le passage de SRC-8 en collecte parallèle, le total était de 77, 60 et 42 min. Marge la plus faible : 4 minutes, si OFFRES-1 arrivait pendant que les stocks de SRC-6 entrent encore. Les autres jobs, et les minutes GitHub : `docs/audits/SRC-8.md`.
 
 Les fichiers `0003` et `0004` s'exécutent **tout seuls** à la prochaine mise en ligne du serveur, et chacun affiche son compte. Refaire la liste des rayons juste avant (`bash scripts/audit/offres-1/refaire-liste.sh`, environ 30 secondes) : elle vieillit. Refaite le 26/12 au soir, elle est identique ; elle couvre aussi les enseignes de SRC-6 et SRC-8, qui seront entrées avec les anciennes règles.
