@@ -47,10 +47,11 @@ const stockage = stockageSimule.objets;
 const pool = getPool();
 // Rejouable sur la même base : on repart de zéro (propriétaire, base jetable).
 await pool.query("delete from ingestion_nonces; delete from ingestion_depots; delete from ingestion_jetons");
-await pool.query("delete from pipeline_runs where run_id between 910000000 and 910000010 or source like 'ingtest%'");
-await pool.query("delete from deals where enseigne_id in (select id from enseignes where slug = 'ingtest')");
+await pool.query("delete from pipeline_ecartes where run_id between 910000000 and 910000050");
+await pool.query("delete from pipeline_runs where run_id between 910000000 and 910000050 or source like 'ingtest%'");
+await pool.query("delete from deals where enseigne_id in (select id from enseignes where slug in ('ingtest', 'ingtest2')) or lien like 'https://ma.puma.com/essai-%'");
 await pool.query("insert into ingestion_jetons (nom, empreinte) values ('essai', $1)", [empreinteJeton(JETON)]);
-await pool.query("insert into enseignes (slug, nom) values ('ingtest', 'Ingtest') on conflict (slug) do nothing");
+await pool.query("insert into enseignes (slug, nom) values ('ingtest', 'Ingtest'), ('ingtest2', 'Ingtest2') on conflict (slug) do nothing");
 
 const { serveur, base } = await demarrerServeur();
 const racine = new URL(base).pathname;
@@ -299,6 +300,78 @@ const declencheur = (actif: boolean) =>
   check("verrou libéré : les 3 deals sont insérés", (await compter(7000, 3)) === 3, await compter(7000, 3));
 }
 
+console.log("\ncollecte en parallèle (SRC-8) — dépôts de deux jobs du même run au même moment");
+type Offre = Record<string, unknown> & { titre: string; lien: string };
+const lot = (enseigne: string, prefixe: string, nombre: number, photo = false): { archive: Offre[]; trace: Record<string, unknown> } => {
+  const archive = Array.from({ length: nombre }, (_, i) => ({
+    titre: `Article ${prefixe} numéro ${i}`, prix_promo: 50 + (i % 40), prix_normal: 200, categorie: "Maison", photo_url: photo ? `https://exemple.test/${prefixe}${i}.jpg` : null,
+    lien: `https://ma.puma.com/essai-${prefixe}-${i}`, enseigne, date_fin: null, disponible: true,
+  }));
+  return { archive, trace: { lus: nombre, plafondAtteint: false, interrompu: false, enseigne, releves: archive.map((d) => ({ titre: d.titre, prix: d.prix_promo, prixNormal: 200, lien: d.lien, principal: true, disponible: true })) } };
+};
+/** Dépose toutes les sources au même instant et attend la fin de chacune, comme deux jobs indépendants. */
+const ensemble = async (run: number, sources: [string, ReturnType<typeof lot>][]) => {
+  const recus = await Promise.all(sources.map(([source, l]) => appeler("POST", `/runs/${run}/depots`, { source, ...l, images_actives: false })));
+  return Promise.all(recus.map((r) => attendreEtat(r.json?.id, ["termine", "echoue"], 120_000)));
+};
+const nombre = async (prefixe: string) =>
+  (await pool.query("select count(*)::int as n, count(distinct lien)::int as d from deals where lien like $1", [`https://ma.puma.com/essai-${prefixe}-%`])).rows[0] as { n: number; d: number };
+{
+  // Deux sources d'une même enseigne et une troisième d'une autre : 130 + 40 offres et 130 offres.
+  const RUN_J = RUN + 20;
+  const sources: [string, ReturnType<typeof lot>][] = [["ingtest-pa", lot("Ingtest", "pa", 130)], ["ingtest-pb", lot("Ingtest2", "pb", 130)], ["ingtest-pc", lot("Ingtest", "pc", 40)]];
+  const etats = await ensemble(RUN_J, sources);
+  check("trois dépôts simultanés : tous terminés, aucun blocage", etats.every((e) => e?.etat === "termine"), etats.map((e) => e?.motif));
+  const [a, b, c] = [await nombre("pa"), await nombre("pb"), await nombre("pc")];
+  check("plafond de 100 par enseigne, commun aux deux jobs", a.n + c.n === 100 && b.n === 100, { a, b, c });
+  const reportes = (await pool.query("select count(*)::int as n from pipeline_ecartes where run_id = $1 and motif = 'report_plafond'", [RUN_J])).rows[0].n;
+  check("aucune offre perdue : les 100 autres sont notées reportées", reportes === 100, reportes);
+  await ensemble(RUN_J + 1, sources);
+  const [a2, b2, c2] = [await nombre("pa"), await nombre("pb"), await nombre("pc")];
+  check("collecte suivante : les 300 offres sont là, une seule fois chacune", a2.n + b2.n + c2.n === 300 && [a2, b2, c2].every((x) => x.n === x.d), { a2, b2, c2 });
+}
+{
+  // Disjoncteur : il reste 150 places pour deux dépôts simultanés de 100 offres.
+  const { DISJONCTEUR } = await import("@fidwastafid/ingestion/lib/plafondInsertion.mjs");
+  const actifs = (await pool.query("select count(*)::int as n from deals where statut in ('publie', 'programme') and supprime_le is null and (date_fin is null or date_fin >= public.jour_maroc())")).rows[0].n as number;
+  await pool.query(
+    `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, statut)
+     select translate(lpad(g::text, 10, '0'), '01', 'zy'), 'Article remplissage ' || g, (select id from enseignes where slug = 'ingtest2'), 'Maison', d.type, 10, 100, 'https://ma.puma.com/essai-plein-' || g, 'publie'
+       from generate_series(1, $1::int) g, (select type from deals where lien like 'https://ma.puma.com/essai-pa-%' limit 1) d`,
+    [DISJONCTEUR - 150 - actifs]
+  );
+  const etats = await ensemble(RUN + 22, [["ingtest-da", lot("Ingtest", "da", 100)], ["ingtest-db", lot("Ingtest2", "db", 100)]]);
+  const [a, b] = [await nombre("da"), await nombre("db")];
+  check("disjoncteur commun : 150 insertions en tout pour les deux jobs, jamais plus", etats.every((e) => e?.etat === "termine") && a.n + b.n === 150, { a, b, motifs: etats.map((e) => e?.motif) });
+  await pool.query("delete from deals where lien like 'https://ma.puma.com/essai-plein-%'");
+}
+{
+  // Dépôt d'une nouvelle enseigne après l'étape de publication du job « pipeline ».
+  const RUN_T = RUN + 24;
+  const photoPosee = async (run: number, id: string) => (await appeler("PUT", `/deals/${id}/image?run=${run}`, webp, { contentType: "image/webp" })).status;
+  const statuts = async () => (await pool.query("select lien, statut, motifs_publication_auto as motifs from deals where lien like 'https://ma.puma.com/essai-tard-%' order by lien")).rows as { lien: string; statut: string; motifs: string[] | null }[];
+  const l = lot("Puma", "tard", 2, true);
+  const deposer = await appeler("POST", `/runs/${RUN_T}/depots`, { source: "puma", ...l, images_actives: true });
+  const e = await attendreEtat(deposer.json?.id, ["termine", "echoue"], 30_000);
+  const attendues = e?.images_attendues ?? [];
+  // La première photo est déposée avant la publication, la seconde après : seule la première offre part le jour même.
+  const avant = await photoPosee(RUN_T, attendues[0]?.public_id);
+  await appeler("POST", `/runs/${RUN_T}/etapes/publier-auto`, { auto_publication: "on" });
+  const jour1 = await statuts();
+  check("dépôt pendant la publication : l'offre complète part, celle dont la photo manque attend", avant === 200 && attendues.length === 2 && jour1.map((x) => x.statut).sort().join() === "auto_draft,programme" && jour1.some((x) => x.motifs?.join() === "image_absente"), { avant, jour1 });
+  await photoPosee(RUN_T, attendues[1]?.public_id);
+  const l2 = lot("Puma", "tard2", 1, true);
+  const tard = await appeler("POST", `/runs/${RUN_T + 1}/depots`, { source: "puma", ...l2, images_actives: true });
+  const e2 = await attendreEtat(tard.json?.id, ["termine", "echoue"], 30_000);
+  await photoPosee(RUN_T + 1, e2?.images_attendues?.[0]?.public_id);
+  // Le lendemain, 24 h plus tard, sans que la collecte ait revu ces offres.
+  await pool.query("update deals set vu_le = now() - interval '25 hours' where lien like 'https://ma.puma.com/essai-tard%'");
+  await appeler("POST", `/runs/${RUN_T + 2}/etapes/expirer-auto-draft`, {});
+  await appeler("POST", `/runs/${RUN_T + 2}/etapes/publier-auto`, { auto_publication: "on" });
+  const lendemain = (await pool.query("select statut from deals where lien like 'https://ma.puma.com/essai-tard%'")).rows as { statut: string }[];
+  check("dépôt après la publication : tout est programmé le lendemain, rien n'est perdu", lendemain.length === 3 && lendemain.every((x) => x.statut === "programme"), lendemain);
+}
+
 console.log("\nétapes, échecs, lectures");
 check("publier-auto sans activation explicite → 400", (await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, {})).status === 400);
 const publierAuto = await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, { auto_publication: "on" });
@@ -327,6 +400,15 @@ const limiteBrute = await en("/runs/jour");
 check("au-delà de 1 200 requêtes par 10 minutes → 429 RATE_LIMITED", limite.status === 429 && limite.json?.error?.code === "RATE_LIMITED", limite);
 check("429 : en-tête Retry-After (secondes, entre 1 et 600)", limiteBrute.status === 429 && Number(limiteBrute.retryAfter) >= 1 && Number(limiteBrute.retryAfter) <= 600, limiteBrute);
 await pool.query("delete from ingestion_nonces where nonce like 'limite-%'");
+{
+  // SRC-8 : les photos de deux jobs passent par le même jeton. Il reste 20 requêtes, chaque job en envoie 20 au même instant.
+  const dejaComptes = (await pool.query("select count(*)::int as n from ingestion_nonces")).rows[0].n as number;
+  await pool.query("insert into ingestion_nonces (nonce, jeton_id) select 'limite-' || g || repeat('x', 12), (select id from ingestion_jetons where nom = 'essai') from generate_series(1, $1::int) g", [1180 - dejaComptes]);
+  const reponses = await Promise.all(Array.from({ length: 40 }, () => en("/runs/jour")));
+  const acceptees = reponses.filter((x) => x.status === 200).length;
+  check("limite commune à deux jobs : 20 requêtes acceptées au plus, les autres attendent (429 et Retry-After)", acceptees <= 20 && reponses.every((x) => x.status === 200 || (x.status === 429 && Number(x.retryAfter) >= 1)), { acceptees, statuts: reponses.map((x) => x.status).join() });
+  await pool.query("delete from ingestion_nonces where nonce like 'limite-%'");
+}
 
 console.log("\ninterrupteur");
 process.env.INGESTION_ACTIVE = "off";
