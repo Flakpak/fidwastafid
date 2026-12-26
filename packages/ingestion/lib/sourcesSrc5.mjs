@@ -67,6 +67,8 @@ export const SOURCES_SRC5 = {
     entrees: ["promotion_gd", "", ...PAGES_YVES_ROCHER].map((p) => `https://www.yves-rocher.ma/${p}`),
     // Pages de campagne : une page disparue (404, 410) est sautée, jamais comptée comme une panne.
     entreesFacultatives: true,
+    // Pages 2 et suivantes des listes : 57 annoncées le 26/12/2026, donc toutes lues en deux jours.
+    suitesParJour: 30,
     // Le lundi, le plan du site est relu : toute page de promotions apparue depuis le 26/12/2026 est lue et signalée.
     // /c/soldes-beaute (refusée, 403) n'est jamais demandée : le motif exige une adresse à un seul niveau, sans paramètre.
     planDuSite: {

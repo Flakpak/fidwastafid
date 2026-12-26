@@ -60,7 +60,7 @@ async function obtenir(url, accept) {
  * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
  */
 export async function collecter(source, cfg, { lire, budget, enLigne = null, jour = Math.floor(Date.now() / 86_400_000), journaliser = console.log, signaux = null }) {
-  const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false, disparues: [], nouvelles: [] };
+  const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false, disparues: [], nouvelles: [], suites: [] };
   const max = MAX_PAGES[cfg.methode];
   /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
   const epuise = () => {
@@ -145,7 +145,7 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
         if (html === null) break;
         const lu = LECTEURS_HTML[cfg.methode](html, source, cfg, url);
         ajouter(lu, lu.lus);
-        if (lu.incomplete) etat.plafond = true;
+        if (lu.suites) etat.suites.push(...lu.suites);
         url = lu.suivante && new URL(lu.suivante).hostname === new URL(entree).hostname ? lu.suivante : null;
         if (!url) etat.finCatalogue = true;
         else if (pages === max) etat.plafond = true;
@@ -153,6 +153,21 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
       if (etat.partiel || etat.interrompu) break;
       if (entree === entrees.at(-1)) aLire.push(...(await nouvellesPages(cfg, jour, { appel, epuise, etat, journaliser })));
     }
+    const suites = [...new Set(etat.suites)];
+    const duJour = etat.partiel || etat.interrompu ? [] : suitesDuJour(suites, cfg.suitesParJour, jour);
+    let lues = 0;
+    for (const url of duJour) {
+      if (epuise()) break;
+      const html = await appel(url, "text/html,application/xhtml+xml");
+      if (etat.interrompu) break;
+      if (html === null) continue;
+      const lu = LECTEURS_HTML[cfg.methode](html, source, cfg, url);
+      ajouter(lu, lu.lus);
+      lues++;
+    }
+    if (suites.length) journaliser(`📚 Pages suivantes : ${lues} lue(s) sur ${suites.length} annoncée(s).`);
+    // Une suite non lue aujourd'hui peut porter une offre « absente » : aucune expiration par absence.
+    if (lues < suites.length) etat.plafond = true;
   }
   if (cfg.entreesFacultatives) {
     if (etat.lus === 0 && etat.disparues.length > 0 && !etat.interrompu && !etat.partiel) throw new Error(`aucune page lisible (${etat.disparues.length} disparue(s))`);
@@ -168,6 +183,13 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
   if (cfg.unParModele) garderUnParModele(etat, (d) => (cfg.modele ?? ((t) => t.toLowerCase()))(d.titre), journaliser);
   if (cfg.nouvellesParPassage) limiterNouvelles(etat, cfg.nouvellesParPassage, journaliser);
   return etat;
+}
+
+/** Pages suivantes du jour : toutes si elles tiennent dans la limite, sinon une tranche par jour, à tour de rôle. */
+export function suitesDuJour(suites, parJour = 0, jour = 0) {
+  if (parJour <= 0) return [];
+  const tranches = Math.ceil(suites.length / parJour);
+  return tranches <= 1 ? suites : suites.filter((_, i) => i % tranches === jour % tranches);
 }
 
 /** Offre présente sur plusieurs pages : une seule fois, la première lue. */

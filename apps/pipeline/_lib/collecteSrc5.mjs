@@ -506,10 +506,24 @@ export function parsePresta16(html, source, cfg, urlPage) {
   return { deals, rejets, releves, lus, suivante: null };
 }
 
-/** Page Yves Rocher (cartes `.prod-tile`, microdonnées) → { deals, rejets, releves, lus }. */
+const PAGE_YVES_ROCHER = /^(\/[^/]+)\/page\/(\d+)(\/.*)?$/;
+/** Une liste n'a jamais dépassé 25 pages (26/12/2026) : au-delà de 100, le numéro annoncé est faux. */
+const MAX_SUITES_PAR_LISTE = 100;
+
+/** Adresses des pages 2 à la dernière annoncée. Vide sur la page finale, sur une page 2 et plus, ou pour une autre liste. */
+function pagesSuivantes(annoncees, urlPage) {
+  const page = new URL(urlPage);
+  const liens = annoncees.map((u) => ({ u, m: PAGE_YVES_ROCHER.exec(u.pathname) })).filter(({ u, m }) => m && u.host === page.host && m[1] === page.pathname);
+  if (liens.length === 0) return [];
+  const derniere = Math.min(Math.max(...liens.map(({ m }) => Number(m[2]))), MAX_SUITES_PAR_LISTE);
+  const fin = liens[0].m[3] ?? "";
+  return Array.from({ length: Math.max(derniere - 1, 0) }, (_, i) => `${page.origin}${page.pathname}/page/${i + 2}${fin}`);
+}
+
 /** « /fiche?s=26792 » et « /fiche » sont la même offre. */
 const sansParametres = (u) => `${u.origin}${u.pathname}`;
 
+/** Page Yves Rocher (cartes `.prod-tile`, microdonnées) → { deals, rejets, releves, lus, suites }. */
 export function parseYvesRocher(html, source, cfg, urlPage) {
   const $ = cheerio.load(html);
   const deals = [];
@@ -549,6 +563,7 @@ export function parseYvesRocher(html, source, cfg, urlPage) {
     }
     deals.push({ titre, prix_promo: prix, prix_normal: barre, categorie, rayon: origine || null, description: null, photo_url: photo, lien, date_fin: null, disponible });
   });
-  // Les pages suivantes (« /page/2/ ») ne sont pas lues : ce qui manque ici n'a pas disparu de l'enseigne.
-  return { deals, rejets, releves, lus, suivante: null, incomplete: $(".result-list-products-pagination li.next a[href]").length > 0 };
+  // Pages suivantes annoncées (« /liste/page/2/… ») : lues à part par le collecteur, avec une limite par jour (OFFRES-1).
+  const annoncees = $(".result-list-products-pagination a[href]").get().map((a) => new URL($(a).attr("href"), urlPage));
+  return { deals, rejets, releves, lus, suivante: null, suites: pagesSuivantes(annoncees, urlPage) };
 }

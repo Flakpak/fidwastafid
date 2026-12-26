@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import pg from "pg";
 import { creerBudget } from "@fidwastafid/ingestion/lib/plafondInsertion.mjs";
 import { creerEffetsApi, generatePublicId, traiterDepot } from "@fidwastafid/ingestion/lib/traiterDepot.mjs";
+import { SOURCES_SRC5 } from "@fidwastafid/ingestion/lib/sourcesSrc5.mjs";
+import { parseYvesRocher } from "../_lib/collecteSrc5.mjs";
 
 const url = process.env.DATABASE_URL ?? "";
 if (!/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) {
@@ -135,6 +137,51 @@ await essai("Base sans aucune de ces offres", async () => {
   await client.query(RAYONS);
   check("aucune erreur, aucune trace", (await tous("select 1 from journal_audit where details ->> 'lot' = 'OFFRES-1'")).length === 0);
 });
+
+// Yves Rocher : la même fiche est servie avec « ?s=26792 », « ?s=1 » ou sans paramètre selon la page. Lecture réelle (page
+// enregistrée, liens réécrits), puis dépôt : une seule fiche à vie, quel que soit le lien annoncé par la page.
+{
+  const YR = "https://www.yves-rocher.ma/";
+  const FICHE = "eco_recharge_bain_douche_noix_de_coco";
+  const carte = readFileSync(new URL("fixtures/src5/yves-rocher-liste.html", import.meta.url), "utf8");
+  const deposer = (parametre, prix, { page = "soldes_50", jour } = {}) => {
+    const html = carte
+      .replaceAll(`${YR}${FICHE}"`, `${YR}${FICHE}${parametre}"`)
+      .replace(/(itemprop="price"[^>]*content=")[^"]*/, `$1${prix}`)
+      .replace(/(itemprop="oldPrice"[^>]*content=")[^"]*/, "$1200");
+    const lu = parseYvesRocher(html, "yves-rocher", SOURCES_SRC5["yves-rocher"], YR + page);
+    const garder = (l) => l.filter((d) => d.lien.startsWith(YR + FICHE)).map((d) => ({ ...d, disponible: true }));
+    const releves = garder(lu.releves).map((r) => (jour ? { ...r, jour, releveLe: `${jour}T06:00:00Z` } : r));
+    return traiterDepot(client, {
+      source: "yves-rocher", runId: 930_000_003, archive: garder(lu.deals).map((d) => ({ ...d, enseigne: "yves-rocher", photo_url: null })),
+      trace: { lus: lu.lus, plafondAtteint: true, interrompu: false, enseigne: "yves-rocher", releves },
+      budget: ({ actifs, enseigne }) => creerBudget({ enseigne, actifs, compteurs: null }), effets: creerEffetsApi({ imagesActives: false }),
+      purgerEcartes: false, uneSeuleLigneParRunEtSource: true, erreursBloquantes: true, journal: () => {},
+    });
+  };
+  const fiches = () => tous("select public_id, titre, lien, statut, prix_promo::float8 as prix, produit_id, vu_le from deals where enseigne_id = (select id from enseignes where slug = 'yves-rocher') and lien like $1", [`${YR}${FICHE}%`]);
+  const historique = () => tous("select r.produit_id, r.jour::text as jour, r.prix::float8 as prix from releves_prix r join produits p on p.id = r.produit_id where p.lien_canonique like $1 order by r.jour", [`%/${FICHE}%`]);
+  const hier = (await tous("select (public.jour_maroc() - 1)::text as j"))[0].j;
+
+  await essai("Yves Rocher : lien avec paramètres, collecte suivante à prix égal puis à prix changé", async () => {
+    await client.query("insert into enseignes (slug, nom) values ('yves-rocher', 'Yves Rocher') on conflict do nothing");
+    const premier = await deposer("?s=26792", 100, { jour: hier });
+    const [avant, ...trop] = await fiches();
+    check("première collecte : une fiche, enregistrée sans paramètre", premier.bilan.inseres === 1 && trop.length === 0 && avant.lien === YR + FICHE, avant);
+    await client.query("update deals set statut = 'publie', vu_le = now() - interval '2 days' where public_id = $1", [avant.public_id]);
+
+    const egal = await deposer("?s=1", 100, { page: "promotion_gd" });
+    const [memes, ...autres] = await fiches();
+    check("prix égal, autre paramètre : même fiche, encore en ligne et revue, aucun doublon", egal.bilan.inseres === 0 && autres.length === 0 && memes.public_id === avant.public_id && memes.statut === "publie" && Date.now() - memes.vu_le.getTime() < 3_600_000, memes);
+
+    const change = await deposer("", 80);
+    const [apres, ...encore] = await fiches();
+    check("prix changé, sans paramètre : même fiche, prix mis à jour, ni doublon ni expiration", change.bilan.inseres === 0 && change.bilan.misAJour === 1 && change.bilan.expiresPrix === 0 && encore.length === 0 && apres.public_id === avant.public_id && apres.statut === "publie" && apres.prix === 80, { bilan: change.bilan, apres });
+    check("adresse de la fiche gardée (identifiant, titre, lien)", apres.titre === avant.titre && apres.lien === avant.lien);
+    const h = await historique();
+    check("historique des prix gardé, un seul produit", h.length === 2 && new Set(h.map((r) => r.produit_id)).size === 1 && h[0].jour === hier && h[0].prix === 100 && h[1].prix === 80 && apres.produit_id === avant.produit_id, h);
+  });
+}
 
 await client.end();
 if (echecs > 0) {
