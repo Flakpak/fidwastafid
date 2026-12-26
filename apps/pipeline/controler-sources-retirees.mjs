@@ -20,12 +20,10 @@ import { requeter } from "./robots.mjs";
 import { demarrer } from "./_lib/acces.mjs";
 import { ecrireEtatSourceRetiree as ecrireEtatApi, lireEtatSourceRetiree as lireEtatApi } from "./_lib/collecteApi.mjs";
 import { parseProduits } from "./scraper-bestmark.mjs";
-import { pageEstDecathlon, parseListing } from "./scraper-decathlon.mjs";
 
 /** Nombre de produits que le scraper de la source reconnaît dans la réponse. */
 export const RECONNAISSANCE = {
   bestmark: (texte) => parseProduits(JSON.parse(texte)).releves.length,
-  decathlon: (texte) => (pageEstDecathlon(texte) ? parseListing(texte).releves.length : 0),
 };
 
 async function main() {

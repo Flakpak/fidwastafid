@@ -12,7 +12,7 @@ export {
   lireEtatSourceRetiree,
   ecrireEtatSourceRetiree,
 } from "./lib/lectures.mjs";
-export { chargerCandidats, appliquer as appliquerVerifications, relevesVerification, HOTES_VERIFIABLES, MOTIFS as MOTIFS_VERIFICATION } from "./lib/verificationsBase.mjs";
+export { chargerCandidats, chargerEnLigne, appliquer as appliquerVerifications, relevesVerification, HOTES_VERIFIABLES, MOTIFS as MOTIFS_VERIFICATION } from "./lib/verificationsBase.mjs";
 export { enregistrerRun, classifierCause, sourceCanonique } from "./lib/pipelineRuns.mjs";
 export { enregistrerReleves } from "./lib/produits.mjs";
 export { creerClientIngestion } from "./lib/clientIngestion.mjs";

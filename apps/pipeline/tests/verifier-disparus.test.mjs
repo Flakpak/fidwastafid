@@ -19,6 +19,7 @@ import {
   temoinsKo,
   tirer,
   verifierDeal,
+  visiter,
 } from "../_lib/verifierDisparus.mjs";
 
 let pass = 0;
@@ -52,6 +53,12 @@ const URLS = {
   "yves-rocher": "https://www.yves-rocher.ma/eco_recharge_bain_douche_noix_de_coco",
   excellence: "https://excellence.ma/maroquinerie/4346-6082-bandouliere-excellence-cuir-veritable-italie-bleu.html",
   electrobousfiha: "https://electrobousfiha.com/friteuse-airfryer-/9250-air-fry-taurus-digital-65l-nova-6.html",
+  // Lot SRC-6 (65ᵉ amendement)
+  decathlon: "https://www.decathlon.ma/p/330591-168621-t-shirt-running-manches-longues.html",
+  istyle: "https://istyle.ma/products/macbook-air-13-pouces-mdhj4fn-a",
+  playstore: "https://playstore.ma/fr/accessoire-telephone/selfie-baton-xiaomi",
+  lemobilier: "https://lemobilier.ma/buffets-rangements/5448-buffet-lumio-chene-creme-180-cm.html",
+  mojaa: "https://ma.mojaa.com/products/386713-17",
 };
 const c = (reponse, { source = "kiabi", url = URLS[source] } = {}) =>
   classerLien({ source, url, reponse: { urlFinale: url, ...reponse } });
@@ -169,6 +176,11 @@ const CATEGORIES = {
   "yves-rocher": "https://www.yves-rocher.ma/c/corps-et-douche",
   excellence: "https://excellence.ma/promotions",
   electrobousfiha: "https://electrobousfiha.com/promotions",
+  decathlon: "https://www.decathlon.ma/5080-promotions",
+  istyle: "https://istyle.ma/collections/mac",
+  playstore: "https://playstore.ma/fr/accessoire-telephone",
+  lemobilier: "https://lemobilier.ma/399-promotions",
+  mojaa: "https://ma.mojaa.com/collections/baskets",
 };
 const AUTRES = {
   "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/autre/99",
@@ -188,6 +200,11 @@ const AUTRES = {
   "yves-rocher": "https://www.yves-rocher.ma/autre_produit",
   excellence: "https://excellence.ma/maroquinerie/4347-1-autre.html",
   electrobousfiha: "https://electrobousfiha.com/friteuse-airfryer-/9251-autre.html",
+  decathlon: "https://www.decathlon.ma/p/330592-168622-autre.html",
+  istyle: "https://istyle.ma/products/autre",
+  playstore: "https://playstore.ma/fr/accessoire-telephone/autre",
+  lemobilier: "https://lemobilier.ma/buffets-rangements/5449-autre.html",
+  mojaa: "https://ma.mojaa.com/products/autre",
 };
 for (const source of Object.keys(REGLES)) {
   const accueil = new URL("/", URLS[source]).toString();
@@ -256,13 +273,14 @@ check("carrefour : l'API est interrogée avec le slug du nouveau lien", REGLES.c
 
 console.log("deals disparus — sélection");
 const deal = (o = {}) => ({ id: "1", public_id: "a", source: "kiabi", lien: URLS.kiabi, soumis: false, age: 5, ...o });
-const sel = selectionner([deal(), deal({ soumis: true }), deal({ lien: null }), deal({ age: 3 }), deal({ age: 1 }), deal({ lien: "https://autre.ma/products/x" })]);
-check("communauté, sans lien, domaine inattendu et ≤ 3 jours exclus", sel.candidats.length === 1);
+const sel = selectionner([deal(), deal({ soumis: true }), deal({ lien: null }), deal({ age: 2.4 }), deal({ age: 1 }), deal({ lien: "https://autre.ma/products/x" })]);
+check("communauté, sans lien, domaine inattendu et moins de 2,5 jours exclus", sel.candidats.length === 1);
 check("communauté absente du nombre d'actifs", sel.actifs.get("kiabi") === 5);
 check("témoin : vu dans les 48 h", sel.temoins.get("kiabi").length === 1);
 check("inwi (sans règle) jamais candidat", selectionner([deal({ source: "inwi", lien: null })]).candidats.length === 0);
-const beaucoup = selectionner(Array.from({ length: 350 }, (_, i) => deal({ id: String(i), age: 4 + i })));
-check("plafond de 300, plus anciens d'abord", beaucoup.candidats.length === PLAFOND_VERIFICATIONS && beaucoup.candidats[0].age === 353 && beaucoup.totalCandidats === 350);
+const beaucoup = selectionner([...Array.from({ length: 650 }, (_, i) => deal({ id: String(i), age: 4 + i })), deal({ id: "c", source: "carrefour", lien: URLS.carrefour, age: 3.5 })]);
+check("plafond de 600 par source, plus anciens d'abord", PLAFOND_VERIFICATIONS === 600 && beaucoup.candidats.length === 601 && beaucoup.candidats[0].age === 653 && beaucoup.totalCandidats === 651);
+check("une source chargée ne prend pas la place d'une autre, le reste est compté", beaucoup.candidats.some((d) => d.source === "carrefour") && JSON.stringify(beaucoup.auDela) === '{"kiabi":50}');
 
 console.log("deals disparus — garde-fou");
 check("25 % pile → pas de garde-fou", !depasseGardeFou(25, 100));
@@ -284,6 +302,39 @@ const temoinsOk = await simuler(200);
 check("30 % et témoins OK → expirés", temoinsOk.sources.kiabi.gardeFou && temoinsOk.verifications.every((v) => v.decision === "disparu_enseigne"));
 const temoinsMorts = await simuler(403);
 check("30 % et témoins KO → aucune expiration", temoinsMorts.sources.kiabi.bloquee && temoinsMorts.verifications.every((v) => v.decision === "bloque_garde_fou"));
+
+console.log("SRC-6 — lecture dès 2,5 jours, expiration seulement après 3 jours");
+{
+  const jeunes = async (age, ouvrirUrl) => {
+    const r = await evaluer({ candidats: [deal({ age })], actifs: new Map([["kiabi", 100]]), temoins: new Map() }, { ouvrirUrl });
+    return r.verifications[0];
+  };
+  const mort = async (url) => ({ code: 404, urlFinale: url, texte: "" });
+  const tot = await jeunes(2.9, mort);
+  check("404 à 2,9 jours → rien n'expire, à confirmer au prochain run", tot.decision === "inconclusif" && tot.offre === null && /à confirmer/.test(tot.reponse.erreur));
+  check("404 à 3 jours pile → rien n'expire", (await jeunes(3, mort)).decision === "inconclusif");
+  check("404 à 3,01 jours → expiré", (await jeunes(3.01, mort)).decision === "disparu_enseigne");
+
+  // Horloge simulée : chaque lecture de kiabi prend une minute, celles de carrefour rien.
+  let t = 0;
+  const enCours = {};
+  let simultanees = 0;
+  const ouvrirUrl = async (url) => {
+    const h = new URL(url).hostname;
+    enCours[h] = (enCours[h] ?? 0) + 1;
+    simultanees = Math.max(simultanees, enCours[h]);
+    if (h.includes("kiabi")) t += 60_000;
+    await null;
+    enCours[h]--;
+    return { erreur: "essai" };
+  };
+  const candidats = [...Array.from({ length: 20 }, (_, i) => deal({ id: String(i), age: 30 - i })), deal({ id: "c", source: "carrefour", lien: URLS.carrefour })];
+  const r = await visiter(candidats, { ouvrirUrl, maintenant: () => t, budgetMs: 12 * 60_000 });
+  const lues = (s) => r.verifications.filter((v) => v.deal.source === s);
+  check("budget de temps par site : 12 lues, 8 reportées, plus anciennes d'abord", lues("kiabi").length === 12 && r.horsBudget.kiabi === 8 && lues("kiabi")[0].deal.age === 30);
+  check("l'autre site garde sa part", lues("carrefour").length === 1 && r.horsBudget.carrefour === undefined);
+  check("jamais deux lectures en même temps sur un même site", simultanees === 1);
+}
 
 const bilanTest = (o2) => ({ actifs: 100, candidats: 20, ...Object.fromEntries(MOTIFS.map((m) => [m, 0])), inconclusif: 0, gardeFou: false, bloquee: false, ...o2 });
 

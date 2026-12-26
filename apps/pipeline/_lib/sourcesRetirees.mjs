@@ -49,13 +49,6 @@ export const SOURCES_RETIREES = [
     },
     retireeLe: "13/08/2026",
   },
-  {
-    source: "decathlon",
-    domaine: "decathlon.ma",
-    url: "https://www.decathlon.ma/5080-promotions",
-    options: { headers: { "Accept-Language": "fr-FR,fr;q=0.9" } },
-    retireeLe: "15/08/2026",
-  },
 ];
 
 export const NOMS_SOURCES_RETIREES = SOURCES_RETIREES.map((s) => s.source);

@@ -8,12 +8,13 @@
 //
 // Offre lue : { disponible, prix, barre }. `barre` null = pas de prix barré ;
 // undefined = inconnu (la source ne permet pas de le savoir ici). `null` à la
-// place de l'offre = illisible. Jamais de prix deviné.
+// place de l'offre = illisible. Jamais de prix deviné. `dateFin` : voir dateFinFiche.mjs ; absente si la source n'en donne pas.
 // ============================================================
 
 import * as cheerio from "cheerio";
 import { choisirVariante } from "../scraper-kiabi.mjs";
 import { prixDepuisCentimes } from "./wooStoreApi.mjs";
+import { dateFinPrestashop, rapprocherDates } from "./dateFinFiche.mjs";
 
 /**
  * Sources SANS extraction fiable du prix d'UN produit : leurs deals expirent à
@@ -226,4 +227,99 @@ export function lireYvesRocher(html) {
   const dispo = offre.find("link[itemprop=availability]").attr("href") ?? "";
   const barre = prixTexte(offre.find("del").first().text());
   return { disponible: /InStock/.test(dispo), prix, barre: barre !== null && barre > prix ? barre : null };
+}
+
+// ---------- Sources du lot SRC-6 (65ᵉ amendement) ----------
+
+/** Identifiant « modèle-coloris » d'un lien Decathlon : /p/<modèle>-<coloris>-<slug>.html. */
+export const idDecathlon = (url) => {
+  try {
+    return /^\/p\/(\d+-\d+)-/.exec(new URL(url).pathname)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** Prix affiché par Decathlon : « 299 MAD », « 1 299 MAD », « 259,00 MAD » → nombre ; tout autre texte → null. */
+export function prixDecathlon(texte) {
+  const m = /(\d{1,3}(?:\s\d{3})+|\d+)(?:,(\d{2}))?\s*MAD/.exec(String(texte ?? ""));
+  return m ? nombre(`${m[1].replace(/\s/g, "")}.${m[2] ?? "00"}`) : null;
+}
+
+/**
+ * Decathlon : le JSON-LD de la fiche décrit chaque coloris (`hasVariant`) avec son prix et sa disponibilité, toutes
+ * tailles confondues ; on lit celui du lien, jamais un voisin. InStock = au moins une taille en stock. Le prix barré vient
+ * du bloc prix de la page, seulement si son prix courant est bien celui du coloris.
+ */
+export function lireDecathlon(html, lien) {
+  const id = idDecathlon(lien);
+  if (!id) return null;
+  let offre = null;
+  for (const [, bloc] of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    // Retours à la ligne bruts dans les descriptions : JSON invalide sans ce nettoyage (vu sur une fiche réelle).
+    const d = json(bloc.replace(/\p{Cc}+/gu, " "));
+    if (!/^Product(?:Group)?$/.test(d?.["@type"] ?? "")) continue;
+    offre = [d.hasVariant ?? d].flat().flatMap((v) => [v.offers].flat()).find((o) => o?.url && idDecathlon(o.url) === id) ?? offre;
+  }
+  if (!offre || typeof offre.availability !== "string") return null;
+  const prix = nombre(offre.price);
+  if (!/InStock$/.test(offre.availability)) return { disponible: false, prix, barre: undefined };
+  const $ = cheerio.load(html);
+  const courant = prixDecathlon($('[data-testid="current-price"]').first().text());
+  if (prix === null || courant === null || !memePrix(courant, prix)) return null;
+  const barre = prixDecathlon($('[data-testid="price-before-reduction"]').first().text());
+  return { disponible: true, prix, barre: barre !== null && barre > prix ? barre : null };
+}
+
+/** Playstore (PrestaShop, thème sans classes `js-`) : bloc `.product-prices` de la fiche. */
+export function lirePlaystore(html) {
+  const $ = cheerio.load(html);
+  if ($("#product-details").length === 0) return null;
+  const bloc = $(".product-prices").first();
+  const courant = bloc.find(".current-price .price").first();
+  const prix = nombre(courant.attr("content")) ?? prixTexte(courant.text());
+  if (prix === null) return null;
+  const barre = prixTexte(bloc.find(".regular-price").first().text());
+  const stock = $("#product-availability");
+  const rupture = /rupture|épuis|indisponible|out of stock/i.test(stock.text()) || stock.find(".product-unavailable").length > 0;
+  // Même logiciel que Le Mobilier : la date est dans les données du produit (toujours 0000-00-00 au 23/12/2026).
+  const dateFin = dateFinPrestashop(json($("#product-details").attr("data-product") ?? "null")?.specific_prices?.to);
+  return { disponible: !rupture, prix, barre: barre !== null && barre > prix ? barre : null, ...(dateFin === undefined ? {} : { dateFin }) };
+}
+
+/** `to` des variables `product_specific_price` et `specific_price` (-1 quand la seconde est vide) : la fin la plus proche. */
+function dateFinPresta16(html) {
+  const fins = [...html.matchAll(/\bvar (?:product_)?specific_price\s*=\s*(\{[^\n]*?\});/g)].map(([, objet]) => dateFinPrestashop(json(objet)?.to)).filter((d) => d !== undefined);
+  return fins.length === 0 ? undefined : (fins.filter(Boolean).sort()[0] ?? null);
+}
+
+/**
+ * Le Mobilier (PrestaShop 1.6) : prix, prix barré, texte de disponibilité (« précommander » n'est pas du stock), grande image,
+ * et date de fin : champ `to` du prix remisé, comparé au bandeau « Jusqu'au … » du bloc prix.
+ */
+export function lireLeMobilier(html, aujourdhui = undefined) {
+  const $ = cheerio.load(html);
+  const prix = prixTexte($("#our_price_display").first().text());
+  const texte = $("#availability_value").first().text().trim();
+  const structure = $("link[itemprop=availability]").first().attr("href") ?? "";
+  if (prix === null || (!texte && !structure)) return null;
+  const rupture = /rupture|pr[ée]command|plus en stock|indisponible|[ée]puis[ée]/i.test(texte) || (structure !== "" && !/InStock$/.test(structure));
+  const barre = prixTexte($("#old_price_display").first().text().replace(/T\.T\.C/i, ""));
+  const { dateFin, ecart } = rapprocherDates(dateFinPresta16(html), $(".lmpf b").first().text(), aujourdhui);
+  return {
+    disponible: !rupture,
+    prix,
+    barre: barre !== null && barre > prix ? barre : null,
+    photo: $("meta[property='og:image']").attr("content") || null,
+    ...(dateFin === undefined ? {} : { dateFin }),
+    ...(ecart ? { ecartDate: ecart } : {}),
+  };
+}
+
+/** Lecteurs de fiche des sources dont le stock se lit avant l'insertion. */
+export function lireFicheSource(source, html, lien) {
+  if (source === "decathlon") return lireDecathlon(html, lien);
+  if (source === "lemobilier") return lireLeMobilier(html);
+  if (source === "playstore") return lirePlaystore(html);
+  throw new Error(`aucun lecteur de fiche pour « ${source} »`);
 }

@@ -4,6 +4,7 @@ import { purgerImages, DELAI_JOURS_PURGE_IMAGES, UTILISATEUR_SYSTEME_ID } from "
 import { purgerLignes, DELAI_JOURS_PURGE_LIGNES } from "../../pipeline/purger-lignes.mjs";
 import { expirerPublies } from "../../pipeline/_lib/expirerPublies.mjs";
 import { appliquer as appliquerDisparus, chargerCandidats } from "../../pipeline/_lib/verifierDisparus.mjs";
+import { chargerEnLigne } from "@fidwastafid/ingestion";
 import { marquerReleves } from "../../pipeline/_lib/vuLe.mjs";
 import { appliquerPublicationAuto, VERSION_REGLES } from "../../pipeline/_lib/publicationAuto.mjs";
 import { ligneARattraper, rattraperImage } from "../../pipeline/_lib/rattrapageImage.mjs";
@@ -3490,7 +3491,7 @@ async function main() {
     });
 
     const echecs: [string, CasBrouillon, string][] = [
-      ["source hors cron (decathlon)", { enseigne: "decathlon" }, "source_hors_cron"],
+      ["source hors cron (bestmark)", { enseigne: "bestmark" }, "source_hors_cron"],
       ["Carrefour sur un domaine inconnu", { enseigne: "carrefour" }, "source_hors_cron"],
       ["vu il y a 49 h", { vuIlYaHeures: 49 }, "non_revu_48h"],
       ["prix d'origine absent", { prixNormal: null }, "prix_origine_invalide"],
@@ -4215,9 +4216,9 @@ async function main() {
       const ecartsSources = async () =>
         (await client.query<{ m: string[] }>("select http_prive.ecarts_sources() as m")).rows[0]!.m;
       const attendues = (await client.query<{ s: string[] }>("select http_prive.sources_attendues() as s")).rows[0]!.s;
-      check("18 sources attendues (8 + 10 du lot SRC-5, migration 0052), bringo-casablanca en tête", attendues.length === 18 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
+      check("23 sources attendues (8 + 10 du lot SRC-5 + 5 du lot SRC-6, migration 0055), bringo-casablanca en tête", attendues.length === 23 && attendues[0] === "bringo-casablanca" && attendues.includes("kiabi"));
       const manquantes = await ecartsSources();
-      check("une seule source avec ligne du jour → 17 écarts", manquantes.length === 17 && !manquantes.some((m) => m.includes("source kiabi ")));
+      check("une seule source avec ligne du jour → 22 écarts", manquantes.length === 22 && !manquantes.some((m) => m.includes("source kiabi ")));
       check(
         "écart par source : message exact sans run connu",
         manquantes[0] === `⚠️ fidwastafid — source bringo-casablanca : aucune ligne pipeline_runs depuis 05:07 UTC (${jour}) ; aucun run connu`
@@ -4238,8 +4239,8 @@ async function main() {
       check("toutes les sources attendues ont une ligne du jour → 0 écart", (await ecartsSources()).length === 0);
       await client.query("delete from public.pipeline_runs where run_id in (2, 3)");
       check(
-        "verifier_declenchements compte les écarts de sources (17 de plus que sans contrôle par source)",
-        (await client.query<{ n: number }>("select cardinality(http_prive.ecarts_du_jour() || http_prive.ecarts_sources()) - cardinality(http_prive.ecarts_du_jour()) as n")).rows[0]!.n === 17
+        "verifier_declenchements compte les écarts de sources (22 de plus que sans contrôle par source)",
+        (await client.query<{ n: number }>("select cardinality(http_prive.ecarts_du_jour() || http_prive.ecarts_sources()) - cardinality(http_prive.ecarts_du_jour()) as n")).rows[0]!.n === 22
       );
       await client.query("update public.declenchements set demande_le = demande_le - interval '1 day'");
       check("204 de la veille → écart", (await ecarts()).length === 2);
@@ -4312,6 +4313,10 @@ async function main() {
         "récent, communauté, sans lien, brouillon → jamais candidats",
         [frais, communaute, sansLien, brouillon].every((x) => !ids.includes(x.publicId))
       );
+      const enLigne = new Map(await chargerEnLigne(client, "kiabi"));
+      const lienDe = (x: { publicId: string }) => `https://kiabi.ma/products/${x.publicId}`;
+      check("SRC-6 : offres en ligne = publiées et brouillons automatiques, avec leur prix", [ancien, frais, brouillon].every((x) => enLigne.get(lienDe(x)) === 50));
+      check("SRC-6 : jamais une offre de la communauté", !enLigne.has(lienDe(communaute)));
       const v = (x: { id: string; publicId?: string }, decision: string) => ({
         deal: { id: x.id, public_id: x.publicId, lien: "https://kiabi.ma/products/x", statut: "publie", prix: 50, prix_promo: "50", prix_normal: "100", date_fin: null },
         reponse: { code: 404, urlFinale: "https://kiabi.ma/products/x" },

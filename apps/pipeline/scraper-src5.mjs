@@ -22,12 +22,26 @@ import { pathToFileURL } from "node:url";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter, delais, creerBudgetTemps } from "./robots.mjs";
 import { SOURCES_SRC5 } from "./_lib/sourcesSrc5.mjs";
+import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
+import { parsePresta16 } from "./_lib/collecteSrc5.mjs";
+import { termeNonNeuf } from "./_lib/produitNeuf.mjs";
+import { termePirate } from "./_lib/produitPirate.mjs";
+import { confirmerStock, unParModele } from "./_lib/stockFiche.mjs";
+import { creerAcces } from "./_lib/acces.mjs";
+import { lireEnLigne } from "./_lib/collecteApi.mjs";
+import { noterResume } from "./_lib/resumeRun.mjs";
+import { chargerEnLigne } from "@fidwastafid/ingestion/lib/verificationsBase.mjs";
+import { lireFicheSource } from "./_lib/lecteursProduit.mjs";
 import { evaluerRemise } from "./remise.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
 import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher } from "./_lib/collecteSrc5.mjs";
 import { creerSignaux, lecteurJson } from "./_lib/evenementsCollecte.mjs";
 
-export const MAX_PAGES = { shopify: 20, woo: 30, prestashop: 40, yvesrocher: 4 };
+export const MAX_PAGES = { shopify: 20, woo: 30, prestashop: 40, presta16: 1, yvesrocher: 4 };
+
+/** Sources lues par ce collecteur : SRC-5, et SRC-6 hors Decathlon (scraper-decathlon.mjs). */
+export const SOURCES_COLLECTEUR = { ...SOURCES_SRC5, ...Object.fromEntries(Object.entries(SOURCES_SRC6).filter(([, c]) => c.methode !== "decathlon")) };
+const LECTEURS_HTML = { yvesrocher: parseYvesRocher, prestashop: parsePrestashop, presta16: parsePresta16 };
 const LIMITE_SHOPIFY = 250;
 const PAR_PAGE_WOO = 100;
 
@@ -44,7 +58,7 @@ async function obtenir(url, accept) {
  * Parcourt la source. `lire(url)` rend le corps de l'URL (texte). Retourne tout ce que lit le collecteur ;
  * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
  */
-export async function collecter(source, cfg, { lire, budget, journaliser = console.log, signaux = null }) {
+export async function collecter(source, cfg, { lire, budget, enLigne = null, journaliser = console.log, signaux = null }) {
   const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false };
   const max = MAX_PAGES[cfg.methode];
   /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
@@ -121,7 +135,7 @@ export async function collecter(source, cfg, { lire, budget, journaliser = conso
         journaliser(`📄 Page : ${url}`);
         const html = await appel(url, "text/html,application/xhtml+xml");
         if (html === null) break;
-        const lu = cfg.methode === "yvesrocher" ? parseYvesRocher(html, source, cfg, url) : parsePrestashop(html, source, cfg, url);
+        const lu = LECTEURS_HTML[cfg.methode](html, source, cfg, url);
         ajouter(lu, lu.lus);
         url = lu.suivante && new URL(lu.suivante).hostname === new URL(entree).hostname ? lu.suivante : null;
         if (!url) etat.finCatalogue = true;
@@ -130,7 +144,64 @@ export async function collecter(source, cfg, { lire, budget, journaliser = conso
       if (etat.partiel || etat.interrompu) break;
     }
   }
+  if (cfg.stockSurFiche) await lireStockSurFiche(source, etat, { lire, budget, enLigne, journaliser });
+  if (cfg.unParModele) garderUnParModele(etat, (d) => d.titre.toLowerCase(), journaliser);
   return etat;
+}
+
+/** 65ᵉ amendement : une fiche par modèle, jamais une par coloris ou par taille. */
+export function garderUnParModele(etat, cle, journaliser = console.log) {
+  const avant = etat.deals.length;
+  etat.deals = unParModele(etat.deals, cle);
+  journaliser(`👟 Une offre par modèle : ${etat.deals.length} gardée(s) sur ${avant}.`);
+}
+
+/**
+ * 65ᵉ amendement : la liste ne donne pas un stock fiable, la fiche tranche avant l'insertion. Seules les offres dont le
+ * stock est connu restent « revues » ; la lecture n'est donc jamais complète et n'autorise aucune expiration par absence.
+ */
+export async function lireStockSurFiche(source, etat, { lire, budget, enLigne = null, modele, journaliser = console.log }) {
+  const { deals, bilan } = await confirmerStock(etat.deals, { lire, budget, enLigne, modele, journaliser, lireFiche: (html, lien) => lireFicheSource(source, html, lien) });
+  const enStock = new Map(deals.filter((d) => d.disponible === true).map((d) => [d.lien, d]));
+  etat.deals = deals;
+  etat.releves = etat.releves.filter((r) => enStock.has(r.lien)).map((r) => ({ ...r, disponible: true, dateFin: enStock.get(r.lien).date_fin ?? r.dateFin ?? null }));
+  etat.requetes += bilan.lues;
+  etat.partiel ||= bilan.partiel;
+  etat.interrompu ||= bilan.interrompu;
+  etat.plafond = true;
+  etat.fiches = bilan;
+  journaliser(
+    `🔎 Stock lu sur la fiche : ${bilan.dejaEnLigne} déjà en ligne (non relues), ${bilan.lues} fiche(s) lue(s), ${bilan.enStock} en stock, ${bilan.epuisees} épuisée(s), ${bilan.disparues} disparue(s), ` +
+      `${bilan.prixDifferent} prix différent(s) de la liste, ${bilan.illisibles} illisible(s), ${bilan.nonLues} candidate(s) non lue(s) ce jour.`
+  );
+}
+
+/**
+ * Offres déjà en ligne de la source (Map lien → prix), ou null si elles sont inconnues : le collecteur relit alors les
+ * meilleures remises sans distinction, et le résumé du run le dit.
+ */
+export async function chargerDejaEnLigne(source, { acces = null } = {}) {
+  try {
+    const a = acces ?? creerAcces();
+    if (a.mode === "api") {
+      const enLigne = await lireEnLigne(a.api(), source);
+      if (enLigne) return enLigne;
+      throw new Error("le site en service ne connaît pas encore cette lecture");
+    }
+    if (!process.env.DATABASE_URL) {
+      console.log("ℹ️ Aucune base configurée : offres déjà en ligne inconnues.");
+      return null;
+    }
+    const client = await a.ouvrirBase();
+    try {
+      return new Map(await chargerEnLigne(client, source));
+    } finally {
+      await client.end();
+    }
+  } catch (err) {
+    noterResume({ [`en-ligne-${source}`]: `⚠️ ${source} : offres déjà en ligne non lues (${err.message}), fiches relues sans distinction`.slice(0, 300) });
+    return null;
+  }
 }
 
 /** Lecteur réseau : texte du corps ; Woo : { corps, totalPages }. */
@@ -155,6 +226,8 @@ export function resumeSimulation(source, deals, etat, crawlDelayS, debut) {
   for (const d of deals) {
     categories[d.categorie] = (categories[d.categorie] ?? 0) + 1;
     if (termeExclu(d.titre, d.rayon, d.categorie)) noter("contenu_exclu");
+    else if (termePirate({ textes: [d.titre, d.rayon], categorie: d.categorie })) noter("produit_pirate");
+    else if (d.etat_affiche || termeNonNeuf({ textes: [d.titre, d.rayon], categorie: d.categorie })) noter("non_neuf");
     else if (d.disponible === false) noter("epuise");
     else {
       const r = evaluerRemise(d.prix_promo, d.prix_normal, d.categorie);
@@ -182,20 +255,21 @@ export function resumeSimulation(source, deals, etat, crawlDelayS, debut) {
 
 async function main() {
   const [source, ...options] = process.argv.slice(2);
-  const cfg = SOURCES_SRC5[source];
+  const cfg = SOURCES_COLLECTEUR[source];
   if (!cfg) {
-    console.error(`❌ Source inconnue « ${source} ». Sources : ${Object.keys(SOURCES_SRC5).join(", ")}`);
+    console.error(`❌ Source inconnue « ${source} ». Sources : ${Object.keys(SOURCES_COLLECTEUR).join(", ")}`);
     process.exit(1);
   }
   const simulation = options.includes("--simulation");
   const debut = Date.now();
-  const budget = creerBudgetTemps();
+  const budget = creerBudgetTemps(cfg.budgetMs ? { budgetMs: cfg.budgetMs } : {});
   const lire = lecteurReseau(cfg);
   // Événements (amendement 63) : null hors fenêtre ou EVENEMENTS_MARQUAGE=off, la collecte est alors inchangée.
   const signaux = creerSignaux(source);
   let etat;
   try {
-    etat = await collecter(source, cfg, { lire, budget, signaux });
+    const enLigne = cfg.stockSurFiche && !simulation ? await chargerDejaEnLigne(source) : null;
+    etat = await collecter(source, cfg, { lire, budget, enLigne, signaux });
   } catch (err) {
     console.error(`❌ ${source} : ${err.message}`);
     process.exit(1);
