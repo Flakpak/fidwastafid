@@ -6,10 +6,11 @@
 // Le pipeline et l'API (GET/POST /verifications) partagent ces fonctions.
 // ============================================================
 
-import { ecrireAvecTrace } from "./ficheProduit.mjs";
+import { ACTEUR_FICHE, ecrireAvecTrace, VERSION_REGLES_FICHE } from "./ficheProduit.mjs";
 import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
+import { UTILISATEUR_SYSTEME_ID } from "./utilisateurSysteme.mjs";
 
 export const JOURS_CANDIDAT = 3;
 /** Par SOURCE (SRC-6) : aucune n'épuise les places des autres, leurs sites sont lus en parallèle. */
@@ -138,6 +139,36 @@ export function relevesVerification(verifications) {
   return parSource;
 }
 
+/**
+ * Date de fin lue sur la fiche d'une offre conservée. La collecte ne relit pas une offre en ligne au même prix : sans cette
+ * écriture, une promotion prolongée garderait son ancienne date et expirerait à tort. Seules les sources dont la fiche porte
+ * une date rendent `dateFin` ; `undefined` ne change rien.
+ */
+async function actualiserDateFin(client, deal, dateFin) {
+  if (dateFin === undefined || dateFin === (deal.date_fin ?? null)) return;
+  await client.query(
+    `with maj as (
+       update deals set date_fin = $2::date, updated_at = now()
+        where id = $1 and statut = 'publie' and supprime_le is null and submitter_id is null and date_fin is distinct from $2::date
+        returning public_id
+     )
+     insert into journal_audit (admin_id, action, cible_type, cible_id, details)
+     select $3::uuid, 'update_deal', 'deal', maj.public_id, $4::jsonb from maj`,
+    [
+      deal.id,
+      dateFin,
+      UTILISATEUR_SYSTEME_ID,
+      JSON.stringify({
+        statut: { avant: deal.statut, apres: deal.statut },
+        champs: { dateFin: { avant: deal.date_fin ?? null, apres: dateFin } },
+        acteur: ACTEUR_FICHE,
+        operation: "maj_date_fin",
+        versionRegles: VERSION_REGLES_FICHE,
+      }),
+    ]
+  );
+}
+
 /** Applique les décisions et trace chaque vérification. Dans la transaction de l'appelant. */
 export async function appliquer(client, verifications) {
   const bilan = { expirations: 0, misesAJour: 0, revus: 0 };
@@ -156,10 +187,10 @@ export async function appliquer(client, verifications) {
     } else if (decision === "prix_mis_a_jour") {
       prix = [deal.prix_promo, offre.prix, deal.prix_normal, offre.barre];
       // Même écriture que le scraper : prix, vu_le et trace dans journal_audit.
-      await ecrireAvecTrace(client, { ...deal }, { prix: offre.prix, prixNormal: offre.barre, dateFin: deal.date_fin }, deal.statut, "maj_prix");
+      await ecrireAvecTrace(client, { ...deal }, { prix: offre.prix, prixNormal: offre.barre, dateFin: offre.dateFin === undefined ? deal.date_fin : offre.dateFin }, deal.statut, "maj_prix");
       bilan.misesAJour++;
     }
-    // Conservé SUR PREUVE (offre lue) : présent à la source, donc revu. Seule vu_le change.
+    // Conservé SUR PREUVE (offre lue) : présent à la source, donc revu. Seuls vu_le et, si la fiche la donne, la date de fin changent.
     else if (decision === "conserve" && offre) {
       const { rowCount } = await client.query(
         `update deals set vu_le = greatest(vu_le, $2::timestamptz)
@@ -167,6 +198,7 @@ export async function appliquer(client, verifications) {
         [deal.id, verifieLe]
       );
       bilan.revus += rowCount;
+      await actualiserDateFin(client, deal, offre.dateFin);
     }
     await client.query(
       `insert into verifications_liens

@@ -169,3 +169,27 @@ Branche mise à jour avec le marquage des soldes (63ᵉ amendement), le robot st
 - Les dix collecteurs SRC-5 rendent le même résultat que sur main, signaux de soldes compris (réponses enregistrées).
 - Durée des collectes du 23 au 26/12 : 17, 13, 11 et 17 min. Estimation du premier jour inchangée : 35 min environ, 51 min un jour chargé, limite 70 min.
 - Le job `verification-disparus` refait le contrôle de la clé du robot (64ᵉ amendement) si la collecte n'en a transmis aucun.
+
+## 8. Dates de fin des promotions (26/12/2026)
+
+Lues dans les pages gardées des audits du 23/12, plus une fiche du Mobilier relue le 26/12 (page témoin `lemobilier-fiche-date.html`).
+
+| Enseigne | Date de fin sur la fiche | Lue |
+|---|---|---|
+| Le Mobilier | oui : champ `to` de `product_specific_price` (`2026-12-31 23:59:59` sur 9 fiches remisées sur 10, `0000-00-00` sur l'autre), et bandeau « Jusqu'au 31 décembre à minuit » le 26/12, absent le 23/12 | oui |
+| Playstore | champ présent mais vide (`0000-00-00`) sur les 7 fiches remisées ; rien d'affiché | oui, si l'enseigne le remplit |
+| iStyle | non | sans objet |
+| Mojaa | non ; `priceValidUntil` vaut toujours un an après la lecture : date automatique, ignorée | sans objet |
+| Decathlon | non ; un `endDate` de 2025 figure même sur la page 404 : ignoré | sans objet |
+
+- La fiche déjà ouverte pour le stock donne la date : aucune demande de plus. Le dernier jour compte (heure du Maroc) ; une fin à 00:00:00 arrête l'offre la veille.
+- Champ et texte en désaccord : la date la plus proche, et une ligne au journal. Le bandeau n'a pas d'année : c'est la prochaine date de ce nom.
+- Offre en ligne au même prix : la collecte ne la rouvre pas ; la vérification quotidienne, qui la rouvre environ tous les trois jours, enregistre la nouvelle date.
+
+| Le lendemain de la date | Ce qui se passe | Essai |
+|---|---|---|
+| Promotion terminée | expirée au début du run, motif `date_fin_depassee` ; jamais réactivée tant que la fiche porte l'ancienne date | `date-fin-db.test.mjs` |
+| Prolongée, nouvelle date déjà vue par la vérification | reste en ligne | `date-fin-db.test.mjs` |
+| Prolongée, nouvelle date pas encore vue | expire, puis revient sur la même fiche quand la collecte rouvre la page, le jour même si elle est parmi les fiches lues. Au plus 150 fiches lues et 100 offres remises par jour : si toutes les promotions finissent le même jour, le retour s'étale sur quelques jours | `date-fin-db.test.mjs` |
+
+Marquage des soldes : non étendu aux cinq enseignes. Le Mobilier affiche une étiquette « Solde » sur ses promotions ordinaires depuis des mois : elle donnerait de fausses offres de soldes.

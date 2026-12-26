@@ -164,7 +164,7 @@ export async function lireStockSurFiche(source, etat, { lire, budget, enLigne = 
   const { deals, bilan } = await confirmerStock(etat.deals, { lire, budget, enLigne, modele, journaliser, lireFiche: (html, lien) => lireFicheSource(source, html, lien) });
   const enStock = new Map(deals.filter((d) => d.disponible === true).map((d) => [d.lien, d]));
   etat.deals = deals;
-  etat.releves = etat.releves.filter((r) => enStock.has(r.lien)).map((r) => ({ ...r, disponible: true }));
+  etat.releves = etat.releves.filter((r) => enStock.has(r.lien)).map((r) => ({ ...r, disponible: true, dateFin: enStock.get(r.lien).date_fin ?? r.dateFin ?? null }));
   etat.requetes += bilan.lues;
   etat.partiel ||= bilan.partiel;
   etat.interrompu ||= bilan.interrompu;
