@@ -17,6 +17,7 @@ import {
   analyserIncidents,
   etapesAvalEnEchec,
   evaluerSources,
+  ligneIncidents,
   lireSourcesAttendues,
   messageFinRun,
   statutRun,
@@ -54,6 +55,7 @@ const cas = [
 for (const [nom, reponse, cause] of cas) {
   const envois = [];
   const client = creerClient({
+    essaiSansSignature: true,
     delaiMinMs: 0,
     envoyer: async (url) => {
       envois.push(url);
@@ -66,14 +68,17 @@ for (const [nom, reponse, cause] of cas) {
   });
   const erreurs = [];
   for (let i = 0; i < 60; i++) erreurs.push(await leve(() => client.requeter(`${H}/rayon-${i}`)));
-  check(`${nom} : une seule requête (robots.txt), aucune page demandée`, envois.length === 1 && envois[0] === `${H}/robots.txt`);
+  // 503 : deux réessais au plus (64ᵉ amendement) ; toute autre panne : une seule tentative.
+  const tentatives = cause === "HTTP 503" ? 3 : 1;
+  check(`${nom} : ${tentatives} requête(s) vers robots.txt, aucune page demandée`, envois.length === tentatives && envois.every((u) => u === `${H}/robots.txt`));
   check(`${nom} : 60 URL refusées par RefusRobots.abandon`, erreurs.every((e) => e instanceof RefusRobots && e.abandon === true));
   const inj = client.incidents.filter((i) => i.type === "injoignable");
-  check(`${nom} : domaine compté une fois avec sa cause`, inj.length === 1 && inj[0].detail === `${H}/robots.txt (${cause})`);
+  check(`${nom} : domaine compté une fois avec sa cause`, inj.length === 1 && inj[0].detail === `${H}/robots.txt (${cause}${tentatives === 3 ? " après 2 réessais" : ""})`);
   check(`${nom} : aucun « refus » par URL`, client.incidents.filter((i) => i.type === "refus").length === 0);
 }
 {
   const client = creerClient({
+    essaiSansSignature: true,
     delaiMinMs: 0,
     envoyer: async (url) => new Response(url.endsWith("/robots.txt") ? "User-agent: *\nDisallow: /prive" : "ok", { status: 200 }),
   });
@@ -309,6 +314,9 @@ console.log("SRC-6 — vérification des offres en ligne dans son propre job");
   check("étape retirée du job de collecte", etapes.every((e) => e.id !== "disparus") && !corps.includes("run verifier-disparus"));
   const envoi = corps.match(/uses: actions\/upload-artifact@\S+\n\s+with:\n\s+name: (etat-robot-\S+ \S+ \S+)/)?.[1];
   check("état du robot transmis d'un job à l'autre sous le même nom", Boolean(envoi) && bloc.includes(`name: ${envoi}`));
+  const controle = bloc.indexOf("run controler-cle-robot");
+  check("clé du robot contrôlée avant toute fiche, seulement si la collecte n'a rien transmis (64ᵉ amendement)", bloc.includes('if [ -f "$RUNNER_TEMP/fidwastafid-robots/controle-cle.json" ]; then') && controle > bloc.indexOf("actions/download-artifact") && controle < bloc.indexOf("run verifier-disparus"));
+  check("un incident de signature n'est jamais muet dans l'alerte de la vérification", ligneIncidents(analyserIncidents([{ type: "signature", detail: "x" }]))?.includes("signature impossible") && ligneIncidents(analyserIncidents([])) === null);
   check("un échec alerte", /if: failure\(\)\n\s+uses: \.\/\.github\/actions\/alerte-issue/.test(bloc));
 }
 

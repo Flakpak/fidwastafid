@@ -21,12 +21,13 @@ HOTE_DISCORD='https://discord.com'; HOTE_DISCORDAPP='https://discordapp.com'
 DC="$HOTE_DISCORD/api/webhooks/123456789/SENTINELLE_discord_essai"
 RS='re_SENTINELLE_resend_essai_0123456789'
 HC='https://hc-ping.com/SENTINELLE-hc-essai'
+DL='github_pat_SENTINELLEdepot0123456789'; IL='ghp_SENTINELLEimages0123456789'
 
 poser() { # nom contenu mode propriétaire
   printf '%s\n' "$2" | sudo tee "$D/$1" >/dev/null
   sudo chmod "${3:-600}" "$D/$1"; sudo chown "${4:-root}:${4:-root}" "$D/$1"
 }
-tout_poser() { poser github-dispatch "$GH"; poser discord-alerte "$DC"; poser resend-api-key "$RS"; poser hc-site "$HC"; }
+tout_poser() { poser github-dispatch "$GH"; poser discord-alerte "$DC"; poser resend-api-key "$RS"; poser hc-site "$HC"; poser depot-lecture "$DL"; poser images-lecture "$IL"; }
 lancer() { # [arguments de verifier.sh] → sortie dans $tmp/out, code dans $rc
   # shellcheck disable=SC2024  # les redirections se font volontairement en tant que runner (le dossier $tmp lui appartient)
   sudo env CI=true FWS_SECRETS_ESSAI="$D" FWS_GITHUB_API="${API:-https://localhost:1}" FWS_CA_ESSAI="${CA:-}" bash "$VERIF" "$@" > "$tmp/out" 2> "$tmp/err"
@@ -43,7 +44,7 @@ attendre() { # description code_attendu motif...
   if [ "$bon" -eq 1 ]; then ok "$d (code $rc)"; else ko "$d (code $rc)"; cat "$tmp/out" "$tmp/err" >&2; fi
 }
 
-echo "== tout conforme : 4 secrets OK, sortie exacte (aucune valeur, aucune longueur)"
+echo "== tout conforme : 6 secrets OK, sortie exacte (aucune valeur, aucune longueur)"
 tout_poser
 somme_avant="$(sudo sh -c "cd '$D' && ls -l --time-style=full-iso . && sha256sum *" | sha256sum)"
 lancer --secrets
@@ -52,6 +53,8 @@ PREUVE|secret_github-dispatch|OK|présent ; root 0600 ; forme conforme (préfixe
 PREUVE|secret_discord-alerte|OK|présent ; root 0600 ; forme conforme (adresse de webhook Discord)
 PREUVE|secret_resend-api-key|OK|présent ; root 0600 ; forme conforme (préfixe re_)
 PREUVE|secret_hc-site|OK|présent ; root 0600 ; forme conforme (adresse de signal Healthchecks.io)
+PREUVE|secret_depot-lecture|OK|présent ; root 0600 ; forme conforme (préfixe github_pat_)
+PREUVE|secret_images-lecture|OK|présent ; root 0600 ; forme conforme (préfixe ghp_)
 BILAN|échecs=0
 EOF
 if diff -u "$tmp/attendu" "$tmp/out" >&2 && [ "$rc" -eq 0 ]; then ok "sortie exacte, code 0"; else ko "sortie ou code inattendu (code $rc)"; fi
@@ -94,6 +97,16 @@ poser hc-site "https://exemple.org/SENTINELLE"
 lancer --secrets
 attendre "quatre formes inattendues en échec" 4 "PREUVE|secret_hc-site|KO|présent ; root 0600 ; forme inattendue (attendu : adresse de signal Healthchecks.io)" "PREUVE|secret_github-dispatch|KO|présent ; root 0600 ; forme inattendue (attendu : préfixe github_pat_)" "PREUVE|secret_discord-alerte|KO|présent ; root 0600 ; forme inattendue (attendu : adresse de webhook Discord)" "PREUVE|secret_resend-api-key|KO|présent ; root 0600 ; forme inattendue (attendu : préfixe re_)"
 sans_valeur "formes"
+tout_poser
+
+echo "== PRIVE-1 : clés de lecture absentes, puis interverties"
+sudo rm -f "${D:?}/depot-lecture" "${D:?}/images-lecture"
+lancer --secrets
+attendre "clés de lecture absentes" 2 "PREUVE|secret_depot-lecture|KO|absent" "PREUVE|secret_images-lecture|KO|absent"
+poser depot-lecture "$IL"; poser images-lecture "$DL"
+lancer --secrets
+attendre "clés de lecture interverties" 2 "PREUVE|secret_depot-lecture|KO|présent ; root 0600 ; forme inattendue (attendu : préfixe github_pat_)" "PREUVE|secret_images-lecture|KO|présent ; root 0600 ; forme inattendue (attendu : préfixe ghp_)"
+sans_valeur "clés de lecture"
 tout_poser
 
 echo "== dossier d'essai refusé hors CI : le vrai dossier est lu"

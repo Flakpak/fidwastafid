@@ -16,6 +16,8 @@ export const traceSchema = z.object({
   releves: z.array(z.object({ titre: z.string(), prix: z.number().finite() }).passthrough()).max(MAX_ELEMENTS.releves),
   partielCrawlDelay: z.boolean().optional(),
   crawlDelayS: z.number().finite().nullable().optional(),
+  // Amendement 63, facultatif : une forme invalide est signalée par le traitement (validerEvenements), elle ne refuse jamais la source.
+  evenements: z.unknown().optional(),
 });
 
 export const depotSchema = z.object({

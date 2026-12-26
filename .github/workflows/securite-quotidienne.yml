@@ -69,6 +69,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # PRIVE-1 : images privées ; la connexion sert à docker, à buildx et à Trivy (config.json du runner)
+      - name: Connexion à ghcr.io
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Images à analyser
         id: images
         run: |
@@ -76,10 +84,11 @@ jobs:
           serie="$(sed -n 's/^CADDY_SERIE=//p' ops/caddy/version.env)"
           caddy="ghcr.io/flakpak/fidwastafid-caddy:$serie"
           note=""
-          # tant que l'image à nous n'est pas publiée (avant la première fusion), on analyse l'image officielle épinglée, et on le dit
+          # PRIVE-1 : une image illisible n'est jamais remplacée par une autre. L'analyse Trivy échoue alors pour elle, et le
+          # bilan du jour la signale « analyse impossible ».
           if ! docker buildx imagetools inspect "$caddy" >/dev/null 2>&1; then
-            caddy="$(bash ops/vps/ci/caddy-image.sh)"
-            note="image Caddy à nous non publiée : analyse de l'image officielle d'amorçage"
+            note="image Caddy illisible sur ghcr.io (accès ou publication) : non analysée"
+            echo "::warning::$note"
           fi
           {
             echo "site=ghcr.io/flakpak/fidwastafid-web:main"

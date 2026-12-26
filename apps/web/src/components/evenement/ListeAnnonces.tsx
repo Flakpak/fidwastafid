@@ -19,8 +19,10 @@ export function ListeAnnonces({
   curseurInitial,
   mesVotes,
   connecte,
+  badge,
 }: {
   slug: string;
+  badge?: string;
   filtre: string;
   initial: DealCarte[];
   curseurInitial: string | null;
@@ -72,6 +74,7 @@ export function ListeAnnonces({
           deal={d}
           variant="evenement"
           vuLe={d.vuLe}
+          badge={badge}
           monVote={connecte ? (votes[d.publicId] ?? null) : undefined}
         />
       ))}

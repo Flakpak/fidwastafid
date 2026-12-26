@@ -7,6 +7,7 @@ import { parseJsonBody, parseCandidate } from "../_lib/validation.js";
 import { isRateLimited, isRateLimitedByIp, getClientIp } from "../_lib/rateLimit.js";
 import { verifierTurnstile, TurnstileIndisponibleError } from "../_lib/turnstile.js";
 import { decodeCursor, encodeCursor, isDealsCursor, type TriDeals } from "../_lib/pagination.js";
+import { evenementsDuSite } from "../_lib/evenements.js";
 import { aujourdhuiMaroc, fetchListeEvenement } from "../_lib/hubs.js";
 import { etatEvenement, evenementParSlug } from "../../../../lib/hubs.js";
 import { estCurseurListe } from "../../../../lib/listeEvenement.js";
@@ -123,13 +124,14 @@ export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
 
   // Page événement (amendement 54) : sa propre liste, avec son filtre et son curseur.
-  const evenement = evenementParSlug(searchParams.get("evenement") ?? "");
+  const slugEvenement = searchParams.get("evenement");
+  const evenement = slugEvenement ? evenementParSlug(slugEvenement, await evenementsDuSite()) : null;
   if (evenement) {
     const brut = searchParams.get("cursor");
     const curseur = brut ? decodeCursor(brut, estCurseurListe) : null;
     if (brut && !curseur) return apiError("VALIDATION_ERROR", "Curseur invalide.");
-    const edition = etatEvenement(evenement, await aujourdhuiMaroc()).edition !== null;
-    const liste = await fetchListeEvenement(edition, searchParams.get("filtre"), curseur);
+    const { edition } = etatEvenement(evenement, await aujourdhuiMaroc());
+    const liste = await fetchListeEvenement(evenement.slug, edition, searchParams.get("filtre"), curseur);
     if (!liste) return apiError("VALIDATION_ERROR", "Curseur invalide pour ces filtres.");
     return NextResponse.json({ data: liste.data, nextCursor: liste.nextCursor, complement: liste.complement });
   }
@@ -254,8 +256,7 @@ export async function GET(request: Request): Promise<NextResponse> {
  * /api/v1/admin/deals/:publicId).
  *
  * Accepte `application/json` (inchangé) OU `multipart/form-data` avec un
- * champ "image" optionnel (photo terrain, ou contournement des sources qui
- * bloquent image-depuis-lien — même module partagé que l'admin,
+ * champ "image" optionnel (photo terrain — même module partagé que l'admin,
  * `_lib/dealImage.ts`, mêmes garanties : magic bytes, WebP seul stocké,
  * jamais l'original). Une soumission sans photo emprunte exactement le même
  * chemin qu'avant ce lot, quel que soit le Content-Type utilisé.

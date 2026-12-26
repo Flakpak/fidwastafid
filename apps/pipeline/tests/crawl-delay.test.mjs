@@ -33,6 +33,7 @@ function virtuel(robots, { delaiMinMs } = {}) {
   let t = 0;
   const envois = [];
   const client = creerClient({
+    essaiSansSignature: true,
     ...(delaiMinMs === undefined ? {} : { delaiMinMs }),
     horloge: { maintenant: () => t, dormir: async (ms) => void (t += ms) },
     envoyer: async (url) => {
@@ -71,6 +72,7 @@ const ecarts = (envois) => envois.slice(1).map((e, i) => e.t - envois[i].t);
   let t = 0;
   const envois = [];
   const client = creerClient({
+    essaiSansSignature: true,
     horloge: { maintenant: () => t, dormir: async (ms) => void (t += ms) },
     envoyer: async (url) => {
       envois.push({ hote: new URL(url).host, t });

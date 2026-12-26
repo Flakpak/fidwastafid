@@ -391,30 +391,6 @@ function FieldError({ message }: { message?: string }) {
   return <p className="text-warn text-xs font-semibold">{message}</p>;
 }
 
-/**
- * Détection (heuristique d'affichage, pas une validation) d'un lien Google
- * Maps stocké par erreur dans le champ `lien` — le bouton "récupérer
- * l'image du lien" n'a de sens que pour un lien produit, jamais une fiche
- * Maps. Mêmes hôtes que `isLienMapsAutorise` (packages/schemas/src/deal.ts),
- * dupliqué ici volontairement : fonction non exportée côté schémas, et un
- * faux négatif ici ne fait qu'afficher un bouton en trop, jamais un risque
- * de sécurité (la vraie validation vit côté serveur).
- */
-function isGoogleMapsUrl(value: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  if (url.hostname === "maps.app.goo.gl" || url.hostname === "maps.google.com") return true;
-  if ((url.hostname === "google.com" || url.hostname === "www.google.com") && url.pathname.startsWith("/maps")) {
-    return true;
-  }
-  if (url.hostname === "goo.gl" && url.pathname.startsWith("/maps")) return true;
-  return false;
-}
-
 /** Libellés des critères de publication automatique (lot SEO-2g). */
 const MOTIFS_PUBLICATION_AUTO: Record<string, string> = {
   source_hors_cron: "source hors cron",
@@ -435,7 +411,7 @@ const MOTIFS_PUBLICATION_AUTO: Record<string, string> = {
  * 19/07/2026) : le curateur peut corriger n'importe quel champ métier du
  * deal (titre, prix, catégorie, type, ville, lien, enseigne...), en plus des
  * champs terrain (nomVendeur/adresse/lienMaps/whatsapp) déjà éditables, et
- * récupérer l'image produit depuis le lien existant.
+ * téléverser une image.
  */
 export function AdminDealItem({
   deal,
@@ -448,7 +424,6 @@ export function AdminDealItem({
   pending,
   onAction,
   onSaveFields,
-  onFetchImageFromLink,
   onUploadImage,
   onDiffuser,
   onAnnulerDiffusion,
@@ -467,7 +442,6 @@ export function AdminDealItem({
   pending: boolean;
   onAction: (statut: DealStatut, motifRejet?: string) => void | Promise<void>;
   onSaveFields: (fields: DealEditFields) => Promise<SaveResult>;
-  onFetchImageFromLink: () => Promise<ImageFetchResult>;
   onUploadImage: (file: File) => Promise<ImageFetchResult>;
   onDiffuser: (canal: CanalDiffusion, mode: ModeDiffusion) => Promise<DiffusionResult>;
   onAnnulerDiffusion: (canal: CanalDiffusion) => Promise<AnnulationResult>;
@@ -480,8 +454,6 @@ export function AdminDealItem({
   const [savingFields, setSavingFields] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [imgState, setImgState] = useState<"idle" | "pending" | "error">("idle");
-  const [imgError, setImgError] = useState<string | null>(null);
   const [imgCacheBust, setImgCacheBust] = useState(0);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadState, setUploadState] = useState<"idle" | "pending" | "error">("idle");
@@ -503,19 +475,6 @@ export function AdminDealItem({
       }
     } finally {
       setSavingFields(false);
-    }
-  }
-
-  async function handleFetchImage() {
-    setImgState("pending");
-    setImgError(null);
-    const result = await onFetchImageFromLink();
-    if (result.ok) {
-      setImgState("idle");
-      setImgCacheBust((n) => n + 1);
-    } else {
-      setImgState("error");
-      setImgError(result.message);
     }
   }
 
@@ -912,18 +871,6 @@ export function AdminDealItem({
           </button>
 
           <div className="border-t border-border pt-2 mt-1 flex flex-col gap-2">
-            {deal.lien && !isGoogleMapsUrl(deal.lien) && (
-              <button
-                type="button"
-                onClick={() => void handleFetchImage()}
-                disabled={imgState === "pending" || pending}
-                className="self-start bg-surface border border-border-strong text-ink rounded-lg px-3 py-1.5 text-xs font-bold hover:bg-surface-subtle disabled:opacity-50 transition-colors duration-[130ms] motion-reduce:transition-none"
-              >
-                {imgState === "pending" ? "Récupération..." : "Récupérer l'image du lien"}
-              </button>
-            )}
-            {imgState === "error" && imgError && <p className="text-warn text-xs font-bold">{imgError}</p>}
-
             <div className="flex items-center gap-2">
               <input
                 type="file"

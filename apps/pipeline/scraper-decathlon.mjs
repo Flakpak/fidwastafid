@@ -43,7 +43,7 @@ async function fetchPage(url) {
     headers: {
       "Accept-Language": "fr-FR,fr;q=0.9",
     },
-    signal: AbortSignal.timeout(60_000),
+    delaiMs: 60_000,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} sur ${url}`);
   return res.text();

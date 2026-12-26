@@ -11,7 +11,7 @@
 
 import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { autorise, entetes, USER_AGENT } from "./robots.mjs";
+import { requeter, USER_AGENT } from "./robots.mjs";
 
 const [, , PAGE_CIBLE, NOM] = process.argv;
 if (!PAGE_CIBLE || !NOM) {
@@ -23,15 +23,23 @@ const apiLog = [];
 
 console.log("🚀 Lancement du navigateur (FENÊTRE VISIBLE — observe ce que le site affiche)…");
 const browser = await chromium.launch({ headless: false });
-const page = await browser.newPage({ userAgent: USER_AGENT });
+const page = await browser.newPage({ userAgent: USER_AGENT, serviceWorkers: "block" });
 
-// robots.txt, User-Agent déclaré, délai d'1 s par hôte et signature Web Bot Auth, comme tout le
-// pipeline (lots SRC-1 et BOT-1) : en-têtes du client unique sur chaque requête.
+// Le navigateur n'envoie RIEN lui-même (lot BOT-2) : chaque requête est faite par le client unique
+// (robots.txt, signature, rythme, arrêt au premier refus, redirections comprises), puis rendue à la page.
 await page.route(/^https?:/, async (route) => {
-  const url = route.request().url();
-  if (await autorise(url)) return route.continue({ headers: await entetes(url, route.request().headers()) });
-  console.error(`  ⛔ refusé par robots.txt : ${url}`);
-  return route.abort();
+  const demande = route.request();
+  const url = demande.url();
+  const corps = demande.postDataBuffer();
+  try {
+    const res = await requeter(url, { method: demande.method(), headers: demande.headers(), ...(corps ? { body: corps } : {}), delaiMs: 60_000 });
+    // Corps déjà décompressé par fetch : ces deux en-têtes ne le décrivent plus.
+    const entetes = Object.fromEntries([...res.headers].filter(([k]) => !["content-encoding", "content-length"].includes(k)));
+    return await route.fulfill({ status: res.status, headers: entetes, body: Buffer.from(await res.arrayBuffer()) });
+  } catch (err) {
+    console.error(`  ⛔ non demandé ou en échec : ${url} (${err.message})`);
+    return route.abort();
+  }
 });
 
 // Intercepter TOUS les appels réseau applicatifs (JSON ou non)

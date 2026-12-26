@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   /**
    * `sharp` embarque des binaires natifs (libvips) — les exclure du bundle
    * webpack (jamais transpilé/rollupé) est nécessaire pour que le build
-   * standalone les trace et copie correctement (image-depuis-lien,
+   * standalone les trace et copie correctement (images des deals,
    * CONTRAT-V1 §4, troisième amendement conscient du 19/07/2026).
    */
   serverExternalPackages: ["sharp"],

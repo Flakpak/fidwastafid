@@ -23,6 +23,8 @@ jobs:
         run: bash ops/vps/ci/redemarrage-test.sh
       - name: "MAJ-AUTO : mises à jour automatiques (dates simulées : 47 h, 49 h, reprise, fichier absent)"
         run: bash ops/vps/ci/maj-auto-test.sh
+      - name: "MAJ-AUTO-2 : démarrage de Debian 13 (boucle avec l'ancienne unité du pare-feu, aucune avec la nouvelle, pare-feu avant le réseau)"
+        run: bash ops/vps/ci/demarrage-test.sh
       - name: "DATA-3b : essai de la recette (essai-recette et essai-recette-fin)"
         run: bash ops/vps/ci/essai-recette-test.sh
       - name: "DATA-4b : unités systemd (verify) et calendriers (calendar) comparés à une liste"
@@ -41,6 +43,8 @@ jobs:
         run: bash ops/caddy/tests/choisir-versions-test.sh
       - name: "SECRETS-1 : fws-verifier --secrets et --github (verdicts, aucune valeur affichée, un seul GET, aucun POST)"
         run: bash ops/vps/ci/verifier-secrets-test.sh
+      - name: "BOT-2 : fws-verifier, répertoire de clés du robot (fraîcheur, signature, cache)"
+        run: bash ops/vps/ci/repertoire-cles-test.sh
       - name: "APRES-BASCULE-1 : sonde du site (signal, second essai, maintenance de 2 h, secret absent) et preuves du vérificateur"
         run: bash ops/vps/ci/sonde-test.sh
       - name: shellcheck sur ops/
@@ -83,3 +87,13 @@ jobs:
       # dans le même job (CI-ECO) : deux jobs de moins de 30 secondes étaient facturés une minute chacun
       - name: "Configuration sur Debian 13 : nftables, sudoers, sshd, démon Docker, unités, aucun secret dans ops/"
         run: docker run --rm --cap-add=NET_ADMIN -v "$PWD:/depot:ro" -w /depot debian:trixie bash ops/vps/ci/debian-13-test.sh
+
+  acces-github:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # l'essai part des scripts installés par la PR 422 (commit figé), puis installe ceux de cette version
+      - name: "PRIVE-1 : lecture du dépôt et des images avec une clé (absente, refusée, expirée, valide), site en service inchangé"
+        run: bash ops/vps/ci/acces-github-lancer.sh

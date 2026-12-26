@@ -1,3 +1,4 @@
+import { delaiRetryAfter } from "@fidwastafid/robot";
 import { lireBringo, lireCarrefour, lireKiabi, lireUniversPara, lireWoo, memePrix, SOURCES_SANS_EXTRACTION } from "../_lib/lecteursProduit.mjs";
 import {
   ABSENT_API,
@@ -5,7 +6,6 @@ import {
   classerLien,
   creerOuvreur,
   deciderOffre,
-  delaiRetryAfter,
   depasseGardeFou,
   envoyerAlerte,
   evaluer,
@@ -388,41 +388,7 @@ check("Kiabi : 3 secondes entre deux requêtes", departs[1][1] - departs[0][1] >
 check("Retry-After en secondes", delaiRetryAfter("7", 0) === 7000);
 check("Retry-After en date HTTP", delaiRetryAfter("Thu, 01 Jan 1970 00:00:10 GMT", 4000) === 6000);
 check("Retry-After absent ou illisible", delaiRetryAfter(null, 0) === null && delaiRetryAfter("bientôt", 0) === null);
-const limite = (reponsesHttp) => {
-  let h = 0;
-  const envois = [];
-  const f = creerOuvreur({
-    maintenant: () => h,
-    pause: async (ms) => void (h += ms),
-    envoyer: async (url) => {
-      envois.push(h);
-      const [status, retryAfter] = reponsesHttp.shift() ?? [200];
-      return { status, url, headers: new Headers(retryAfter ? { "retry-after": retryAfter } : {}), body: null, text: async () => "" };
-    },
-  });
-  return { f, envois };
-};
-{
-  const { f, envois } = limite([[429, "30"], [200]]);
-  check("429 puis 200 : réessayé après Retry-After", (await f("https://kiabi.ma/1")).code === 200 && envois[1] - envois[0] >= 30_000);
-}
-{
-  const { f, envois } = limite([[429], [429], [429]]);
-  const r = await f("https://kiabi.ma/1");
-  const suivant = await f("https://kiabi.ma/2");
-  check("3 réponses 429 consécutives → domaine abandonné", Boolean(r.erreur) && Boolean(suivant.erreur) && envois.length === 3);
-  check("deal d'un domaine abandonné → inconclusif", c({ code: undefined, erreur: suivant.erreur }) === "inconclusif");
-  check("les autres domaines continuent", (await f("https://carrefour.ma/1")).code === 200);
-}
-{
-  const { f, envois } = limite([[429], [429], [200], [429], [429], [200]]);
-  await f("https://kiabi.ma/1");
-  check("un 200 remet le compteur à zéro", (await f("https://kiabi.ma/2")).code === 200 && envois.length === 6);
-}
-{
-  const { f, envois } = limite([[429, "3600"]]);
-  check("Retry-After trop long → domaine abandonné sans attendre", Boolean((await f("https://kiabi.ma/1")).erreur) && envois.length === 1);
-}
+// 429, 503, Retry-After, réessais et arrêt sans expiration : bot-2.test.mjs (client commun).
 
 console.log("deals disparus — alerte");
 const bilan = (o = {}) => ({ actifs: 100, candidats: 20, ...Object.fromEntries(MOTIFS.map((m) => [m, 0])), conserve: 20, inconclusif: 0, gardeFou: false, bloquee: false, ...o });

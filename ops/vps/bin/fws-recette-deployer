@@ -11,7 +11,6 @@ set -euo pipefail
 . /usr/local/sbin/fws-recette-commun
 [ "$(id -u)" -eq 0 ] || echec "à lancer par sudo (fws-appliquer --recette-deployer <branche>)"
 DEPOT=/var/lib/fidwastafid/depot.git
-DEPOT_URL="https://github.com/Flakpak/fidwastafid.git"
 
 branche="${1:-}"
 [[ "$branche" =~ ^[A-Za-z0-9._/-]{1,100}$ ]] && [[ "$branche" != *..* ]] && [[ "$branche" != /* ]] || { echo "usage : fws-appliquer --recette-deployer <branche> (nom de branche invalide)" >&2; exit 2; }
@@ -20,7 +19,13 @@ verrouiller
 [ -s "$SECRETS/recette-env" ] || echec "recette non chargée : lancer d'abord fws-appliquer --recette-charger"
 
 [ -d "$DEPOT" ] || git init --bare -q "$DEPOT"
-git -C "$DEPOT" fetch --quiet --no-tags "$DEPOT_URL" "+refs/heads/$branche:refs/recette/$branche" || echec "branche introuvable sur le dépôt : $branche"
+lecture=0
+github_depot_lire -C "$DEPOT" fetch --quiet --no-tags "$GITHUB_URL_DEPOT" "+refs/heads/$branche:refs/recette/$branche" || lecture=$?
+case "$lecture" in
+  0) ;;
+  3) journal "ECHEC : accès au dépôt refusé, la recette est inchangée"; exit 3 ;;
+  *) echec "branche introuvable sur le dépôt, ou dépôt injoignable : $branche" ;;
+esac
 reference="refs/recette/$branche^{commit}"
 commit="$(git -C "$DEPOT" rev-parse --verify --quiet "$reference")" || echec "tête de la branche introuvable"
 court="${commit:0:7}"
@@ -30,6 +35,7 @@ identite="^https://github\\.com/Flakpak/fidwastafid/\\.github/workflows/recette-
 
 journal "branche $branche : commit $court, étiquette $etiquette"
 condensat="$(signature_condensat "$IMAGE_WEB:$etiquette" "$identite")" \
+  || { github_image_expliquer "$IMAGE_WEB" "$etiquette" || true; false; } \
   || echec "signature NON vérifiée pour $IMAGE_WEB:$etiquette (image absente ou non signée par le workflow recette-image.yml de $branche) : rien n'est déployé"
 journal "signature vérifiée : $IMAGE_WEB@$condensat"
 docker pull -q "$IMAGE_WEB@$condensat" >/dev/null || echec "téléchargement de l'image en échec"

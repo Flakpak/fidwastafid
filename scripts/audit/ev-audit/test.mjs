@@ -35,6 +35,7 @@ const cfg = { methode: "essai", domaine: "essai.ma", accueil: "https://essai.ma/
 
 const r = await auditer("essai", cfg, {
   horloge: sansAttente,
+  essaiSansSignature: true,
   envoyer: site({
     "https://essai.ma/robots.txt": () => reponse("User-agent: *\nDisallow: /prive\nSitemap: https://essai.ma/sitemap.xml\nSitemap: https://ailleurs.com/s.xml"),
     "https://essai.ma/": () => reponse('<a href="/collections/soldes">Soldes</a><a href="/prive">x</a><a href="https://ailleurs.com/ramadan">Ramadan</a>'),
@@ -54,6 +55,7 @@ assert.ok(r.requetes <= 40);
 const acceptes = [];
 await auditer("essai", { ...cfg, categories: [], produits: [] }, {
   horloge: sansAttente,
+  essaiSansSignature: true,
   envoyer: async (url, options) => {
     if (url === "https://essai.ma/") acceptes.push(new Headers(options.headers).get("accept"));
     return reponse("");
@@ -63,6 +65,7 @@ assert.deepEqual(acceptes, ["text/html,application/xhtml+xml"]);
 
 const bloque = await auditer("essai", cfg, {
   horloge: sansAttente,
+  essaiSansSignature: true,
   envoyer: site({ "https://essai.ma/robots.txt": () => reponse(""), "https://essai.ma/": () => reponse("", 403) }),
 });
 assert.equal(bloque.classe, "inaccessible");
@@ -70,6 +73,7 @@ assert.equal(bloque.requetes, 2);
 
 const redirige = await auditer("essai", cfg, {
   horloge: sansAttente,
+  essaiSansSignature: true,
   envoyer: site({ "https://essai.ma/robots.txt": () => reponse(""), "https://essai.ma/": () => reponse("", 301, { location: "https://ailleurs.com/" }) }),
 });
 assert.ok(redirige.hotes.every((h) => h === "essai.ma"));

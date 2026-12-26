@@ -3,6 +3,7 @@ import { resolveCurrentUser } from "../lib/currentUser.js";
 import { deconnexionAction } from "../lib/authActions.js";
 import { buttonClasses } from "./Button.js";
 import { jourMaroc } from "@fidwastafid/schemas";
+import { evenementsDuSite } from "../app/api/v1/_lib/evenements.js";
 import { lienDynamique } from "../lib/calendrier.js";
 import { Brand } from "./Brand.js";
 import { NavigationEvenement } from "./NavigationEvenement.js";
@@ -32,7 +33,7 @@ import { NavigationEvenement } from "./NavigationEvenement.js";
 export async function SiteHeader({ collant = true, jour }: { collant?: boolean; jour?: string } = {}) {
   const user = await resolveCurrentUser();
   // `jour` : jour des calculs d'événement de la page (?date_test hors production, lot EV-1b).
-  const lien = lienDynamique(jour ?? jourMaroc());
+  const lien = lienDynamique(jour ?? jourMaroc(), await evenementsDuSite());
 
   return (
     <>

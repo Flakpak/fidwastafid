@@ -18,6 +18,13 @@ grant select on public.enseignes, public.memoire_curation, public.deals_protecti
 grant select, insert, update on public.sources_retirees_etat, public.ingestion_depots to fws_ingestion_recette;
 grant select, insert on public.ingestion_nonces, public.verifications_liens to fws_ingestion_recette;
 grant select, update on public.ingestion_jetons to fws_ingestion_recette;
+-- EV-MARQUAGE (amendement 63) : conditionnel, une branche antérieure à la migration 0054 reste déployable en recette
+do $$
+begin
+  if to_regclass('public.deal_evenements') is not null then
+    grant select, insert, update on public.evenement_editions, public.evenement_constats, public.deal_evenements to fws_ingestion_recette;
+  end if;
+end $$;
 
 -- séquences : seulement celles des tables où le rôle insère
 do $$
