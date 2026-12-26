@@ -134,7 +134,8 @@ export async function confirmerStock(deals, { lire, lireFiche, budget, enLigne =
       continue;
     }
     bilan.enStock++;
-    confirmes.push({ ...d, disponible: true, photo_url: offre.photo ?? d.photo_url ?? null, ...(offre.etatAffiche ? { etat_affiche: offre.etatAffiche } : {}) });
+    if (offre.ecartDate) journaliser(`   ::warning::date de fin contradictoire (${offre.ecartDate}), la plus proche est gardée : ${d.lien}`);
+    confirmes.push({ ...d, disponible: true, photo_url: offre.photo ?? d.photo_url ?? null, ...(offre.etatAffiche ? { etat_affiche: offre.etatAffiche } : {}), ...(offre.dateFin === undefined ? {} : { date_fin: offre.dateFin }) });
   }
   bilan.nonLues = prixChanges.length + candidats.length - bilan.lues;
   return { deals: [...connus, ...confirmes, ...ecartees], bilan };

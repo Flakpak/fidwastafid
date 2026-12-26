@@ -8,13 +8,14 @@
 //
 // Offre lue : { disponible, prix, barre }. `barre` null = pas de prix barré ;
 // undefined = inconnu (la source ne permet pas de le savoir ici). `null` à la
-// place de l'offre = illisible. Jamais de prix deviné.
+// place de l'offre = illisible. Jamais de prix deviné. `dateFin` : voir dateFinFiche.mjs ; absente si la source n'en donne pas.
 // ============================================================
 
 import * as cheerio from "cheerio";
 import { evaluerRemise } from "../remise.mjs";
 import { choisirVariante } from "../scraper-kiabi.mjs";
 import { prixDepuisCentimes } from "./wooStoreApi.mjs";
+import { dateFinPrestashop, rapprocherDates } from "./dateFinFiche.mjs";
 
 /**
  * Sources SANS extraction fiable du prix d'UN produit : leurs deals expirent à
@@ -282,11 +283,22 @@ export function lirePlaystore(html) {
   const barre = prixTexte(bloc.find(".regular-price").first().text());
   const stock = $("#product-availability");
   const rupture = /rupture|épuis|indisponible|out of stock/i.test(stock.text()) || stock.find(".product-unavailable").length > 0;
-  return { disponible: !rupture, prix, barre: barre !== null && barre > prix ? barre : null };
+  // Même logiciel que Le Mobilier : la date est dans les données du produit (toujours 0000-00-00 au 23/12/2026).
+  const dateFin = dateFinPrestashop(json($("#product-details").attr("data-product") ?? "null")?.specific_prices?.to);
+  return { disponible: !rupture, prix, barre: barre !== null && barre > prix ? barre : null, ...(dateFin === undefined ? {} : { dateFin }) };
 }
 
-/** Le Mobilier (PrestaShop 1.6) : prix, prix barré, texte de disponibilité (« précommander » n'est pas du stock), grande image. */
-export function lireLeMobilier(html) {
+/** `to` des variables `product_specific_price` et `specific_price` (-1 quand la seconde est vide) : la fin la plus proche. */
+function dateFinPresta16(html) {
+  const fins = [...html.matchAll(/\bvar (?:product_)?specific_price\s*=\s*(\{[^\n]*?\});/g)].map(([, objet]) => dateFinPrestashop(json(objet)?.to)).filter((d) => d !== undefined);
+  return fins.length === 0 ? undefined : (fins.filter(Boolean).sort()[0] ?? null);
+}
+
+/**
+ * Le Mobilier (PrestaShop 1.6) : prix, prix barré, texte de disponibilité (« précommander » n'est pas du stock), grande image,
+ * et date de fin : champ `to` du prix remisé, comparé au bandeau « Jusqu'au … » du bloc prix.
+ */
+export function lireLeMobilier(html, aujourdhui = undefined) {
   const $ = cheerio.load(html);
   const prix = prixTexte($("#our_price_display").first().text());
   const texte = $("#availability_value").first().text().trim();
@@ -294,7 +306,15 @@ export function lireLeMobilier(html) {
   if (prix === null || (!texte && !structure)) return null;
   const rupture = /rupture|pr[ée]command|plus en stock|indisponible|[ée]puis[ée]/i.test(texte) || (structure !== "" && !/InStock$/.test(structure));
   const barre = prixTexte($("#old_price_display").first().text().replace(/T\.T\.C/i, ""));
-  return { disponible: !rupture, prix, barre: barre !== null && barre > prix ? barre : null, photo: $("meta[property='og:image']").attr("content") || null };
+  const { dateFin, ecart } = rapprocherDates(dateFinPresta16(html), $(".lmpf b").first().text(), aujourdhui);
+  return {
+    disponible: !rupture,
+    prix,
+    barre: barre !== null && barre > prix ? barre : null,
+    photo: $("meta[property='og:image']").attr("content") || null,
+    ...(dateFin === undefined ? {} : { dateFin }),
+    ...(ecart ? { ecartDate: ecart } : {}),
+  };
 }
 
 // ---------- Sources du lot SRC-8 (69ᵉ amendement) ----------
