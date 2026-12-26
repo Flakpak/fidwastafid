@@ -28,7 +28,11 @@ echo "docker $*" >> "$FWS_T/appels"
 etat() { cat "$FWS_T/image-$1" 2>/dev/null || true; }
 case "$1" in
   pull) exit "${PULL_RC:-0}" ;;
-  run) exit "${VALIDATE_RC:-0}" ;;
+  run)
+    case "$*" in
+      *"caddy version") [ "${VERSION_RC:-0}" -eq 0 ] || echo "exec /usr/bin/caddy: operation not permitted" >&2; exit "${VERSION_RC:-0}" ;;
+      *) [ ! -e "$FWS_T/validate" ] || cat "$FWS_T/validate" >&2; exit "${VALIDATE_RC:-0}" ;;
+    esac ;;
   logs) exit 0 ;;
   tag)
     src="$2"; case "$src" in fws-caddy:*) src="$(etat "${src#fws-caddy:}")" ;; esac
@@ -42,15 +46,24 @@ case "$1" in
     case "$*" in
       *Labels*) echo "${LABEL_VERSION:-v2.11.10}" ;;
       *State.Running*) echo true ;;
+      *RestartCount*)
+        # identifiant, heure de démarrage, nombre de redémarrages. FUGACE : la valeur qui change chaque seconde, sur la nouvelle image
+        # seulement, ou sur les deux avec FUGACE_PARTOUT=1 ; le 443, lui, répond toujours
+        id=abc; heure=h0; nombre=0; s="$(date +%s)"
+        if [ "${FUGACE_PARTOUT:-0}" = 1 ] || grep -q "$NOUVEAU_DIGEST" "$FWS_T/image-actuel" 2>/dev/null; then
+          case "${FUGACE:-}" in identifiant) id="$s" ;; heure) heure="$s" ;; nombre) nombre="$s" ;; esac
+        fi
+        echo "$id $heure $nombre" ;;
     esac; exit 0 ;;
   compose) echo "COMPOSE-UP actuel=$(etat actuel)" >> "$FWS_T/appels"; exit 0 ;;
 esac
 SH
 cat > "$T/bin/openssl" <<'SH'
 #!/usr/bin/env bash
-# s_client : présente un certificat sauf si l'image en service est l'image « mauvaise » ; x509 : affiche le sujet
+# s_client : présente un certificat sauf si l'image en service est l'image « mauvaise » ; x509 : affiche le sujet. Code 1 dans les deux
+# cas, comme le vrai quand Caddy exige un certificat client (journal GitHub du 24/12/2026 : « alert certificate required »)
 case "$1" in
-  s_client) if [ "${SANTE_KO_SUR_NOUVELLE:-0}" = 1 ] && grep -q "$NOUVEAU_DIGEST" "$FWS_T/image-actuel" 2>/dev/null; then :; else echo CERT; fi ;;
+  s_client) if [ "${SANTE_KO_SUR_NOUVELLE:-0}" = 1 ] && grep -q "$NOUVEAU_DIGEST" "$FWS_T/image-actuel" 2>/dev/null; then :; else echo CERT; fi; exit 1 ;;
   x509) read -r _ && echo "subject=CN = fidwastafid.com" ;;
 esac
 SH
@@ -69,7 +82,7 @@ chmod +x "$T"/bin/* "$T/alerte" "$T/fenetres"
 lancer() { # variables d'environnement données par l'appelant ; renvoie le code de sortie du déployeur
   : > "$T/appels"; : > "$T/alertes"
   FWS_T="$T" NOUVEAU_DIGEST="$NOUVEAU_DIGEST" FWS_PATH="$T/bin:$PATH" FWS_ETC="$T/etc" FWS_ETAT="$T/etat" FWS_FENETRES="$T/fenetres" \
-    FWS_ALERTE="$T/alerte" FWS_VERROU="$T/verrou" FWS_SANTE_SECONDES=3 FWS_PAUSE=0 bash bin/fws-caddy-deployer >"$T/sortie" 2>&1
+    FWS_ALERTE="$T/alerte" FWS_VERROU="$T/verrou" FWS_SANTE_SECONDES=5 FWS_STABLE_SECONDES=1 FWS_PAUSE=0 bash bin/fws-caddy-deployer >"$T/sortie" 2>&1
 }
 etat_initial() { rm -f "$T/etat/caddy-image.env" "$T/etat/caddy-image-echec" "$T"/image-*; printf '%s' "$ANCIEN_ID" > "$T/image-actuel"; }
 n_appels() { grep -c -- "$1" "$T/appels" || true; }
@@ -85,8 +98,8 @@ SIGNATURE_RC=1 lancer && ko "signature invalide acceptée"
 etat_initial
 VALIDATE_RC=1 lancer && ko "configuration invalide acceptée"
 [ "$(n_appels COMPOSE-UP)" -eq 0 ] && [ "$(n_appels 'TAG ')" -eq 0 ] && ok "configuration invalide : refusée sans arrêter ni recréer le conteneur (aucune coupure)" || ko "configuration invalide : conteneur touché"
-grep -q 'ne se valide pas' "$T/alertes" && ok "configuration invalide : alerte envoyée" || ko "pas d'alerte"
-[ "$(cat "$T/etat/caddy-image-echec")" = "$NOUVEAU_DIGEST" ] && ok "configuration invalide : digest noté, pas de nouvelle tentative en boucle" || ko "digest non noté"
+grep -q 'la CONFIGURATION est invalide' "$T/alertes" && ok "configuration invalide : alerte envoyée, elle met la configuration en cause" || ko "pas d'alerte"
+[ "$(head -n 1 "$T/etat/caddy-image-echec")" = "$NOUVEAU_DIGEST" ] && ok "configuration invalide : digest noté, pas de nouvelle tentative en boucle" || ko "digest non noté"
 lancer || true
 [ "$(n_appels 'docker pull')" -eq 0 ] && ok "digest déjà échoué : aucune nouvelle tentative" || ko "nouvelle tentative sur un digest échoué"
 
@@ -131,5 +144,58 @@ lancer || ko "le report pour bascule ne doit pas être une erreur"
 echo reouverte > "$T/etat/bascule/etat"
 lancer || ko "installation refusée après la bascule ($(cat "$T/sortie"))"
 [ "$(n_appels 'cosign verify')" -eq 1 ] && [ "$(n_appels COMPOSE-UP)" -eq 1 ] && ok "témoin : maintenance levée et bascule terminée, l'installation reprend au passage suivant" || ko "l'installation ne reprend pas"
+
+# 8. options du conteneur de validation : NET_BIND_SERVICE obligatoire (binaire avec setcap, vu en production le 21/12/2026)
+etat_initial
+lancer || ko "installation refusée ($(cat "$T/sortie"))"
+grep -E '^docker run ' "$T/appels" | grep -q -- '--cap-drop ALL --cap-add NET_BIND_SERVICE' && ok "validation : conteneur jetable lancé avec --cap-add NET_BIND_SERVICE" || ko "validation sans NET_BIND_SERVICE"
+
+# 9. CADDY-4 : la raison d'un refus est au journal, sans secret ; le message Discord dit ce qui est en cause
+etat_initial
+VERSION_RC=255 lancer && ko "image qui ne s'exécute pas acceptée"
+grep -q "l'IMAGE ne s'exécute pas" "$T/alertes" && ! grep -q 'CONFIGURATION' "$T/alertes" && grep -q '| exec /usr/bin/caddy: operation not permitted' "$T/sortie" \
+  && [ "$(n_appels 'caddy validate')" -eq 0 ] && ok "image qui ne s'exécute pas : dit sur Discord, raison au journal" || ko "image en cause non dite"
+SENTINELLE="$(printf 'QUJD%.0s' $(seq 1 16))"
+{ echo '{"level":"info","msg":"using config from file"}'
+  printf -- '-----BEGIN PRIVATE KEY-----\n%s\nQUJDcourte=\n-----END PRIVATE KEY-----\n' "$SENTINELLE"
+  echo "{\"level\":\"error\",\"msg\":\"cle $SENTINELLE refusee\"}"
+  echo '{"level":"error","msg":"adapting config using caddyfile: /etc/caddy/Caddyfile:9: unrecognized directive: xyz"}'; } > "$T/validate"
+etat_initial
+VALIDATE_RC=1 lancer && ko "configuration invalide acceptée"
+grep -q '| .*unrecognized directive: xyz' "$T/sortie" && ok "configuration invalide : raison donnée par Caddy au journal" || ko "raison absente"
+! grep -qE 'QUJD|PRIVATE KEY|"level":"info"' "$T/sortie" "$T/alertes" && grep -q 'cle \[masqué\] refusee' "$T/sortie" && ok "aucune clé dans le journal ni dans le message" || ko "fuite dans le journal"
+etat_initial
+VALIDATE_RC=125 lancer && ko "conteneur d'essai non lancé accepté"
+grep -q "l'IMAGE ne s'exécute pas" "$T/alertes" && ok "conteneur de validation non lancé (code 125) : la configuration n'est pas accusée" || ko "configuration accusée à tort"
+
+# 10. CADDY-4 : un refus à la validation est réessayé quand sa cause a pu changer, et seulement alors
+mkdir -p "$T/etc/secrets"
+for f in compose.yml Caddyfile cloudflare-aop-ca.pem secrets/origine-cert secrets/origine-cle; do echo v1 > "$T/etc/$f"; done
+etat_initial
+VALIDATE_RC=1 lancer && ko "configuration invalide acceptée"
+lancer || ko "passage suivant en erreur"
+[ "$(n_appels 'docker pull')" -eq 0 ] && [ ! -s "$T/alertes" ] && ok "refus noté, rien de changé : ni nouvelle tentative ni nouvelle alerte" || ko "nouvelle tentative sans changement"
+echo v2 > "$T/etc/Caddyfile"
+lancer || ko "installation refusée après correction"
+[ "$(n_appels COMPOSE-UP)" -eq 1 ] && ok "Caddyfile corrigé : la même image est réessayée et installée" || ko "image jamais réessayée"
+etat_initial; printf '%s\n' "$NOUVEAU_DIGEST" > "$T/etat/caddy-image-echec"
+lancer || ko "installation refusée"
+[ "$(n_appels COMPOSE-UP)" -eq 1 ] && ok "refus noté avant CADDY-4 (état du serveur le 23/12/2026) : réessayé" || ko "l'image refusée resterait bloquée"
+etat_initial
+SANTE_KO_SUR_NOUVELLE=1 lancer && ko "installation déclarée réussie"
+echo v3 > "$T/etc/Caddyfile"; lancer || ko "passage suivant en erreur"
+[ "$(n_appels 'docker pull')" -eq 0 ] && ok "échec après installation (443 hors service) : jamais réessayé, même si la configuration change" || ko "nouvelle coupure possible"
+
+# 11. Caddy répond, puis redémarre en boucle : jamais « installé », quel que soit l'élément qui le montre
+for f in identifiant heure nombre; do
+  etat_initial
+  FUGACE=$f lancer && ko "Caddy qui redémarre en boucle ($f) déclaré installé"
+  [ "$(n_appels COMPOSE-UP)" -eq 2 ] && [ "$(cat "$T/image-actuel")" = "$ANCIEN_ID" ] && [ ! -f "$T/etat/caddy-image.env" ] \
+    && grep -q 'retour automatique à la version précédente' "$T/alertes" && ok "443 correct mais conteneur instable ($f) : refusé, retour automatique annoncé" || ko "pas de retour automatique ($f)"
+done
+etat_initial
+FUGACE=nombre FUGACE_PARTOUT=1 lancer && ko "installation déclarée réussie"
+grep -q 'intervention nécessaire' "$T/alertes" && ! grep -q 'site en service' "$T/alertes" && ok "ancienne version instable elle aussi après le retour : intervention demandée" || ko "retour annoncé à tort"
+grep -q '^STABLE_SECONDES="${FWS_STABLE_SECONDES:-20}"$' bin/fws-caddy-deployer && ok "durée de stabilité : 20 s par défaut" || ko "durée par défaut changée"
 
 echo "caddy-deployer : tout est passé"

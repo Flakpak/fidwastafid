@@ -3,14 +3,16 @@
 # Sur le modèle de fws-deployer (timer toutes les 10 minutes) :
 #   1. résout l'étiquette de la série (paquet Caddy en usage : fws-paquets) et VÉRIFIE la signature cosign :
 #      identité = workflow caddy-image.yml sur main ; signature invalide = rien n'est installé ;
-#   2. digest déjà en service ou déjà échoué : ne fait rien ;
+#   2. digest déjà en service ou déjà échoué : ne fait rien ; un refus à la validation est réessayé si ce script, la configuration
+#      ou les certificats ont changé depuis (CADDY-4) ;
 #   3. fenêtres interdites (pipeline, vagues, sauvegardes : fenetres.sh) : reporte à un prochain passage ;
 #   4. tire l'image PAR DIGEST, refuse une autre série, VALIDE la configuration avec la nouvelle image AVANT
-#      d'arrêter l'ancien conteneur (configuration invalide : rien ne bouge, aucune coupure) ;
+#      d'arrêter l'ancien conteneur (configuration invalide : rien ne bouge, aucune coupure) ; la raison d'un refus va au journal,
+#      et le message Discord dit si c'est l'image qui ne s'exécute pas ou la configuration qui est invalide ;
 #   5. déplace l'étiquette locale fws-caddy:actuel, recrée le conteneur, contrôle la santé du 443 ;
 #   6. santé en échec : retour automatique à l'image précédente + message Discord.
 # Usage : fws-caddy-deployer
-# Variables de test (jamais définies en production) : FWS_PATH, FWS_ETC, FWS_ETAT, FWS_FENETRES, FWS_ALERTE, FWS_VERROU, FWS_SANTE_SECONDES, FWS_PAUSE.
+# Variables de test (jamais définies en production) : FWS_PATH, FWS_ETC, FWS_ETAT, FWS_FENETRES, FWS_ALERTE, FWS_VERROU, FWS_SANTE_SECONDES, FWS_STABLE_SECONDES, FWS_PAUSE.
 set -uo pipefail
 export PATH="${FWS_PATH:-/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin}"
 ETC="${FWS_ETC:-/etc/fidwastafid}"
@@ -19,6 +21,7 @@ FENETRES="${FWS_FENETRES:-/usr/local/lib/fws-fenetres}"
 ALERTE="${FWS_ALERTE:-/usr/local/sbin/fws-alerte}"
 VERROU="${FWS_VERROU:-/run/fws-caddy-deployer.lock}"
 SANTE_SECONDES="${FWS_SANTE_SECONDES:-60}"
+STABLE_SECONDES="${FWS_STABLE_SECONDES:-20}"
 PAUSE="${FWS_PAUSE:-3}"
 IDENTITE='^https://github\.com/Flakpak/fidwastafid/\.github/workflows/caddy-image\.yml@refs/heads/main$'
 EMETTEUR=https://token.actions.githubusercontent.com
@@ -29,9 +32,37 @@ COURANT="$ETAT/caddy-image.env"
 IMAGE="$(github_image caddy)"
 ECHEC="$ETAT/caddy-image-echec"
 compose() { docker compose -f "$ETC/compose.yml" "$@"; }
+# Options du conteneur jetable de validation : celles du service (NET_BIND_SERVICE) ; sans elle, le binaire de notre image
+# (setcap cap_net_bind_service) ne s'exécute pas avec « --cap-drop ALL » (« exec /usr/bin/caddy: operation not permitted »).
+# Une seule ligne : la CI la lit (caddy-image.yml) pour valider l'image construite avec exactement ces options.
+OPTIONS_VALIDATION=(--rm --network none --cap-drop ALL --cap-add NET_BIND_SERVICE)
 
 alerte() { "$ALERTE" "$*" || true; }
 journal() { logger -t fws-caddy-deployer -- "$*"; echo "$*"; }
+# CADDY-4 : empreinte de ce que Caddy a lu à son démarrage
+# shellcheck source=ops/vps/bin/fws-caddy-commun
+. "$(dirname "$0")/fws-caddy-commun" || { echo "fws-caddy-commun absent : rien n'est fait" >&2; exit 1; }
+
+# dernières lignes utiles d'une sortie de Caddy, vers le journal, sans les lignes d'information. Aucun secret : une ligne qui vient
+# d'un fichier PEM est retirée, et toute suite de 40 caractères ou plus de type base64 est masquée.
+journal_sortie() { # fichier
+  local ligne lignes
+  lignes="$(tr -cd '\11\12\40-\176\200-\377' < "$1" \
+    | grep -avE '"level":"info"|-----|PRIVATE KEY|^[[:space:]]*[A-Za-z0-9+/=]*[[:space:]]*$' \
+    | sed -E 's#[A-Za-z0-9+/=_-]{40,}#[masqué]#g' | tail -n 5 | cut -c1-300 || true)"
+  [ -n "$lignes" ] || { journal "  | (aucune ligne utile)"; return 0; }
+  while IFS= read -r ligne; do journal "  | $ligne"; done <<<"$lignes"
+}
+# ce qui a pu causer un refus à la validation : ce script, la configuration, les certificats
+contexte() { { sha256sum < "$0"; caddy_fichiers || echo illisible; } | sha256sum | cut -d' ' -f1; }
+# note un échec : le condensat, puis « definitif » ou, pour un refus à la validation, son contexte
+noter_echec() { printf '%s\n%s\n' "$digest" "$1" > "$ECHEC"; }
+deja_echoue() { # même condensat et rien de changé depuis ; une note d'avant CADDY-4 (sans seconde ligne) est réessayée une fois
+  local note
+  [ "$(sed -n 1p "$ECHEC" 2>/dev/null)" = "$digest" ] || return 1
+  note="$(sed -n 2p "$ECHEC")"
+  [ "$note" = "definitif" ] || [ "$note" = "$(contexte)" ]
+}
 
 [ -r "$ETC/caddy-version.env" ] || { journal "caddy-version.env absent : rien n'est installé"; exit 1; }
 SERIE="$(sed -n 's/^CADDY_SERIE=//p' "$ETC/caddy-version.env")"
@@ -52,17 +83,28 @@ if [ "$(cat "$ETAT/bascule/etat" 2>/dev/null)" = "serveur-gele" ]; then
 fi
 
 sante_443() { # conteneur en service et 443 qui présente le certificat d'origine
+  local certificat
   [ "$(docker inspect -f '{{.State.Running}}' fws-caddy-1 2>/dev/null)" = "true" ] || return 1
-  openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -q 'fidwastafid.com'
+  # Caddy exige le certificat client de Cloudflare : s_client reçoit le certificat d'origine, puis finit le plus souvent en code 1
+  # (« alert certificate required »). Son code ne dit donc rien de la santé : seul le certificat reçu compte, vide si le 443 est muet.
+  certificat="$(openssl s_client -connect 127.0.0.1:443 -servername fidwastafid.com </dev/null 2>/dev/null || true)"
+  [ -n "$certificat" ] && [[ "$(openssl x509 -noout -subject <<<"$certificat" 2>/dev/null)" == *fidwastafid.com* ]]
 }
-attendre_sante() { # secondes ; le conteneur ne doit ni s'arrêter ni redémarrer pendant l'attente
-  local fin=$((SECONDS + $1)) stable=0
+vie_caddy() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' fws-caddy-1 2>/dev/null || true; }
+# secondes au plus. Sain : après une première réponse correcte, STABLE_SECONDES pendant lesquelles le 443 répond à chaque contrôle et le
+# conteneur ne s'arrête ni ne redémarre (même identifiant, même heure de démarrage, même nombre de redémarrages) ; tout écart remet à zéro.
+attendre_sante() {
+  local fin=$((SECONDS + $1)) reference="" depuis=0 vie
   while [ "$SECONDS" -lt "$fin" ]; do
-    if sante_443; then
-      stable=$((stable + 1))
-      [ "$stable" -ge 2 ] && return 0
+    vie="$(vie_caddy)"
+    if [ -n "$vie" ] && sante_443 && [ "$(vie_caddy)" = "$vie" ]; then
+      if [ "$vie" != "$reference" ]; then
+        reference="$vie"; depuis="$SECONDS"
+      elif [ $((SECONDS - depuis)) -gt "$STABLE_SECONDES" ]; then # « plus que » : SECONDS compte en secondes entières
+        return 0
+      fi
     else
-      stable=0
+      reference=""
     fi
     sleep "$PAUSE"
   done
@@ -96,7 +138,7 @@ if [ "${actuel#*@}" = "$digest" ] && docker pull -q "$nouveau" >/dev/null; then
   journal "même image, nouveau nom : $nouveau (aucun redémarrage)"
   exit 0
 fi
-if [ -s "$ECHEC" ] && [ "$(cat "$ECHEC")" = "$digest" ]; then exit 0; fi  # alerte déjà envoyée, pas de nouvelle tentative pour ce digest
+if deja_echoue; then exit 0; fi # alerte déjà envoyée, pas de nouvelle tentative pour ce digest
 
 # 3. fenêtres interdites
 if raison="$("$FENETRES" interdit)"; then
@@ -111,24 +153,38 @@ docker pull -q "$nouveau" >/dev/null || {
   # accès refusé : le condensat n'est PAS noté comme échoué, il sera repris dès que la clé est rétablie
   acces=0; github_image_expliquer "$IMAGE" "$digest" || acces=$?
   [ "$acces" -ne 3 ] || exit 3
-  alerte "❌ Caddy : téléchargement de l'image en échec (version précédente conservée)."; echo "$digest" > "$ECHEC"; exit 1; }
+  alerte "❌ Caddy : téléchargement de l'image en échec (version précédente conservée)."; noter_echec definitif; exit 1; }
 version="$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$nouveau" 2>/dev/null)"
 case "$version" in
   "v$SERIE".*) ;;
   *)
     journal "version $version hors de la série $SERIE : refusée"
-    echo "$digest" > "$ECHEC"
+    noter_echec definitif
     alerte "⚠️ Caddy : l'image signée est en version « ${version:-inconnue} », hors de la série $SERIE en service. Rien n'est installé : décision requise (changement de série)."
     exit 1
     ;;
 esac
-if ! docker run --rm --network none --cap-drop ALL \
-  -v "$ETC/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$ETC/secrets/origine-cert:/certs/origine.pem:ro" -v "$ETC/secrets/origine-cle:/certs/origine.key:ro" \
-  -v "$ETC/cloudflare-aop-ca.pem:/certs/cloudflare-aop-ca.pem:ro" -v "$ETC/maintenance:/maint:ro" -v /srv/fidwastafid/sauvegardes:/sauvegardes:ro \
-  "$nouveau" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
-  journal "la configuration ne se valide pas avec $version : l'ancien conteneur n'est pas touché"
-  echo "$digest" > "$ECHEC"
-  alerte "⚠️ Caddy $version : la configuration actuelle ne se valide pas avec cette version. Rien n'a été arrêté, le site tourne sur la version précédente. Décision requise."
+# d'abord l'image seule : si elle ne s'exécute pas, la configuration n'est pas en cause
+sortie_essai="$(mktemp)"; trap 'rm -f "$sortie_essai"' EXIT
+code=0; en_cause=image
+docker run "${OPTIONS_VALIDATION[@]}" "$nouveau" caddy version >"$sortie_essai" 2>&1 || code=$?
+if [ "$code" -eq 0 ]; then
+  docker run "${OPTIONS_VALIDATION[@]}" \
+    -v "$ETC/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$ETC/secrets/origine-cert:/certs/origine.pem:ro" -v "$ETC/secrets/origine-cle:/certs/origine.key:ro" \
+    -v "$ETC/cloudflare-aop-ca.pem:/certs/cloudflare-aop-ca.pem:ro" -v "$ETC/maintenance:/maint:ro" -v /srv/fidwastafid/sauvegardes:/sauvegardes:ro \
+    "$nouveau" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >"$sortie_essai" 2>&1 || code=$?
+  [ "$code" -ge 125 ] || en_cause=configuration   # 125 et plus : conteneur non lancé ou tué, ce n'est pas une réponse de Caddy
+fi
+if [ "$code" -ne 0 ]; then
+  if [ "$en_cause" = "image" ]; then
+    journal "l'image $version ne s'exécute pas (code $code) : l'ancien conteneur n'est pas touché. Dernières lignes :"
+    alerte "⚠️ Caddy $version : l'IMAGE ne s'exécute pas sur le serveur (la configuration n'est pas en cause). Rien n'a été arrêté, le site tourne sur la version précédente. Raison : fws-verifier --logs-site."
+  else
+    journal "la configuration ne se valide pas avec $version (code $code) : l'ancien conteneur n'est pas touché. Dernières lignes de caddy validate :"
+    alerte "⚠️ Caddy $version : la CONFIGURATION est invalide avec cette version (l'image s'exécute). Rien n'a été arrêté, le site tourne sur la version précédente. Raison : fws-verifier --logs-site."
+  fi
+  journal_sortie "$sortie_essai"
+  noter_echec "$(contexte)"
   exit 1
 fi
 
@@ -137,11 +193,14 @@ if docker image inspect fws-caddy:actuel >/dev/null 2>&1; then
   docker tag "$(docker image inspect -f '{{.Id}}' fws-caddy:actuel)" fws-caddy:precedent
 fi
 docker tag "$nouveau" fws-caddy:actuel
+fichiers="$(caddy_fichiers || true)"
+caddy_oublier
 compose up -d --no-deps --force-recreate caddy >/dev/null 2>&1
 
 if attendre_sante "$SANTE_SECONDES"; then
   printf 'CADDY_IMAGE=%s\n' "$nouveau" > "$COURANT.tmp" && mv -f "$COURANT.tmp" "$COURANT"
   rm -f "$ECHEC"
+  caddy_noter "$fichiers"
   journal "installé : Caddy $version, santé du 443 OK"
   alerte "✅ Caddy $version installé (signature vérifiée, configuration validée, 443 en service)."
   exit 0
@@ -150,11 +209,12 @@ fi
 # 6. échec : retour automatique
 journal "santé du 443 KO après démarrage de $nouveau : retour arrière"
 docker logs --tail 15 fws-caddy-1 2>&1 | logger -t fws-caddy-deployer || true
-echo "$digest" > "$ECHEC"
+noter_echec definitif
 if docker image inspect fws-caddy:precedent >/dev/null 2>&1; then
   docker tag fws-caddy:precedent fws-caddy:actuel
   compose up -d --no-deps --force-recreate caddy >/dev/null 2>&1
   if attendre_sante "$SANTE_SECONDES"; then
+    caddy_noter "$fichiers"
     alerte "⚠️ Installation de Caddy $version ÉCHOUÉE (443 hors service) : retour automatique à la version précédente, site en service."
   else
     alerte "🚨 Installation de Caddy $version échouée ET version précédente sans santé du 443 : intervention nécessaire."

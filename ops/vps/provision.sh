@@ -18,6 +18,9 @@ journal() { printf '[%s] %s\n' "$(date -Is)" "$*"; logger -t fws-provision -- "$
 echec() { journal "ECHEC : $*"; exit 1; }
 # installe un fichier du dépôt : installer <mode> <source relative à ops/vps> <destination>
 installer() { install -m "$1" -o root -g root "$OPS/$2" "$3"; }
+# CADDY-4 : empreinte de ce que Caddy a lu à son démarrage
+# shellcheck source=ops/vps/bin/fws-caddy-commun
+. "$OPS/bin/fws-caddy-commun"
 apt_installer() { DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"; }
 
 [ "$(id -u)" -eq 0 ] || echec "à lancer en root"
@@ -77,6 +80,7 @@ socle_scripts() {
   # PRIVE-1 : bibliothèque lue par les scripts suivants, donc installée AVANT eux
   installer 0755 bin/fws-github-askpass /usr/local/sbin/fws-github-askpass
   installer 0644 bin/fws-github-commun /usr/local/sbin/fws-github-commun
+  installer 0644 bin/fws-caddy-commun /usr/local/sbin/fws-caddy-commun
   installer 0755 bin/fws-appliquer /usr/local/sbin/fws-appliquer
   installer 0755 bin/fws-verifier /usr/local/sbin/fws-verifier
   for f in fws-alerte fws-sante fws-derive fws-cloudflare-maj fws-deployer fws-maintenance fws-audience \
@@ -448,15 +452,23 @@ site_demarrer() {
     docker pull -q "$amorcage" >/dev/null
     docker tag "$amorcage" fws-caddy:actuel
   fi
-  local avant apres
-  avant="$(docker compose -f "$ETC/compose.yml" ps -q caddy 2>/dev/null || true)"
+  # La configuration a été validée avant l'installation (site_valider_caddy). Elle n'est lue qu'au démarrage : Caddy est redémarré
+  # seulement si ce qu'il a lu à son dernier démarrage a changé, ou si on ne peut pas le savoir (CADDY-4, fws-caddy-commun).
+  # Un conteneur que « up » vient de créer ou de démarrer a déjà tout relu : pas de second redémarrage (une seule coupure).
+  local avant fichiers a_jour=non
+  fichiers="$(caddy_fichiers || true)"
+  if caddy_a_jour; then a_jour=oui; else caddy_oublier; fi
+  avant="$(caddy_demarrage)"
   docker compose -f "$ETC/compose.yml" up -d --no-deps caddy
-  apres="$(docker compose -f "$ETC/compose.yml" ps -q caddy)"
-  # La configuration a été validée avant l'installation (site_valider_caddy). Le fichier de configuration n'est lu qu'au
-  # démarrage : un conteneur que « up » n'a pas recréé (même image, même Compose) est redémarré ; un conteneur recréé
-  # vient de démarrer avec la nouvelle configuration, sans second redémarrage (une seule coupure).
-  if [ -n "$avant" ] && [ "$avant" = "$apres" ]; then
+  if [ "$(caddy_demarrage)" != "$avant" ]; then
+    journal "caddy : démarré (${CADDY_RAISON:-conteneur recréé par Compose})"
+    caddy_noter "$fichiers"
+  elif [ "$a_jour" = "oui" ]; then
+    journal "caddy : rien n'a changé depuis son démarrage, non redémarré"
+  else
+    journal "caddy : redémarrage ($CADDY_RAISON)"
     docker compose -f "$ETC/compose.yml" restart caddy
+    caddy_noter "$fichiers"
   fi
   if [ -s "$ETC/secrets/app-env" ]; then
     systemctl enable --now fws-deployer.timer
