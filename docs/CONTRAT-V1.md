@@ -790,6 +790,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 69 — Boutiques de marques et nouvelles enseignes.** Sources ajoutées à la collecte : De'Longhi, Skechers, Puma, Dolidol, King Jouet et Gobébé. Une source n'est ajoutée que si sa société est identifiée et si rien n'indique que ses promotions sont permanentes. Une source dont les prix barrés se révèlent permanents est suspendue. Pour un produit vendu en plusieurs tailles, coloris ou dimensions, le prix, le prix barré et le stock affichés sont ceux d'une même variante.
 
+**Amendement 70 — Produits distincts au même titre.** Deux offres d'une même enseigne qui portent le même titre et le même prix sont deux produits distincts si leur lien et leur photo diffèrent. Elles ont alors chacune leur fiche. Si la photo manque ou est la même, la seconde reste écartée comme doublon. Un produit rejeté par l'administration reste rejeté, même sous un autre lien.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
