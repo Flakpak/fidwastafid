@@ -78,7 +78,6 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 66 | 24/12/2026 | Pages prix par type de produit | SEO | en vigueur (PR #435, fusionnée le 25/12/2026, SEO-9) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 67 | 25/12/2026 | Photos AVIF | Pipeline | en vigueur à la fusion de la PR #438 (SOURCES-2) ; texte validé par Kamel mot pour mot | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 69 | 25/12/2026 | Boutiques de marques et nouvelles enseignes | Collecte | en brouillon (lot SRC-8, PR en brouillon empilée sur la PR 430 : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; 68 est réservé à RECH-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 70 | 26/12/2026 | Produits distincts au même titre | Collecte | en brouillon (lot OFFRES-1, PR en brouillon empilée sur la PR 440 : en vigueur à sa fusion ; texte validé par Kamel mot pour mot) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 
