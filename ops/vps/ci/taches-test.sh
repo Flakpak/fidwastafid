@@ -18,7 +18,7 @@ ko() { echo "KO : $*" >&2; exit 1; }
 sql() { psqlb -At -c "$1"; }
 
 echo "== migrations propres au serveur"
-[ "$(sql "select count(*) from schema_migrations_serveur")" = "2" ] || ko "migrations serveur non appliquées (2 attendues)"
+[ "$(sql "select count(*) from schema_migrations_serveur")" = "4" ] || ko "migrations serveur non appliquées (4 attendues)"
 [ "$(sql "select to_regnamespace('vault') is null")" = "t" ] || ko "schéma vault encore présent"
 [ "$(sql "select to_regprocedure('http_prive.poster(text,http_prive.http_header[],text)') is null")" = "t" ] || ko "http_prive.poster encore présente"
 [ "$(sql "select to_regprocedure('public.verifier_declenchements()') is null")" = "t" ] || ko "verifier_declenchements encore présente"

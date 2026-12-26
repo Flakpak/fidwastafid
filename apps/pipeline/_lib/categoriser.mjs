@@ -25,6 +25,22 @@ export function rayonDepuisUrl(url = "") {
 //
 // Dans l'ordre : mots-clés du titre, table des catégories d'origine (lot CLS-1,
 // si `origine` est fournie : { source, origines }), motifs du rayon.
+//
+// OFFRES-1 : « mode », « lait » et « console » sont cherchés en mots entiers (« moderne », « commode », « modeler »,
+// « laiton » n'en sont pas). Un lait pour le corps est un soin ; une console ou un meuble TV décrit comme un meuble est un
+// meuble ; une console de jeux garde sa règle (High-Tech ici, Gaming par la table d'origine de Biougnach).
+const mot = (motif) => new RegExp(`(?<!\\p{L})(?:${motif})(?!\\p{L})`, "u");
+const LAIT = mot("(?<!tire[- ])laits?|laitages?|laiti(?:er|ère|ere)s?|laitues?");
+const LAIT_DE_SOIN = mot("laits? (?:(?:pour|de|du|le) )*(?:corps|corporels?|d[eé]maquillants?|nettoyants?|solaires?|protecteurs?|hydratants?|apr[eè]s[- ]soleil)");
+const MODE = mot("mode");
+const CONSOLE_MEUBLE = mot("console");
+const INDICE_MEUBLE = mot("bois|miroirs?|entr[eé]e|buffets?|marbre|m[eé]tal|acacia|tiroirs?|chevets?");
+const TABLE_TV = mot("(?:tables?|bancs?|buffets?) (?:de )?(?:tv|t[eé]l[eé])");
+const JEUX = mot("jeux|gaming|manettes?|ps ?[2-5]|playstation|xbox|nintendo|switch|retro ?gaming");
+
+/** Console ou table TV vendue comme un meuble. */
+const estMeubleTv = (l) => (TABLE_TV.test(l) || (CONSOLE_MEUBLE.test(l) && INDICE_MEUBLE.test(l))) && !JEUX.test(l);
+
 export function mapCategorie(listName = "", titre = "", rayon = "", origine = null) {
   const l = `${listName} ${titre}`.toLowerCase();
 
@@ -43,9 +59,11 @@ export function mapCategorie(listName = "", titre = "", rayon = "", origine = nu
     )
   )
     return "Maison";
-  if (/fruit|légume|viande|poisson|épicerie|boisson|lait|fromage|surgelé|biscuit/.test(l)) return "Alimentaire";
+  if (estMeubleTv(l)) return "Maison";
+  if (LAIT_DE_SOIN.test(l)) return "Beauté";
+  if (/fruit|légume|viande|poisson|épicerie|boisson|fromage|surgelé|biscuit/.test(l) || LAIT.test(l)) return "Alimentaire";
   if (/tv|téléphone|ordinateur|souris|clavier|powerbank|casque|écouteur|câble|informatique|enceinte|audio|bluetooth|tablette|montre|console|chargeur/.test(l)) return "High-Tech";
-  if (/vêtement|chaussure|mode/.test(l)) return "Mode";
+  if (/vêtement|chaussure/.test(l) || MODE.test(l)) return "Mode";
   // shampoing/shampooing : les deux orthographes existent en usage réel
   // (constaté sur les titres carrefour.ma, 13/08/2026 : "SHAMPOOING GRAPE
   // MOISTURE" et "SHAMPOING FULL RESIST" cohabitent dans le même catalogue).
@@ -88,6 +106,15 @@ export function mapCategorie(listName = "", titre = "", rayon = "", origine = nu
 
   const parOrigine = origine ? categorieOrigine(origine.source, origine.origines) : null;
   if (parOrigine) return parOrigine;
+
+  // OFFRES-1 : rayon Bringo mélangé (bouées, masques, bâches), seule la bâche est sûre.
+  if (origine?.source === "bringo" && /^piscine-et-spa/.test(rayon) && mot("b[âa]ches?").test(l)) return "Bricolage & Jardin";
+  // OFFRES-1 : carrefour.ma et Aswak Assalam ne donnent pas toujours de rayon ; quatre mots sûrs, seulement dans ce cas.
+  if (!rayon && ["carrefour", "aswakassalam"].includes(origine?.source)) {
+    if (mot("cuisini[eè]res?|chauffages?").test(l)) return "Électroménager";
+    if (/smart ?watch/.test(l)) return "High-Tech";
+    if (mot("nuggets?").test(l)) return "Alimentaire";
+  }
 
   // Le rayon scrapé sert de dernier repli, pas de premier critère : un mot-clé
   // trouvé dans le titre est toujours plus précis qu'une catégorie déduite du

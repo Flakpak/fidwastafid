@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { creerClient, creerBudgetTemps } from "@fidwastafid/robot";
 import { SOURCES_SRC5, SLUGS_SRC5 } from "../_lib/sourcesSrc5.mjs";
-import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher, parsePrix, produitsJsonLd } from "../_lib/collecteSrc5.mjs";
+import { categoriser, parseShopify, parseWoo, parsePrestashop, parseYvesRocher, parsePrix, produitsJsonLd } from "../_lib/collecteSrc5.mjs";
 import { collecter, MAX_PAGES } from "../scraper-src5.mjs";
 import { evaluerRemise } from "../remise.mjs";
 import { lirePrestashop, lireYvesRocher, lireShopifyJs, ficheProduitPrestashop } from "../_lib/lecteursProduit.mjs";
@@ -243,6 +243,12 @@ console.log("SRC-5 — collecte (faux réseau, horloge simulée)");
     check("Crawl-delay : le délai n'est jamais réduit (tous les écarts ≥ 60 s)", m.temps() >= (m.urls.length - 1) * 60_000);
   }
   {
+    // OFFRES-1 : « CONSOLE » et « COSMO-TV » chez un marchand de meubles.
+    const c = (source, titre) => categoriser(source, SOURCES_SRC5[source], titre, []);
+    check("magasin de meubles : console et meuble TV en « Maison »", ["CONSOLE", "COSMO-TV", "Console Cortado - Noyer", "Commode"].every((t) => c("mobilia", t) === "Maison" && c("guzelhome", t) === "Maison"));
+    check("autres sources : une console reste en « High-Tech »", c("electrobousfiha", "CONSOLE") === "High-Tech");
+  }
+  {
     // Crawl-delay 2 s : tout est lu dans le budget, non partiel.
     const m = monde({ robots: "User-agent: *\nCrawl-delay: 2", corps: (u) => ({ corps: JSON.stringify(new URL(u).searchParams.get("page") <= 3 ? un : { products: [] }) }) });
     const e = await collecter("mobilia", SOURCES_SRC5.mobilia, { lire: m.lireReseau(SOURCES_SRC5.mobilia), budget: m.budget, journaliser: sans });
@@ -255,6 +261,89 @@ console.log("SRC-5 — collecte (faux réseau, horloge simulée)");
     const m = monde({ corps: () => ({ corps: JSON.stringify(produits), entetes: { "x-wp-totalpages": "2" } }) });
     const e = await collecter("lematelas", cfg, { lire: m.lireReseau(cfg), budget: m.budget, journaliser: sans });
     check("WooCommerce : 2 pages (x-wp-totalpages), URL on_sale=true&per_page=100&page=N", m.urls.length === 2 && m.urls[0].endsWith("/wp-json/wc/store/v1/products?on_sale=true&per_page=100&page=1") && e.finCatalogue);
+  }
+  {
+    // Yves Rocher (OFFRES-1) : plusieurs pages, offres en double, page disparue, plan du site le lundi.
+    const cfg = SOURCES_SRC5["yves-rocher"];
+    const page = lire("yves-rocher-liste.html");
+    const base = "https://www.yves-rocher.ma/";
+    const lireYr = (corps) => {
+      const urls = [];
+      return { urls, lire: async (u) => {
+        urls.push(u);
+        const r = corps(u);
+        if (typeof r === "number") throw Object.assign(new Error(`HTTP ${r} sur ${u}`), { statut: r });
+        return r;
+      } };
+    };
+    const budget = { epuise: () => false };
+    const MARDI = 5, LUNDI = 4;
+    const seule = parseYvesRocher(page, "yves-rocher", cfg, base);
+    const a = lireYr(() => page);
+    const ea = await collecter("yves-rocher", cfg, { lire: a.lire, budget, jour: MARDI, journaliser: sans });
+    check(`Yves Rocher : ${a.urls.length} pages lues, une offre vue partout ne compte qu'une fois (relevés compris)`, a.urls.length === 16 && ea.deals.length === seule.deals.length && ea.releves.length === seule.releves.length && !ea.interrompu && ea.plafond === false);
+    check("Yves Rocher : les trois pages demandées sont lues, /c/soldes-beaute jamais", ["soldes_50", "promotion-only-web", "promotion_cosmetique"].every((p) => a.urls.includes(base + p)) && !a.urls.some((u) => u.includes("/c/")));
+    const b = lireYr((u) => (u.endsWith("/soldes_50") || u.endsWith("/promotion_gd") ? 404 : page));
+    const eb = await collecter("yves-rocher", cfg, { lire: b.lire, budget, jour: MARDI, journaliser: sans });
+    check("Yves Rocher : deux pages disparues (dont la première) : les 14 autres sont lues, source ni arrêtée ni interrompue", b.urls.length === 16 && !eb.interrompu && eb.disparues.length === 2 && eb.deals.length === seule.deals.length);
+    check("Yves Rocher : page disparue : aucune expiration par absence", eb.plafond === true);
+    const c = lireYr((u) => (u.endsWith("/soldes_50") ? 403 : page));
+    const ec = await collecter("yves-rocher", cfg, { lire: c.lire, budget, jour: MARDI, journaliser: sans });
+    check("Yves Rocher : refus (403) en cours de route : lecture arrêtée aussitôt, marquée interrompue", c.urls.length === 3 && ec.interrompu);
+    let toutes = null;
+    await collecter("yves-rocher", cfg, { lire: lireYr(() => 404).lire, budget, jour: MARDI, journaliser: sans }).catch((e) => (toutes = e.message));
+    check("Yves Rocher : toutes les pages disparues : échec signalé, jamais une collecte vide", /aucune page lisible/.test(toutes ?? ""));
+    const plan = ["promotion_gd", "offre-cosmetique-privee-01-2027", "promotion_saint_valentin", "coffret_nouveau_parfum", "c/soldes-beaute", "c/soldes-beaute?f=1", "soldes_50?p=2"].map((p) => `<url><loc>${base}${p}</loc></url>`).join("");
+    const d = lireYr((u) => (u.endsWith("sitemap.xml") ? `<urlset>${plan}</urlset>` : page));
+    const ed = await collecter("yves-rocher", cfg, { lire: d.lire, budget, jour: LUNDI, journaliser: sans });
+    check("Yves Rocher, lundi : plan du site relu, seules les deux nouvelles pages de promotions sont ajoutées, après les autres", d.urls.length === 19 && d.urls[16].endsWith("sitemap.xml") && ed.nouvelles.join() === [`${base}offre-cosmetique-privee-01-2027`, `${base}promotion_saint_valentin`].join());
+    check("Yves Rocher : un crayon de maquillage est en « Beauté »", (() => {
+      const p = parseYvesRocher(page.replaceAll("Eco-Recharge Bain Douche Noix de Coco", "Crayon Sourcils 02. Cendré Crayon 1G"), "yves-rocher", cfg, base);
+      return p.releves.some((r) => r.titre.startsWith("Crayon Sourcils") && r.categorie === "Beauté");
+    })());
+    check("Yves Rocher : « ?s= » retiré du lien, dans les offres et les relevés", (() => {
+      const p = parseYvesRocher(page.replaceAll('noix_de_coco"', 'noix_de_coco?s=26792#avis"'), "yves-rocher", cfg, base);
+      return p.releves.length === seule.releves.length && [...p.releves, ...p.deals].every((r) => !/[?#]/.test(r.lien));
+    })());
+
+    // Pages suivantes (« /liste/page/2/cid/0/sort/8 »), pagination telle qu'elle est écrite sur le site.
+    const pagination = (liste, n, derniere) => page.replace("</body>", `<nav class="result-list-products-pagination"><ul class="pagination">${[1, 2, 3, derniere].filter((i) => i <= derniere).map((i) => `<li><a href="/${liste}/page/${i}/cid/0/sort/8">${i}</a></li>`).join("")}${n < derniere ? `<li class="next"><a href="/${liste}/page/${n + 1}/cid/0/sort/8">»</a></li>` : ""}</ul></nav></body>`);
+    const suites = parseYvesRocher(pagination("soldes_50", 1, 10), "yves-rocher", cfg, `${base}soldes_50`).suites;
+    check("Yves Rocher : 9 pages suivantes déduites de « dernière page 10 », adresse exacte", suites.length === 9 && suites[0] === `${base}soldes_50/page/2/cid/0/sort/8` && suites[8] === `${base}soldes_50/page/10/cid/0/sort/8`, suites);
+    check("Yves Rocher : aucune suite sans pagination, depuis une page 2, ou vers une autre liste", seule.suites.length === 0 && parseYvesRocher(pagination("soldes_50", 2, 10), "yves-rocher", cfg, suites[0]).suites.length === 0 && parseYvesRocher(pagination("autre", 1, 10), "yves-rocher", cfg, `${base}soldes_50`).suites.length === 0);
+    check("Yves Rocher : un numéro de page aberrant est borné", parseYvesRocher(pagination("soldes_50", 1, 99_999), "yves-rocher", cfg, `${base}soldes_50`).suites.length === 99);
+    const neuve = page.replaceAll("eco_recharge_bain_douche_noix_de_coco", "offre_de_la_page_suivante");
+    const site = (longueurs, refus = {}) => lireYr((u) => {
+      if (refus[u]) return refus[u];
+      const [, liste, n] = /^\/([^/]*)(?:\/page\/(\d+))?/.exec(new URL(u).pathname);
+      return n ? neuve : longueurs[liste] ? pagination(liste, 1, longueurs[liste]) : page;
+    });
+    const lus = (m) => m.urls.filter((u) => u.includes("/page/"));
+    const passage = (m, jour, b = budget) => collecter("yves-rocher", cfg, { lire: m.lire, budget: b, jour, journaliser: sans });
+    {
+      const m = site({ soldes_50: 10, promotion_parfum: 3 });
+      const e = await passage(m, MARDI);
+      check("Yves Rocher : 11 suites, moins que la limite : toutes lues le jour même, offres ajoutées, expiration par absence permise", lus(m).length === 11 && e.deals.some((d) => d.lien.endsWith("offre_de_la_page_suivante")) && e.deals.length === new Set(e.deals.map((d) => d.lien)).size && e.plafond === false);
+    }
+    {
+      const longues = { promotion_cosmetique: 25, soldes_50: 10, promotion_maquillage: 9, promotion_parfum: 3, coffrets_beaute: 3, collection_fin_dannee_2026: 3, promotion_idee_cadeau: 4, promotion_soins_visage: 4, promotion_soin_visage: 4, promotion_solaire: 2 };
+      const [m1, m2] = [site(longues), site(longues)];
+      const e1 = await passage(m1, MARDI), e2 = await passage(m2, MARDI + 1);
+      check("Yves Rocher : 57 suites : 30 au plus par jour, toutes lues en deux jours, aucune deux fois", lus(m1).length <= 30 && lus(m2).length <= 30 && lus(m1).length + lus(m2).length === 57 && new Set([...lus(m1), ...lus(m2)]).size === 57);
+      check("Yves Rocher : tant que tout n'est pas lu, aucune expiration par absence", e1.plafond === true && e2.plafond === true);
+    }
+    {
+      const m = site({ soldes_50: 10 }, { [suites[2]]: 403 });
+      const e = await passage(m, MARDI);
+      check("Yves Rocher : refus (403) sur une suite : lecture arrêtée aussitôt, ce qui est lu est gardé", lus(m).length === 3 && e.interrompu && e.plafond && e.deals.length > seule.deals.length);
+      const m2 = site({ soldes_50: 10 }, { [suites[2]]: 404 });
+      const e2 = await passage(m2, MARDI);
+      check("Yves Rocher : suite disparue (404) : sautée, les autres sont lues, aucune expiration par absence", lus(m2).length === 9 && !e2.interrompu && e2.plafond === true && e2.disparues.length === 1);
+      let n = 0;
+      const m3 = site({ soldes_50: 10 });
+      const e3 = await passage(m3, MARDI, { epuise: () => ++n > 18 });
+      check("Yves Rocher : temps épuisé pendant les suites : arrêt propre, partiel, aucune expiration par absence", e3.partiel && e3.plafond && lus(m3).length < 9);
+    }
   }
   {
     // PrestaShop : suite par rel=next, arrêt sans suivante ; Crawl-delay 90 s : partiel dès que le budget est épuisé.
