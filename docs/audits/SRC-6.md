@@ -149,3 +149,23 @@ Decathlon et Le Mobilier : les meilleures remises des pages rejouées, stock à 
 | Spring Court B2 Suede Baskets Montantes | 600 | 1500 | Mode | <https://ma.mojaa.com/products/b2-001> | [image](<https://cdn.shopify.com/s/files/1/0624/1409/4535/files/B2N-S001_1.jpg?v=1768889425>) |
 | Diesel S-Athos Mid Baskets | 644 | 1610 | Mode | <https://ma.mojaa.com/products/y03269p2994h1378> | [image](<https://cdn.shopify.com/s/files/1/0624/1409/4535/files/Y03269_P2994_H1378-1.png?v=1768889390>) |
 | adidas Captain Toey Sandales | 236 | 590 | Mode | <https://ma.mojaa.com/products/fx4203> | [image](<https://cdn.shopify.com/s/files/1/0624/1409/4535/files/94.png?v=1768889437>) |
+
+## 7. Mise à jour sur main du 26/12/2026
+
+Branche mise à jour avec le marquage des soldes (63ᵉ amendement), le robot strictement signé (64ᵉ), les pages prix (66ᵉ) et les photos AVIF (67ᵉ).
+
+| Parité des 18 sources, archives des 22 et 23/12 | Lignes | Différences |
+|---|---|---|
+| Offres | 1 948 | 0 |
+| Produits, relevés de prix | 12 066 chacun | 0 |
+| Écartés | 9 949 | 0 |
+| Collectes, qualité | 36 chacune | 0 |
+| Marquage : 5 constats, 192 offres rattachées, 1 édition (signal d'essai ajouté des deux côtés) | 198 | 0 |
+| Images | 1 675 | 0 |
+| Vérification : fiches lues par les deux versions | 300 | 0 |
+
+- Deux différences voulues : Decathlon n'est plus une source retirée ; la vérification lit 503 fiches au lieu de 300.
+- Filtres « neuf » et « piraté » : 0 offre écartée sur 21 093 produits de 40 collectes archivées.
+- Les dix collecteurs SRC-5 rendent le même résultat que sur main, signaux de soldes compris (réponses enregistrées).
+- Durée des collectes du 23 au 26/12 : 17, 13, 11 et 17 min. Estimation du premier jour inchangée : 35 min environ, 51 min un jour chargé, limite 70 min.
+- Le job `verification-disparus` refait le contrôle de la clé du robot (64ᵉ amendement) si la collecte n'en a transmis aucun.
