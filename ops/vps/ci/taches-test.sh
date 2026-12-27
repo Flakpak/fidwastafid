@@ -157,20 +157,33 @@ echo 2000-01 > /var/lib/fidwastafid/taches/retention-clics
 sql "delete from public.clics_jour" >/dev/null
 ok "3 anciennes lignes remplacées par 2 totaux, mêmes sommes avant et après ; une fois par mois ; jamais 25 mois"
 
-echo "== limites de débit : purge quotidienne après 24 heures, nombre seul dans le journal"
-[ "$(cat /var/lib/fidwastafid/taches/purge-rate-limits)" = "$(date -u +%F)" ] || ko "passage du jour non noté"
+echo "== limites de débit et empreintes des traces : 24 heures, à chaque passage, nombres seuls dans le journal"
 sql "insert into public.rate_limits (cle, compte, fenetre_debut) values
      ('essai:recente:203.0.113.9', 5, now() - interval '23 hours 59 minutes'), ('essai:ancienne:203.0.113.9', 5, now() - interval '24 hours 1 minute'),
      ('essai:stock:203.0.113.9', 5, now() - interval '100 days')" >/dev/null
-/usr/local/sbin/fws-taches purges
-[ "$(sql "select count(*) from public.rate_limits where cle like 'essai:%'")" = "3" ] || ko "second passage dans la même journée"
-echo 2000-01-01 > /var/lib/fidwastafid/taches/purge-rate-limits
+sql "insert into public.journal_audit (action, cible_type, cible_id, details, created_at) values
+     ('limitation', 'connexion', 'essai-empreinte-23h', '{\"portee\": \"ip\"}', now() - interval '23 hours'),
+     ('limitation', 'connexion', 'essai-empreinte-25h', '{\"portee\": \"ip\"}', now() - interval '25 hours'),
+     ('limitation', 'envoi_courriel', 'essai-empreinte-stock', '{\"portee\": \"adresse\"}', now() - interval '100 days'),
+     ('update_deal', 'deal', 'essai-action-admin', '{\"essai\": 1}', now() - interval '100 days')" >/dev/null
+autres="select md5(coalesce(string_agg(j::text, '|' order by id), '')) from public.journal_audit j where action <> 'limitation'"
+traces="select string_agg(cible_type || ' ' || coalesce(cible_id, 'vide') || ' ' || (details->>'portee') || ' ' || floor(extract(epoch from now() - created_at) / 3600), ',' order by created_at desc) from public.journal_audit where action = 'limitation'"
+autres_avant="$(sql "$autres")"
 /usr/local/sbin/fws-taches purges > /tmp/purge-limites.txt 2>&1
 [ "$(sql "select string_agg(cle || ' ' || compte, ',') from public.rate_limits where cle like 'essai:%'")" = "essai:recente:203.0.113.9 5" ] || ko "seule la ligne récente devait rester, compteur intact"
-grep -q "limites de débit : 2 ligne(s)" /tmp/purge-limites.txt || ko "nombre absent du journal : $(cat /tmp/purge-limites.txt)"
-[ "$(grep -c '203\.0\.113' /tmp/purge-limites.txt || true)" = "0" ] || ko "contenu de la table dans le journal"
-sql "delete from public.rate_limits where cle like 'essai:%'" >/dev/null
-ok "ligne récente gardée avec son compteur, anciennes supprimées, une fois par jour"
+[ "$(sql "$traces")" = "connexion essai-empreinte-23h ip 23,connexion vide ip 25,envoi_courriel vide adresse 2400" ] || ko "traces de limitation : $(sql "$traces")"
+[ "$(sql "$autres")" = "$autres_avant" ] || ko "une autre ligne de journal_audit a changé"
+grep -q "limites de débit : 2 ligne(s) .*, 2 empreinte(s)" /tmp/purge-limites.txt || ko "nombres absents du journal : $(cat /tmp/purge-limites.txt)"
+# second passage dans la même heure : rien à faire ; une ligne devenue ancienne part au passage suivant, sans attendre le lendemain
+/usr/local/sbin/fws-taches purges > /tmp/purge-limites2.txt 2>&1
+grep -q "limites de débit : 0 ligne(s) .*, 0 empreinte(s)" /tmp/purge-limites2.txt || ko "second passage : $(cat /tmp/purge-limites2.txt)"
+sql "update public.rate_limits set fenetre_debut = now() - interval '25 hours' where cle like 'essai:%'" >/dev/null
+/usr/local/sbin/fws-taches purges > /tmp/purge-limites3.txt 2>&1
+grep -q "limites de débit : 1 ligne(s) .*, 0 empreinte(s)" /tmp/purge-limites3.txt || ko "passage suivant : $(cat /tmp/purge-limites3.txt)"
+[ "$(cat /tmp/purge-limites.txt /tmp/purge-limites2.txt /tmp/purge-limites3.txt | grep -c '203\.0\.113\|essai-empreinte' || true)" = "0" ] || ko "contenu des tables dans le journal"
+[ ! -e /var/lib/fidwastafid/taches/purge-rate-limits ] || ko "témoin quotidien encore écrit"
+sql "delete from public.journal_audit where cible_id like 'essai-%' or (action = 'limitation' and cible_id is null)" >/dev/null
+ok "récentes gardées, anciennes effacées à chaque passage, autres actions du journal intactes"
 
 echo "== le jeton n'apparaît pas dans le journal du système"
 [ "$(journalctl --no-pager -q 2>/dev/null | grep -c 'ghp_essai_ci_0000' || true)" = "0" ] || ko "le jeton apparaît dans le journal"

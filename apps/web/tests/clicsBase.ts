@@ -282,7 +282,7 @@ console.log("\nni adresse IP, ni compte, ni journal");
   check("journaux sans adresse IP", !journal.join("\n").includes("203.0.113"));
 }
 
-console.log("\nlimites de débit après la purge quotidienne (0006)");
+console.log("\nlimites de débit après la purge (0006)");
 {
   const secondes = [...Object.values(LIMITES).map((l) => l.secondes), ...Object.values(RATE_LIMITS).map((l) => l.windowSeconds)];
   check("aucune limite du site ne dure plus de 24 heures", Math.max(...secondes) === 24 * 60 * 60, secondes);

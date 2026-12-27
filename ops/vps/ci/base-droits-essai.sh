@@ -120,9 +120,12 @@ permis fws_planif "select * from public.purge_lignes_rapport(60)"
 permis fws_planif "select * from public.retention_clics()"
 permis fws_web "$DEAL; insert into clics (page, bouton, langue, appareil, deal_id, offre, titre, categorie, origine, prix, age_jours, score) select 'accueil', 'carte', 'fr', 'mobile', id, public_id, titre, categorie, 'collecte', prix_promo, 0, score from deals where public_id = 'essaidrtab'; select public.compter_affichages(array['accueil'], array['essaidrtab']); select * from analytique.v_clics; select * from analytique.v_clics_jour"
 permis fws_planif "select public.purger_rate_limits()"
+permis fws_planif "select public.effacer_empreintes_limitation()"
+interdit fws_planif "select * from public.journal_audit"
+interdit fws_planif "update public.journal_audit set cible_id = null"
 interdit fws_planif "select * from public.rate_limits"
 interdit fws_planif "delete from public.rate_limits"
-for r in fws_web fws_ingestion; do interdit "$r" "select public.purger_rate_limits()"; done
+for r in fws_web fws_ingestion; do interdit "$r" "select public.purger_rate_limits()"; interdit "$r" "select public.effacer_empreintes_limitation()"; done
 interdit fws_web "select public.retention_clics()"
 interdit fws_planif "select public.retention_clics_au(current_date)"
 interdit fws_planif "select public.compter_affichages(array['accueil'], array['x'])"

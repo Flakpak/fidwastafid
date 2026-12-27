@@ -55,6 +55,7 @@ begin
   end if;
   if to_regprocedure('public.purger_rate_limits()') is not null then
     grant execute on function public.purger_rate_limits() to fws_planif;
+    grant execute on function public.effacer_empreintes_limitation() to fws_planif;
   end if;
 end $$;
 grant execute on function analytique.rechercher_produits to fws_web;
