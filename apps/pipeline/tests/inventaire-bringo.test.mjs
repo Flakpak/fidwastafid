@@ -108,7 +108,7 @@ check("workflow hebdomadaire", /cron: "\d+ \d+ \* \* \d"/.test(wf) && wf.include
 const quotidien = readFileSync(new URL("../../../.github/workflows/pipeline-quotidien.yml", import.meta.url), "utf8");
 const script = readFileSync(new URL("../../../.github/scripts/liste-bringo.sh", import.meta.url), "utf8");
 check("la liste ne dépend plus du cache GitHub", ![wf, quotidien].some((t) => /actions\/cache/.test(t)) && [wf, quotidien].every((t) => t.includes("bash .github/scripts/liste-bringo.sh")));
-check("même nom d'artefact à l'écriture et à la lecture", /upload-artifact@v7\s+with:\s+name: bringo-rayons\s/.test(wf) && script.includes("--name bringo-rayons ") && script.includes("--branch main --status success"));
+check("même nom d'artefact à l'écriture et à la lecture", /upload-artifact@\S+(?: # v\S+)?\s+with:\s+name: bringo-rayons\s/.test(wf) && script.includes("--name bringo-rayons ") && script.includes("--branch main --status success"));
 check("la lecture n'exige que le jeton du run", [wf, quotidien].every((t) => /permissions:\s+actions: read\s+contents: read/.test(t)) && !/secrets\./.test(script));
 
 if (echecs) {
