@@ -1,0 +1,124 @@
+# majeures.yml — SEC-AUTO-2 : essai des versions majeures, chacune seule avec les paquets qui montent avec elle (ops/securite/majeures.mjs).
+# Le 2 de chaque mois, et dès qu'une faille grave d'un élément exposé n'est corrigée que dans une majeure (lancé par
+# securite-quotidienne.yml, une fois par version). Jamais de branche, de PR ni de fusion : le résultat est un message Discord, envoyé
+# seulement s'il a changé depuis la dernière fois.
+# LIVRÉ ARRÊTÉ : sans MAJ_AUTO=MARCHE, rien ne démarre seul.
+#
+# Le job « essai » exécute du code jamais relu : aucun secret, aucun jeton gardé, lecture du dépôt seulement, aucune image publiée. Son
+# résultat est relu champ par champ (nombres seulement) par le job « annonce », qui n'installe rien.
+
+name: Essai des versions majeures
+
+on:
+  schedule:
+    - cron: "25 9 2 * *"
+  workflow_dispatch:
+    inputs:
+      paquets:
+        description: "Paquets à essayer, séparés par des espaces (vide : toutes les majeures)"
+        type: string
+        default: ""
+
+concurrency:
+  group: majeures
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  choix:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.MAJ_AUTO == 'MARCHE' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      nombre: ${{ steps.choix.outputs.nombre }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Majeures publiées depuis plus de trois jours, failles corrigées
+        id: choix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAQUETS: ${{ inputs.paquets }}
+        run: |
+          set -euo pipefail
+          node ops/securite/majeures.mjs choisir --seulement "$PAQUETS" --sortie choix.json | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "nombre=$(jq '.groupes | length' choix.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: choix
+          path: choix.json
+          retention-days: 7
+
+  essai:
+    needs: choix
+    if: ${{ needs.choix.outputs.nombre != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: choix
+          path: ${{ runner.temp }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Installer, types, forme, essais, une majeure à la fois (aucun secret)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/essai"
+          node ops/securite/majeures.mjs essayer --choix "$RUNNER_TEMP/choix.json" --sortie "$RUNNER_TEMP/essai/resultats.json" --journaux "$RUNNER_TEMP/essai"
+      - name: Résultats et journaux
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: essai
+          path: ${{ runner.temp }}/essai
+          retention-days: 30
+
+  annonce:
+    needs: [choix, essai]
+    # un essai interrompu est annoncé « non terminé », jamais passé sous silence
+    if: ${{ !cancelled() && needs.choix.result == 'success' && needs.choix.outputs.nombre != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Résultats, et état de la dernière annonce
+        run: |
+          set -uo pipefail
+          mkdir -p r etat
+          gh run download "$GITHUB_RUN_ID" -n choix -D r || exit 1
+          gh run download "$GITHUB_RUN_ID" -n essai -D r || echo "::warning::aucun résultat : annoncé « non terminé »"
+          for id in $(gh run list --workflow majeures.yml --limit 20 --json databaseId --jq '.[].databaseId'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            if gh run download "$id" -n etat-majeures -D etat 2>/dev/null; then echo "état repris de l'exécution $id"; break; fi
+          done
+      - name: Message Discord (seulement ce qui a changé)
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          PARTIEL: ${{ inputs.paquets }}
+        run: |
+          set -euo pipefail
+          node ops/securite/majeures.mjs annoncer --choix r/choix.json --resultats r/resultats.json --etat etat/majeures.json --partiel "$PARTIEL" --sortie etat/majeures.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: etat-majeures
+          path: etat/majeures.json
+          retention-days: 90

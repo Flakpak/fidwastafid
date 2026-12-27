@@ -60,7 +60,7 @@ export function relire(brut, choix) {
   });
 }
 
-export function annoncer({ resultats, etat: ancien, maintenant }) {
+export function annoncer({ resultats, etat: ancien, maintenant, partiel = false }) {
   const etat = { ...(ancien ?? {}) };
   const lignes = [];
   for (const r of resultats) {
@@ -73,7 +73,8 @@ export function annoncer({ resultats, etat: ancien, maintenant }) {
     lignes.push(texte);
     etat[r.nom] = { texte, date: maintenant.slice(0, 10) };
   }
-  for (const nom of Object.keys(etat)) if (!resultats.some((r) => r.nom === nom)) delete etat[nom];
+  // essai de quelques paquets seulement : l'état des autres est gardé
+  if (!partiel) for (const nom of Object.keys(etat)) if (!resultats.some((r) => r.nom === nom)) delete etat[nom];
   return { etat, messages: decouper("majeures", "🧪 **Essai des versions majeures** (rien n'est installé)", lignes) };
 }
 
@@ -158,7 +159,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!choix) throw new Error("choix.json absent");
     let brut = null;
     try { brut = lire(o.resultats, null); } catch { /* illisible : « non essayée » */ }
-    const d = annoncer({ resultats: relire(brut, choix), etat: lire(o.etat, {}), maintenant: new Date().toISOString() });
+    const d = annoncer({ resultats: relire(brut, choix), etat: lire(o.etat, {}), maintenant: new Date().toISOString(), partiel: Boolean(o.partiel) });
     console.log(d.messages.map((m) => m.texte).join("\n") || "rien de nouveau depuis la dernière fois");
     await envoyerMessages(d.messages);
     writeFileSync(o.sortie, JSON.stringify(d.etat, null, 2));

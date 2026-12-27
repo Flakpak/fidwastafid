@@ -140,7 +140,8 @@ export function analyser({ releve, registre, etat: ancien, maintenant, valeurInt
           tousLes: planifie ? 7 : 1, nom: `${titre} — ${a.id}`,
           texte: `• **${titre} ${service}** — ${a.cve ?? a.id} (${a.sev === "critical" ? "critique" : "grave"}) : ${a.incertain ? "plage illisible, à vérifier" : a.majeure ? `corrigée seulement dans une version majeure (${a.corrigee})${planifie ? `, prévue au plus tard le ${dateFr(e.limiteIso)}` : ""}` : a.corrigee ? `corrigée en ${a.corrigee}` : "aucun correctif publié"}`,
         });
-        if (a.majeure) majeures.push(nom);
+        // essai lancé une seule fois par version corrigée, et seulement en MARCHE
+        if (a.majeure && inter.nouveaux && etat.majeures[nom] !== a.corrigee) { majeures.push(nom); etat.majeures[nom] = a.corrigee; }
       }
     }
   }

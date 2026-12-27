@@ -302,7 +302,7 @@ jobs:
   reconstruire:
     needs: analyse
     # l'analyse peut finir en échec pour les seules versions : une faille corrigeable est quand même corrigée
-    if: ${{ !cancelled() && (needs.analyse.outputs.site == 'true' || needs.analyse.outputs.caddy == 'true' || needs.analyse.outputs.hors_analyse != '') }}
+    if: ${{ !cancelled() && (needs.analyse.outputs.site == 'true' || needs.analyse.outputs.caddy == 'true' || needs.analyse.outputs.hors_analyse != '' || needs.analyse.outputs.majeures != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     permissions:
@@ -335,6 +335,12 @@ jobs:
           # un correctif de sécurité n'attend pas trois jours
           gh workflow run caddy-image.yml --ref main -f reconstruction=true -f "securite=$SECURITE"
           echo "reconstruction de Caddy lancée (caddy-image.yml sur main)"
+
+      - name: Essayer la majeure qui corrige seule une faille grave (jamais de fusion)
+        if: ${{ needs.analyse.outputs.majeures != '' }}
+        env:
+          PAQUETS: ${{ needs.analyse.outputs.majeures }}
+        run: gh workflow run majeures.yml --ref main -f "paquets=$PAQUETS"
 
       - name: Bilan (une analyse incomplète n'est jamais une analyse réussie)
         if: ${{ always() && needs.analyse.outputs.hors_analyse != '' }}

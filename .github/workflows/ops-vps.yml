@@ -34,7 +34,7 @@ jobs:
       - name: "SEC-AUTO-2 : scan externe des ports (témoin, scan incomplet, port ouvert, aucune adresse affichée, 8 jours)"
         run: node --test ops/securite/tests/scan-ports.test.mjs
       - name: Registre, détection des versions, fusion automatique (simulés)
-        run: node --test ops/securite/tests/registre.test.mjs ops/securite/tests/versions.test.mjs ops/securite/tests/fusion.test.mjs
+        run: node --test ops/securite/tests/registre.test.mjs ops/securite/tests/versions.test.mjs ops/securite/tests/fusion.test.mjs ops/securite/tests/majeures.test.mjs
       - name: "SEC-AUTO-2 : fenêtres interdites à l'heure de Paris (hiver, été, changements d'heure)"
         run: bash ops/securite/tests/fenetres-test.sh
       - name: "SEC-AUTO-1 : fenêtres interdites (démarrage en retard dans la fenêtre, run du pipeline)"
