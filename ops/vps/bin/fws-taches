@@ -7,7 +7,8 @@
 #   pipeline      05:07 UTC  déclenche pipeline-quotidien.yml (GitHub workflow_dispatch) et note la demande
 #   controle      06:00 UTC  contrôle du jour : messages calculés par la base, envoyés sur Discord (#alertes-prod)
 #   resume        lundi 07:17 UTC  résumé de la semaine, envoyé sur Discord
-#   purges        toutes les heures  nonces d'ingestion (15 min) et journal des écartés (30 jours)
+#   purges        toutes les heures  nonces d'ingestion (15 min) et journal des écartés (30 jours) ;
+#                                    au premier passage du mois : détail des clics vers les enseignes (25 mois au plus, amendement 70)
 #   espace        toutes les 30 min  taille de la base et des images (surveillance qui remplace le disjoncteur après la BASCULE,
 #                                    amendement 56) — le disque (80 et 90 %) est porté par fws-sante : pas de double alerte
 #   purge-images  dimanche 04:00 UTC  RAPPORT SEUL : images des deals supprimés depuis plus de 90 jours (mêmes règles que
@@ -149,6 +150,19 @@ tache_purges() {
   n="$(psqlp -c "select public.purger_ingestion_nonces()")"
   e="$(psqlp -c "select public.purger_ecartes()")"
   journal "purges : $n nonce(s), $e écart(s) de plus de 30 jours"
+  retention_clics
+}
+
+# CLICS-1 : une fois par mois, au premier passage du mois. Témoin écrit seulement après la réussite : serveur arrêté ou échec, le
+# passage suivant (une heure après) recommence. Pas de minuterie ni de tâche pg_cron de plus : rien à activer à la mise en ligne.
+retention_clics() {
+  local mois temoin="$ETAT_TACHES/retention-clics" r
+  mois="$(date -u +%Y-%m)"
+  [ "$(cat "$temoin" 2>/dev/null || true)" != "$mois" ] || return 0
+  r="$(psqlp -F' ' -c "select totaux, supprimes from public.retention_clics()")"
+  [[ "$r" =~ ^[0-9]+\ [0-9]+$ ]] || echec "rétention des clics : réponse inattendue"
+  echo "$mois" > "$temoin"
+  journal "clics : ${r#* } ligne(s) de détail supprimée(s), ${r% *} total(aux) par jour gardé(s)"
 }
 
 # Surveillance de l'espace (inactive avant l'activation). Seuils dans /etc/fidwastafid/espace.conf :

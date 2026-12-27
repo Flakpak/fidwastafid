@@ -24,6 +24,14 @@ export function cellule(texte: string): string {
   return /[;"\r\n]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte;
 }
 
+/**
+ * Un texte qui commence par un de ces signes serait exécuté comme une formule par un tableur : une apostrophe le garde en texte
+ * (CLICS-1 : une recherche ou un titre peut venir d'un visiteur). Les nombres ne passent pas ici : « -5 » reste un nombre.
+ */
+export function sansFormule(texte: string): string {
+  return /^\s*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/.test(texte) ? `'${texte}` : texte;
+}
+
 export function formaterValeur(valeur: unknown, type: TypeColonne): string {
   if (valeur === null || valeur === undefined) return "";
   switch (type) {
@@ -31,6 +39,8 @@ export function formaterValeur(valeur: unknown, type: TypeColonne): string {
       return String(valeur).replace(".", ",");
     case "booleen":
       return valeur === true ? "oui" : valeur === false ? "non" : "";
+    case "texte":
+      return sansFormule(String(valeur));
     default:
       return String(valeur);
   }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { dealUrlSlug } from "@fidwastafid/schemas";
 import type { OffrePrix } from "../../app/api/v1/_lib/pagesPrix.js";
 import { formatPrix } from "../../lib/format.js";
+import { attributsClic } from "../../lib/mesureClics.js";
 import { nettoyerTitre } from "../../lib/titre.js";
 import { buttonClasses } from "../Button.js";
 
@@ -27,7 +28,7 @@ export function CartePrix({ offre }: { offre: OffrePrix }) {
   const barre = offre.prixNormal !== null && offre.prixNormal > offre.prixPromo ? offre.prixNormal : null;
   const bouton = "w-full min-h-11";
   return (
-    <article className="px-carte">
+    <article className="px-carte" data-offre={offre.publicId}>
       <Link href={fiche} prefetch={false} className="px-fiche">
         <div className="px-photo">
           {/* alt vide : le titre, dans le même lien, dit déjà ce que montre la photo. */}
@@ -53,6 +54,7 @@ export function CartePrix({ offre }: { offre: OffrePrix }) {
             href={offre.lien}
             target="_blank"
             rel="noopener noreferrer"
+            {...attributsClic("prix", offre.publicId)}
             lang="ar-MA"
             className={buttonClasses({ variant: "primary", size: "sm", arabic: true, className: bouton })}
           >
