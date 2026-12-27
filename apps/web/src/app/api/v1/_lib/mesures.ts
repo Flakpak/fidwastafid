@@ -135,7 +135,7 @@ menage.unref();
 
 /** Essais seulement. */
 export const memoireMesures = {
-  vider: () => (debits.vider(), recents.vider()),
+  vider: () => (debits.vider(), recents.vider(), (derniereErreur = 0)),
   taille: () => debits.taille + recents.taille,
 };
 
@@ -237,6 +237,21 @@ async function lireCorps(request: Request): Promise<unknown> {
   }
 }
 
+/**
+ * Le site n'a que deux connexions à la base (packages/db/src/client.ts) : les mesures passent une par une et n'en occupent donc
+ * jamais qu'une. Base lente ou table verrouillée : les pages gardent l'autre, et les mesures au-delà de la file sont perdues.
+ */
+export const FILE_MAX = 50;
+let enFile = 0;
+let derniere: Promise<unknown> = Promise.resolve();
+function chacunSonTour(f: () => Promise<void>): Promise<void> {
+  if (enFile >= FILE_MAX) return Promise.reject(Object.assign(new Error("file pleine"), { code: "FILE_PLEINE" }));
+  enFile++;
+  const tour = derniere.then(f).finally(() => enFile--);
+  derniere = tour.catch(() => {});
+  return tour;
+}
+
 let derniereErreur = 0;
 
 /** Réponse 204 dans tous les cas ordinaires, exclusions comprises : le navigateur n'en fait rien. */
@@ -253,9 +268,11 @@ export function routeMesure<T>(
     if (!lu.success) return apiError("VALIDATION_ERROR", "Message de mesure invalide.");
     if (estRobot(request.headers.get("user-agent")) || estPrechargement(request)) return vide();
     try {
-      // Un compte n'est cherché que pour écarter l'administrateur ; il n'est ni gardé ni transmis.
-      if (request.headers.get("cookie")?.includes(`${SESSION_COOKIE_NAME}=`) && (await getCurrentUser(request))?.isAdmin) return vide();
-      await enregistrer(lu.data, request);
+      await chacunSonTour(async () => {
+        // Un compte n'est cherché que pour écarter l'administrateur ; il n'est ni gardé ni transmis.
+        if (request.headers.get("cookie")?.includes(`${SESSION_COOKIE_NAME}=`) && (await getCurrentUser(request))?.isAdmin) return;
+        await enregistrer(lu.data, request);
+      });
       return vide();
     } catch (err) {
       // Une ligne par minute au plus, sans rien de la requête : seulement le code d'erreur.

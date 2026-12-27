@@ -204,6 +204,7 @@ aucun identifiant de visiteur, aucun cookie, rien d'écrit dans le navigateur.
 
 Non comptés : robots déclarés, préchargements, administrateur connecté, offre absente ou non publique, même offre
 sur la même page deux fois en moins de 10 secondes, message venu d'un autre site, plus de 60 clics ou 240 envois
-d'affichages par minute et par adresse. Ces contrôles restent dans la mémoire du site, une minute au plus.
+d'affichages par minute et par adresse. Ces contrôles restent dans la mémoire du site, une minute au plus. Les mesures n'occupent jamais plus d'une des deux connexions
+du site à la base : si elle est lente, des mesures sont perdues, jamais des pages ralenties.
 
 Droits : le site ajoute un clic et appelle `compter_affichages()` ; il lit par les vues `analytique` seulement.

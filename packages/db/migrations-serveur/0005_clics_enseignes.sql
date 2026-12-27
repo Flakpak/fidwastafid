@@ -87,6 +87,7 @@ create function public.compter_affichages(p_pages text[], p_offres text[]) retur
 language plpgsql
 security definer
 set search_path = ''
+set lock_timeout = '1s'  -- le site n'attend pas un total verrouillé : l'envoi est perdu, la connexion rendue
 as $$
 declare n integer;
 begin

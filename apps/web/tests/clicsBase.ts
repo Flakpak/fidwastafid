@@ -5,11 +5,12 @@
  * Usage : DATABASE_URL=… tsx tests/clicsBase.ts   (migrations appliquées)
  */
 import { readFileSync } from "node:fs";
+import pg from "pg";
 import { closePool, query } from "@fidwastafid/db";
 import { compter, LIMITES, reserver } from "../../../packages/auth/src/local/limites.js";
 import { RATE_LIMITS } from "../src/app/api/v1/_lib/rateLimit.js";
 import { exporterCsv, lireParametres, type VueExport } from "../src/app/api/v1/_lib/export.js";
-import { clicRepete, debitDepasse, estRobot, LIMITE_PAR_MINUTE, memoireMesures, paysDeLaRequete, rechercheGardee } from "../src/app/api/v1/_lib/mesures.js";
+import { clicRepete, debitDepasse, estRobot, FILE_MAX, LIMITE_PAR_MINUTE, memoireMesures, paysDeLaRequete, rechercheGardee } from "../src/app/api/v1/_lib/mesures.js";
 import { POST as postAffichages } from "../src/app/api/v1/mesures/affichages/route.js";
 import { POST as postClics } from "../src/app/api/v1/mesures/clics/route.js";
 
@@ -214,6 +215,29 @@ console.log("\naffichages : totaux par jour, offre et type de page");
   check("20 envois simultanés : aucun perdu, aucun blocage", lots.every((s) => s === 204) && p?.n === 40, [lots, p]);
 }
 
+console.log("\ntotaux verrouillés : les pages gardent leur connexion");
+{
+  memoireMesures.vider();
+  const verrou = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await verrou.connect();
+  await verrou.query("begin; lock table clics_jour in exclusive mode");
+  const envois = Promise.all(
+    Array.from({ length: FILE_MAX + 10 }, async () => (await postAffichages(requete("affichages", { vues: [{ page: "autre", offre: OFFRE }] }))).status)
+  );
+  await new Promise((r) => setTimeout(r, 200));
+  const debut = Date.now();
+  for (let i = 0; i < 5; i++) await query("select count(*) from deals");
+  const duree = Date.now() - debut;
+  check("cinq lectures du site pendant le verrou : sans attente", duree < 500, duree);
+  await new Promise((r) => setTimeout(r, 1200));
+  await verrou.query("rollback");
+  const s = await envois;
+  check("envois en trop refusés aussitôt, attente bornée à une seconde", s.filter((x) => x === 503).length >= 11 && s.filter((x) => x === 204).length >= FILE_MAX - 3, s);
+  await verrou.end();
+  check("une seule ligne de journal pour toutes ces pertes", journal.length === 1 && /^\[mesures\] affichages non enregistrés : (FILE_PLEINE|55P03)$/.test(journal[0]!), journal);
+  journal.length = 0;
+}
+
 console.log("\nexport : trois vues, dates et enseigne, formules");
 {
   await vider();
@@ -252,7 +276,7 @@ console.log("\nni adresse IP, ni compte, ni journal");
   check("aucune colonne pour une adresse, un compte ou un visiteur", !colonnes.some((c) => /^ip|adresse|user|membre|compte|visiteur|session|empreinte/.test(c)), colonnes);
   await query("alter table clics rename to clics_absente");
   const statut = await cliquer(CLIC);
-  await cliquer(CLIC);
+  await cliquer({ ...CLIC, page: "autre" }, {}, true);
   await query("alter table clics_absente rename to clics");
   check("base en erreur : 503, une seule ligne de journal, avec le code seulement", statut === 503 && journal.length === 1 && journal[0] === "[mesures] clics non enregistrés : 42P01", journal);
   check("journaux sans adresse IP", !journal.join("\n").includes("203.0.113"));
