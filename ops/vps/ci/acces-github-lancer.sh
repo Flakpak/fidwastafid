@@ -5,11 +5,11 @@ set -euo pipefail
 racine="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 image=fws-essai-acces-github
 nom="fws-essai-acces-github-$$"
-version="$(sed -n 's/^COSIGN_VERSION=//p' "$racine/ops/vps/provision.sh")"
-somme="$(sed -n 's/^COSIGN_SHA256=//p' "$racine/ops/vps/provision.sh")"
+# shellcheck source=ops/vps/cosign-version.env
+. "$racine/ops/vps/cosign-version.env"
 # sous Git Bash, les chemins du conteneur ne doivent pas être traduits
 docker() { MSYS_NO_PATHCONV=1 command docker "$@"; }
-tar -c -C "$racine/ops/vps/ci/acces-github" Dockerfile | docker build -q --build-arg "COSIGN_VERSION=$version" --build-arg "COSIGN_SHA256=$somme" -t "$image" - >/dev/null
+tar -c -C "$racine/ops/vps/ci/acces-github" Dockerfile | docker build -q --build-arg "COSIGN_VERSION=$COSIGN_VERSION" --build-arg "COSIGN_SHA256=$COSIGN_SHA256" -t "$image" - >/dev/null
 trap 'docker rm -f -v "$nom" >/dev/null 2>&1 || true' EXIT
 # l'état de départ (PR 422) et l'état essayé sont donnés par un tube : ni montage, ni .git à l'intérieur
 DEPART=c76a559040a538cff3a5199c5ada03914a30f72b

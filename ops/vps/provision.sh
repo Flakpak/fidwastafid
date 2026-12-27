@@ -26,6 +26,8 @@ apt_installer() { DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install
 socle_paquets() {
   journal "paquets : mise à jour et installation minimale"
   export DEBIAN_FRONTEND=noninteractive
+  # SEC-AUTO-2 : séries de Docker et Tailscale figées AVANT dist-upgrade, qui prendrait sinon une version majeure
+  installer 0644 etc/apt-preferences-fws /etc/apt/preferences.d/fws-series
   apt-get update -q
   apt-get -y -q -o Dpkg::Options::=--force-confold dist-upgrade
   apt_installer nftables unattended-upgrades needrestart apt-listchanges auditd audispd-plugins \
@@ -350,8 +352,9 @@ retirer_utilisateur_initial() {
 }
 
 # --- 11. Site (SITE-1) : Compose de production, Caddy, déploiement signé ------------------------
-COSIGN_VERSION=v3.1.6
-COSIGN_SHA256=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+# version et somme de contrôle : une seule définition, partagée avec verifier.sh
+# shellcheck source=ops/vps/cosign-version.env
+. "$OPS/cosign-version.env"
 
 site_cosign() {
   if [ "$(/usr/local/bin/cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "$COSIGN_VERSION" ]; then return 0; fi

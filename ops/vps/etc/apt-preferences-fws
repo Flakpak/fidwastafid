@@ -1,0 +1,25 @@
+Explanation: SEC-AUTO-2 : l'automate n'installe Docker et Tailscale que dans la série en service (correctives et mineures).
+Explanation: Une version majeure n'est jamais installée seule : elle est signalée et attend la décision de Kamel, qui change ce fichier par une PR.
+Package: docker-ce docker-ce-cli docker-ce-rootless-extras
+Pin: version 5:29.*
+Pin-Priority: 500
+
+Package: containerd.io
+Pin: version 2.*
+Pin-Priority: 500
+
+Package: docker-compose-plugin
+Pin: version 5.*
+Pin-Priority: 500
+
+Package: docker-buildx-plugin
+Pin: version 0.*
+Pin-Priority: 500
+
+Package: tailscale
+Pin: version 1.*
+Pin-Priority: 500
+
+Package: docker-ce docker-ce-cli docker-ce-rootless-extras containerd.io docker-compose-plugin docker-buildx-plugin tailscale
+Pin: version *
+Pin-Priority: -1

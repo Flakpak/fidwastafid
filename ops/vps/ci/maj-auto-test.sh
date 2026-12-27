@@ -17,6 +17,7 @@ SH
 chmod +x "$T/alerte"
 sed -e "s#^MEMOIRE_DIR=.*#MEMOIRE_DIR=$T/etat#" -e "s#^ALERTE_CMD=.*#ALERTE_CMD=$T/alerte#" bin/fws-sante-memoire > "$T/memoire.sh"
 sed -e "s#^APT_STAMP=.*#APT_STAMP=$T/stamp#" -e "s#^APT_DEPUIS=.*#APT_DEPUIS=$T/etat/maj-securite.depuis#" \
+  -e "s#^APT_DEPUIS_OUTILS=.*#APT_DEPUIS_OUTILS=$T/etat/maj-outils.depuis#" \
   -e "s#^TACHES_DEPUIS=.*#TACHES_DEPUIS=$T/etat/taches-attente.depuis#" -e "s#^BOOT_ID=.*#BOOT_ID=$T/boot#" bin/fws-sante-apt > "$T/apt.sh"
 # shellcheck source=/dev/null
 . "$T/memoire.sh"
@@ -85,4 +86,14 @@ simuler_maj_auto && [ "$(stat -c %Y "$T/unattended-upgrades-stamp")" = 180000000
 CODE=1; ! simuler_maj_auto && [ "$(stat -c %Y "$T/unattended-upgrades-stamp")" = 1800000000 ] && ok "simulation en échec : signalée, date inchangée" || ko "échec de simulation"
 rm -f "$T/unattended-upgrades-stamp"; CODE=0; simuler_maj_auto && [ ! -e "$T/unattended-upgrades-stamp" ] && ok "témoin absent : reste absent" || ko "témoin créé par la simulation"
 grep -q '^APT_STAMP=/var/lib/apt/periodic/upgrade-stamp$' bin/fws-sante-apt && ok "date surveillée : celle qu'apt-daily-upgrade.service écrit seul" || ko "mauvais témoin"
+
+# 5. Docker et Tailscale en attente (SEC-AUTO-2) : même règle, une anomalie à part
+taches_file() { :; }; rm -f "$T/alertes" "$T/etat"/*; H3=$((H2 + 10000000)); OUTIL=""
+apt_simulation() { [ -z "$OUTIL" ] || echo "$OUTIL"; }
+o() { touch_stamp "$((H3 + $1 * 3600))"; passage $((H3 + $1 * 3600)); }
+for OUTIL in 'Inst docker-ce [5:29.10.2] (5:29.11.0 Docker CE:trixie [amd64])' 'Inst tailscale [1.106.6] (1.108.0 Tailscale:trixie [amd64])'; do
+  avant="$(nb_alertes)"; o 0; o 47; [ "$(nb_alertes)" -eq "$avant" ] || ko "alerte avant 48 h (outils)"
+  o 49; [ "$(nb_alertes)" -eq $((avant + 1)) ] && tail -n1 "$T/alertes" | grep -q 'Docker ou de Tailscale en attente' && ok "49 h : alerte pour « ${OUTIL:5:9} »" || ko "pas d'alerte (outils)"
+  garde="$OUTIL"; OUTIL=""; o 50; tail -n1 "$T/alertes" | grep -q 'Fin' && ok "installée : fin annoncée" || ko "fin (outils)"; OUTIL="$garde"; H3=$((H3 + 1000000))
+done
 echo "maj-auto : tout est passé"
