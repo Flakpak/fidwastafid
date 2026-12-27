@@ -150,3 +150,32 @@ Coût mesuré, si la partie reprenait : environ une seconde par photo ; 114 phot
 L'objectif de 60 minutes est tenu, sous la limite de 70. Avant le passage de SRC-8 en collecte parallèle, le total était de 77, 60 et 42 min. Marge la plus faible : 4 minutes, si OFFRES-1 arrivait pendant que les stocks de SRC-6 entrent encore. Les autres jobs, et les minutes GitHub : `docs/audits/SRC-8.md`.
 
 Les fichiers `0003` et `0004` s'exécutent **tout seuls** à la prochaine mise en ligne du serveur, et chacun affiche son compte. Refaire la liste des rayons juste avant (`bash scripts/audit/offres-1/refaire-liste.sh`, environ 30 secondes) : elle vieillit. Refaite le 26/12 au soir, elle est identique ; elle couvre aussi les enseignes de SRC-6 et SRC-8, qui seront entrées avec les anciennes règles.
+
+## Rayons Bringo jamais classés (27/12/2026)
+
+35 offres Bringo bloquées en « Autre » le 27/12, 17 la veille. Tous les rayons absents de la table ont été cherchés dans les 32 archives gardées (27/11 au 27/12) et leurs titres lus.
+
+| Rayon demandé | Titres lus | Catégorie | Motif |
+|---|---|---|---|
+| sacs-de-courses | 12 | Maison | sacs en tissu, cabas, sacs pliables |
+| tondeuses-rasoirs-electriques | 6 | Électroménager | comme « RASOIR & TENDEUSE » de Biougnach |
+| zoko-exclusive | 20 | Enfants & Jouets | marque de jouets : puzzles, voitures, jeux ; pas de mélange, aucune règle par mot |
+| sacs-de-congelation | 15 | Maison | |
+| salades-herbes | 20 | Alimentaire | |
+| soins-des-levres | 20 | Beauté | |
+
+Ajoutés aussi, parce que tous leurs titres vont dans la même catégorie : 44 rayons alimentaires, 13 de beauté et d'hygiène, 6 de mode, 4 d'enfants, 4 de maison, 2 d'électroménager et la papeterie. Laissés en « Autre », car mélangés : petit déjeuner, monde bébé, piscine et spa (sauf les bâches), librairie et jouets, sacs à dos et trousses, soins hydratants, préparation culinaire. Les accessoires pour animaux n'ont pas de catégorie.
+
+| Rejeu sur les 32 archives (298 021 lignes) | Résultat |
+|---|---|
+| Changements dus à cet ajout | 1 404 lignes, 780 titres, tous depuis « Autre » |
+| Catégories justes modifiées | 0 |
+| Offres Bringo du 27/12 qui passent la règle de remise et sortent de « Autre » | 23 : Maison 8, Alimentaire 7, Enfants & Jouets 4, Électroménager 3, Beauté 1 |
+| Déjà débloquées par OFFRES-1 sur les huit derniers jours | 7 |
+| Restent bloquées | 7 accessoires pour chiens |
+
+Calcul fait sur les archives : les brouillons de la base n'ont pas été lus.
+
+## Verrou des paquets (27/12/2026)
+
+`provision.sh` échouait aussitôt si `apt-daily.service` tenait le verrou des paquets (première tentative du 27/12 à 09:46). Il attend maintenant, avant toute étape puis avant chaque `apt-get`, 10 minutes au plus pour toute l'installation, avec un message par minute qui nomme le programme en cause ; ensuite, échec clair. Essai : `ops/vps/ci/verrou-paquets-test.sh` (verrou libre, rendu, jamais rendu, mise à jour automatique en cours, pris au milieu de l'installation, fichier ouvert sans verrou).
