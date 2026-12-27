@@ -136,12 +136,12 @@ clic() { # jour offre page
   sql "insert into public.clics (jour, page, bouton, langue, appareil, deal_id, offre, titre, categorie, origine, prix, age_jours, score, enseigne)
        values ('$1', '$3', 'carte', 'fr', 'mobile', 1, '$2', 'Essai', 'Autre', 'collecte', 10, 0, 0, 'essai')" >/dev/null
 }
-# passage simulé du 01/02/2029 : limite au 08/01/2027
-clic 2027-01-07 offreessaa accueil; clic 2027-01-07 offreessaa accueil; clic 2027-01-07 offreessaa fiche; clic 2027-01-08 offreessaa accueil
-sql "insert into public.clics_jour (jour, offre, page, affichages, titre, categorie, enseigne) values ('2027-01-07', 'offreessaa', 'accueil', 50, 'Essai', 'Autre', 'essai')" >/dev/null
+# passage simulé du 01/02/2029 : limite au 08/02/2027
+clic 2027-02-07 offreessaa accueil; clic 2027-02-07 offreessaa accueil; clic 2027-02-07 offreessaa fiche; clic 2027-02-08 offreessaa accueil
+sql "insert into public.clics_jour (jour, offre, page, affichages, titre, categorie, enseigne) values ('2027-02-07', 'offreessaa', 'accueil', 50, 'Essai', 'Autre', 'essai')" >/dev/null
 avant="$(sql "select sum(affichages) || '/' || sum(clics) from analytique.v_clics_jour")"
 [ "$(sql "select totaux || '/' || supprimes from public.retention_clics_au('2029-02-01')")" = "2/3" ] || ko "rétention : 2 totaux et 3 lignes attendus"
-[ "$(sql "select string_agg(jour::text, ',') from public.clics")" = "2027-01-08" ] || ko "le jour de la limite devait rester seul"
+[ "$(sql "select string_agg(jour::text, ',') from public.clics")" = "2027-02-08" ] || ko "le jour de la limite devait rester seul"
 [ "$(sql "select sum(affichages) || '/' || sum(clics) from analytique.v_clics_jour")" = "$avant" ] && [ "$avant" = "50/4" ] || ko "totaux changés par la rétention ($avant)"
 [ "$(sql "select totaux || '/' || supprimes from public.retention_clics_au('2029-02-01')")" = "0/0" ] || ko "second passage : rien ne devait changer"
 # un passage par mois pendant 5 ans : juste avant chaque passage, même avec 6 jours de retard, aucune ligne n'a 25 mois
