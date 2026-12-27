@@ -10,6 +10,23 @@
 {
 	admin off
 	auto_https disable_redirects
+	# CLICS-1 : quand le site ne répond pas, Caddy journalise la requête refusée. Sans adresse IP ni en-têtes (cookies compris).
+	# Le journal d'accès des sauvegardes (8445) reste dans le journal par défaut, inchangé.
+	log default {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+	log erreurs {
+		include http.log.error http.handlers.reverse_proxy
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+			}
+		}
+	}
 	servers {
 		protocols h1 h2
 	}

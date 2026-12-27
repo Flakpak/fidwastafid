@@ -17,7 +17,7 @@ class Faux(BaseHTTPRequestHandler):
             if not bloc:
                 break
             lu += len(bloc)
-        corps = json.dumps({"faux_site": True, "path": self.path, "xff": self.headers.get("X-Forwarded-For"),
+        corps = json.dumps({"faux_site": True, "path": self.path, "xff": self.headers.get("X-Forwarded-For"), "pays": self.headers.get("CF-IPCountry", ""),
                             "host": self.headers.get("Host"), "lu": lu}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
