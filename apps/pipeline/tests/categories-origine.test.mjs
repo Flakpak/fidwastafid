@@ -54,7 +54,8 @@ check("coiffure → Électroménager", classer("bringo", "Rasoir 3 Side Shave Ta
 check("gâteaux → Alimentaire", classer("bringo", "Bûche Framboise 8 personnes", "gateaux-tartes-1") === "Alimentaire");
 check("PEM → Électroménager", classer("carrefour", "SOLAC X200", "PEM") === "Électroménager");
 check("libellé du fil d'Ariane = slug du rayon", classer("bringo", "Objet", "Boîtes alimentaires") === "Maison" && classer("bringo", "Objet", "boites-alimentaires-28") === "Maison");
-check("une table par source", classer("bringo", "Objet", "SURGELE") === "Autre");
+check("une table par source", classer("carrefour", "Objet", "PEM") === "Électroménager" && classer("bringo", "Objet", "PEM") === "Autre");
+check("surgelé : rayon de Carrefour et de Bringo", classer("carrefour", "Objet", "SURGELE") === "Alimentaire" && classer("bringo", "Objet", "surgele") === "Alimentaire");
 check("le titre prime sur l'origine", classer("carrefour", "Fer à repasser", "SURGELE") === "Électroménager");
 check("l'origine prime sur le motif du rayon", classer("bringo", "Objet", "glacieres-conteneurs-isothermes-5") === "Maison");
 check("petit déjeuner Bringo, ambigu : pas dans la table", !("petit dejeuner" in CATEGORIES_ORIGINE.bringo));
