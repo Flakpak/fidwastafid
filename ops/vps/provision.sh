@@ -31,7 +31,7 @@ paquets_occupes() {
   local unite etat fichier inode pid
   for unite in apt-daily.service apt-daily-upgrade.service; do
     etat="$(systemctl show -p ActiveState --value "$unite" 2>/dev/null || true)"
-    case " active activating deactivating reloading " in *" $etat "*) echo "$unite"; return 0 ;; esac
+    case "$etat" in "active" | "activating" | "deactivating" | "reloading") echo "$unite"; return 0 ;; esac
   done
   for fichier in $VERROUS_APT; do
     [ -e "$fichier" ] || continue
