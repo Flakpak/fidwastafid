@@ -3,8 +3,6 @@
 import { useEffect } from "react";
 import {
   AFFICHAGES_MAX,
-  URL_AFFICHAGES,
-  URL_CLICS,
   contextePage,
   provenanceVisite,
   typeAppareil,
@@ -27,11 +25,11 @@ const VISITE = typeof window === "undefined" ? null : provenanceVisite(document.
 const vues = new Set<string>();
 let attente: { page: PageMesure; offre: string }[] = [];
 
-function envoyer(url: string, corps: unknown) {
+function envoyer(quoi: "clics" | "affichages", corps: unknown) {
   try {
     const texte = JSON.stringify(corps);
-    if (navigator.sendBeacon?.(url, new Blob([texte], { type: "application/json" }))) return;
-    fetch(url, { method: "POST", body: texte, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
+    if (navigator.sendBeacon?.(`/api/v1/mesures/${quoi}`, new Blob([texte], { type: "application/json" }))) return;
+    fetch(`/api/v1/mesures/${quoi}`, { method: "POST", body: texte, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
   } catch {
     // La mesure n'empêche jamais rien.
   }
@@ -44,7 +42,7 @@ function surClic(e: MouseEvent) {
   if (!lien) return;
   const carte = lien.closest("[data-offre]");
   const rang = carte ? [...document.querySelectorAll("[data-offre]")].indexOf(carte) + 1 : undefined;
-  envoyer(URL_CLICS, {
+  envoyer("clics", {
     offre: lien.dataset.clicOffre,
     bouton: lien.dataset.clic,
     rang,
@@ -56,7 +54,7 @@ function surClic(e: MouseEvent) {
 
 function vider() {
   while (attente.length > 0) {
-    envoyer(URL_AFFICHAGES, { vues: attente.slice(0, AFFICHAGES_MAX) });
+    envoyer("affichages", { vues: attente.slice(0, AFFICHAGES_MAX) });
     attente = attente.slice(AFFICHAGES_MAX);
   }
 }

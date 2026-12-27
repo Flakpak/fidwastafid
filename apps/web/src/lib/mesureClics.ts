@@ -15,8 +15,6 @@ export type AppareilMesure = (typeof APPAREILS_MESURE)[number];
 
 /** Affichages d'un envoi groupé. */
 export const AFFICHAGES_MAX = 50;
-export const URL_CLICS = "/api/v1/mesures/clics";
-export const URL_AFFICHAGES = "/api/v1/mesures/affichages";
 
 /** À poser sur le lien de l'enseigne : ni son adresse ni son apparence ne changent. */
 export const attributsClic = (bouton: BoutonMesure, publicId: string) => ({ "data-clic": bouton, "data-clic-offre": publicId });

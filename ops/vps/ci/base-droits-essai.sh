@@ -75,7 +75,8 @@ for ligne in "${RELATIONS[@]}"; do
     for op in S I U D; do
       case "$op" in
         S) sql="select * from $rel where false" ;;
-        I) sql="insert into $rel ($col) select $col from $rel where false" ;;
+        # ajout sans lecture (clics) : l'instruction ne doit pas lire la table
+        I) if [[ "$droits" == *S* ]]; then sql="insert into $rel ($col) select $col from $rel where false"; else sql="insert into $rel ($col) select null where false"; fi ;;
         U) sql="update $rel set $col = $col where false" ;;
         D) sql="delete from $rel where false" ;;
       esac

@@ -144,7 +144,13 @@ revoke execute on function public.compter_affichages(text[], text[]), public.ret
   from public, anon, authenticated, service_role;
 
 -- Lecture (export de l'administrateur) ------------------------------------------------------------
-create view analytique.v_clics as select * from public.clics;
+create view analytique.v_clics as
+select jour, heure, jour_semaine, page, bouton, rang, langue, appareil, pays,
+       filtre_categorie, filtre_ville, filtre_type, filtre_page, tri, recherche,
+       provenance, utm_source, utm_medium, utm_campaign,
+       deal_id, offre, produit_id, titre, marque, ean, sku, categorie, categorie_origine, enseigne, enseigne_nom, source, origine,
+       prix, prix_barre, remise_pct, prix_plus_bas, age_jours, date_fin, score, evenement, id
+  from public.clics;
 
 create view analytique.v_clics_jour as
 select jour, offre, page, produit_id, titre, categorie, enseigne, enseigne_nom, affichages::bigint as affichages, clics::bigint as clics
