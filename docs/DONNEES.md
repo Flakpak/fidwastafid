@@ -74,9 +74,10 @@ Produit du deal, par son lien. Vide si le produit est `exclu` ou sans identité.
 | Résumés mensuels | tant que le produit existe |
 | Produit non revu depuis 18 mois | supprimé avec ses relevés et résumés |
 | `analytique.indicateurs_quotidiens` | sans limite |
-| Détail des clics (`clics`) | jamais 25 mois : au premier passage du mois M, tout ce qui précède le 8 du mois M−24 devient un total par jour (`retention_clics()`, tâche `purges` du serveur) |
+| Détail des clics (`clics`) | jamais 25 mois : au premier passage du mois M, tout ce qui précède le 8 du mois M−24 devient un total par jour (`retention_clics()`, tâche `purges` du serveur). Copie dans les sauvegardes chiffrées : 12 mois de plus au plus |
 | Totaux par jour (`clics_jour`) | sans limite |
-| Limites de débit (`rate_limits`) | 24 heures après l'ouverture de la fenêtre, plus un jour au plus (`purger_rate_limits()`, tâche `purges` du serveur, une fois par jour) |
+| Limites de débit (`rate_limits`) | 25 heures environ après l'ouverture de la fenêtre (`purger_rate_limits()`, tâche `purges` du serveur, toutes les heures) |
+| Empreinte des traces de limitation (`journal_audit`, action `limitation`, colonne `cible_id`) | 25 heures environ (`effacer_empreintes_limitation()`, même tâche) ; la date, le type de limite et la portée restent |
 
 Job `fws-retention-releves`, le 1er du mois à 02:17 UTC (`public.retention_releves()`).
 

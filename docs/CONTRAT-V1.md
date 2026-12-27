@@ -790,7 +790,7 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 67ᵉ amendement — Photos AVIF. Le pipeline reconnaît aussi le format AVIF à ses premiers octets, en plus de JPEG, PNG et WebP (43ᵉ amendement). L'image est convertie en WebP comme les autres. L'upload admin ne change pas.
 
-**Amendement 70 — Clics vers les enseignes.** Le site compte, sans cookie, les clics vers les enseignes et les affichages des offres. Chaque clic garde une copie de l'offre au moment du clic, le bouton cliqué, le rang de l'offre, la page et sa langue, l'heure, la provenance (site d'origine et code de campagne), le type d'appareil, le pays, les filtres, le tri et la recherche en cours. Ni l'adresse IP, ni le compte, ni aucun identifiant de visiteur n'est enregistré. Le détail est gardé 25 mois au plus, puis seulement des totaux par jour. Ces données ne sont visibles que par l'administrateur. Cet amendement remplace la phrase « Aucun clic n'est mesuré » de l'amendement 53.
+**Amendement 70 — Clics vers les enseignes.** Le site compte, sans cookie, les clics vers les enseignes et les affichages des offres. Chaque clic garde une copie de l'offre au moment du clic, le bouton cliqué, le rang de l'offre, la page et sa langue, l'heure, la provenance (site d'origine et code de campagne), le type d'appareil, le pays, les filtres, le tri et la recherche en cours. Ni l'adresse IP, ni le compte, ni aucun identifiant de visiteur n'est enregistré. Le détail est gardé 25 mois au plus sur le site, puis seulement des totaux par jour ; les sauvegardes chiffrées en gardent une copie jusqu'à 12 mois de plus. Ces données ne sont visibles que par l'administrateur. Cet amendement remplace la phrase « Aucun clic n'est mesuré » de l'amendement 53.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
@@ -1109,6 +1109,8 @@ GET  /api/v1/deals/:publicId/commentaires   liste, pagination par curseur — aj
                                              lecture symétrique du POST ci-dessous, omission du
                                              contrat initial (aucun autre endpoint n'était prévu
                                              pour afficher les commentaires soumis)
+POST /api/v1/mesures/clics — un clic vers une enseigne, envoyé par le site lui-même ; réponse vide (amendement 70)
+POST /api/v1/mesures/affichages — offres affichées, 50 au plus par envoi, totaux par jour seulement ; réponse vide (amendement 70)
 
 # Authentifié (requireUser)
 POST   /api/v1/deals                        soumission → statut=en_attente
@@ -1198,7 +1200,9 @@ GET    /api/v1/admin/export?vue=…           export CSV de la couche analytique
                                              filtres de `analytique.rechercher_produits` ; en flux,
                                              plafond 100 000 lignes (au-delà : 400 explicite), tracé
                                              dans journal_audit — ajouté le 02/12/2026,
-                                             trente-huitième amendement conscient (voir §3)
+                                             trente-huitième amendement conscient (voir §3) ; vues
+                                             clics, clics_produits et clics_provenances, avec les
+                                             filtres du, au et enseigne (amendement 70)
 ```
 
 **Amendement du 15/08/2026 — diffusion en masse (dix-neuvième amendement conscient,

@@ -54,9 +54,9 @@ export default function ConfidentialitePage() {
                 ;
               </li>
               <li>
-                des données techniques minimales (adresse IP le temps d&apos;une requête) pour limiter les abus
-                (votes/commentaires en rafale) — jamais conservées au-delà de ce qui est nécessaire à cette
-                protection.
+                ton adresse IP, une empreinte de ton email et le nombre de tes actions récentes, pour limiter les
+                abus (par exemple des votes, commentaires, soumissions ou connexions en rafale) — effacés du site
+                au bout d&apos;un jour environ.
               </li>
             </ul>
           </Section>
@@ -100,7 +100,8 @@ export default function ConfidentialitePage() {
               bouton utilisé, l&apos;heure, la page du site et sa langue, les filtres, le tri et les mots
               recherchés, le site ou la campagne d&apos;où tu viens, le type d&apos;appareil et le pays. On compte
               aussi combien de fois chaque offre est affichée. On n&apos;enregistre ni ton adresse IP ni ton
-              compte : on ne sait pas qui a cliqué. Le détail est gardé 25 mois au plus.
+              compte : on ne sait pas qui a cliqué. Le détail est gardé 25 mois au plus sur le site, puis
+              jusqu&apos;à 12 mois dans nos sauvegardes chiffrées.
             </p>
           </Section>
           <div lang="ar" dir="rtl" className="font-arabic">
@@ -109,7 +110,7 @@ export default function ConfidentialitePage() {
                 عندما تفتح عرضا عند متجر، نسجل العرض وترتيبه في الصفحة، والزر المستعمل، والساعة، وصفحة الموقع
                 ولغتها، والفلاتر والترتيب المختار وكلمات البحث، والموقع أو الحملة التي جئت منها، ونوع الجهاز
                 والبلد. ونحسب أيضا عدد مرات ظهور كل عرض. لا نسجل عنوان IP ولا حسابك: لا نعرف من نقر. نحتفظ
-                بالتفاصيل 25 شهرا على الأكثر.
+                بالتفاصيل 25 شهرا على الأكثر في الموقع، ثم حتى 12 شهرا في نسخنا الاحتياطية المشفرة.
               </p>
             </Section>
           </div>
@@ -152,6 +153,10 @@ export default function ConfidentialitePage() {
               ton pseudo disparaissent définitivement ; tes commentaires restent visibles mais deviennent
               anonymes (&laquo;&nbsp;Membre supprimé&nbsp;&raquo;), et tes deals déjà publiés restent en ligne
               sans attribution — ils profitent toujours à la communauté qui les a votés.
+            </p>
+            <p>
+              Quand une donnée est effacée du site, une copie peut rester jusqu&apos;à 12 mois dans nos
+              sauvegardes chiffrées. Elle ne sert qu&apos;à réparer le site en cas de panne.
             </p>
           </Section>
 
