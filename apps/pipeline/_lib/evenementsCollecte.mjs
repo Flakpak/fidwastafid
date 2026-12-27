@@ -152,7 +152,7 @@ export function creerSignaux(source, { jour = jourMaroc(), actif = marquageActif
 export function lecteurJson(requeter, { avant } = {}) {
   return async (url) => {
     await avant?.();
-    const res = await requeter(url, { headers: { Accept: "application/json", "Accept-Language": "fr-FR,fr;q=0.9" }, signal: AbortSignal.timeout(60_000) });
+    const res = await requeter(url, { headers: { Accept: "application/json", "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: 60_000 });
     if (!res.ok) {
       await res.body?.cancel();
       throw Object.assign(new Error(`HTTP ${res.status} sur ${url}`), { statut: res.status });

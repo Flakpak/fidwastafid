@@ -90,9 +90,13 @@ export function ecrireEtatSourceRetiree(client: Cl, source: string, etat: { acce
 export function chargerCandidats(client: Cl): Promise<{
   candidats: Record<string, unknown>[];
   totalCandidats: number;
+  /** Candidats au-delà du plafond, par source. */
+  auDela: Record<string, number>;
   actifs: Map<string, number>;
   temoins: Map<string, Record<string, unknown>[]>;
 }>;
+/** Offres d'une source déjà en base et encore valables : [lien, prix]. */
+export function chargerEnLigne(client: Cl, source: string): Promise<[string, number][]>;
 export function appliquerVerifications(client: Cl, verifications: Record<string, unknown>[]): Promise<{ expirations: number; misesAJour: number; revus: number }>;
 export function relevesVerification(verifications: Record<string, unknown>[]): Map<string, { enseigneId: number; releves: Record<string, unknown>[] }>;
 export const HOTES_VERIFIABLES: Record<string, string>;

@@ -43,6 +43,11 @@ export const ETAPES_SOURCES = {
   "yves-rocher": ["scraping_yves_rocher", "insertion_yves_rocher"],
   excellence: ["scraping_excellence", "insertion_excellence"],
   electrobousfiha: ["scraping_electrobousfiha", "insertion_electrobousfiha"],
+  decathlon: ["scraping_decathlon", "insertion_decathlon"],
+  istyle: ["scraping_istyle", "insertion_istyle"],
+  playstore: ["scraping_playstore", "insertion_playstore"],
+  lemobilier: ["scraping_lemobilier", "insertion_lemobilier"],
+  mojaa: ["scraping_mojaa", "insertion_mojaa"],
 };
 
 /** Étapes aval : exécutées quel que soit le résultat des sources (50ᵉ amendement). */
@@ -50,7 +55,6 @@ export const ETAPES_AVAL = {
   publication: "publication automatique",
   expiration_auto_draft: "expiration des auto_draft",
   revalidation: "revalidation Next.js",
-  disparus: "expiration des deals disparus",
 };
 
 /** Fragment de nom d'hôte propre à chaque source, pour rattacher un refus à sa source. */
@@ -73,6 +77,11 @@ export const HOTES_SOURCES = {
   "yves-rocher": "yves-rocher.ma",
   excellence: "excellence.ma",
   electrobousfiha: "electrobousfiha.com",
+  decathlon: "decathlon.ma",
+  istyle: "istyle.ma",
+  playstore: "playstore.ma",
+  lemobilier: "lemobilier.ma",
+  mojaa: "mojaa.com",
 };
 
 const LIBELLES_CAUSE = {
@@ -81,7 +90,19 @@ const LIBELLES_CAUSE = {
   rien_retenu: "rien retenu",
   injoignable: "injoignable",
   partiel_crawl_delay: "partiel (Crawl-delay)",
+  coupee: "coupée par l'interrupteur",
 };
+
+/** Incidents du robot en une ligne, ou null (vérification des disparus : job séparé, après le message de fin de run). */
+export function ligneIncidents({ domaines, urlsRefusees, suspendus, sansSignature }) {
+  const parties = [
+    domaines.size ? `domaines injoignables : ${[...domaines].map(([h, c]) => `${h} (${c})`).join(", ")}` : null,
+    urlsRefusees.length ? `URL refusées par robots.txt : ${urlsRefusees.length}` : null,
+    suspendus ? `domaines suspendus : ${suspendus}` : null,
+    sansSignature ? `signature impossible (Web Bot Auth), aucune requête envoyée : ${sansSignature} étape(s)` : null,
+  ].filter(Boolean);
+  return parties.length ? `🤖 ${parties.join(" · ")}` : null;
+}
 
 /** Liste de SOURCES_ATTENDUES (séparée par virgules et espaces). */
 export function lireSourcesAttendues(texte) {

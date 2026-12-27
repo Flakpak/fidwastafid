@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import {
   appliquerVerifications,
   chargerCandidats,
+  chargerEnLigne,
   ecrireEtatSourceRetiree,
   enregistrerReleves,
   enregistrerRun,
@@ -210,11 +211,18 @@ export async function deposerDescription({ request, params, corps }: Appel<{ pub
 }
 
 // ───────────── vérification des disparus ─────────────
-export async function candidatsVerification() {
+export async function candidatsVerification({ request }: Appel<Record<string, never>>) {
+  // SRC-6 : offres déjà en ligne d'une source, pour que son collecteur ne relise que les nouvelles.
+  const source = new URL(request.url).searchParams.get("en_ligne");
+  if (source !== null) {
+    if (!SOURCE_RE.test(source)) return apiError("VALIDATION_ERROR", "Source invalide.");
+    return json({ source, en_ligne: await avecClient((c) => chargerEnLigne(c, source)) });
+  }
   const s = await avecClient((c) => chargerCandidats(c));
   return json({
     candidats: s.candidats,
     total_candidats: s.totalCandidats,
+    au_dela: s.auDela,
     actifs: Object.fromEntries(s.actifs),
     temoins: Object.fromEntries(s.temoins),
   });

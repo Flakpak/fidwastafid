@@ -218,7 +218,13 @@ export async function lireSeries(api, limite) {
 /** Vérification des disparus : candidats rendus en objets par l'API, reconstruits en Map comme chargerCandidats. */
 export async function lireCandidats(api) {
   const j = (await api.get(`${RACINE}/verifications`)).json;
-  return { candidats: j.candidats, totalCandidats: j.total_candidats, actifs: new Map(Object.entries(j.actifs ?? {})), temoins: new Map(Object.entries(j.temoins ?? {})) };
+  return { candidats: j.candidats, totalCandidats: j.total_candidats, auDela: j.au_dela ?? {}, actifs: new Map(Object.entries(j.actifs ?? {})), temoins: new Map(Object.entries(j.temoins ?? {})) };
+}
+
+/** Offres déjà en ligne d'une source : Map lien → prix. Null si le site en service ne connaît pas encore cette lecture. */
+export async function lireEnLigne(api, source) {
+  const j = (await api.get(`${RACINE}/verifications?en_ligne=${encodeURIComponent(source)}`)).json;
+  return Array.isArray(j.en_ligne) ? new Map(j.en_ligne) : null;
 }
 
 /** Longueurs maximales acceptées par verificationsSchema (apps/web, schemas.ts) : le pipeline tronque, l'API ne refuse pas pour si peu. */

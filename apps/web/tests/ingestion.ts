@@ -315,6 +315,9 @@ check("verrou du jour lisible", Array.isArray((await appeler("GET", "/runs/jour"
 check("série et « Autre » lisibles", (await appeler("GET", "/series")).status === 200 && (await appeler("GET", "/autres")).status === 200);
 check("sources retirées : écriture puis lecture", (await appeler("PUT", "/sources-retirees/ingtest", { accessible: true, detail: "essai" })).status === 200 && (await appeler("GET", "/sources-retirees/ingtest")).json?.etat?.accessible === true);
 check("candidats de vérification lisibles", (await appeler("GET", "/verifications")).status === 200);
+const enLigne = await appeler("GET", "/verifications?en_ligne=ingtest");
+check("SRC-6 : offres en ligne d'une source, [lien, prix]", enLigne.status === 200 && Array.isArray(enLigne.json?.en_ligne) && enLigne.json.en_ligne.every((x: unknown[]) => typeof x[0] === "string" && typeof x[1] === "number"), enLigne);
+check("SRC-6 : source mal formée → 400", (await appeler("GET", "/verifications?en_ligne=A%20B")).status === 400);
 check("décisions de vérification : corps vide → 400", (await appeler("POST", "/verifications", {})).status === 400);
 
 console.log("\nlimitation par jeton");

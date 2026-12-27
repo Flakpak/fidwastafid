@@ -1,0 +1,31 @@
+{
+ "products": [
+  {
+   "id": 8510040670381,
+   "title": "MacBook Air 13 pouces: Puce Apple M5 avec CPU 10 cœurs et GPU 10 cœurs, 1 To SSD - Ciel",
+   "handle": "macbook-air-13-pouces-mdhj4fn-a",
+   "vendor": "Apple",
+   "product_type": "Mac",
+   "tags": [
+    "customer-favorite",
+    "special-price"
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0700/8721/3229/files/IMG-19259052_m_jpeg_1_973cf4df-4b75-4356-9c6a-d7b1c29143d7.jpg?v=1772572905"
+    }
+   ],
+   "variants": [
+    {
+     "id": 45775071969453,
+     "title": "Default Title",
+     "option1": "Default Title",
+     "sku": "MDHJ4FN/A",
+     "available": true,
+     "price": "19790.00",
+     "compare_at_price": "20599.01"
+    }
+   ]
+  }
+ ]
+}

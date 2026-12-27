@@ -6,12 +6,23 @@
 // Le pipeline et l'API (GET/POST /verifications) partagent ces fonctions.
 // ============================================================
 
-import { ecrireAvecTrace } from "./ficheProduit.mjs";
+import { ACTEUR_FICHE, ecrireAvecTrace, VERSION_REGLES_FICHE } from "./ficheProduit.mjs";
 import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
+import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
+import { UTILISATEUR_SYSTEME_ID } from "./utilisateurSysteme.mjs";
 
 export const JOURS_CANDIDAT = 3;
-export const PLAFOND_VERIFICATIONS = 300;
+/** Par SOURCE (SRC-6) : aucune n'épuise les places des autres, leurs sites sont lus en parallèle. */
+export const PLAFOND_VERIFICATIONS = 600;
+/**
+ * La fiche est LUE dès 2 jours et demi : lue à 05:35, une offre n'a pas tout à fait 3 jours au troisième passage si la
+ * collecte a été plus rapide, et attendrait le quatrième, donc plus de 4 jours. Avant 3 jours, elle n'est pas candidate
+ * (31ᵉ amendement) : la lecture ne peut que confirmer sa présence, jamais l'expirer ni changer son prix (evaluer, appliquer).
+ */
+export const JOURS_LECTURE = 2.5;
+/** Temps de lecture par site et par run : chaque source garde sa part. */
+export const BUDGET_SITE_MS = 12 * 60_000;
 
 export const MOTIFS = ["disparu_enseigne", "rupture", "promo_terminee", "non_revu_7j", "non_revu_21j"];
 export const expire = (decision) => MOTIFS.includes(decision);
@@ -31,13 +42,14 @@ export const HOTES_VERIFIABLES = {
   ...Object.fromEntries(
     Object.entries(SOURCES_SRC5).map(([source, cfg]) => [source, cfg.methode === "prestashop" || cfg.methode === "shopify" || cfg.methode === "woo" ? cfg.domaine : cfg.domaine.replace(/^www\./, "")])
   ),
+  ...Object.fromEntries(Object.entries(SOURCES_SRC6).map(([source, cfg]) => [source, cfg.domaine])),
 };
 
 const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
 
 /**
  * Publiés actifs scrapés, avec lien : les candidats (plus anciens d'abord,
- * plafonnés), le nombre d'actifs par source et les témoins possibles.
+ * plafonnés par source), ceux au-delà du plafond, le nombre d'actifs par source et les témoins possibles.
  */
 export async function chargerCandidats(client) {
   const { rows } = await client.query(
@@ -70,12 +82,37 @@ export function selectionner(deals) {
   });
   const actifs = new Map();
   for (const d of deals) if (!d.soumis) actifs.set(d.source, (actifs.get(d.source) ?? 0) + 1);
-  const candidats = verifiables.filter((d) => d.age > JOURS_CANDIDAT).sort((a, b) => b.age - a.age);
+  const mures = verifiables.filter((d) => d.age > JOURS_LECTURE).sort((a, b) => b.age - a.age);
+  const parSource = new Map();
+  const candidats = mures.filter((d) => {
+    const n = (parSource.get(d.source) ?? 0) + 1;
+    parSource.set(d.source, n);
+    return n <= PLAFOND_VERIFICATIONS;
+  });
+  const auDela = Object.fromEntries([...parSource].filter(([, n]) => n > PLAFOND_VERIFICATIONS).map(([s, n]) => [s, n - PLAFOND_VERIFICATIONS]));
   const temoins = new Map();
   for (const d of verifiables) {
     if (d.age < 2) temoins.set(d.source, [...(temoins.get(d.source) ?? []), d]);
   }
-  return { candidats: candidats.slice(0, PLAFOND_VERIFICATIONS), totalCandidats: candidats.length, actifs, temoins };
+  return { candidats, totalCandidats: mures.length, auDela, actifs, temoins };
+}
+
+/**
+ * Offres d'une source déjà en base et encore valables : [lien, prix]. Le collecteur d'une source à stock sur fiche ne les
+ * relit pas (la vérification s'en charge, plus anciennes d'abord) et garde son temps pour les nouvelles (SRC-6).
+ */
+export async function chargerEnLigne(client, source) {
+  const { rows } = await client.query(
+    `select d.lien, d.prix_promo::float8 as prix
+       from deals d
+       left join enseignes e on e.id = d.enseigne_id
+      where d.statut in ('publie', 'auto_draft') and d.supprime_le is null and d.submitter_id is null and d.lien is not null
+        and (d.date_fin is null or d.date_fin >= public.jour_maroc())
+        and (${SOURCE_SQL}) = $1
+      order by d.id`,
+    [source]
+  );
+  return rows.map((r) => [r.lien, r.prix]);
 }
 
 /**
@@ -102,6 +139,36 @@ export function relevesVerification(verifications) {
   return parSource;
 }
 
+/**
+ * Date de fin lue sur la fiche d'une offre conservée. La collecte ne relit pas une offre en ligne au même prix : sans cette
+ * écriture, une promotion prolongée garderait son ancienne date et expirerait à tort. Seules les sources dont la fiche porte
+ * une date rendent `dateFin` ; `undefined` ne change rien.
+ */
+async function actualiserDateFin(client, deal, dateFin) {
+  if (dateFin === undefined || dateFin === (deal.date_fin ?? null)) return;
+  await client.query(
+    `with maj as (
+       update deals set date_fin = $2::date, updated_at = now()
+        where id = $1 and statut = 'publie' and supprime_le is null and submitter_id is null and date_fin is distinct from $2::date
+        returning public_id
+     )
+     insert into journal_audit (admin_id, action, cible_type, cible_id, details)
+     select $3::uuid, 'update_deal', 'deal', maj.public_id, $4::jsonb from maj`,
+    [
+      deal.id,
+      dateFin,
+      UTILISATEUR_SYSTEME_ID,
+      JSON.stringify({
+        statut: { avant: deal.statut, apres: deal.statut },
+        champs: { dateFin: { avant: deal.date_fin ?? null, apres: dateFin } },
+        acteur: ACTEUR_FICHE,
+        operation: "maj_date_fin",
+        versionRegles: VERSION_REGLES_FICHE,
+      }),
+    ]
+  );
+}
+
 /** Applique les décisions et trace chaque vérification. Dans la transaction de l'appelant. */
 export async function appliquer(client, verifications) {
   const bilan = { expirations: 0, misesAJour: 0, revus: 0 };
@@ -120,10 +187,10 @@ export async function appliquer(client, verifications) {
     } else if (decision === "prix_mis_a_jour") {
       prix = [deal.prix_promo, offre.prix, deal.prix_normal, offre.barre];
       // Même écriture que le scraper : prix, vu_le et trace dans journal_audit.
-      await ecrireAvecTrace(client, { ...deal }, { prix: offre.prix, prixNormal: offre.barre, dateFin: deal.date_fin }, deal.statut, "maj_prix");
+      await ecrireAvecTrace(client, { ...deal }, { prix: offre.prix, prixNormal: offre.barre, dateFin: offre.dateFin === undefined ? deal.date_fin : offre.dateFin }, deal.statut, "maj_prix");
       bilan.misesAJour++;
     }
-    // Conservé SUR PREUVE (offre lue) : présent à la source, donc revu. Seule vu_le change.
+    // Conservé SUR PREUVE (offre lue) : présent à la source, donc revu. Seuls vu_le et, si la fiche la donne, la date de fin changent.
     else if (decision === "conserve" && offre) {
       const { rowCount } = await client.query(
         `update deals set vu_le = greatest(vu_le, $2::timestamptz)
@@ -131,6 +198,7 @@ export async function appliquer(client, verifications) {
         [deal.id, verifieLe]
       );
       bilan.revus += rowCount;
+      await actualiserDateFin(client, deal, offre.dateFin);
     }
     await client.query(
       `insert into verifications_liens

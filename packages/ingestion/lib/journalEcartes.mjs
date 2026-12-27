@@ -20,6 +20,9 @@ export const MOTIFS_ECARTES = Object.freeze([
   "prix_barre_gonfle",
   "contenu_exclu",
   "report_plafond",
+  // 65ᵉ amendement, migration 0055.
+  "non_neuf",
+  "produit_pirate",
 ]);
 export const JOURS_CONSERVATION_ECARTES = 30;
 
@@ -97,13 +100,34 @@ export async function tableEcartesPresente(client) {
   return rows[0].presente;
 }
 
+/** Motifs ajoutés par la migration 0055 : le code peut être en service avant elle. */
+export const MOTIFS_0055 = Object.freeze(["non_neuf", "produit_pirate"]);
+
+/**
+ * La base connaît-elle ce motif ? En mode API, l'écriture d'un motif refusé rendrait toute la transaction du dépôt
+ * inutilisable : on demande avant d'écrire.
+ */
+export async function motifAccepte(client, motif) {
+  const { rows } = await client.query(
+    `select coalesce(bool_and(strpos(pg_get_constraintdef(c.oid), quote_literal($1::text)) > 0), true) as accepte
+       from pg_constraint c
+      where c.conrelid = 'public.pipeline_ecartes'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%contenu_exclu%'`,
+    [motif]
+  );
+  return rows[0].accepte;
+}
+
 /**
  * Écrit les écartés, puis purge les lignes de plus de 30 jours.
- * @returns {Promise<{ statut: "ecrit", ecrits: number, purges: number } | { statut: "absente" }>}
+ * @returns {Promise<{ statut: "ecrit", ecrits: number, purges: number, motifsInconnus: number } | { statut: "absente" }>}
  * Toute autre erreur remonte : l'appelant la signale sans bloquer les deals.
  */
-export async function enregistrerEcartes(client, lignes, { purger = true } = {}) {
+export async function enregistrerEcartes(client, toutes, { purger = true } = {}) {
   if (!(await tableEcartesPresente(client))) return { statut: "absente" };
+  const inconnus = [];
+  for (const motif of MOTIFS_0055) if (toutes.some((l) => l.motif === motif) && !(await motifAccepte(client, motif))) inconnus.push(motif);
+  const lignes = toutes.filter((l) => !inconnus.includes(l.motif));
+  const motifsInconnus = toutes.length - lignes.length;
   let ecrits = 0;
   if (lignes.length > 0) {
     const col = (cle) => lignes.map((l) => l[cle]);
@@ -115,10 +139,10 @@ export async function enregistrerEcartes(client, lignes, { purger = true } = {})
     ecrits = res.rowCount;
   }
   // Mode API : fws_ingestion n'a aucun DELETE, la purge à 30 jours est reprise par DATA-4b.
-  if (!purger) return { statut: "ecrit", ecrits, purges: 0 };
+  if (!purger) return { statut: "ecrit", ecrits, purges: 0, motifsInconnus };
   const purge = await client.query(
     `delete from public.pipeline_ecartes where cree_le < now() - make_interval(days => $1)`,
     [JOURS_CONSERVATION_ECARTES]
   );
-  return { statut: "ecrit", ecrits, purges: purge.rowCount };
+  return { statut: "ecrit", ecrits, purges: purge.rowCount, motifsInconnus };
 }

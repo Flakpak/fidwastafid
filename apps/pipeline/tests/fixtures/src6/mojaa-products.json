@@ -1,0 +1,391 @@
+{
+ "products": [
+  {
+   "id": 8275316768967,
+   "title": "New Balance 327 Baskets",
+   "handle": "ms327wa1",
+   "vendor": "NEW BALANCE",
+   "product_type": "Baskets",
+   "tags": [
+    "#Outletprice",
+    "Above30%Aug",
+    "Adult",
+    "ADULT_MEN",
+    "Adulte",
+    "baskets",
+    "BlackFridaySale25",
+    "Blackfridaysale26",
+    "chaussures",
+    "color-multi-colors",
+    "discount_21_30",
+    "Every day Classics",
+    "Footwear_All_types",
+    "Hommes",
+    "Hommes Chaussures & Sandales",
+    "LastSizesJune2026",
+    "MEN",
+    "Men_Adult_Sneakers",
+    "multicolore",
+    "New Balance Dec24",
+    "new-balance",
+    "NewBalance327",
+    "NEWYEARFITNESS",
+    "NouveautÃ©s Mojaa",
+    "NovMin30%",
+    "OutletApril",
+    "over-700",
+    "Payweek May",
+    "Payweek Sales FEB",
+    "PremiumApril25",
+    "Ramadan2026deals",
+    "shoes",
+    "Under1000",
+    "Upto30%"
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0624/1409/4535/files/MS327WA1_1.jpg?v=1768889473"
+    }
+   ],
+   "variants": [
+    {
+     "id": 46473178480839,
+     "title": "39 1/2 / Bleu marine",
+     "option1": "39 1/2",
+     "sku": "MS327WA1_195173956848",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 46473178513607,
+     "title": "40 1/2 / Bleu marine",
+     "option1": "40 1/2",
+     "sku": "MS327WA1_195173956862",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 46473178546375,
+     "title": "41 1/2 / Bleu marine",
+     "option1": "41 1/2",
+     "sku": "MS327WA1_195173956879",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 44803121053895,
+     "title": "42 / Bleu marine",
+     "option1": "42",
+     "sku": "MS327WA1_195173956886",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 46473178579143,
+     "title": "42 1/2 / Bleu marine",
+     "option1": "42 1/2",
+     "sku": "MS327WA1_195173956893",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 44803121119431,
+     "title": "43 / Bleu marine",
+     "option1": "43",
+     "sku": "MS327WA1_195173956909",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 44803120824519,
+     "title": "44 / Bleu marine",
+     "option1": "44",
+     "sku": "MS327WA1_195173956916",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 44803120857287,
+     "title": "45 / Bleu marine",
+     "option1": "45",
+     "sku": "MS327WA1_195173956930",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 46473178611911,
+     "title": "46 1/2 / Bleu marine",
+     "option1": "46 1/2",
+     "sku": "MS327WA1_195173956954",
+     "available": true,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    },
+    {
+     "id": 46473178644679,
+     "title": "47 1/2 / Bleu marine",
+     "option1": "47 1/2",
+     "sku": "MS327WA1_195173956961",
+     "available": false,
+     "price": "561.00",
+     "compare_at_price": "1120.00"
+    }
+   ]
+  },
+  {
+   "id": 8275316637895,
+   "title": "New Balance 327 Baskets",
+   "handle": "ms327tsb",
+   "vendor": "NEW BALANCE",
+   "product_type": "Baskets",
+   "tags": [
+    "#Outletprice",
+    "Adult",
+    "ADULT_MEN",
+    "Adulte",
+    "baskets",
+    "BlackFridaySale25BrokenSizeNov25",
+    "Blackfridaysale26",
+    "chaussures",
+    "color-multi-colors",
+    "discount_11_20",
+    "Every day Classics",
+    "Footwear_All_types",
+    "Hommes",
+    "Hommes Chaussures & Sandales",
+    "MEN",
+    "Men_Adult_Sneakers",
+    "multicolore",
+    "New Balance Dec24",
+    "new-balance",
+    "NewBalance327",
+    "NEWYEARFITNESS",
+    "NouveautÃ©s Mojaa",
+    "OutletApril",
+    "over-700",
+    "Payweek May",
+    "Payweek Sales FEB",
+    "PremiumApril25",
+    "shoes",
+    "Under1000",
+    "Upto30%"
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0624/1409/4535/files/MS327TSB_1.jpg?v=1768889472"
+    }
+   ],
+   "variants": [
+    {
+     "id": 44803121774791,
+     "title": "42 / Multicolore",
+     "option1": "42",
+     "sku": "MS327TSB_195481927301",
+     "available": false,
+     "price": "623.00",
+     "compare_at_price": "890.00"
+    },
+    {
+     "id": 44803121840327,
+     "title": "43 / Multicolore",
+     "option1": "43",
+     "sku": "MS327TSB_195481927325",
+     "available": false,
+     "price": "623.00",
+     "compare_at_price": "890.00"
+    },
+    {
+     "id": 44803121578183,
+     "title": "44 / Multicolore",
+     "option1": "44",
+     "sku": "MS327TSB_195481927332",
+     "available": false,
+     "price": "623.00",
+     "compare_at_price": "890.00"
+    },
+    {
+     "id": 44803121610951,
+     "title": "45 / Multicolore",
+     "option1": "45",
+     "sku": "MS327TSB_195481927356",
+     "available": false,
+     "price": "623.00",
+     "compare_at_price": "890.00"
+    },
+    {
+     "id": 46473178153159,
+     "title": "45 1/2 / Multicolore",
+     "option1": "45 1/2",
+     "sku": "MS327TSB_195481927363",
+     "available": true,
+     "price": "623.00",
+     "compare_at_price": "890.00"
+    },
+    {
+     "id": 46473178185927,
+     "title": "46 1/2 / Multicolore",
+     "option1": "46 1/2",
+     "sku": "MS327TSB_195481927370",
+     "available": true,
+     "price": "623.00",
+     "compare_at_price": "890.00"
+    },
+    {
+     "id": 46473178218695,
+     "title": "47 1/2 / Multicolore",
+     "option1": "47 1/2",
+     "sku": "MS327TSB_195481927387",
+     "available": true,
+     "price": "623.00",
+     "compare_at_price": "890.00"
+    }
+   ]
+  },
+  {
+   "id": 8358706577607,
+   "title": "Puma Divecat V2 Lite Cat Claquettes",
+   "handle": "386713-17",
+   "vendor": "PUMA",
+   "product_type": "Claquettes",
+   "tags": [
+    "100-200",
+    "243",
+    "386713-17",
+    "ADULT_MEN",
+    "Adultes",
+    "Adults",
+    "Blackfridaysale26",
+    "chaussures",
+    "claquettes",
+    "Divecat V2 Lite Cat",
+    "footwear",
+    "Green",
+    "Last SizesJan2026",
+    "LastSizesJune2026",
+    "Lifestyle",
+    "mojaa",
+    "NewJuly25",
+    "Pistachio Green-Warm White",
+    "puma",
+    "refresh",
+    "Sandales & Claquettes",
+    "sandals",
+    "Sandals & Slides",
+    "slides",
+    "Unisex",
+    "Unisexe",
+    "vert"
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0624/1409/4535/files/386713_17_sv04.png?v=1756881613"
+    }
+   ],
+   "variants": [
+    {
+     "id": 46710232088775,
+     "title": "40.5 / Vert",
+     "option1": "40.5",
+     "sku": "386713-17_4067983820441",
+     "available": false,
+     "price": "171.00",
+     "compare_at_price": "190.00"
+    },
+    {
+     "id": 45051282194631,
+     "title": "42 / Vert",
+     "option1": "42",
+     "sku": "386713-17_4067983820458",
+     "available": false,
+     "price": "171.00",
+     "compare_at_price": "190.00"
+    },
+    {
+     "id": 45051282227399,
+     "title": "43 / Vert",
+     "option1": "43",
+     "sku": "386713-17_4067983820465",
+     "available": false,
+     "price": "171.00",
+     "compare_at_price": "190.00"
+    },
+    {
+     "id": 46710232121543,
+     "title": "44.5 / Vert",
+     "option1": "44.5",
+     "sku": "386713-17_4067983820472",
+     "available": true,
+     "price": "171.00",
+     "compare_at_price": "190.00"
+    },
+    {
+     "id": 45051278328007,
+     "title": "46 / Vert",
+     "option1": "46",
+     "sku": "386713-17_4067983820373",
+     "available": false,
+     "price": "171.00",
+     "compare_at_price": "190.00"
+    },
+    {
+     "id": 45697853128903,
+     "title": "47 / Vert",
+     "option1": "47",
+     "sku": "386713-17_4067983820380",
+     "available": false,
+     "price": "171.00",
+     "compare_at_price": "190.00"
+    }
+   ]
+  },
+  {
+   "id": 8565374353607,
+   "title": "Tommy Hilfiger Central CC & Coin Portefeuille",
+   "handle": "am0am13514bds",
+   "vendor": "TOMMY HILFIGER",
+   "product_type": "Portefeuilles",
+   "tags": [
+    "Accessoires",
+    "Accessoires Central Cc And Coin",
+    "Adultes",
+    "Am0Am13514Bds",
+    "Central Cc And Coin",
+    "DecJan2026New",
+    "Homme",
+    "Homme Central Cc And Coin",
+    "Lifestyle",
+    "March2026New",
+    "mojaa",
+    "Newin_July2026",
+    "Noir",
+    "Petite Maroquinerie",
+    "Portefeuilles",
+    "refresh"
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0624/1409/4535/files/Tommy-Hilfig_SU2025_BDS_AM0AM13514BDS.png?v=1768889372"
+    }
+   ],
+   "variants": [
+    {
+     "id": 45918100848839,
+     "title": "OS / Noir",
+     "option1": "OS",
+     "sku": "AM0AM13514BDS_8721185082156",
+     "available": true,
+     "price": "688.00",
+     "compare_at_price": "860.00"
+    }
+   ]
+  }
+ ]
+}

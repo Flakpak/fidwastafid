@@ -4,6 +4,8 @@ import sharp from "sharp";
 import { ErreurApi } from "../_lib/clientRobuste.mjs";
 import {
   allegerVerifications,
+  lireCandidats,
+  lireEnLigne,
   deposerSource,
   message409,
   resumerDepot,
@@ -179,6 +181,16 @@ console.log("résumé identique au mode base");
   const lignes2 = [];
   resumerDepot({ ...etat }, { source: "x", rattrapees: 0, images: { traitees: 0, petites: 0, refus: {}, echecs: {} }, noter: (l) => lignes2.push(l), journal: sansJournal });
   check("rien à signaler : pas de ligne des images", lignes2.length === 2 && !lignes2.some((l) => "images-x" in l));
+}
+
+console.log("SRC-6 : collecte d'après la fusion, site d'avant la mise en ligne");
+{
+  const ancien = fauxApi({ "GET /api/v1/ingestion/verifications": { candidats: [], total_candidats: 0, actifs: {}, temoins: {} } });
+  check("ancien site : offres en ligne inconnues (null), jamais une liste vide", (await lireEnLigne(ancien, "mojaa")) === null);
+  check("ancien site : candidats lus, aucun report inventé", JSON.stringify((await lireCandidats(ancien)).auDela) === "{}");
+  const nouveau = fauxApi({ "GET /api/v1/ingestion/verifications": { source: "mojaa", en_ligne: [["https://mojaa.ma/a", 10]] } });
+  const m = await lireEnLigne(nouveau, "mojaa");
+  check("nouveau site : lien → prix, source transmise", m.get("https://mojaa.ma/a") === 10 && nouveau.appels[0].chemin.endsWith("?en_ligne=mojaa"));
 }
 
 console.log("vérification des disparus : corps de POST");

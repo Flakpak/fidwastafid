@@ -17,6 +17,9 @@
 //                             que le 'rien_retenu' émis par insert-deals.mjs
 //                             quand le fichier n'est pas vide mais que rien
 //                             ne survit à SES filtres à lui.
+//   'coupee'                — source coupée exprès par l'interrupteur (variable de
+//                             dépôt SOURCES_COUPEES, 65ᵉ amendement) : aucune requête
+//                             envoyée, ni échec ni alerte de série.
 //
 // Variable d'env DATABASE_URL requise, même convention qu'insert-deals.mjs.
 // ============================================================
@@ -25,12 +28,12 @@ import { enregistrerRun } from "./_lib/pipelineRuns.mjs";
 import { demarrer } from "./_lib/acces.mjs";
 import { enregistrerEchec, runDepuis } from "./_lib/collecteApi.mjs";
 
-const CAUSES_VALIDES = new Set(["injoignable", "rien_retenu"]);
+const CAUSES_VALIDES = new Set(["injoignable", "rien_retenu", "coupee"]);
 
 const source = process.argv[2];
 const cause = process.argv[3] || "injoignable";
 if (!source) {
-  console.error("Usage : node enregistrer-echec-scraping.mjs <source> [injoignable|rien_retenu]");
+  console.error("Usage : node enregistrer-echec-scraping.mjs <source> [injoignable|rien_retenu|coupee]");
   process.exit(1);
 }
 if (!CAUSES_VALIDES.has(cause)) {
