@@ -562,6 +562,23 @@ async function main() {
   ]);
   check("photo trop volumineuse -> aucun deal créé", dealsPhotoTropGrosse.length === 0);
 
+  // SEC-AUTO-2 : un TIFF déclaré « image/png » par un visiteur est refusé par la route, sans deal ni fichier.
+  await query(`delete from rate_limits where cle like 'soumission:%'`);
+  const TITRE_PHOTO_TIFF = "Deal photo TIFF test intégration";
+  const tiffPhotoForm = new FormData();
+  tiffPhotoForm.append("titre", TITRE_PHOTO_TIFF);
+  tiffPhotoForm.append("categorie", "Autre");
+  tiffPhotoForm.append("type", "physique");
+  tiffPhotoForm.append("prixPromo", "10");
+  tiffPhotoForm.append("image", new File([Buffer.from("49492a0008000000", "hex")], "photo.png", { type: "image/png" }));
+  const tiffPhotoRes = await postDeal(
+    authedFormRequest("http://localhost/api/v1/deals", token, tiffPhotoForm, { "x-turnstile-token": "test" }),
+    noParams
+  );
+  check("soumission photo TIFF -> 400 VALIDATION_ERROR", tiffPhotoRes.status === 400);
+  const dealsPhotoTiff = await query<{ id: string }>("select id from deals where titre = $1", [TITRE_PHOTO_TIFF]);
+  check("photo TIFF -> aucun deal créé", dealsPhotoTiff.length === 0);
+
   console.log("\nexposition whatsapp — absente en public si non consentie, présente si consentie");
 
   const dealPriveRes = await postDeal(
