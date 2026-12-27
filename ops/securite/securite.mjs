@@ -7,7 +7,7 @@
 //               --maintenant ISO --sortie analyse.json
 //   decider     --analyse analyse.json [--etat etat.json] --maintenant ISO --sortie decision.json
 //   envoyer     --decision decision.json            (webhook : variable DISCORD_ALERTE_WEBHOOK ; essais : SECURITE_DISCORD_SORTIE=fichier)
-//   muette      --derniere-reussite ISO --maintenant ISO --alerte-ouverte true|false      (surveillance-site.yml)
+//   muette      --derniere-reussite ISO --maintenant ISO --alerte-ouverte true|false [--seuil-h 192]   (surveillance-site.yml)
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -237,9 +237,9 @@ export function decider({ analyse, etat: etatPrecedent, maintenant }) {
 }
 
 // Surveillance de l'analyse : muette depuis plus de 48 h ?
-export function muette({ derniereReussite, maintenant, alerteOuverte }) {
+export function muette({ derniereReussite, maintenant, alerteOuverte, seuilH = SEUIL_MUETTE_H }) {
   const age = derniereReussite ? (new Date(maintenant) - new Date(derniereReussite)) / H : Infinity;
-  const muet = age > SEUIL_MUETTE_H;
+  const muet = age > seuilH;
   if (muet && !alerteOuverte) return { action: "alerte", age_h: age };
   if (!muet && alerteOuverte) return { action: "fin", age_h: age };
   return { action: "aucune", age_h: age };
@@ -285,7 +285,7 @@ async function principal(argv) {
   } else if (commande === "envoyer") {
     await envoyerMessages(lire(o.decision).messages);
   } else if (commande === "muette") {
-    const r = muette({ derniereReussite: o["derniere-reussite"] === "aucune" ? null : o["derniere-reussite"], maintenant: o.maintenant, alerteOuverte: o["alerte-ouverte"] === "true" });
+    const r = muette({ derniereReussite: o["derniere-reussite"] === "aucune" ? null : o["derniere-reussite"], maintenant: o.maintenant, alerteOuverte: o["alerte-ouverte"] === "true", ...(o["seuil-h"] ? { seuilH: Number(o["seuil-h"]) } : {}) });
     console.log(JSON.stringify(r));
   } else {
     throw new Error("commandes : normaliser | decider | envoyer | muette");

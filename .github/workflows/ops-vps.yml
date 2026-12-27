@@ -31,6 +31,8 @@ jobs:
         run: bash ops/vps/ci/unites-test.sh
       - name: "SEC-AUTO-1 : décisions de sécurité (failles, KEV, KEV injoignable, rebuild inutile, 24 h, rappels, fin, 47 h/49 h)"
         run: node --test ops/securite/tests/securite.test.mjs
+      - name: "SEC-AUTO-2 : scan externe des ports (témoin, scan incomplet, port ouvert, aucune adresse affichée, 8 jours)"
+        run: node --test ops/securite/tests/scan-ports.test.mjs
       - name: "SEC-AUTO-1 : fenêtres interdites (démarrage en retard dans la fenêtre, run du pipeline)"
         run: bash ops/securite/tests/attendre-fenetre-test.sh
       - name: "SEC-AUTO-1 : fws-caddy-deployer (signature invalide, configuration invalide, santé en échec = retour arrière)"
