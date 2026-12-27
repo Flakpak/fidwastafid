@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import type { Deal, VoteSens } from "@fidwastafid/schemas";
 import { DealCard } from "../components/DealCard.js";
 import { VoirAussiPrix } from "../components/VoirAussiPrix.js";
 import { produitPourRecherche } from "../lib/pagesPrixRecherche.js";
-import { construireParamsFeed, fusionnerSansDoublon, messageErreurFeed } from "../lib/feedPagination.js";
+import { construireParamsCompte, construireParamsFeed, fusionnerSansDoublon, messageErreurFeed } from "../lib/feedPagination.js";
+import { lireMesVotes } from "../lib/mesVotes.js";
+import { estListePaginee, type DonneesPaginees, type ListeGardee } from "../lib/retourListe.js";
+import { useGarderListe, useListeRetrouvee } from "../lib/useRetourListe.js";
 import {
   ANCRE_RESULTATS,
   FILTRES_PAR_DEFAUT,
@@ -31,7 +34,62 @@ import { useTotalResultats } from "./useTotalResultats.js";
  *  caractère déclencherait une requête de liste ET une de compteurs. */
 const DELAI_RECHERCHE_MS = 350;
 
-export function Feed({
+/** Filtres d'une adresse du fil ; la catégorie d'une page catégorie vient du chemin. */
+function filtresDeRecherche(recherche: string, categorieFigee: string): EtatFiltres {
+  const lu = lireFiltresUrl(new URLSearchParams(recherche));
+  return categorieFigee ? { ...lu, categorie: categorieFigee } : lu;
+}
+
+/** Liste du fil gardée pour le retour ; `cle` : les filtres qui l'ont produite. */
+type DonneesFil = DonneesPaginees & { cle: string };
+
+const memesFiltres = (a: EtatFiltres, b: EtatFiltres) => construireParamsFeed(a).toString() === construireParamsFeed(b).toString();
+
+/**
+ * Le fil : la liste du serveur, ou celle que le visiteur avait chargée s'il revient d'une page du site (RETOUR-FIL-1). `key` :
+ * au rechargement d'une liste retrouvée, l'hydratation part de la liste du serveur, puis la liste gardée la remplace d'un bloc.
+ *
+ * Logo cliqué depuis le fil : Next garde le composant en place, donc c'est ici que la liste repart à neuf. D'abord celle que le
+ * serveur avait donnée, puis celle qu'il rend pour ce clic, sauf si le visiteur a déjà agi sur la première.
+ */
+export function Feed(props: Omit<ComponentProps<typeof FeedListe>, "retrouvee" | "surLogo" | "surAction">) {
+  const { categorieFigee = "" } = props;
+  const filtresDe = (adresse: string) => filtresDeRecherche(adresse.split("?")[1] ?? "", categorieFigee);
+  const retrouvee = useListeRetrouvee(
+    (d, adresse): d is DonneesFil => estListePaginee(d) && (d as DonneesFil).cle === construireParamsFeed(filtresDe(adresse)).toString()
+  );
+  const [neuve, setNeuve] = useState({ tour: 0, attendue: false });
+  const [offresServeur, setOffresServeur] = useState(props.initialDeals);
+  if (offresServeur !== props.initialDeals) {
+    setOffresServeur(props.initialDeals);
+    if (neuve.attendue) setNeuve({ tour: neuve.tour + 1, attendue: false });
+  }
+  const surLogo = (adresse: string) => {
+    // Filtres du serveur différents de ceux du lien : c'est une autre page pour Next, qui remonte le fil lui-même.
+    if (memesFiltres(filtresDe(adresse), props.initialFiltres)) setNeuve((n) => ({ tour: n.tour + 1, attendue: true }));
+  };
+  const surAction = useCallback(() => setNeuve((n) => (n.attendue ? { ...n, attendue: false } : n)), []);
+  if (!retrouvee || neuve.tour > 0) {
+    return <FeedListe key={`serveur-${neuve.tour}`} {...props} retrouvee={null} surLogo={surLogo} surAction={surAction} />;
+  }
+  const filtres = filtresDe(retrouvee.adresse);
+  const memeTotal = construireParamsCompte(filtres).toString() === construireParamsCompte(props.initialFiltres).toString();
+  return (
+    <FeedListe
+      key={retrouvee.id}
+      {...props}
+      initialDeals={retrouvee.donnees.deals}
+      initialCursor={retrouvee.donnees.curseur}
+      initialFiltres={filtres}
+      initialTotal={memeTotal ? props.initialTotal : null}
+      retrouvee={retrouvee}
+      surLogo={surLogo}
+      surAction={surAction}
+    />
+  );
+}
+
+function FeedListe({
   initialDeals,
   initialCursor,
   initialFiltres,
@@ -41,7 +99,14 @@ export function Feed({
   liensCategories,
   categorieFigee = "",
   lienEvenement = null,
+  retrouvee,
+  surLogo,
+  surAction,
 }: {
+  retrouvee: ListeGardee<DonneesFil> | null;
+  surLogo: (adresse: string) => void;
+  /** Le visiteur change ou prolonge la liste. */
+  surAction: () => void;
   /** Catégories du filtre, rendues en liens `/categorie/[slug]` (lot
    *  SEO-3b) — calculées serveur : celles qui ont au moins 1 deal actif. */
   liensCategories: LienCategorieFiltre[];
@@ -119,6 +184,7 @@ export function Feed({
    */
   const appliquer = useCallback(
     (next: EtatFiltres) => {
+      surAction();
       // Page catégorie : la catégorie du chemin s'impose, et ne s'écrit pas
       // en paramètre (la canonical reste /categorie/[slug] sans paramètre).
       const normalise = normaliserFiltres(categorieFigee ? { ...next, categorie: categorieFigee } : next);
@@ -127,7 +193,7 @@ export function Feed({
       const pourUrl = categorieFigee ? { ...normalise, categorie: "" } : normalise;
       window.history.pushState(null, "", `${window.location.pathname}${ecrireFiltresUrl(pourUrl)}`);
     },
-    [categorieFigee]
+    [categorieFigee, surAction]
   );
 
   /** La sentinelle sort du cadre par le haut <=> la barre est collée. */
@@ -145,8 +211,7 @@ export function Feed({
   /** Retour/avance du navigateur : l'URL redevient la source de vérité. */
   useEffect(() => {
     const onPop = () => {
-      const lu = lireFiltresUrl(new URLSearchParams(window.location.search));
-      const depuisUrl = categorieFigee ? { ...lu, categorie: categorieFigee } : lu;
+      const depuisUrl = filtresDeRecherche(window.location.search, categorieFigee);
       setFiltres(depuisUrl);
       setSaisie(depuisUrl.q);
     };
@@ -165,6 +230,8 @@ export function Feed({
   /** Le premier rendu a déjà les données SSR (mêmes filtres) — refetch uniquement quand un filtre change réellement. */
   const premierRendu = useRef(true);
   const cleFiltres = construireParamsFeed(filtres).toString();
+  /** Filtres de la liste affichée : ils diffèrent de `cleFiltres` pendant un changement de filtre, ou s'il échoue. */
+  const [cleListe, setCleListe] = useState(cleFiltres);
 
   useEffect(() => {
     if (premierRendu.current) {
@@ -206,6 +273,7 @@ export function Feed({
         // Changement de filtre = nouvelle liste, donc nouveau curseur.
         setDeals(body.data);
         setCursor(body.nextCursor);
+        setCleListe(cleFiltres);
       } catch (err) {
         console.error("[feed] filtrage échoué — erreur réseau", err);
         if (!cancelled) setErreur(messageErreurFeed());
@@ -221,20 +289,18 @@ export function Feed({
 
   /**
    * État voté persistant (CONTRAT-V1 §4, seizième amendement conscient) —
-   * batché, jamais un appel par carte. `idsConnus` (state, pas une ref : lu
-   * au rendu ci-dessous) retient les `publicId` déjà résolus (votés OU
-   * non — l'absence d'une clé dans `mesVotes` une fois `idsConnus` SIGNIFIE
-   * « non voté », jamais « pas encore su ») : sans cette distinction, un
-   * deal réellement voté pourrait recevoir `null` (non voté) avant que la
-   * vraie réponse n'arrive, et `CardVote` — qui n'applique `monVote` qu'UNE
-   * fois — figerait ce faux négatif. `idsInterrogesRef` (une vraie ref,
-   * jamais lue au rendu) évite seulement de redemander deux fois le même id
-   * si l'effet se rejoue. Se déclenche au montage ET après chaque « Charger
-   * plus » (nouveaux `publicId` uniquement). Anonyme (`estConnecte` faux) :
-   * cet effet ne fait RIEN, aucune requête n'est jamais émise.
+   * par lots (`lireMesVotes`), jamais un appel par carte. Dans `mesVotes`, une
+   * clé ABSENTE veut dire « pas encore su », `null` « connu, non voté » : sans
+   * cette distinction, un deal réellement voté pourrait recevoir `null` avant
+   * que la vraie réponse n'arrive, et `CardVote` — qui n'applique `monVote`
+   * qu'UNE fois — figerait ce faux négatif. `idsInterrogesRef` (une vraie ref,
+   * jamais lue au rendu) évite de redemander deux fois le même id si l'effet
+   * se rejoue ; un lot en échec est rendu, donc redemandable. Se déclenche au
+   * montage ET après chaque « Charger plus » (nouveaux `publicId` uniquement).
+   * Anonyme (`estConnecte` faux) : cet effet ne fait RIEN, aucune requête
+   * n'est jamais émise.
    */
-  const [mesVotes, setMesVotes] = useState<Record<string, VoteSens>>({});
-  const [idsConnus, setIdsConnus] = useState<Set<string>>(new Set());
+  const [mesVotes, setMesVotes] = useState<Record<string, VoteSens | null>>({});
   const idsInterrogesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -243,31 +309,20 @@ export function Feed({
     if (manquants.length === 0) return;
     for (const id of manquants) idsInterrogesRef.current.add(id);
 
-    void (async () => {
-      try {
-        const res = await fetch(`/api/v1/deals/mes-votes?ids=${manquants.join(",")}`);
-        // Best-effort : un échec laisse simplement ces deals « non voté »
-        // (comportement identique à avant ce lot), jamais une erreur
-        // bloquante — l'état voté persistant est un confort, pas une
-        // garantie fonctionnelle critique. Les ids restent alors ABSENTS de
-        // `idsConnus` : un futur rendu (ex. après un nouveau montage) peut
-        // les redemander plutôt que les figer « non voté » à tort.
-        if (!res.ok) {
-          for (const id of manquants) idsInterrogesRef.current.delete(id);
-          return;
-        }
-        const body = (await res.json()) as { votes: Record<string, VoteSens> };
-        setMesVotes((prev) => ({ ...prev, ...body.votes }));
-        setIdsConnus((prev) => {
-          const next = new Set(prev);
-          for (const id of manquants) next.add(id);
-          return next;
-        });
-      } catch {
-        for (const id of manquants) idsInterrogesRef.current.delete(id);
-      }
-    })();
+    void lireMesVotes(manquants).then((lus) => {
+      for (const id of manquants) if (!(id in lus)) idsInterrogesRef.current.delete(id);
+      setMesVotes((prev) => ({ ...prev, ...lus }));
+    });
   }, [deals, estConnecte]);
+
+  const listeRef = useRef<HTMLDivElement>(null);
+  useGarderListe(
+    listeRef,
+    deals.map((d) => d.publicId),
+    cleListe === cleFiltres && deals.length > 0 ? { deals, curseur: cursor, cle: cleListe } : null,
+    retrouvee,
+    surLogo
+  );
 
   /**
    * Page suivante — le curseur est réémis tel quel, jamais reconstruit. Les
@@ -276,6 +331,7 @@ export function Feed({
    */
   const chargerPlus = useCallback(async () => {
     if (!cursor || chargement) return;
+    surAction();
     setChargement(true);
     setErreur(null);
     const params = construireParamsFeed({ ...filtres, cursor });
@@ -295,7 +351,7 @@ export function Feed({
     } finally {
       setChargement(false);
     }
-  }, [cursor, chargement, filtres]);
+  }, [cursor, chargement, filtres, surAction]);
 
   const reinitialiser = useCallback(() => appliquer({ ...FILTRES_PAR_DEFAUT }), [appliquer]);
   /** Stables : la feuille les garde en dépendances d'effet, une identité
@@ -416,7 +472,7 @@ export function Feed({
           <main className={`${MARGES_CONTENU} py-4`}>
             {/* Recherche d'un produit qui a sa page prix (amendement 66) : lien au-dessus des résultats. */}
             {produitRecherche && <VoirAussiPrix produits={[produitRecherche]} className="mb-3" />}
-            <div className="flex flex-col gap-3">
+            <div ref={listeRef} className="flex flex-col gap-3">
             {deals.length === 0 && !chargement && !erreur && (
               // État vide EXPLIQUÉ : ce qui a été filtré, et de quoi élargir.
               // Sans filtre actif, le message d'origine est conservé — c'est
@@ -444,7 +500,7 @@ export function Feed({
               <DealCard
                 key={deal.publicId}
                 deal={deal}
-                monVote={estConnecte && idsConnus.has(deal.publicId) ? (mesVotes[deal.publicId] ?? null) : undefined}
+                monVote={estConnecte ? mesVotes[deal.publicId] : undefined}
               />
             ))}
           </div>
