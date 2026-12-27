@@ -3,10 +3,11 @@
 //   passage [--essai] --etat f --sortie f   suit la mise à jour en cours, puis en fusionne UNE au plus. --essai : lit tout, n'écrit rien
 //   refusees [--ouvertes]                   versions refusées (issues « maj-refusee »), en JSON
 //   refusees-presentes                      échoue si le commit présent contient une version refusée (web-image.yml)
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { choisirExecution } from "../../.github/scripts/attendre-ci.mjs";
 import { BRANCHE_BASE, BRANCHE_NPM, DEPENDABOT, ESSAIS_BASE, FICHIER_BASE, basesDocker, changements, deciderFusion, deciderFusionBase, essaiJoue, paquets, refuseesPresentes, suivre, suivreBase } from "./fusion.mjs";
 import { interrupteur } from "./interrupteur.mjs";
@@ -16,6 +17,9 @@ import { DEPOTS_AVIS, publicationsNpm } from "./versions.mjs";
 
 const depot = process.env.GITHUB_REPOSITORY ?? "Flakpak/fidwastafid";
 const gh = (...a) => execFileSync("gh", a, { encoding: "utf8", maxBuffer: 1 << 28 });
+const ghAsync = async (...a) => (await promisify(execFile)("gh", a, { encoding: "utf8", maxBuffer: 1 << 28 })).stdout;
+const lus = new Map(); // un avis officiel sert à plusieurs PR : lu une fois par passage
+const lireUneFois = (chemin) => { if (!lus.has(chemin)) lus.set(chemin, ghAsync("api", chemin).then(JSON.parse)); return lus.get(chemin); };
 const api = (c) => JSON.parse(gh("api", `repos/${depot}/${c}`));
 const ETIQUETTE = "maj-refusee";
 const PREFIXE = "Version refusée : ";
@@ -58,6 +62,9 @@ async function dateImage({ nom, etiquette, condensat }) {
   } catch { return null; }
 }
 
+/** `n` lectures à la fois au plus. */
+async function parPaquets(liste, n, f) { for (let i = 0; i < liste.length; i += n) await Promise.all(liste.slice(i, i + n).map(f)); }
+
 async function dossier(numero) {
   const p = api(`pulls/${numero}`);
   const pr = { numero, titre: p.title, etat: p.state, brouillon: p.draft, auteur: { login: p.user.login, id: p.user.id, type: p.user.type }, branche: p.head.ref, base: p.base.ref, memeDepot: p.head.repo?.full_name === depot, tete: p.head.sha };
@@ -73,14 +80,16 @@ async function dossier(numero) {
   }
   const lock = fichiers.find((f) => f.nom === "pnpm-lock.yaml" && f.apres);
   const avis = {}, publications = {};
-  if (lock) await Promise.all(changements(lock.avant, lock.apres).filter((x) => x.de).map(async (x) => {
+  if (lock) await parPaquets(changements(lock.avant, lock.apres).filter((x) => x.de), 8, async (x) => {
     try {
-      const globaux = JSON.parse(gh("api", `advisories?ecosystem=npm&per_page=100&affects=${encodeURIComponent(`${x.nom}@${x.de}`)}`));
-      const officiels = DEPOTS_AVIS[x.nom] ? JSON.parse(gh("api", `repos/${DEPOTS_AVIS[x.nom]}/security-advisories?state=published&per_page=100`)) : [];
+      const [globaux, officiels] = await Promise.all([
+        lireUneFois(`advisories?ecosystem=npm&per_page=100&affects=${encodeURIComponent(`${x.nom}@${x.de}`)}`),
+        DEPOTS_AVIS[x.nom] ? lireUneFois(`repos/${DEPOTS_AVIS[x.nom]}/security-advisories?state=published&per_page=100`) : [],
+      ]);
       avis[x.nom] = [...(avis[x.nom] ?? []), ...globaux, ...officiels];
     } catch { avis[x.nom] = null; }
     try { publications[x.nom] ??= await publicationsNpm(x.nom); } catch { /* date inconnue : la PR attend */ }
-  }));
+  });
   return { pr, commits, fichiers, verdict: lireVerdict(pr.tete), avis, publications };
 }
 

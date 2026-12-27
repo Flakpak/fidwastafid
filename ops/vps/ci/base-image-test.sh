@@ -205,7 +205,7 @@ groupe_auto() {
   refus "arrêté : une nouvelle image signée attend" "$NOUVELLE" "ARRÊTÉE" 0 non passage_auto
   base /usr/local/sbin/fws-appliquer --base auto-activer || ko "activation"
   verif "activé par une commande : minuterie en marche" systemctl is-active -q fws-base-auto.timer
-  refus "fenêtre interdite" "$NOUVELLE" "reportée : vague(8h)" 0 non a_l_heure 2026-12-24T08:24:59Z passage_auto
+  refus "fenêtre interdite" "$NOUVELLE" "reportée : fenêtre interdite : vague(8h)" 0 non a_l_heure 2026-12-24T08:24:59Z passage_auto
   refus "base trop grande pour une copie en mémoire" "$NOUVELLE" "trop grande" 1 non env FWS_IMG_COPIE_MAX=1000 bash -c '/usr/local/sbin/fws-base auto-passage > "$1" 2>&1' _ "$T/sortie"
   refus "données non restaurables dans la nouvelle image" fws-pg-essai:sans-restauration "ne se restaure pas" 1 oui passage_auto
   rm -f "$ETAT/base-image-refus"; publier "$NOUVELLE"

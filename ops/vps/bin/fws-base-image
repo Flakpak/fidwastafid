@@ -154,7 +154,7 @@ img_comptages() { # conteneur
   timeout 120 docker exec -i -u postgres "$1" psql -X -q -At -v ON_ERROR_STOP=1 -d "$BASE" <<<"$REQUETE_COMPTAGES" 2>/dev/null
 }
 image_copier() {
-  local taille avant apres copie ecart etats
+  local taille avant apres copie ecart
   taille="$(img_sql "select pg_database_size(current_database())")"
   [[ "$taille" =~ ^[0-9]+$ ]] || { IMG_MOTIF="taille de la base illisible"; return 2; }
   [ "$taille" -le "$IMG_COPIE_MAX" ] || { IMG_MOTIF="base de $((taille / 1048576)) Mo, trop grande pour l'essai sur une copie"; return 2; }
@@ -165,14 +165,13 @@ image_copier() {
       -c "drop database $BASE with (force)" -c "create database $BASE template template0" >/dev/null 2>&1; then
     IMG_MOTIF="copie jetable non préparée"; return 2
   fi
-  etats="$(timeout 900 docker exec -u postgres "$CONTENEUR_PG" pg_dump --format=custom --lock-wait-timeout=60000 -d "$BASE" 2>/dev/null \
-    | timeout 900 docker exec -i -u postgres "$IMG_ESSAI" pg_restore --exit-on-error -d "$BASE" >/dev/null 2>&1; echo "${PIPESTATUS[*]}")"
-  case "$etats" in
-    '0 0') ;;
-    '0 '*) IMG_MOTIF="la copie des données ne se restaure pas dans la nouvelle image"; return 1 ;;
-    *' 0') IMG_MOTIF="lecture de la base en service interrompue"; return 2 ;;
-    *) IMG_MOTIF="copie des données interrompue"; return 2 ;;
-  esac
+  # en deux temps, par la mémoire du conteneur d'essai : une lecture coupée n'accuse jamais la nouvelle image
+  if ! timeout 900 docker exec -u postgres "$CONTENEUR_PG" pg_dump --format=custom --lock-wait-timeout=60000 -d "$BASE" 2>/dev/null \
+    | timeout 900 docker exec -i -u postgres "$IMG_ESSAI" sh -c 'cat > /tmp/base.dump' 2>/dev/null; then
+    IMG_MOTIF="lecture de la base en service interrompue"; return 2
+  fi
+  timeout 900 docker exec -u postgres "$IMG_ESSAI" pg_restore --exit-on-error -d "$BASE" /tmp/base.dump >/dev/null 2>&1 \
+    || { IMG_MOTIF="la copie des données ne se restaure pas dans la nouvelle image"; return 1; }
   copie="$(img_comptages "$IMG_ESSAI")" || { IMG_MOTIF="la copie des données est illisible avec la nouvelle image"; return 1; }
   apres="$(img_comptages "$CONTENEUR_PG")" || { IMG_MOTIF="comptages de la base illisibles"; return 2; }
   # le site continue d'écrire pendant la copie : chaque comptage doit se trouver entre celui d'avant et celui d'après
