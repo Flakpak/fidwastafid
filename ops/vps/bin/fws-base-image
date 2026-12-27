@@ -153,9 +153,24 @@ image_essai_deroule() {
 img_comptages() { # conteneur
   timeout 120 docker exec -i -u postgres "$1" psql -X -q -At -v ON_ERROR_STOP=1 -d "$BASE" <<<"$REQUETE_COMPTAGES" 2>/dev/null
 }
+img_ecarts() { # comptages avant, copie, après : tables dont la copie sort de l'intervalle
+  local programme
+  programme="$(cat <<'AWK'
+FNR == 1 { f++ }
+f == 1 { a[$1] = $2 }
+f == 2 { c[$1] = $2 }
+f == 3 { d[$1] = $2 }
+END {
+  for (t in a) { min = a[t] + 0; max = d[t] + 0; if (min > max) { x = min; min = max; max = x }; if (!(t in c) || c[t] + 0 < min || c[t] + 0 > max) print t }
+  for (t in c) if (!(t in a)) print t
+}
+AWK
+)"
+  awk -F'|' "$programme" <(printf '%s\n' "$1") <(printf '%s\n' "$2") <(printf '%s\n' "$3")
+}
 image_copier() {
   local taille avant apres copie ecart
-  taille="$(img_sql "select pg_database_size(current_database())")"
+  taille="select pg_database_size(current_database())"; taille="$(img_sql "$taille")"
   [[ "$taille" =~ ^[0-9]+$ ]] || { IMG_MOTIF="taille de la base illisible"; return 2; }
   [ "$taille" -le "$IMG_COPIE_MAX" ] || { IMG_MOTIF="base de $((taille / 1048576)) Mo, trop grande pour l'essai sur une copie"; return 2; }
   avant="$(img_comptages "$CONTENEUR_PG")" && [ -n "$avant" ] || { IMG_MOTIF="comptages de la base illisibles"; return 2; }
@@ -175,9 +190,7 @@ image_copier() {
   copie="$(img_comptages "$IMG_ESSAI")" || { IMG_MOTIF="la copie des données est illisible avec la nouvelle image"; return 1; }
   apres="$(img_comptages "$CONTENEUR_PG")" || { IMG_MOTIF="comptages de la base illisibles"; return 2; }
   # le site continue d'écrire pendant la copie : chaque comptage doit se trouver entre celui d'avant et celui d'après
-  ecart="$(awk -F'|' -v OFS='|' 'FNR == 1 {f++} f == 1 {a[$1] = $2} f == 2 {c[$1] = $2} f == 3 {d[$1] = $2}
-    END {for (t in a) {min = a[t] + 0; max = d[t] + 0; if (min > max) {x = min; min = max; max = x}; if (!(t in c) || c[t] + 0 < min || c[t] + 0 > max) print t}; for (t in c) if (!(t in a)) print t}' \
-    <(printf '%s\n' "$avant") <(printf '%s\n' "$copie") <(printf '%s\n' "$apres") | sort | head -n 3 | tr '\n' ' ')"
+  ecart="$(img_ecarts "$avant" "$copie" "$apres" | sort | head -n 3 | tr '\n' ' ')"
   [ -z "$ecart" ] || { IMG_MOTIF="comptages différents sur la copie : $ecart"; return 1; }
   timeout 900 docker exec -u postgres "$IMG_ESSAI" pg_amcheck --install-missing -d "$BASE" >/dev/null 2>&1 \
     || { IMG_MOTIF="contrôle d'intégrité (pg_amcheck) en échec sur la copie"; return 1; }
