@@ -790,6 +790,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 67ᵉ amendement — Photos AVIF. Le pipeline reconnaît aussi le format AVIF à ses premiers octets, en plus de JPEG, PNG et WebP (43ᵉ amendement). L'image est convertie en WebP comme les autres. L'upload admin ne change pas.
 
+**Amendement 71 — Mises à jour automatiques.** Il complète le soixante-deuxième. Tout élément exposé à Internet suit la dernière version corrective de sa série, sans attendre qu'une faille soit signalée. Les correctifs de sécurité des autres éléments s'installent aussi seuls. Une mise à jour ne s'installe que si tous les essais sont réussis, hors des fenêtres interdites, avec contrôle de santé et retour automatique à la version précédente. Une version publiée depuis moins de trois jours attend, sauf correctif de sécurité. Un changement de version majeure n'est jamais automatique : il est signalé et attend une décision. La base de données ne reçoit seule que les versions correctives de sa série, après sauvegarde et essai sur une copie jetable. Chaque installation, chaque refus et chaque retour arrière est annoncé. Un interrupteur unique suspend toutes ces mises à jour.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
