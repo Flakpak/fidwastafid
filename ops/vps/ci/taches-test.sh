@@ -157,6 +157,21 @@ echo 2000-01 > /var/lib/fidwastafid/taches/retention-clics
 sql "delete from public.clics_jour" >/dev/null
 ok "3 anciennes lignes remplacées par 2 totaux, mêmes sommes avant et après ; une fois par mois ; jamais 25 mois"
 
+echo "== limites de débit : purge quotidienne après 24 heures, nombre seul dans le journal"
+[ "$(cat /var/lib/fidwastafid/taches/purge-rate-limits)" = "$(date -u +%F)" ] || ko "passage du jour non noté"
+sql "insert into public.rate_limits (cle, compte, fenetre_debut) values
+     ('essai:recente:203.0.113.9', 5, now() - interval '23 hours 59 minutes'), ('essai:ancienne:203.0.113.9', 5, now() - interval '24 hours 1 minute'),
+     ('essai:stock:203.0.113.9', 5, now() - interval '100 days')" >/dev/null
+/usr/local/sbin/fws-taches purges
+[ "$(sql "select count(*) from public.rate_limits where cle like 'essai:%'")" = "3" ] || ko "second passage dans la même journée"
+echo 2000-01-01 > /var/lib/fidwastafid/taches/purge-rate-limits
+/usr/local/sbin/fws-taches purges > /tmp/purge-limites.txt 2>&1
+[ "$(sql "select string_agg(cle || ' ' || compte, ',') from public.rate_limits where cle like 'essai:%'")" = "essai:recente:203.0.113.9 5" ] || ko "seule la ligne récente devait rester, compteur intact"
+grep -q "limites de débit : 2 ligne(s)" /tmp/purge-limites.txt || ko "nombre absent du journal : $(cat /tmp/purge-limites.txt)"
+[ "$(grep -c '203\.0\.113' /tmp/purge-limites.txt || true)" = "0" ] || ko "contenu de la table dans le journal"
+sql "delete from public.rate_limits where cle like 'essai:%'" >/dev/null
+ok "ligne récente gardée avec son compteur, anciennes supprimées, une fois par jour"
+
 echo "== le jeton n'apparaît pas dans le journal du système"
 [ "$(journalctl --no-pager -q 2>/dev/null | grep -c 'ghp_essai_ci_0000' || true)" = "0" ] || ko "le jeton apparaît dans le journal"
 ok "jeton absent du journal"

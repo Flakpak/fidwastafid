@@ -53,6 +53,9 @@ begin
     grant execute on function public.compter_affichages(text[], text[]) to fws_web;
     grant execute on function public.retention_clics() to fws_planif;
   end if;
+  if to_regprocedure('public.purger_rate_limits()') is not null then
+    grant execute on function public.purger_rate_limits() to fws_planif;
+  end if;
 end $$;
 grant execute on function analytique.rechercher_produits to fws_web;
 grant execute on function analytique.premier_jour_fiable() to fws_web, fws_lecture;

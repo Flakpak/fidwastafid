@@ -6,6 +6,8 @@
  */
 import { readFileSync } from "node:fs";
 import { closePool, query } from "@fidwastafid/db";
+import { compter, LIMITES, reserver } from "../../../packages/auth/src/local/limites.js";
+import { RATE_LIMITS } from "../src/app/api/v1/_lib/rateLimit.js";
 import { exporterCsv, lireParametres, type VueExport } from "../src/app/api/v1/_lib/export.js";
 import { clicRepete, debitDepasse, estRobot, LIMITE_PAR_MINUTE, memoireMesures, paysDeLaRequete, rechercheGardee } from "../src/app/api/v1/_lib/mesures.js";
 import { POST as postAffichages } from "../src/app/api/v1/mesures/affichages/route.js";
@@ -28,6 +30,9 @@ const [present] = await query<{ t: string | null }>("select to_regclass('public.
 if (!present?.t) {
   await query(`begin; ${readFileSync(new URL("../../../packages/db/migrations-serveur/0005_clics_enseignes.sql", import.meta.url), "utf8")}; commit;`);
 }
+
+const [purge] = await query<{ t: string | null }>("select to_regprocedure('public.purger_rate_limits()')::text as t");
+if (!purge?.t) await query(readFileSync(new URL("../../../packages/db/migrations-serveur/0006_purge_rate_limits.sql", import.meta.url), "utf8"));
 
 const IP = "203.0.113.77";
 const TEL = "Mozilla/5.0 (Linux; Android 14; SM-A155F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
@@ -251,6 +256,25 @@ console.log("\nni adresse IP, ni compte, ni journal");
   await query("alter table clics_absente rename to clics");
   check("base en erreur : 503, une seule ligne de journal, avec le code seulement", statut === 503 && journal.length === 1 && journal[0] === "[mesures] clics non enregistrés : 42P01", journal);
   check("journaux sans adresse IP", !journal.join("\n").includes("203.0.113"));
+}
+
+console.log("\nlimites de débit après la purge quotidienne (0006)");
+{
+  const secondes = [...Object.values(LIMITES).map((l) => l.secondes), ...Object.values(RATE_LIMITS).map((l) => l.windowSeconds)];
+  check("aucune limite du site ne dure plus de 24 heures", Math.max(...secondes) === 24 * 60 * 60, secondes);
+  await query("delete from rate_limits where cle like 'essai-purge%'");
+  for (let i = 0; i < LIMITES.courrielJour.max; i++) await compter("essai-purge:jour", LIMITES.courrielJour);
+  for (let i = 0; i < LIMITES.connexion.max; i++) await compter("essai-purge:connexion", LIMITES.connexion);
+  await query("update rate_limits set fenetre_debut = now() - interval '23 hours' where cle = 'essai-purge:jour'");
+  await query("insert into rate_limits (cle, compte, fenetre_debut) values ('essai-purge:vieille', 9, now() - interval '25 hours')");
+  const [n] = await query<{ n: number }>("select public.purger_rate_limits()::int as n");
+  const restent = (await query<{ cle: string }>("select cle from rate_limits where cle like 'essai-purge%' order by cle")).map((x) => x.cle);
+  check("ligne de 25 heures supprimée, récentes gardées", n!.n >= 1 && restent.join() === "essai-purge:connexion,essai-purge:jour", [n, restent]);
+  check(
+    "limites toujours atteintes : e-mails du jour ouverts depuis 23 heures, connexion",
+    (await reserver("essai-purge:jour", LIMITES.courrielJour)) === null && (await reserver("essai-purge:connexion", LIMITES.connexion)) === null
+  );
+  await query("delete from rate_limits where cle like 'essai-purge%'");
 }
 
 await nettoyer();
