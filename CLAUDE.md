@@ -1,4 +1,7 @@
 # Fidwastafid
+- **Aucune dette technique** : la sécurité et les montées de version passent avant les nouvelles fonctions ; rien ne tourne avec une version qui n'est plus maintenue.
+- Règle complète : amendement 72 de [docs/CONTRAT-V1.md](docs/CONTRAT-V1.md).
+- Registre des versions et des échéances : [docs/VERSIONS.md](docs/VERSIONS.md). Toute session le lit AVANT de commencer une nouvelle fonction ; une échéance dépassée bloque les nouvelles fonctions.
 - Avant tout travail sur ce dépôt, appliquer la skill de projet fidwastafid-regles (.claude/skills/fidwastafid-regles/SKILL.md), même si le prompt ne la cite pas.
 - Documents de référence : docs/CONTRAT-V1.md (souverain), docs/decisions/INDEX.md, SUIVI.md, docs/INCIDENTS.md.
 - DAT et DEX : sur le poste de Kamel, hors du dépôt (voir la skill fidwastafid-regles).

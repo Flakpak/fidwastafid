@@ -3,6 +3,9 @@ name: fidwastafid-regles
 description: Règles permanentes du projet Fidwastafid à respecter dans tout travail sur ce dépôt (textes visibles, collecte, contenus exclus, frais, base, livraison). À appliquer à chaque lot, même si le prompt ne les rappelle pas.
 ---
 # Règles permanentes Fidwastafid
+- **Aucune dette technique** : la sécurité et les montées de version passent avant les nouvelles fonctions ; rien ne tourne avec une version qui n'est plus maintenue.
+- Règle complète : amendement 72 de [docs/CONTRAT-V1.md](../../../docs/CONTRAT-V1.md).
+- Registre des versions et des échéances : [docs/VERSIONS.md](../../../docs/VERSIONS.md). Toute session le lit AVANT de commencer une nouvelle fonction ; une échéance dépassée bloque les nouvelles fonctions.
 - docs/CONTRAT-V1.md est le document souverain : tout changement de règle y est amendé (numéro = dernier + 1) AVANT le code.
 - Aucun texte visible par les visiteurs sans validation mot pour mot de Kamel : un texte absent du prompt n'est jamais inventé ; l'élément est masqué et signalé. Les maquettes ne fournissent jamais de texte, de chiffre ni de contenu.
 - Toute interface (site ou admin) : preview + contrôle visuel de Kamel avant fusion ; ne jamais fusionner sans prompt de fusion explicite.
