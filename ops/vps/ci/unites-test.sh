@@ -23,7 +23,7 @@ declare -A ATTENDU=(
   [fws-purges-images.timer]='Sun *-*-* 04:00:00 UTC'
   [fws-purges-lignes.timer]='Sun *-*-* 04:30:00 UTC'
   [fws-taches-securite.timer]='*-*-* 09:17:00 UTC'
-  [fws-taches-surveillance.timer]='*-*-* 03,09,15,21:30:00 UTC'
+  [fws-taches-surveillance.timer]='*-*-* 03,09,15,21:45:00 UTC'
   [fws-sonde-site.timer]='*-*-* *:02/5:00 UTC'
 )
 echec=0
@@ -71,13 +71,16 @@ rm -rf "${tmpu:?}"
 # interdite, dimanche compris (seconde du déclenchement et 5 minutes après)
 sante="$(sed -n "s/^TACHES_MINUTERIES=(\(.*\))$/\1/p" "$ops/bin/fws-sante-images" | tr -d "'")"
 if [ "$sante" = "$liste" ]; then echo "ok   mêmes minuteries dans fws-taches et fws-sante-images"; else echo "KO   listes différentes : « $liste » et « $sante »"; echec=1; fi
+# SEC-AUTO-2 : l'hiver, l'été et les semaines des deux changements d'heure
+for depart in 2026-12-20 2027-03-27 2027-07-11 2027-10-30; do
 for jour in $(seq 0 6); do
-  for h in 03:30 09:17 09:30 15:30 21:30; do
-    e="$(date -u -d "2026-12-20 $h UTC +$jour days" +%s)"
+  for h in 03:45 09:17 09:45 15:45 21:45; do
+    e="$(date -u -d "$depart $h UTC +$jour days" +%s)"
     for d in 0 300; do
-      if r="$(bash "$ops/../securite/fenetres.sh" interdit "$((e + d))")"; then echo "KO   déclenchement de $h (jour +$jour) : $r"; echec=1; fi
+      if r="$(bash "$ops/../securite/fenetres.sh" interdit "$((e + d))")"; then echo "KO   déclenchement de $h ($depart, jour +$jour) : $r"; echec=1; fi
     done
   done
 done
-[ "$echec" -ne 0 ] || echo "ok   déclenchements GitHub hors des fenêtres interdites, les 7 jours"
+done
+[ "$echec" -ne 0 ] || echo "ok   déclenchements GitHub hors des fenêtres interdites, les 7 jours, hiver, été et changements d'heure"
 [ "$echec" -eq 0 ] && echo "UNITES|essai réussi" || { echo "UNITES|échec" >&2; exit 1; }

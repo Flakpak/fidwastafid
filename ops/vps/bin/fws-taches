@@ -12,7 +12,7 @@
 #                                    amendement 56) — le disque (80 et 90 %) est porté par fws-sante : pas de double alerte
 #   purge-images  dimanche 04:00 UTC  RAPPORT SEUL : images des deals supprimés depuis plus de 90 jours (mêmes règles que
 #   purge-lignes  dimanche 04:30 UTC  apps/pipeline/purger-*.mjs). Rien n'est supprimé ni écrit : aucune suppression armée.
-#   securite      09:17 UTC  déclenche securite-quotidienne.yml (GitHub) ; surveillance  03:30, 09:30, 15:30 et 21:30 UTC  déclenche
+#   securite      09:17 UTC  déclenche securite-quotidienne.yml (GitHub) ; surveillance  03:45, 09:45, 15:45 et 21:45 UTC  déclenche
 #                 surveillance-site.yml. Jamais dans une fenêtre interdite (fws-fenetres). Pas de declenchement_noter (réservé au
 #                 pipeline) : journal, et unité en échec si GitHub ne répond pas 204 (APRES-BASCULE-1)
 #   (fws-sonde-site.timer, toutes les 5 min : sonde du site, surveillée par Healthchecks.io — activée et arrêtée avec les autres)
