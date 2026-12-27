@@ -62,7 +62,7 @@ export default function ConfidentialitePage() {
           </Section>
 
           <Section titre="Ce que ton navigateur reçoit">
-            <p>Deux choses seulement, toutes deux strictement nécessaires au fonctionnement du site :</p>
+            <p>Trois choses seulement, qui servent au fonctionnement du site :</p>
             <ul className="list-disc pl-5 flex flex-col gap-1">
               <li>
                 <strong className="text-ink">un cookie de session</strong> (<code>fid_session</code>) une fois
@@ -75,7 +75,12 @@ export default function ConfidentialitePage() {
                   Soumettre un deal
                 </Link>{" "}
                 — gardé le temps de l&apos;onglet ouvert (stockage local du navigateur, jamais transmis à nos
-                serveurs), effacé à la fermeture de l&apos;onglet ou une fois la soumission envoyée.
+                serveurs), effacé à la fermeture de l&apos;onglet ou une fois la soumission envoyée ;
+              </li>
+              <li>
+                <strong className="text-ink">la liste que tu parcourais</strong>, pour te remettre au même endroit
+                quand tu reviens d&apos;une offre — utilisée pendant 30 minutes au plus, jamais transmise à nos
+                serveurs, effacée à la fermeture de l&apos;onglet.
               </li>
             </ul>
           </Section>

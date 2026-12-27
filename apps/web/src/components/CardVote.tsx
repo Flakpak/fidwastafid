@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import type { VoteSens } from "@fidwastafid/schemas";
 import { temperature } from "../lib/score.js";
+import { garderAvantDepart } from "../lib/useRetourListe.js";
 
 interface ApiErrorBody {
   error?: { code?: string; message?: string };
@@ -82,6 +83,7 @@ export function CardVote({
       const body = (await res.json()) as ApiErrorBody & { score?: number };
       if (!res.ok) {
         if (body.error?.code === "UNAUTHENTICATED") {
+          garderAvantDepart();
           router.push(`/connexion?next=${encodeURIComponent(pathname)}`);
           return null;
         }
