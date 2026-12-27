@@ -93,6 +93,27 @@ export default function ConfidentialitePage() {
             </p>
           </Section>
 
+          {/* Amendement 70 (CLICS-1) : textes validés mot pour mot par Kamel, français puis arabe. */}
+          <Section titre="Clics vers les enseignes">
+            <p>
+              Quand tu ouvres une offre chez une enseigne, on enregistre l&apos;offre et son rang dans la page, le
+              bouton utilisé, l&apos;heure, la page du site et sa langue, les filtres, le tri et les mots
+              recherchés, le site ou la campagne d&apos;où tu viens, le type d&apos;appareil et le pays. On compte
+              aussi combien de fois chaque offre est affichée. On n&apos;enregistre ni ton adresse IP ni ton
+              compte : on ne sait pas qui a cliqué. Le détail est gardé 25 mois au plus.
+            </p>
+          </Section>
+          <div lang="ar" dir="rtl" className="font-arabic">
+            <Section titre="النقرات نحو المتاجر">
+              <p>
+                عندما تفتح عرضا عند متجر، نسجل العرض وترتيبه في الصفحة، والزر المستعمل، والساعة، وصفحة الموقع
+                ولغتها، والفلاتر والترتيب المختار وكلمات البحث، والموقع أو الحملة التي جئت منها، ونوع الجهاز
+                والبلد. ونحسب أيضا عدد مرات ظهور كل عرض. لا نسجل عنوان IP ولا حسابك: لا نعرف من نقر. نحتفظ
+                بالتفاصيل 25 شهرا على الأكثر.
+              </p>
+            </Section>
+          </div>
+
           <Section titre="Vérification anti-robot">
             <p>
               Sur la page{" "}

@@ -49,6 +49,9 @@ i public.sources_retirees_etat SIU; i public.ingestion_depots SIU; i public.inge
 # EV-MARQUAGE : éditions d'événement et offres rattachées (lecture pour le site, aucun DELETE pour l'ingestion)
 for t in evenement_editions evenement_constats deal_evenements; do w "public.$t" S; i "public.$t" SIU; done
 
+# CLICS-1 : le site ajoute un clic, sans jamais lire, modifier ni effacer ; aucun droit sur les totaux
+w public.clics I
+
 # toutes les relations des trois schémas, avec une colonne modifiable
 mapfile -t RELATIONS < <(psqlb -At -F ' ' <<'SQL'
 select n.nspname || '.' || quote_ident(c.relname), c.relkind,
@@ -72,7 +75,8 @@ for ligne in "${RELATIONS[@]}"; do
     for op in S I U D; do
       case "$op" in
         S) sql="select * from $rel where false" ;;
-        I) sql="insert into $rel ($col) select $col from $rel where false" ;;
+        # ajout sans lecture (clics) : l'instruction ne doit pas lire la table
+        I) if [[ "$droits" == *S* ]]; then sql="insert into $rel ($col) select $col from $rel where false"; else sql="insert into $rel ($col) select null where false"; fi ;;
         U) sql="update $rel set $col = $col where false" ;;
         D) sql="delete from $rel where false" ;;
       esac
@@ -113,6 +117,17 @@ permis fws_planif "select public.purger_ecartes()"
 permis fws_planif "select public.purger_ingestion_nonces()"
 permis fws_planif "select * from public.purge_images_rapport(90)"
 permis fws_planif "select * from public.purge_lignes_rapport(60)"
+permis fws_planif "select * from public.retention_clics()"
+permis fws_web "$DEAL; insert into clics (page, bouton, langue, appareil, deal_id, offre, titre, categorie, origine, prix, age_jours, score) select 'accueil', 'carte', 'fr', 'mobile', id, public_id, titre, categorie, 'collecte', prix_promo, 0, score from deals where public_id = 'essaidrtab'; select public.compter_affichages(array['accueil'], array['essaidrtab']); select * from analytique.v_clics; select * from analytique.v_clics_jour"
+permis fws_planif "select public.purger_rate_limits()"
+interdit fws_planif "select * from public.rate_limits"
+interdit fws_planif "delete from public.rate_limits"
+for r in fws_web fws_ingestion; do interdit "$r" "select public.purger_rate_limits()"; done
+interdit fws_web "select public.retention_clics()"
+interdit fws_planif "select public.retention_clics_au(current_date)"
+interdit fws_planif "select public.compter_affichages(array['accueil'], array['x'])"
+interdit fws_ingestion "select public.compter_affichages(array['accueil'], array['x'])"
+interdit fws_ingestion "select * from analytique.v_clics"
 interdit fws_web "select * from public.purge_images_rapport(90)"
 interdit fws_ingestion "select * from public.purge_lignes_rapport(60)"
 interdit fws_planif "select public.publier_vague()"

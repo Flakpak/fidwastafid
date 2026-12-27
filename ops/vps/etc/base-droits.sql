@@ -1,6 +1,6 @@
 -- Droits table par table (DATA-4a, conception §4), déduits des requêtes présentes dans le code.
 -- Exécuté par postgres à chaque « fws-base demarrer » : tout est retiré puis redonné.
--- Toute nouvelle table ou requête ajoute sa ligne ici ET son essai dans ops/vps/ci/base-droits-essai.sql.
+-- Toute nouvelle table ou requête ajoute sa ligne ici ET son essai dans ops/vps/ci/base-droits-essai.sh.
 
 revoke all on database fidwastafid from public;
 grant connect on database fidwastafid to fws_web, fws_ingestion, fws_migration, fws_sauvegarde, fws_lecture;
@@ -44,6 +44,19 @@ grant select on all tables in schema analytique to fws_web;
 grant select on public.releves_prix_mensuels, public.runs_qualite, public.pipeline_ecartes to fws_web;
 -- EV-MARQUAGE (amendement 63) : éditions d'événement et offres rattachées, lecture seule pour le site
 grant select on public.evenement_editions, public.evenement_constats, public.deal_evenements to fws_web;
+-- CLICS-1 (amendement 70) : le site AJOUTE un clic et compte les affichages par une fonction ; il ne lit ni ne modifie les deux
+-- tables (lecture par les vues analytiques ci-dessus). Conditionnel : tables propres à la base du serveur, absentes de la recette.
+do $$
+begin
+  if to_regclass('public.clics') is not null then
+    grant insert on public.clics to fws_web;
+    grant execute on function public.compter_affichages(text[], text[]) to fws_web;
+    grant execute on function public.retention_clics() to fws_planif;
+  end if;
+  if to_regprocedure('public.purger_rate_limits()') is not null then
+    grant execute on function public.purger_rate_limits() to fws_planif;
+  end if;
+end $$;
 grant execute on function analytique.rechercher_produits to fws_web;
 grant execute on function analytique.premier_jour_fiable() to fws_web, fws_lecture;
 grant execute on function public.jour_maroc to fws_web, fws_ingestion, fws_lecture;

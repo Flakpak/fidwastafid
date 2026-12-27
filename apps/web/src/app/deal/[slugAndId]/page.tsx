@@ -36,6 +36,7 @@ import { CommentairesErreur } from "./CommentairesErreur.js";
 import { lireCommentaires, type ResultatCommentaires } from "./commentaires.js";
 import { dealJsonLd, dealMetaDescription, dealOgDescription, dealOgTitle, dealTitle, offreTerminee, titreAffiche } from "./seo.js";
 import { dealTypeLabel, formatPrix, relativeDate, shortDate } from "../../../lib/format.js";
+import { attributsClic } from "../../../lib/mesureClics.js";
 import { urgence } from "../../../lib/urgence.js";
 import { SITE_URL } from "../../../lib/siteUrl.js";
 import { fetchDealImageBytes } from "../../../lib/dealImageStorage.js";
@@ -300,7 +301,7 @@ export default async function DealPage({ params }: PageParams) {
     <div className="min-h-screen bg-surface-base text-ink">
       <SiteHeader />
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
-      <main className="max-w-6xl mx-auto p-4 flex flex-col gap-4">
+      <main data-fiche={deal.publicId} className="max-w-6xl mx-auto p-4 flex flex-col gap-4">
         {/* Fil d'Ariane (lot SEO-3) : Accueil › Catégorie › Deal. Le maillon
             catégorie est omis pour « Autre » (pas de page). Il remplace le
             lien « ← Retour au feed », que le maillon Accueil couvre. */}
@@ -497,6 +498,7 @@ export default async function DealPage({ params }: PageParams) {
                 {lienEnseigne && (
                   <a
                     href={lienEnseigne}
+                    {...attributsClic("fiche_principal", deal.publicId)}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                     className="font-arabic flex-1 text-center bg-accent text-white rounded-2xl px-8 py-4 text-xl font-bold shadow-sm hover:bg-accent-hi transition-colors duration-[130ms] active:translate-y-px motion-reduce:transition-none"
@@ -549,6 +551,7 @@ export default async function DealPage({ params }: PageParams) {
             {lienEnseigne && (
               <a
                 href={lienEnseigne}
+                {...attributsClic("fiche_details", deal.publicId)}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
                 className="self-start text-accent font-bold hover:underline"

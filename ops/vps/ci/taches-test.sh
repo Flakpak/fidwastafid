@@ -18,7 +18,8 @@ ko() { echo "KO : $*" >&2; exit 1; }
 sql() { psqlb -At -c "$1"; }
 
 echo "== migrations propres au serveur"
-[ "$(sql "select count(*) from schema_migrations_serveur")" = "2" ] || ko "migrations serveur non appliquées (2 attendues)"
+attendues="$(find packages/db/migrations-serveur -name '*.sql' | wc -l)"
+[ "$(sql "select count(*) from schema_migrations_serveur")" = "$attendues" ] || ko "migrations serveur non appliquées ($attendues attendues)"
 [ "$(sql "select to_regnamespace('vault') is null")" = "t" ] || ko "schéma vault encore présent"
 [ "$(sql "select to_regprocedure('http_prive.poster(text,http_prive.http_header[],text)') is null")" = "t" ] || ko "http_prive.poster encore présente"
 [ "$(sql "select to_regprocedure('public.verifier_declenchements()') is null")" = "t" ] || ko "verifier_declenchements encore présente"
@@ -128,6 +129,48 @@ echo "== purges et espace"
 /usr/local/sbin/fws-taches purges
 /usr/local/sbin/fws-taches espace
 ok "purges et surveillance de l'espace exécutées"
+
+echo "== clics vers les enseignes (CLICS-1) : détail 25 mois au plus, totaux par jour gardés, une fois par mois"
+[ "$(cat /var/lib/fidwastafid/taches/retention-clics)" = "$(date -u +%Y-%m)" ] || ko "passage du mois non noté"
+clic() { # jour offre page
+  sql "insert into public.clics (jour, page, bouton, langue, appareil, deal_id, offre, titre, categorie, origine, prix, age_jours, score, enseigne)
+       values ('$1', '$3', 'carte', 'fr', 'mobile', 1, '$2', 'Essai', 'Autre', 'collecte', 10, 0, 0, 'essai')" >/dev/null
+}
+# passage simulé du 01/02/2029 : limite au 08/02/2027
+clic 2027-02-07 offreessaa accueil; clic 2027-02-07 offreessaa accueil; clic 2027-02-07 offreessaa fiche; clic 2027-02-08 offreessaa accueil
+sql "insert into public.clics_jour (jour, offre, page, affichages, titre, categorie, enseigne) values ('2027-02-07', 'offreessaa', 'accueil', 50, 'Essai', 'Autre', 'essai')" >/dev/null
+avant="$(sql "select sum(affichages) || '/' || sum(clics) from analytique.v_clics_jour")"
+[ "$(sql "select totaux || '/' || supprimes from public.retention_clics_au('2029-02-01')")" = "2/3" ] || ko "rétention : 2 totaux et 3 lignes attendus"
+[ "$(sql "select string_agg(jour::text, ',') from public.clics")" = "2027-02-08" ] || ko "le jour de la limite devait rester seul"
+[ "$(sql "select sum(affichages) || '/' || sum(clics) from analytique.v_clics_jour")" = "$avant" ] && [ "$avant" = "50/4" ] || ko "totaux changés par la rétention ($avant)"
+[ "$(sql "select totaux || '/' || supprimes from public.retention_clics_au('2029-02-01')")" = "0/0" ] || ko "second passage : rien ne devait changer"
+# un passage par mois pendant 5 ans : juste avant chaque passage, même avec 6 jours de retard, aucune ligne n'a 25 mois
+sql "delete from public.clics; delete from public.clics_jour" >/dev/null
+[ "$(sql "select count(*) from generate_series('2027-01-01'::date, '2031-12-01', '1 month') m
+           where (date_trunc('month', m) - interval '24 months')::date + 7 + interval '25 months' < (m + interval '1 month' + interval '6 days')")" = "0" ] || ko "une ligne pourrait dépasser 25 mois"
+clic 2024-01-01 offreessaa accueil
+/usr/local/sbin/fws-taches purges
+[ "$(sql "select count(*) from public.clics")" = "1" ] || ko "second passage dans le même mois"
+echo 2000-01 > /var/lib/fidwastafid/taches/retention-clics
+/usr/local/sbin/fws-taches purges
+[ "$(sql "select count(*) from public.clics")/$(sql "select sum(clics) from public.clics_jour")" = "0/1" ] || ko "passage du mois non fait par la tâche"
+sql "delete from public.clics_jour" >/dev/null
+ok "3 anciennes lignes remplacées par 2 totaux, mêmes sommes avant et après ; une fois par mois ; jamais 25 mois"
+
+echo "== limites de débit : purge quotidienne après 24 heures, nombre seul dans le journal"
+[ "$(cat /var/lib/fidwastafid/taches/purge-rate-limits)" = "$(date -u +%F)" ] || ko "passage du jour non noté"
+sql "insert into public.rate_limits (cle, compte, fenetre_debut) values
+     ('essai:recente:203.0.113.9', 5, now() - interval '23 hours 59 minutes'), ('essai:ancienne:203.0.113.9', 5, now() - interval '24 hours 1 minute'),
+     ('essai:stock:203.0.113.9', 5, now() - interval '100 days')" >/dev/null
+/usr/local/sbin/fws-taches purges
+[ "$(sql "select count(*) from public.rate_limits where cle like 'essai:%'")" = "3" ] || ko "second passage dans la même journée"
+echo 2000-01-01 > /var/lib/fidwastafid/taches/purge-rate-limits
+/usr/local/sbin/fws-taches purges > /tmp/purge-limites.txt 2>&1
+[ "$(sql "select string_agg(cle || ' ' || compte, ',') from public.rate_limits where cle like 'essai:%'")" = "essai:recente:203.0.113.9 5" ] || ko "seule la ligne récente devait rester, compteur intact"
+grep -q "limites de débit : 2 ligne(s)" /tmp/purge-limites.txt || ko "nombre absent du journal : $(cat /tmp/purge-limites.txt)"
+[ "$(grep -c '203\.0\.113' /tmp/purge-limites.txt || true)" = "0" ] || ko "contenu de la table dans le journal"
+sql "delete from public.rate_limits where cle like 'essai:%'" >/dev/null
+ok "ligne récente gardée avec son compteur, anciennes supprimées, une fois par jour"
 
 echo "== le jeton n'apparaît pas dans le journal du système"
 [ "$(journalctl --no-pager -q 2>/dev/null | grep -c 'ghp_essai_ci_0000' || true)" = "0" ] || ko "le jeton apparaît dans le journal"

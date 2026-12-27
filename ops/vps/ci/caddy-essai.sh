@@ -134,6 +134,22 @@ bon -o /o/bx -H 'X-Forwarded-For: 1.2.3.4' -H 'CF-Connecting-IP: 203.0.113.9' ht
 xff="$(sed -n 's/.*"xff": *"\([^"]*\)".*/\1/p' "$DIR/out/bx")"
 verifier "X-Forwarded-For transmis" "203.0.113.9 (CF-Connecting-IP), pas 1.2.3.4" "$xff" "$([ "$xff" = "203.0.113.9" ] && echo 0 || echo 1)"
 
+# --- 7 bis. pays transmis ; site arrêté : ni adresse IP, ni cookie dans le journal (CLICS-1) ------------
+bon -o /o/bp -H 'CF-IPCountry: MA' https://fidwastafid.com/x >/dev/null
+pays="$(sed -n 's/.*"pays": *"\([^"]*\)".*/\1/p' "$DIR/out/bp")"
+verifier "CF-IPCountry transmis" "MA" "$pays" "$([ "$pays" = "MA" ] && echo 0 || echo 1)"
+docker stop -t 1 "$B" >/dev/null
+code="$(bon -o /dev/null -w '%{http_code}' -X POST -H 'CF-Connecting-IP: 203.0.113.99' -H 'Cookie: fid_session=secret-essai' https://fidwastafid.com/api/v1/mesures/clics)"
+docker start "$B" >/dev/null
+docker logs "$C" >"$DIR/out/journal" 2>&1
+notee="$(grep -c '"uri":"/api/v1/mesures/clics"' "$DIR/out/journal" || true)"
+fuite="$(grep '"uri":"/api/v1/mesures/clics"' "$DIR/out/journal" | grep -cE 'remote_ip|client_ip|203\.0\.113\.99|secret-essai' || true)"
+verifier "site arrêté : requête journalisée sans adresse IP ni en-têtes" "502, 1 ligne ou plus, 0 fuite" "$code, $notee ligne(s), $fuite fuite(s)" "$([ "$code" = "502" ] && [ "$notee" -ge 1 ] && [ "$fuite" = "0" ] && echo 0 || echo 1)"
+for _ in $(seq 1 20); do
+  [ "$(bon -o /dev/null -w '%{http_code}' https://fidwastafid.com/ 2>/dev/null)" = "200" ] && break
+  sleep 1
+done
+
 # --- 8. fichier d'autorité absent ou illisible : Caddy doit refuser de démarrer -------------------
 etat_ca() { # nom ; attend jusqu'à 15 s que le conteneur s'arrête
   for _ in $(seq 1 15); do

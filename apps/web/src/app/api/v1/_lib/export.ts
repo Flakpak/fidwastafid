@@ -16,8 +16,14 @@ import { logAudit } from "./audit.js";
 export const PLAFOND_EXPORT = 100_000;
 const LOT_CURSEUR = 1000;
 
-export const VUES_EXPORT = ["produits", "evolution", "baisses", "fausses_promos", "indicateurs", "qualite", "recherche"] as const;
+export const VUES_EXPORT = ["produits", "evolution", "baisses", "fausses_promos", "indicateurs", "qualite", "recherche", "clics", "clics_produits", "clics_provenances"] as const;
 export type VueExport = (typeof VUES_EXPORT)[number];
+/** Clics vers les enseignes (CLICS-1, amendement 70) : filtres « du », « au » et « enseigne » seulement. */
+const FILTRES_CLICS: Partial<Record<VueExport, readonly string[]>> = {
+  clics: ["du", "au", "enseigne"],
+  clics_produits: ["du", "au", "enseigne"],
+  clics_provenances: ["du", "au", "enseigne"],
+};
 
 const texteCourt = z.string().trim().min(1).max(200);
 const nombre = z.coerce.number().finite().nonnegative();
@@ -39,6 +45,8 @@ export const filtresExportSchema = z
     statut_deal: dealStatutSchema.optional(),
     fausses_promos_seulement: booleen.optional(),
     produit_id: z.coerce.number().int().positive().optional(),
+    du: z.string().date().optional(),
+    au: z.string().date().optional(),
   })
   .strict();
 export type FiltresExport = z.infer<typeof filtresExportSchema>;
@@ -107,6 +115,15 @@ function conditionsCommunes(f: FiltresExport, alias: string, values: unknown[]):
   return c;
 }
 const where = (c: string[]) => (c.length ? `where ${c.join(" and ")}` : "");
+
+/** Jours (compris) et enseigne d'une vue de clics. */
+function conditionsClics(f: FiltresExport, values: unknown[]): string[] {
+  const c: string[] = [];
+  if (f.du) c.push(`c.jour >= $${values.push(f.du)}::date`);
+  if (f.au) c.push(`c.jour <= $${values.push(f.au)}::date`);
+  if (f.enseigne) c.push(`c.enseigne = $${values.push(f.enseigne)}`);
+  return c;
+}
 
 export const DEFINITIONS: Record<VueExport, DefinitionVue> = {
   produits: { colonnes: COLONNES_PRODUIT, sql: (f, limite) => selectRecherche(null, f, limite, false) },
@@ -256,6 +273,126 @@ export const DEFINITIONS: Record<VueExport, DefinitionVue> = {
       values: [limite],
     }),
   },
+  clics: {
+    colonnes: [
+      { cle: "jour", entete: "Jour", type: "date" },
+      { cle: "heure", entete: "Heure", type: "nombre" },
+      { cle: "jour_semaine", entete: "Jour de la semaine", type: "texte" },
+      { cle: "enseigne", entete: "Enseigne", type: "texte" },
+      { cle: "titre", entete: "Produit", type: "texte" },
+      { cle: "marque", entete: "Marque", type: "texte" },
+      { cle: "categorie", entete: "Catégorie", type: "texte" },
+      { cle: "categorie_origine", entete: "Rayon d'origine", type: "texte" },
+      { cle: "ean", entete: "EAN", type: "texte" },
+      { cle: "sku", entete: "SKU", type: "texte" },
+      { cle: "prix", entete: "Prix (MAD)", type: "nombre" },
+      { cle: "prix_barre", entete: "Prix barré (MAD)", type: "nombre" },
+      { cle: "remise_pct", entete: "Remise (%)", type: "nombre" },
+      { cle: "prix_plus_bas", entete: "Prix le plus bas relevé", type: "booleen" },
+      { cle: "age_jours", entete: "Âge de l'offre (jours)", type: "nombre" },
+      { cle: "date_fin", entete: "Date de fin", type: "date" },
+      { cle: "score", entete: "Score", type: "nombre" },
+      { cle: "evenement", entete: "Événement", type: "texte" },
+      { cle: "source", entete: "Source", type: "texte" },
+      { cle: "origine", entete: "Origine", type: "texte" },
+      { cle: "page", entete: "Page", type: "texte" },
+      { cle: "bouton", entete: "Bouton", type: "texte" },
+      { cle: "rang", entete: "Rang", type: "nombre" },
+      { cle: "langue", entete: "Langue", type: "texte" },
+      { cle: "filtre_categorie", entete: "Filtre catégorie", type: "texte" },
+      { cle: "filtre_ville", entete: "Filtre ville", type: "texte" },
+      { cle: "filtre_type", entete: "Filtre où acheter", type: "texte" },
+      { cle: "filtre_page", entete: "Filtre de la page", type: "texte" },
+      { cle: "tri", entete: "Tri", type: "texte" },
+      { cle: "recherche", entete: "Recherche", type: "texte" },
+      { cle: "provenance", entete: "Provenance", type: "texte" },
+      { cle: "utm_source", entete: "Campagne : source", type: "texte" },
+      { cle: "utm_medium", entete: "Campagne : support", type: "texte" },
+      { cle: "utm_campaign", entete: "Campagne : nom", type: "texte" },
+      { cle: "appareil", entete: "Appareil", type: "texte" },
+      { cle: "pays", entete: "Pays", type: "texte" },
+      { cle: "offre", entete: "Deal", type: "texte" },
+      { cle: "produit_id", entete: "Produit (numéro)", type: "nombre" },
+    ],
+    sql: (f, limite) => {
+      const values: unknown[] = [];
+      const c = conditionsClics(f, values);
+      return {
+        text: `select ${jj("c.jour")} as jour, c.heure::text,
+                      (array['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'])[c.jour_semaine] as jour_semaine,
+                      c.enseigne_nom as enseigne, c.titre, c.marque, c.categorie, c.categorie_origine, c.ean, c.sku, c.prix::text,
+                      c.prix_barre::text, c.remise_pct::text, c.prix_plus_bas, c.age_jours::text, ${jj("c.date_fin")} as date_fin,
+                      c.score::text, c.evenement, c.source, c.origine, c.page, c.bouton, c.rang::text, c.langue,
+                      c.filtre_categorie, c.filtre_ville, c.filtre_type, c.filtre_page, c.tri, c.recherche,
+                      coalesce(c.provenance, 'directe') as provenance, c.utm_source, c.utm_medium, c.utm_campaign,
+                      c.appareil, c.pays, c.offre, c.produit_id::text
+                 from analytique.v_clics c ${where(c)}
+                order by c.jour desc, c.heure desc, c.id desc
+                limit $${values.push(limite)}`,
+        values,
+      };
+    },
+  },
+  // Un produit suivi réunit toutes ses offres ; une offre sans produit compte seule. Taux de clic = clics ÷ affichages.
+  clics_produits: {
+    colonnes: [
+      { cle: "enseigne", entete: "Enseigne", type: "texte" },
+      { cle: "titre", entete: "Produit", type: "texte" },
+      { cle: "categorie", entete: "Catégorie", type: "texte" },
+      { cle: "offres", entete: "Offres", type: "nombre" },
+      { cle: "affichages", entete: "Affichages", type: "nombre" },
+      { cle: "clics", entete: "Clics", type: "nombre" },
+      { cle: "taux_clic_pct", entete: "Taux de clic (%)", type: "nombre" },
+      { cle: "premier_jour", entete: "Premier jour", type: "date" },
+      { cle: "dernier_jour", entete: "Dernier jour", type: "date" },
+      { cle: "produit_id", entete: "Produit (numéro)", type: "nombre" },
+    ],
+    sql: (f, limite) => {
+      const values: unknown[] = [];
+      const c = conditionsClics(f, values);
+      return {
+        text: `select max(c.enseigne_nom) as enseigne, (array_agg(c.titre order by c.jour desc, c.offre))[1] as titre,
+                      (array_agg(c.categorie order by c.jour desc, c.offre))[1] as categorie, count(distinct c.offre)::text as offres,
+                      sum(c.affichages)::text as affichages, sum(c.clics)::text as clics,
+                      round(100.0 * sum(c.clics) / nullif(sum(c.affichages), 0), 2)::text as taux_clic_pct,
+                      ${jj("min(c.jour)")} as premier_jour, ${jj("max(c.jour)")} as dernier_jour, c.produit_id::text
+                 from analytique.v_clics_jour c ${where(c)}
+                group by c.enseigne, c.produit_id, case when c.produit_id is null then c.offre end
+                order by sum(c.clics) desc, sum(c.affichages) desc, min(c.offre)
+                limit $${values.push(limite)}`,
+        values,
+      };
+    },
+  },
+  clics_provenances: {
+    colonnes: [
+      { cle: "provenance", entete: "Provenance", type: "texte" },
+      { cle: "utm_source", entete: "Campagne : source", type: "texte" },
+      { cle: "utm_medium", entete: "Campagne : support", type: "texte" },
+      { cle: "utm_campaign", entete: "Campagne : nom", type: "texte" },
+      { cle: "clics", entete: "Clics", type: "nombre" },
+      { cle: "part_pct", entete: "Part des clics (%)", type: "nombre" },
+      { cle: "offres", entete: "Offres", type: "nombre" },
+      { cle: "enseignes", entete: "Enseignes", type: "nombre" },
+      { cle: "premier_jour", entete: "Premier jour", type: "date" },
+      { cle: "dernier_jour", entete: "Dernier jour", type: "date" },
+    ],
+    sql: (f, limite) => {
+      const values: unknown[] = [];
+      const c = conditionsClics(f, values);
+      return {
+        text: `select coalesce(c.provenance, 'directe') as provenance, c.utm_source, c.utm_medium, c.utm_campaign,
+                      count(*)::text as clics, round(100.0 * count(*) / sum(count(*)) over (), 1)::text as part_pct,
+                      count(distinct c.offre)::text as offres, count(distinct c.enseigne)::text as enseignes,
+                      ${jj("min(c.jour)")} as premier_jour, ${jj("max(c.jour)")} as dernier_jour
+                 from analytique.v_clics c ${where(c)}
+                group by c.provenance, c.utm_source, c.utm_medium, c.utm_campaign
+                order by count(*) desc, 1, 2, 3, 4
+                limit $${values.push(limite)}`,
+        values,
+      };
+    },
+  },
 };
 
 /** Paramètres d'URL → vue et filtres validés, ou réponse d'erreur. */
@@ -270,6 +407,10 @@ export function lireParametres(url: URL): { vue: VueExport; filtres: FiltresExpo
     const fields = Object.fromEntries(res.error.issues.map((i) => [i.path.join(".") || "filtres", i.message]));
     return { erreur: apiError("VALIDATION_ERROR", "Filtres d'export invalides.", fields) };
   }
+  // Un filtre que la vue n'applique pas est refusé : un export plus large que demandé passerait inaperçu.
+  const admis = FILTRES_CLICS[vue as VueExport];
+  const refuse = Object.keys(brut).find((k) => (admis ? !admis.includes(k) : k === "du" || k === "au"));
+  if (refuse) return { erreur: apiError("VALIDATION_ERROR", "Filtres d'export invalides.", { [refuse]: "Filtre non prévu pour cette vue." }) };
   return { vue: vue as VueExport, filtres: res.data };
 }
 

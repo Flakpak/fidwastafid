@@ -26,6 +26,7 @@ export function DealCardMini({ deal }: { deal: Deal }) {
   return (
     <Link
       href={dealHref}
+      data-offre-mini={deal.publicId}
       className="group/lien flex flex-col overflow-hidden rounded-[11px] border border-border bg-surface shadow-[0_1px_2px_rgba(26,24,21,0.05)] transition-[border-color,box-shadow,transform] duration-[140ms] hover:-translate-y-px hover:border-accent-line hover:shadow-[0_4px_14px_rgba(26,24,21,0.09)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       <div className="bg-white border-b border-border flex items-center justify-center p-4 h-28">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { SITE_URL } from "../lib/siteUrl.js";
 import { MesureAudience } from "../components/MesureAudience.js";
+import { MesureClics } from "../components/MesureClics.js";
 import { CLASSES_POLICE_BASE } from "./polices-base.js";
 
 const DEFAULT_DESCRIPTION = "Les meilleurs bons plans et promotions au Maroc, votés par la communauté.";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <MesureAudience />
+        <MesureClics />
       </body>
     </html>
   );

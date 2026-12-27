@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { dealUrlSlug, type Deal } from "@fidwastafid/schemas";
 import { formatPrix } from "../../lib/format.js";
+import { attributsClic } from "../../lib/mesureClics.js";
 import { remiseAr } from "../../lib/selectionAr.js";
 import { nettoyerTitre } from "../../lib/titre.js";
 
@@ -63,7 +64,7 @@ export function CarteOffreAr({ deal, chargement = "lazy" }: { deal: OffreAffiche
   const href = lienDeal(deal);
   const pct = pctOffre(deal);
   return (
-    <article className="ar-carte">
+    <article className="ar-carte" data-offre={deal.publicId}>
       <Link className="ar-photo" href={href} aria-label={titre}>
         <Photo deal={deal} chargement={chargement} />
         <EtoileRemise pct={pct} />
@@ -86,7 +87,7 @@ export function CarteOffreAr({ deal, chargement = "lazy" }: { deal: OffreAffiche
         </p>
         {/* Même règle de lien et de libellé que DealCard : lien de l'enseigne s'il existe, sinon la fiche. */}
         {deal.lien ? (
-          <a className="ar-btn" href={deal.lien} target="_blank" rel="noopener noreferrer">
+          <a className="ar-btn" href={deal.lien} target="_blank" rel="noopener noreferrer" {...attributsClic("arabe", deal.publicId)}>
             شوف الدييل ↗
           </a>
         ) : (

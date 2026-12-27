@@ -135,6 +135,7 @@ export function CarteDealGrille({
     <Link
       href={`/deal/${dealUrlSlug(deal.titre, deal.publicId)}`}
       tabIndex={horsTabulation ? -1 : undefined}
+      data-offre-mini={deal.publicId}
       className={`relative flex h-full w-full flex-col overflow-hidden rounded-[14px] bg-white text-ink focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ev-vert) ${
         bordure === "vert" ? "border-2 border-(--ev-vert)" : "border border-border"
       }`}

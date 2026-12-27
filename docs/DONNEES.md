@@ -74,6 +74,9 @@ Produit du deal, par son lien. Vide si le produit est `exclu` ou sans identité.
 | Résumés mensuels | tant que le produit existe |
 | Produit non revu depuis 18 mois | supprimé avec ses relevés et résumés |
 | `analytique.indicateurs_quotidiens` | sans limite |
+| Détail des clics (`clics`) | jamais 25 mois : au premier passage du mois M, tout ce qui précède le 8 du mois M−24 devient un total par jour (`retention_clics()`, tâche `purges` du serveur) |
+| Totaux par jour (`clics_jour`) | sans limite |
+| Limites de débit (`rate_limits`) | 24 heures après l'ouverture de la fenêtre, plus un jour au plus (`purger_rate_limits()`, tâche `purges` du serveur, une fois par jour) |
 
 Job `fws-retention-releves`, le 1er du mois à 02:17 UTC (`public.retention_releves()`).
 
@@ -141,6 +144,7 @@ Tables du schéma sous RLS (convention 0008), avec une seule politique : lecture
 | `premier_jour_fiable()` | repère posé, sinon premier relevé de scraping des données |
 | `calendrier_evenements` | événements et dates connues de `content/hubs.ts` (une ligne d'un jour = jour J seul) ; aucune date inventée |
 | `rechercher_produits(texte, filtres, limite, decalage)` | plein texte français sans accents ; repli trigramme (fautes de frappe, similarité de mots ≥ 0,5) sous 5 résultats ; filtres `enseigne`, `categorie`, `marque`, `ean`, `prix_min`, `prix_max`, `remise_min`, `disponible`, `periode` (jours depuis le dernier relevé), `statut_deal`, `fausses_promos_seulement` ; tri par pertinence puis remise |
+| `v_clics`, `v_clics_jour` | clics vers les enseignes et affichages (§9), base du serveur seulement |
 | `calculer_indicateurs(jour)` | idempotente |
 | `travaux_quotidiens()` | job `fws-indicateurs` à 06:30 UTC : pose du repère `premier_jour_fiable` s'il manque, `rafraichir_stats_prix()`, puis indicateurs de J−1 et J |
 | `recalculer_indicateurs(debut)` | calcul rétroactif depuis le premier relevé disponible |
@@ -149,12 +153,16 @@ Tables du schéma sous RLS (convention 0008), avec une seule politique : lecture
 
 ## 7 — Export
 
-`GET /api/v1/admin/export?vue=produits|evolution|baisses|fausses_promos|indicateurs|qualite|recherche`
+`GET /api/v1/admin/export?vue=produits|evolution|baisses|fausses_promos|indicateurs|qualite|recherche|clics|clics_produits|clics_provenances`
 et les filtres de `rechercher_produits` (plus `texte` et `produit_id`). Administrateur seulement.
 CSV UTF-8 avec BOM, séparateur « ; », virgule décimale, dates JJ/MM/AAAA (horodatages
 JJ/MM/AAAA HH:MM, heure marocaine), en-têtes en français, en flux ; au-delà de 100 000 lignes,
 refus explicite (400) plutôt qu'un fichier tronqué. Chaque export : une ligne `journal_audit`
-(`exporter_donnees`, compte, vue, filtres, nombre de lignes).
+(`exporter_donnees`, compte, vue, filtres, nombre de lignes). Un texte qui commence par `=`, `+`, `-`,
+`@` ou une tabulation est précédé d'une apostrophe : un tableur ne l'exécute pas comme une formule.
+
+Les trois vues de clics n'acceptent que `du`, `au` (AAAA-MM-JJ, jours compris) et `enseigne` (slug) ; tout
+autre filtre est refusé (400).
 
 ## 8 — Historique du prix sur la fiche deal (lot SEO-5b, quarante-huitième amendement)
 
@@ -171,3 +179,32 @@ dans `apps/web/src/lib/historiquePrix.ts`.
 | Prix actuel | prix du dernier relevé |
 | n | jours entre le dernier relevé strictement inférieur au prix actuel (sinon le premier relevé) et le dernier relevé ; jamais compté jusqu'à aujourd'hui |
 | Badge | n ≥ 30, fiche non expirée |
+
+## 9 — Clics vers les enseignes et affichages (lot CLICS-1, soixante-dixième amendement)
+
+Tables propres à la base du serveur (`packages/db/migrations-serveur/0005`). Aucune adresse IP, aucun compte,
+aucun identifiant de visiteur, aucun cookie, rien d'écrit dans le navigateur.
+
+| Donnée | Définition |
+|---|---|
+| **Clic** (`clics`) | un visiteur ouvre une offre chez une enseigne (clic gauche, clic du milieu, clavier). Cinq boutons : `carte` (accueil, catégories, enseignes, bons plans), `prix`, `arabe`, `fiche_principal`, `fiche_details` |
+| Champs du navigateur | identifiant public de l'offre, page, bouton, rang, langue, appareil, filtres, tri, recherche, provenance, codes de campagne |
+| Champs du serveur | tous les autres, copiés de la base au moment du clic ; jamais modifiés ensuite, même si l'offre change ou disparaît |
+| Rang | place de la carte parmi les cartes d'offre de la page, à partir de 1 ; vide sur une fiche |
+| Heure | heure du Maroc, sans les minutes |
+| Pays | en-tête `CF-IPCountry` de Cloudflare ; vide s'il manque ou si le pays est inconnu ; jamais déduit de l'adresse IP |
+| Provenance | domaine du site d'où vient la visite, gardé en mémoire pendant la visite ; vide = visite directe. `fidwastafid.com` = page du site ouverte dans un nouvel onglet ou rechargée |
+| Recherche | normalisée comme le moteur de recherche, 80 caractères au plus ; vide si elle contient un e-mail, une adresse web, un numéro de téléphone ou 6 chiffres de suite |
+| `prix_plus_bas` | prix de l'offre ≤ plus bas relevé non suspect ; vide sous 3 relevés ou 14 jours de suivi (mêmes seuils que la fiche) |
+| `age_jours` | jours depuis la création de l'offre |
+| `source` | domaine du lien de l'offre |
+| `origine` | `membre` si un membre a proposé l'offre, sinon `collecte` |
+| **Affichage** (`clics_jour`) | fiche ouverte, ou carte visible à moitié pendant une seconde ; une fois par visite, par offre et par type de page (un rechargement complet commence une nouvelle visite). Totaux par jour seulement |
+| **Taux de clic** | clics ÷ affichages, par produit et enseigne. Un clic avant une seconde d'affichage compte sans affichage : le taux peut dépasser 100 % sur de petits nombres |
+
+Non comptés : robots déclarés, préchargements, administrateur connecté, offre absente ou non publique, même offre
+sur la même page deux fois en moins de 10 secondes, message venu d'un autre site, plus de 60 clics ou 240 envois
+d'affichages par minute et par adresse. Ces contrôles restent dans la mémoire du site, une minute au plus. Les mesures n'occupent jamais plus d'une des deux connexions
+du site à la base : si elle est lente, des mesures sont perdues, jamais des pages ralenties.
+
+Droits : le site ajoute un clic et appelle `compter_affichages()` ; il lit par les vues `analytique` seulement.

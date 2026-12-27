@@ -2,7 +2,7 @@ import { hubParSlug, hubParCategorie, robotsCategorie, robotsEnseigne, noteEditi
 import { ageVuLe, formatPrix } from "../src/lib/format.js";
 import { HUBS_CATEGORIES, HUBS_EVENEMENTS } from "../content/hubs.js";
 import { readFileSync } from "node:fs";
-import { BOM, cellule, formaterValeur, ligneCsv, ligneEntetes, type ColonneExport } from "../src/lib/exportCsv.js";
+import { BOM, cellule, formaterValeur, ligneCsv, ligneEntetes, sansFormule, type ColonneExport } from "../src/lib/exportCsv.js";
 import { CAS_CONTENU_EXCLU, CATEGORIE_SLUGS, contenuExclu, termeExclu } from "@fidwastafid/schemas";
 import { indexXml, plusRecent, entreesAccueil, urlsetXml } from "../src/lib/sitemap.js";
 import { InvalidImageError, processAndStoreDealImage, sniffImageMime } from "../src/app/api/v1/_lib/dealImage.js";
@@ -1383,6 +1383,12 @@ function checkExportCsv() {
   check("cellule avec retour à la ligne → entre guillemets", cellule("a\nb") === '"a\nb"');
   check("valeur nulle → cellule vide", formaterValeur(null, "nombre") === "" && formaterValeur(undefined, "texte") === "");
   check("booléen faux → non", formaterValeur(false, "booleen") === "non");
+  check(
+    "formule (=, +, -, @, tabulation, espaces, pleine chasse) → apostrophe devant",
+    ["=1+1", "+212", "-50 %", "@SUM(A1)", "\t=1", "  =1", "\r=1", "\uff1d1"].every((t) => sansFormule(t) === `'${t}` && formaterValeur(t, "texte") === `'${t}`)
+  );
+  check("texte ordinaire et nombre négatif inchangés", sansFormule("Air fryer -50 %") === "Air fryer -50 %" && formaterValeur("-5.5", "nombre") === "-5,5");
+  check("formule avec séparateur : apostrophe et guillemets", ligneCsv({ t: '=HYPERLINK("x";"y")' }, [{ cle: "t", entete: "T", type: "texte" }]) === `"'=HYPERLINK(""x"";""y"")"\r\n`);
 }
 
 /** analytique.calendrier_evenements (migration 0045) = éditions et jours J de content/hubs.ts, rien d'inventé. */
