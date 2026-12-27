@@ -1,0 +1,10 @@
+[Unit]
+Description=Mise à jour automatique de PostgreSQL (inactive tant que « fws-appliquer --base auto-activer » n'a pas été lancé)
+
+[Timer]
+OnCalendar=*-*-* 13:10:00 UTC
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

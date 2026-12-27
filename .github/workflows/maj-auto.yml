@@ -64,6 +64,7 @@ jobs:
         env:
           MAJ_AUTO: ${{ vars.MAJ_AUTO }}
           MAJ_GEL_COLLECTE: ${{ vars.MAJ_GEL_COLLECTE }}
+          MAJ_AUTO_POSTGRES: ${{ vars.MAJ_AUTO_POSTGRES }} # absente = PostgreSQL ARRÊTÉ
           DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
           ESSAI: ${{ inputs.essai && '--essai' || '' }}
         run: |

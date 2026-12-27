@@ -53,7 +53,7 @@ Healthchecks.io qui alerte. Preuves : `fws-verifier --site` (`site_sonde`) et `-
 - Script arrêté au milieu : relancer `fws-appliquer --base demarrer`, il termine ou annule (`base-image-changement` dans `/var/lib/fidwastafid`).
 - Retour manuel : `fws-appliquer --base image-precedente` ; l'image quittée n'est plus installée. Ancienne image jamais supprimée.
 - État : `fws-verifier --base` (image, précédente, condensat refusé). Pour réessayer un condensat refusé : publier une nouvelle image.
-- Essai : `ci/base-image-test.sh <ancienne> <nouvelle> passage|refus|echecs|coupures`, sur une machine jetable ; GitHub joue la version `court`.
+- Essai : `ci/base-image-test.sh <ancienne> <nouvelle> passage|auto|refus|echecs|coupures`, sur une machine jetable ; GitHub joue la version `court`.
 
 ## Redémarrage du serveur (REDEM-1)
 - Un seul mécanisme : la minuterie `fws-redemarrage.timer` (03:30 Europe/Paris, `Persistent=false`, donc jamais de rattrapage) lance `fws-redemarrer si-necessaire`. `Automatic-Reboot` d'unattended-upgrades est désactivé.

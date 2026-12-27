@@ -19,6 +19,9 @@ IMG_FENETRES=/usr/local/lib/fws-fenetres
 IMG_SANTE=http://127.0.0.1:3000/api/sante
 IMG_DELAI=90           # secondes laissées à l'ensemble des contrôles (démarrage normal : « healthy » en 11 s environ)
 IMG_MOTIF=""
+IMG_COPIE=""           # « oui » (passage automatique, SEC-AUTO-2) : l'essai se fait aussi sur une copie jetable des données
+IMG_COPIE_MAX="${FWS_IMG_COPIE_MAX:-314572800}" # 300 Mo : au-delà, la copie ne tient pas dans la mémoire donnée à l'essai
+BASE_AUTO=$ETAT/base-auto  # « MARCHE » : passage automatique autorisé ; absent = ARRÊTÉ (état livré)
 
 # un terminal fermé ne doit pas arrêter l'opération : l'affichage peut échouer, pas le travail
 img_dire() { journal "$*" 2>/dev/null || true; }
@@ -41,6 +44,7 @@ image_etat() {
     IFS='|' read -r cle quand raison < "$BASE_REFUS"
     echo "BASE|condensat refusé|$cle ($quand : $raison)"
   else echo "BASE|condensat refusé|aucun"; fi
+  echo "BASE|mise à jour automatique|$([ "$(cat "$BASE_AUTO" 2>/dev/null)" = MARCHE ] && echo MARCHE || echo ARRÊTÉE)"
   if [ -s "$BASE_CHANGEMENT" ]; then
     echo "BASE|changement d'image INTERROMPU|étape $(img_lire "$BASE_CHANGEMENT" ETAPE) : relancer fws-appliquer --base demarrer"
   fi
@@ -92,15 +96,17 @@ image_occupation() { # 0 = libre
 }
 
 # ── essai de la nouvelle image, sans aucun accès aux données ni au réseau ────────────────────────────────────────────────────
-# code 0 conforme, 1 refus définitif (raison dans IMG_MOTIF)
+# code 0 conforme, 1 refus définitif, 2 essai impossible pour une raison étrangère à l'image (raison dans IMG_MOTIF)
 image_essayer() { # image
   local code=0
-  image_essai_deroule "$1" || code=1
+  image_essai_deroule "$1" || code=$?
   docker rm -f -v "$IMG_ESSAI" >/dev/null 2>&1 || true
   return "$code"
 }
 image_essai_deroule() {
-  local version service majeure donnees ext e r v manque="" etat
+  local version service majeure donnees ext e r v manque="" etat copie=()
+  # copie en mémoire : journal réduit, et aucune tâche planifiée recopiée ne démarre
+  [ "$IMG_COPIE" != oui ] || copie=(-c cron.launch_active_jobs=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=128MB -c fsync=off)
   version="$(timeout 60 docker run --rm --network none --entrypoint postgres "$1" --version 2>/dev/null | sed -nE 's/^postgres \(PostgreSQL\) ([0-9]+\.[0-9]+).*/\1/p')"
   [ -n "$version" ] || { IMG_MOTIF="l'image ne s'exécute pas"; return 1; }
   majeure="${version%%.*}"
@@ -116,7 +122,7 @@ image_essai_deroule() {
     --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETGID --cap-add SETUID \
     --security-opt no-new-privileges:true --memory 1g --cpus 1 --pids-limit 256 \
     -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB="$BASE" "$1" \
-    postgres -c shared_preload_libraries=pg_cron -c cron.database_name="$BASE" -c cron.use_background_workers=on >/dev/null 2>&1 \
+    postgres -c shared_preload_libraries=pg_cron -c cron.database_name="$BASE" -c cron.use_background_workers=on "${copie[@]}" >/dev/null 2>&1 \
     || { IMG_MOTIF="l'image ne s'exécute pas"; return 1; }
   # par TCP : le serveur provisoire de l'initialisation n'écoute que sur le socket
   etat=non
@@ -140,6 +146,43 @@ image_essai_deroule() {
   # règles de tri du système : différentes, les index de texte deviendraient faux sans aucune erreur
   v="select datcollate || ' ' || coalesce(pg_database_collation_actual_version(oid), '-') from pg_database where datname = current_database()"
   [ "$(img_sql "$v")" = "$(img_sql_essai "$v")" ] || { IMG_MOTIF="règles de tri différentes de celles de la base (réindexation nécessaire)"; return 1; }
+  [ "$IMG_COPIE" != oui ] || image_copier
+}
+# SEC-AUTO-2 (amendement 71) : la base en service, lue sans la bloquer, est recopiée dans le conteneur d'essai (réseau coupé, données en
+# mémoire), comptée et contrôlée par la nouvelle image. La copie disparaît avec le conteneur ; rien n'est écrit sur le disque.
+img_comptages() { # conteneur
+  timeout 120 docker exec -i -u postgres "$1" psql -X -q -At -v ON_ERROR_STOP=1 -d "$BASE" <<<"$REQUETE_COMPTAGES" 2>/dev/null
+}
+image_copier() {
+  local taille avant apres copie ecart etats
+  taille="$(img_sql "select pg_database_size(current_database())")"
+  [[ "$taille" =~ ^[0-9]+$ ]] || { IMG_MOTIF="taille de la base illisible"; return 2; }
+  [ "$taille" -le "$IMG_COPIE_MAX" ] || { IMG_MOTIF="base de $((taille / 1048576)) Mo, trop grande pour l'essai sur une copie"; return 2; }
+  avant="$(img_comptages "$CONTENEUR_PG")" && [ -n "$avant" ] || { IMG_MOTIF="comptages de la base illisibles"; return 2; }
+  # mêmes rôles que la base en service (sans mot de passe) ; ci_migrations_check est créé par la migration 0005
+  if ! docker exec -i -u postgres "$IMG_ESSAI" psql -X -q -v ON_ERROR_STOP=1 -d postgres < "$OPS/vps/etc/base-roles.sql" >/dev/null 2>&1 \
+    || ! timeout 60 docker exec -u postgres "$IMG_ESSAI" psql -X -q -v ON_ERROR_STOP=1 -d postgres -c "create role ci_migrations_check nologin" \
+      -c "drop database $BASE with (force)" -c "create database $BASE template template0" >/dev/null 2>&1; then
+    IMG_MOTIF="copie jetable non préparée"; return 2
+  fi
+  etats="$(timeout 900 docker exec -u postgres "$CONTENEUR_PG" pg_dump --format=custom --lock-wait-timeout=60000 -d "$BASE" 2>/dev/null \
+    | timeout 900 docker exec -i -u postgres "$IMG_ESSAI" pg_restore --exit-on-error -d "$BASE" >/dev/null 2>&1; echo "${PIPESTATUS[*]}")"
+  case "$etats" in
+    '0 0') ;;
+    '0 '*) IMG_MOTIF="la copie des données ne se restaure pas dans la nouvelle image"; return 1 ;;
+    *' 0') IMG_MOTIF="lecture de la base en service interrompue"; return 2 ;;
+    *) IMG_MOTIF="copie des données interrompue"; return 2 ;;
+  esac
+  copie="$(img_comptages "$IMG_ESSAI")" || { IMG_MOTIF="la copie des données est illisible avec la nouvelle image"; return 1; }
+  apres="$(img_comptages "$CONTENEUR_PG")" || { IMG_MOTIF="comptages de la base illisibles"; return 2; }
+  # le site continue d'écrire pendant la copie : chaque comptage doit se trouver entre celui d'avant et celui d'après
+  ecart="$(awk -F'|' -v OFS='|' 'FNR == 1 {f++} f == 1 {a[$1] = $2} f == 2 {c[$1] = $2} f == 3 {d[$1] = $2}
+    END {for (t in a) {min = a[t] + 0; max = d[t] + 0; if (min > max) {x = min; min = max; max = x}; if (!(t in c) || c[t] + 0 < min || c[t] + 0 > max) print t}; for (t in c) if (!(t in a)) print t}' \
+    <(printf '%s\n' "$avant") <(printf '%s\n' "$copie") <(printf '%s\n' "$apres") | sort | head -n 3 | tr '\n' ' ')"
+  [ -z "$ecart" ] || { IMG_MOTIF="comptages différents sur la copie : $ecart"; return 1; }
+  timeout 900 docker exec -u postgres "$IMG_ESSAI" pg_amcheck --install-missing -d "$BASE" >/dev/null 2>&1 \
+    || { IMG_MOTIF="contrôle d'intégrité (pg_amcheck) en échec sur la copie"; return 1; }
+  img_dire "copie jetable conforme : $(wc -l <<<"$copie") tables recopiées, comptées et contrôlées par la nouvelle image"
 }
 
 # ── contrôles de la base en service ──────────────────────────────────────────────────────────────────────────────────────────
@@ -285,7 +328,13 @@ image_changer() { # nouvelle image (déjà téléchargée, signature vérifiée)
   if ! image_controler "$ancienne"; then
     image_deverrouiller; img_dire "image PostgreSQL NON changée : la base en service ne passe pas ses contrôles ($IMG_MOTIF)"; return 0
   fi
-  if ! image_essayer "$1"; then
+  image_essayer "$1" || code=$?
+  if [ "$code" -eq 2 ]; then
+    image_deverrouiller; img_dire "image PostgreSQL NON changée : $IMG_MOTIF"
+    img_alerter "⚠️ Base : image PostgreSQL $(img_courte "$1") non installée ($IMG_MOTIF). La base n'a pas été touchée ; nouvel essai demain."
+    return 0
+  fi
+  if [ "$code" -ne 0 ]; then
     image_deverrouiller
     image_refuser "$1" "$IMG_MOTIF"
     img_dire "image PostgreSQL $(img_courte "$1") REFUSÉE : $IMG_MOTIF. L'image en service est gardée"
@@ -303,6 +352,32 @@ image_changer() { # nouvelle image (déjà téléchargée, signature vérifiée)
   image_basculer "$ancienne" "$1" || code=$?
   image_deverrouiller
   [ "$code" -ne 2 ] || return 2
+}
+
+# ── passage automatique (SEC-AUTO-2, amendement 71) : LIVRÉ ARRÊTÉ ───────────────────────────────────────────────────────────
+# Une nouvelle image signée est installée par le même chemin que « fws-base demarrer », avec en plus l'essai sur une copie jetable.
+# Rien d'autre n'est fait ici : ni rôles, ni migrations, ni droits, ni mots de passe.
+image_auto_passage() {
+  local s=0
+  [ "$(cat "$BASE_AUTO" 2>/dev/null)" = MARCHE ] || { img_dire "mise à jour automatique de PostgreSQL ARRÊTÉE : rien n'est fait"; return 0; }
+  [ ! -e "$ETC/maintenance/actif" ] || { img_dire "maintenance active : mise à jour de PostgreSQL reportée"; return 0; }
+  [ -n "$(image_base)" ] || { img_dire "aucune base installée : rien n'est fait"; return 1; }
+  image_fenetre || { img_dire "mise à jour de PostgreSQL reportée : $IMG_MOTIF"; return 0; }
+  image_reprendre || s=$?
+  if [ "$s" -ne 0 ]; then img_dire "changement d'image interrompu, non réparé : rien de nouveau n'est essayé"; return "$s"; fi
+  image_preparer
+  [ -n "$IMAGE_VOULUE" ] || return 0
+  IMG_COPIE=oui
+  image_changer "$IMAGE_VOULUE"
+}
+image_auto_regler() { # MARCHE | ARRET
+  if [ "$1" = MARCHE ]; then
+    img_ecrire "$BASE_AUTO" MARCHE && systemctl enable --now fws-base-auto.timer >/dev/null 2>&1 || { rm -f "${BASE_AUTO:?}"; img_dire "activation en échec : reste ARRÊTÉE"; return 1; }
+    img_dire "mise à jour automatique de PostgreSQL : MARCHE (tous les jours à 13:10 UTC)"
+  else
+    rm -f "${BASE_AUTO:?}"; systemctl disable --now fws-base-auto.timer >/dev/null 2>&1 || true
+    img_dire "mise à jour automatique de PostgreSQL : ARRÊTÉE"
+  fi
 }
 
 # retour manuel. Pas de fenêtre interdite ici : c'est une décision humaine, peut-être urgente

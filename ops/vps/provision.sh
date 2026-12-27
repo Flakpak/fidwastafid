@@ -512,6 +512,9 @@ base() {
   installer 0644 etc/pg_hba-base.conf "$ETC/pg_hba-base.conf"
   /usr/local/sbin/fws-base demarrer || { BASE_EN_ECHEC=oui; journal "ECHEC de la base : la suite de l'installation continue"; }
   installer 0644 "systemd/fws-sauvegarde@.service" "/etc/systemd/system/fws-sauvegarde@.service"
+  # SEC-AUTO-2 : mise à jour automatique de PostgreSQL, installée mais JAMAIS activée ici (fws-appliquer --base auto-activer)
+  installer 0644 systemd/fws-base-auto.service /etc/systemd/system/fws-base-auto.service
+  installer 0644 systemd/fws-base-auto.timer /etc/systemd/system/fws-base-auto.timer
   local n
   for n in dump wal base; do
     installer 0644 "systemd/fws-sauvegarde-$n.timer" "/etc/systemd/system/fws-sauvegarde-$n.timer"

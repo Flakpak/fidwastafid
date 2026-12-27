@@ -3,7 +3,8 @@
 #   fws-base demarrer        image signée, conteneur, rôles, schéma (migrations du commit appliqué), droits ; puis nouvelle image
 #                            si elle a changé : contrôlée, avec retour automatique (PG-RETOUR, voir fws-base-image)
 #   fws-base image-precedente   retour manuel à l'image PostgreSQL d'avant (données inchangées)
-#   fws-base image-etat      image en service, précédente, condensat refusé
+#   fws-base image-etat      image en service, précédente, condensat refusé, mise à jour automatique
+#   fws-base auto-activer | auto-arreter   mise à jour automatique de l'image (SEC-AUTO-2), livrée ARRÊTÉE ; auto-passage : minuterie
 #   fws-base arreter         arrête la base (les données restent)
 #   fws-base etat            conteneur, taille, connexions, migrations, mémoire et disque
 #   fws-base comparer        compare le schéma à celui de la recette
@@ -236,6 +237,9 @@ case "${1:-}" in
   'demarrer') demarrer ;;
   'image-precedente') image_precedente || exit $? ;;
   'image-etat') image_etat ;;
+  'auto-passage') image_auto_passage || exit $? ;;
+  'auto-activer') image_auto_regler MARCHE || exit $? ;;
+  'auto-arreter') image_auto_regler ARRET ;;
   'arreter') dcb stop postgres; journal "base arrêtée (données conservées)" ;;
   'etat') etat ;;
   'comparer') comparer ;;
@@ -244,5 +248,5 @@ case "${1:-}" in
   'rotation-mdp') rotation_mdp ;;
   'vider') vider ;;
   'essai-instant') essai_instant ;;
-  *) echo "usage : fws-base demarrer|image-precedente|image-etat|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider" >&2; exit 2 ;;
+  *) echo "usage : fws-base demarrer|image-precedente|image-etat|auto-activer|auto-arreter|auto-passage|arreter|etat|comparer|essai-donnees|essai-nettoyer|essai-instant|rotation-mdp|vider" >&2; exit 2 ;;
 esac

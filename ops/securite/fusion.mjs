@@ -8,6 +8,12 @@ import { comparer, dansPlage, stable } from "./versions.mjs";
 
 export const FICHIERS = /^(package\.json|(apps|packages)\/[\w-]+\/package\.json|pnpm-lock\.yaml)$/;
 export const DEPENDABOT = { login: "dependabot[bot]", id: 49699333, type: "Bot" };
+export const BRANCHE_NPM = /^dependabot\/npm_and_yarn\//, BRANCHE_BASE = /^dependabot\/docker\/ops\/postgres\//;
+export const FICHIER_BASE = "ops/postgres/Dockerfile";
+// « base » : essai complet de la base du serveur, joué par ci.yml ; postgres-image.yml : construction, analyse et démarrage de l'image
+export const ESSAIS_BASE = ["base", "postgres-image.yml"];
+/** Résultat d'un essai de ci.yml : un essai non joué ne vaut pas réussi. */
+export const essaiJoue = (verdict, essai) => (!verdict || verdict.conclusion === null ? null : verdict.conclusion === "success" && verdict.joues.includes(essai) ? "success" : "failure");
 const JOUR = 86_400_000;
 const partie = (lock, debut, fin) => lock.split(new RegExp(`^${debut}:\\n`, "m"))[1]?.split(new RegExp(`^${fin}:\\n`, "m"))[0] ?? "";
 
@@ -77,6 +83,17 @@ export function collectePossible({ heureParis, gel }) {
   return null;
 }
 
+/** Une PR de Dependabot, elle seule, inchangée depuis : motif de refus, ou null. */
+function provenance(pr, commits, branche) {
+  const a = pr.auteur ?? {};
+  if (a.login !== DEPENDABOT.login || a.id !== DEPENDABOT.id || a.type !== DEPENDABOT.type) return "auteur inconnu";
+  if (!pr.memeDepot || !branche.test(pr.branche) || pr.base !== "main") return "branche ou dépôt inattendu";
+  if (pr.etat !== "open" || pr.brouillon) return "PR fermée ou en brouillon";
+  if (!commits.length || commits.at(-1).sha !== pr.tete) return "liste des commits incomplète";
+  const etranger = commits.find((k) => k.auteur !== DEPENDABOT.login || k.committeur !== "web-flow" || k.verifie !== true);
+  return etranger ? `commit ajouté par quelqu'un d'autre ou non signé (${etranger.sha.slice(0, 7)})` : null;
+}
+
 /**
  * pr : { numero, etat, brouillon, auteur:{login,id,type}, branche, base, memeDepot, tete }
  * commits : [{ sha, auteur, committeur, verifie }]   fichiers : [{ nom, statut, avant, apres }]
@@ -89,13 +106,8 @@ export function deciderFusion(c) {
   if (!inter.nouveaux) return attendre(`interrupteur : ${inter.etat}`);
 
   // 1. provenance
-  const a = pr.auteur ?? {};
-  if (a.login !== DEPENDABOT.login || a.id !== DEPENDABOT.id || a.type !== DEPENDABOT.type) return non("auteur inconnu");
-  if (!pr.memeDepot || !/^dependabot\/npm_and_yarn\//.test(pr.branche) || pr.base !== "main") return non("branche ou dépôt inattendu");
-  if (pr.etat !== "open" || pr.brouillon) return non("PR fermée ou en brouillon");
-  if (!commits.length || commits.at(-1).sha !== pr.tete) return non("liste des commits incomplète");
-  const etranger = commits.find((k) => k.auteur !== DEPENDABOT.login || k.committeur !== "web-flow" || k.verifie !== true);
-  if (etranger) return non(`commit ajouté par quelqu'un d'autre ou non signé (${etranger.sha.slice(0, 7)})`);
+  const suspect = provenance(pr, commits, BRANCHE_NPM);
+  if (suspect) return non(suspect);
 
   // 2. contenu
   if (!fichiers.length) return non("aucun fichier lu");
@@ -172,3 +184,50 @@ export function suivre({ enCours, site, ci, image, maintenant, contient, mainAva
 
 /** Versions refusées encore présentes dans le fichier de versions d'un commit : ce commit ne doit pas être publié. */
 export const refuseesPresentes = (lock, refusees) => { const p = paquets(lock); return refusees.filter((r) => { const i = r.lastIndexOf("@"); return p.get(r.slice(0, i))?.has(r.slice(i + 1)); }); };
+
+/** Images de départ d'un Dockerfile : [{ nom, etiquette, condensat }], et le reste du fichier sans leurs condensats. */
+export function basesDocker(texte) {
+  const bases = [];
+  const reste = texte.replace(/^FROM ([\w./-]+):([\w.-]+)@(sha256:[0-9a-f]{64})(?=\s|$)/gm, (_, nom, etiquette, condensat) => { bases.push({ nom, etiquette, condensat }); return `FROM ${nom}:${etiquette}`; });
+  return { bases, reste };
+}
+/**
+ * Image PostgreSQL (amendement 71) : interrupteur propre MAJ_AUTO_POSTGRES, livré ARRÊTÉ. Seul un condensat plus récent de la MÊME étiquette
+ * est admis (17-trixie : correctives de la série 17). `essais` : { base: "success"|"failure"|null, … } pour ce commit ;
+ * `dates` : { "postgres:17-trixie@sha256:…": date de publication }. La fusion publie l'image ; le serveur l'installe avec son propre
+ * interrupteur (fws-appliquer --base auto-activer), après essai sur une copie et sauvegarde.
+ */
+export function deciderFusionBase({ pr, commits, fichiers, essais, dates, inter, interBase, refusees, enCours, fenetre, maintenant }) {
+  const non = (raison) => ({ action: "refuser", raison });
+  const attendre = (raison) => ({ action: "attendre", raison });
+  if (!inter.nouveaux) return attendre(`interrupteur : ${inter.etat}`);
+  if (interBase !== "MARCHE") return attendre("PostgreSQL : interrupteur arrêté (MAJ_AUTO_POSTGRES)");
+  const suspect = provenance(pr, commits, BRANCHE_BASE);
+  if (suspect) return non(suspect);
+  if (fichiers.length !== 1 || fichiers[0].nom !== FICHIER_BASE || fichiers[0].statut !== "modified") return non("autre fichier que l'image PostgreSQL");
+  const [a, b] = [basesDocker(fichiers[0].avant), basesDocker(fichiers[0].apres)];
+  if (!a.bases.length || a.reste !== b.reste || a.bases.length !== b.bases.length) return non("étiquette ou contenu changé : seul un condensat plus récent de la même étiquette est admis");
+  const neuves = b.bases.filter((x, i) => x.condensat !== a.bases[i].condensat).map((x) => `${x.nom}:${x.etiquette}@${x.condensat}`);
+  if (!neuves.length) return non("aucune version changée");
+  for (const x of neuves) {
+    if (refusees.includes(x)) return non(`${x.slice(0, 40)}… a déjà été refusée`);
+    if (!dates[x]) return attendre(`date de publication inconnue : ${x.slice(0, 40)}…`);
+    if (!(new Date(maintenant) - new Date(dates[x]) >= 3 * JOUR)) return attendre(`${x.slice(0, 40)}… publiée depuis moins de trois jours`);
+  }
+  for (const e of ESSAIS_BASE) {
+    if (essais[e] === "success") continue;
+    return essais[e] === "failure" ? non(`essais en échec : ${e}`) : attendre(`essais absents ou en cours : ${e}`);
+  }
+  if (enCours) return attendre(`une mise à jour est déjà en cours (${enCours.nom})`);
+  if (fenetre !== "libre") return attendre(`fenêtre interdite : ${fenetre}`);
+  return { action: "fusionner", raison: "correctives de la même série", elements: neuves, nom: `image PostgreSQL (${neuves.map((x) => x.replace(/^(.*?)@sha256:(.{12}).*$/, "$1 $2")).join(", ")})` };
+}
+/** Suite d'une fusion de l'image PostgreSQL : le site n'en dit rien ; c'est le serveur qui annonce l'installation. */
+export function suivreBase({ enCours, ci, image, maintenant }) {
+  const heures = (new Date(maintenant) - new Date(enCours.date)) / 3_600_000;
+  const refuser = (cause) => ({ etat: "refusée", message: `↩️ **Mise à jour REFUSÉE** : ${enCours.nom}. ${cause} La base n'a pas été touchée. Cette version ne sera pas réessayée ; une PR « revert » est nécessaire.` });
+  if (ci === "failure") return refuser("Essais de main en échec : rien n'a été publié.");
+  if (image === "failure") return refuser("Construction ou analyse de l'image en échec : rien n'a été publié.");
+  if (image === "success") return { etat: "publiée", message: `📦 **Image PostgreSQL publiée** : ${enCours.nom}. Le serveur l'essaie sur une copie, sauvegarde, puis l'installe à 13:10 UTC si sa mise à jour automatique est en marche ; il annonce le résultat.` };
+  return heures < 3 ? { etat: "en cours" } : { etat: "en cours", message: `⚠️ **Mise à jour non vérifiée** : ${enCours.nom}. Aucune image publiée trois heures après la fusion.` };
+}

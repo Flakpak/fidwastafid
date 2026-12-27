@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { changements, classe, collectePossible, deciderFusion, directes, refuseesPresentes, seulesVersions, suivre } from "../fusion.mjs";
+import { ESSAIS_BASE, changements, classe, collectePossible, deciderFusion, deciderFusionBase, directes, essaiJoue, refuseesPresentes, seulesVersions, suivre, suivreBase } from "../fusion.mjs";
 import { interrupteur } from "../interrupteur.mjs";
 
 const T = "2026-12-29T13:00:00Z"; // 14:00 à Paris
@@ -168,4 +168,44 @@ test("passage à l'heure d'été : la fenêtre de la collecte suit l'heure de Pa
   const libre = (iso) => collectePossible({ heureParis: paris(iso), gel: "AUCUN" }) === null;
   assert.deepEqual([libre("2027-03-27T12:15:00Z"), libre("2027-03-27T12:30:00Z")], [false, true]); // hiver : 13:15, 13:30
   assert.deepEqual([libre("2027-03-28T11:15:00Z"), libre("2027-03-28T11:30:00Z"), libre("2027-03-28T15:00:00Z")], [false, true, false]); // été : 13:15, 13:30, 17:00
+});
+
+const sha = (c) => `sha256:${c.repeat(64)}`;
+const dockerfile = (pg = "1", go = "2", o = {}) => `FROM golang:1.27-trixie@${sha(go)} AS gosu\nRUN x\n\nFROM postgres:${o.etiquette ?? "17-trixie"}@${sha(pg)}\n${o.plus ?? ""}CMD ["postgres"]\n`;
+const casBase = (o = {}) => deciderFusionBase({
+  ...cas({ pr: { branche: "dependabot/docker/ops/postgres/postgres-3333333", ...o.pr }, inter: o.inter, enCours: o.enCours, fenetre: o.fenetre, refusees: o.refusees }),
+  interBase: o.interBase === undefined ? "MARCHE" : o.interBase, fichiers: o.fichiers ?? [{ nom: "ops/postgres/Dockerfile", statut: "modified", avant: dockerfile(), apres: o.apres ?? dockerfile("3") }],
+  dates: o.dates ?? { [`postgres:17-trixie@${sha("3")}`]: "2026-12-19T07:00:00Z" }, essais: o.essais ?? Object.fromEntries(ESSAIS_BASE.map((e) => [e, "success"])),
+});
+const estBase = (o, action, motif) => { const r = casBase(o); assert.equal(r.action, action, r.raison); assert.match(r.raison, motif); };
+test("PostgreSQL : interrupteur propre, livré arrêté ; en marche, seul un condensat plus récent de la même étiquette passe", () => {
+  for (const interBase of [undefined, "", "marche", "ARRET 2027-01-01"]) assert.equal(deciderFusionBase({ ...cas(), interBase }).action, "attendre");
+  estBase({ inter: " " }, "attendre", /interrupteur : jamais activé/);
+  estBase({}, "fusionner", /même série/);
+  assert.equal(casBase().nom, "image PostgreSQL (postgres:17-trixie 333333333333)");
+  estBase({ apres: dockerfile("3", "2", { etiquette: "18-trixie" }) }, "refuser", /étiquette ou contenu/);
+  estBase({ apres: dockerfile("3", "2", { plus: "RUN curl x\n" }) }, "refuser", /étiquette ou contenu/);
+  estBase({ apres: dockerfile() }, "refuser", /aucune version/);
+  estBase({ fichiers: [{ nom: "ops/postgres/Dockerfile", statut: "modified", avant: dockerfile(), apres: dockerfile("3") }, { nom: "a.sh", statut: "added" }] }, "refuser", /autre fichier/);
+});
+test("PostgreSQL : provenance, trois jours, essais, moment, version refusée", () => {
+  const x = `postgres:17-trixie@${sha("3")}`;
+  estBase({ pr: { branche: "dependabot/npm_and_yarn/x" } }, "refuser", /branche/);
+  estBase({ pr: { auteur: { login: "x", id: 1, type: "User" } } }, "refuser", /auteur/);
+  estBase({ dates: {} }, "attendre", /date de publication inconnue/);
+  estBase({ dates: { [x]: "2026-12-28T00:00:00Z" } }, "attendre", /trois jours/);
+  estBase({ dates: { [x]: "illisible" } }, "attendre", /trois jours/);
+  for (const e of ESSAIS_BASE) {
+    const essais = Object.fromEntries(ESSAIS_BASE.map((n) => [n, "success"]));
+    estBase({ essais: { ...essais, [e]: "failure" } }, "refuser", /en échec/);
+    estBase({ essais: { ...essais, [e]: null } }, "attendre", /absents ou en cours/);
+  }
+  const v = (o) => essaiJoue({ conclusion: "success", joues: ["base"], ...o }, "base");
+  assert.deepEqual([v({}), v({ joues: ["ops"] }), v({ conclusion: "failure" }), v({ conclusion: null }), essaiJoue(null, "base")], ["success", "failure", "failure", null, null]);
+  estBase({ refusees: [x] }, "refuser", /déjà été refusée/);
+  estBase({ enCours: { nom: "next" } }, "attendre", /déjà en cours/);
+  estBase({ fenetre: "vague(17h)" }, "attendre", /interdite/);
+  const s = (o, date = T) => suivreBase({ enCours: { nom: "pg", date }, ci: null, image: null, maintenant: T, ...o });
+  assert.deepEqual([s({}).etat, s({ ci: "failure" }).etat, s({ image: "failure" }).etat, s({ image: "success" }).etat], ["en cours", "refusée", "refusée", "publiée"]);
+  assert.match(s({}, "2026-12-29T09:00:00Z").message, /non vérifiée/);
 });

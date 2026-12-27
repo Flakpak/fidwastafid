@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { choisirExecution } from "../../.github/scripts/attendre-ci.mjs";
-import { DEPENDABOT, changements, deciderFusion, paquets, refuseesPresentes, suivre } from "./fusion.mjs";
+import { BRANCHE_BASE, BRANCHE_NPM, DEPENDABOT, ESSAIS_BASE, FICHIER_BASE, basesDocker, changements, deciderFusion, deciderFusionBase, essaiJoue, paquets, refuseesPresentes, suivre, suivreBase } from "./fusion.mjs";
 import { interrupteur } from "./interrupteur.mjs";
 import { decouper, lireDepot } from "./registre.mjs";
 import { envoyerMessages } from "./securite.mjs";
@@ -43,6 +43,21 @@ function lireVerdict(tete) {
   return { ...base, joues: p.joues ?? [], requis: p.requis ?? [], integration: p.integration };
 }
 
+/** Conclusion d'un workflow pour ce commit de PR ; une exécution dont tous les jobs sont sautés (brouillon) ne vaut pas réussite. */
+function essaiDe(workflow, tete) {
+  const x = api(`actions/workflows/${workflow}/runs?head_sha=${tete}&event=pull_request&per_page=100`).workflow_runs.filter((r) => r.conclusion !== "cancelled" && r.head_repository?.full_name === depot);
+  if (!x.length || x.some((r) => r.status !== "completed")) return null;
+  return x.every((r) => ["success", "skipped"].includes(r.conclusion)) ? (x.some((r) => r.conclusion === "success") ? "success" : null) : "failure";
+}
+/** Date de publication d'une image officielle : connue seulement si le condensat est encore celui de l'étiquette. */
+async function dateImage({ nom, etiquette, condensat }) {
+  try {
+    const r = await fetch(`https://hub.docker.com/v2/repositories/library/${nom}/tags/${etiquette}`, { signal: AbortSignal.timeout(20_000) });
+    const c = await r.json();
+    return r.ok && c.digest === condensat ? c.tag_last_pushed ?? null : null;
+  } catch { return null; }
+}
+
 async function dossier(numero) {
   const p = api(`pulls/${numero}`);
   const pr = { numero, titre: p.title, etat: p.state, brouillon: p.draft, auteur: { login: p.user.login, id: p.user.id, type: p.user.type }, branche: p.head.ref, base: p.base.ref, memeDepot: p.head.repo?.full_name === depot, tete: p.head.sha };
@@ -50,7 +65,12 @@ async function dossier(numero) {
   // `avant` : le point de départ de la PR, pas main, qui a pu avancer
   const origine = api(`compare/${p.base.sha}...${p.head.sha}`).merge_base_commit.sha;
   const fichiers = api(`pulls/${numero}/files?per_page=100`).map((f) => ({ nom: f.filename, statut: f.status }));
-  for (const f of fichiers) if (f.statut === "modified" && /(package\.json|pnpm-lock\.yaml)$/.test(f.nom)) { f.avant = texteDe(f.nom, origine); f.apres = texteDe(f.nom, p.head.sha); }
+  for (const f of fichiers) if (f.statut === "modified" && (/(package\.json|pnpm-lock\.yaml)$/.test(f.nom) || f.nom === FICHIER_BASE)) { f.avant = texteDe(f.nom, origine); f.apres = texteDe(f.nom, p.head.sha); }
+  if (BRANCHE_BASE.test(pr.branche)) {
+    const bases = basesDocker(fichiers.find((f) => f.nom === FICHIER_BASE)?.apres ?? "").bases;
+    const dates = Object.fromEntries(await Promise.all(bases.map(async (b) => [`${b.nom}:${b.etiquette}@${b.condensat}`, await dateImage(b)])));
+    return { pr, commits, fichiers, dates, essais: Object.fromEntries(ESSAIS_BASE.map((e) => [e, e.endsWith(".yml") ? essaiDe(e, pr.tete) : essaiJoue(lireVerdict(pr.tete), e)])) };
+  }
   const lock = fichiers.find((f) => f.nom === "pnpm-lock.yaml" && f.apres);
   const avis = {}, publications = {};
   if (lock) await Promise.all(changements(lock.avant, lock.apres).filter((x) => x.de).map(async (x) => {
@@ -95,17 +115,17 @@ async function passage(o) {
   if (!etat.enCours) {
     // état perdu (artefact expiré, exécution coupée après la fusion) : une fusion récente faite par ce programme est reprise
     const f = api("pulls?state=closed&base=main&sort=updated&direction=desc&per_page=30").find((p) => p.merged_at && p.user.login === DEPENDABOT.login && new Date(maintenant) - new Date(p.merged_at) < 86_400_000 && !(etat.suivies ?? []).includes(p.number) && api(`pulls/${p.number}`).merged_by?.login === "github-actions[bot]");
-    if (f) etat.enCours = { numero: f.number, nom: f.title, elements: [], commit: f.merge_commit_sha, date: f.merged_at };
+    if (f) etat.enCours = { base: BRANCHE_BASE.test(f.head.ref), numero: f.number, nom: f.title, elements: [], commit: f.merge_commit_sha, date: f.merged_at };
   }
   if (etat.enCours) {
     const e = etat.enCours;
-    const site = await lireSite();
+    const site = e.base ? null : await lireSite();
     const tete = api("commits/main").sha;
     const contient = Boolean(site?.commit && site.commit !== e.commit && /^[0-9a-f]{40}$/.test(site.commit) && ["ahead", "identical"].includes(api(`compare/${e.commit}...${site.commit}`).status));
-    const image = api(`actions/workflows/web-image.yml/runs?head_sha=${e.commit}&per_page=20`).workflow_runs.sort((a, b) => b.id - a.id)[0];
+    const image = api(`actions/workflows/${e.base ? "postgres-image" : "web-image"}.yml/runs?head_sha=${e.commit}&per_page=20`).workflow_runs.sort((a, b) => b.id - a.id)[0];
     // « Image web » finit en échec après publication tant que le nouveau paquet n'est pas privé (PRIVE-1) : seule la publication compte
     const publiee = image?.status === "completed" && api(`actions/runs/${image.id}/jobs`).jobs.flatMap((j) => j.steps ?? []).some((s) => s.name.startsWith("Signer l'image") && s.conclusion === "success");
-    const s = suivre({ enCours: e, site, contient, mainAvance: tete !== e.commit, ci: conclusion(choisirExecution(api(`actions/workflows/ci.yml/runs?head_sha=${e.commit}&per_page=100`).workflow_runs, e.commit)), image: publiee ? "success" : conclusion(image), maintenant });
+    const s = (e.base ? suivreBase : suivre)({ enCours: e, site, contient, mainAvance: tete !== e.commit, ci: conclusion(choisirExecution(api(`actions/workflows/ci.yml/runs?head_sha=${e.commit}&per_page=100`).workflow_runs, e.commit)), image: publiee ? "success" : conclusion(image), maintenant });
     console.log(`mise à jour en cours (${e.nom}) : ${s.etat}`);
     if (s.etat === "refusée") {
       if (!essai) {
@@ -114,19 +134,21 @@ async function passage(o) {
       }
     }
     if (s.etat === "installée") etat.installees.push({ nom: e.nom, date: maintenant.slice(0, 10) });
-    if (["installée", "refusée"].includes(s.etat)) { etat.suivies = [...(etat.suivies ?? []), e.numero].slice(-50); delete etat.enCours; }
+    if (["installée", "publiée", "refusée"].includes(s.etat)) { etat.suivies = [...(etat.suivies ?? []), e.numero].slice(-50); delete etat.enCours; }
     sauver();
     if (s.message && s.message !== etat.dernier) { await dire(s.etat, s.message); etat.dernier = s.message; }
   }
   if (inter.nouveaux) {
-    const liste = api("pulls?state=open&base=main&per_page=100").filter((p) => p.user.login === DEPENDABOT.login && /^dependabot\/npm_and_yarn\//.test(p.head.ref));
+    const liste = api("pulls?state=open&base=main&per_page=100").filter((p) => p.user.login === DEPENDABOT.login && [BRANCHE_NPM, BRANCHE_BASE].some((b) => b.test(p.head.ref)));
     const exposes = new Set(lireDepot().elements.filter((e) => e.expose === "oui").flatMap((e) => e.reperes).filter((r) => r.startsWith("npm:")).map((r) => r.slice(4).replace(/(.)@[^@]*$/, "$1")));
     const [deja, fenetre] = [refusees("all"), fenetreLibre(epoch)];
     const heureParis = execFileSync("bash", ["ops/securite/fenetres.sh", "paris", String(epoch)], { encoding: "utf8" }).trim();
     const refus = [];
     for (const p of liste) {
       const d = await dossier(p.number);
-      const r = deciderFusion({ ...d, exposes, inter, refusees: deja, enCours: etat.enCours, fenetre, heureParis, gel: process.env.MAJ_GEL_COLLECTE, maintenant });
+      const base = BRANCHE_BASE.test(d.pr.branche);
+      const commun = { ...d, inter, refusees: deja, enCours: etat.enCours, fenetre, maintenant };
+      const r = base ? deciderFusionBase({ ...commun, interBase: process.env.MAJ_AUTO_POSTGRES }) : deciderFusion({ ...commun, exposes, heureParis, gel: process.env.MAJ_GEL_COLLECTE });
       console.log(`PR ${p.number} (${p.title.slice(0, 70)}) : ${r.action} — ${r.raison}`);
       const cle = `${d.pr.tete}|${r.raison}`;
       if (r.action === "refuser" && etat.dites[p.number] !== cle) { refus.push(`• PR ${p.number} — ${p.title.slice(0, 90)} : ${r.raison}`); etat.dites[p.number] = cle; }
@@ -134,12 +156,12 @@ async function passage(o) {
       // `sha` : GitHub refuse la fusion si la PR a reçu quoi que ce soit depuis la lecture
       const m = JSON.parse(gh("api", "-X", "PUT", `repos/${depot}/pulls/${p.number}/merge`, "-f", `sha=${d.pr.tete}`, "-f", "merge_method=merge"));
       if (!m.merged) throw new Error(`fusion de la PR ${p.number} refusée par GitHub`);
-      etat.enCours = { numero: p.number, nom: r.nom, elements: r.elements, commit: m.sha, date: maintenant };
+      etat.enCours = { base, numero: p.number, nom: r.nom, elements: r.elements, commit: m.sha, date: maintenant };
       sauver();
       // une fusion faite avec le jeton interne ne déclenche aucun workflow : essais et publication lancés ici, sur main
       gh("workflow", "run", "ci.yml", "-R", depot, "--ref", "main", "-f", "apres_fusion=true");
-      gh("workflow", "run", "web-image.yml", "-R", depot, "--ref", "main", "-f", `publier_commit=${m.sha}`);
-      await dire("fusion", `🔧 **Mise à jour fusionnée seule** : ${r.nom} (${r.raison}). Essais de main, puis installation avec retour automatique.`);
+      gh("workflow", "run", base ? "postgres-image.yml" : "web-image.yml", "-R", depot, "--ref", "main", "-f", `publier_commit=${m.sha}`);
+      await dire("fusion", `🔧 **Mise à jour fusionnée seule** : ${r.nom} (${r.raison}). Essais de main, puis ${base ? "publication de l'image" : "installation avec retour automatique"}.`);
     }
     for (const n of Object.keys(etat.dites)) if (!liste.some((p) => String(p.number) === n)) delete etat.dites[n];
     for (const m of decouper("decision", "✋ **Mises à jour qui attendent une décision**", refus)) await dire(m.type, m.texte);

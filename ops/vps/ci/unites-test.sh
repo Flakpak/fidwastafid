@@ -12,6 +12,7 @@ declare -A ATTENDU=(
   [fws-derive.timer]='Mon *-*-* 07:10:00 Europe/Paris'
   [fws-images-sauvegarde.timer]='*-*-* 02:40:00'
   [fws-redemarrage.timer]='*-*-* 03:30:00 Europe/Paris'
+  [fws-base-auto.timer]='*-*-* 13:10:00 UTC'
   [fws-sauvegarde-base.timer]='Sun *-*-* 04:15:00'
   [fws-sauvegarde-dump.timer]='*-*-* 00,06,12,18:35:00'
   [fws-sauvegarde-wal.timer]='*-*-* *:03/15:00'

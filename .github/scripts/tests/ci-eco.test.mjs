@@ -98,7 +98,7 @@ test("PRIVE-1 : le paquet privé n'est créé qu'après le verdict, sur les troi
     const etapes = workflow(f).split(/\n {6}- /);
     const verdict = etapes.findIndex((e) => e.includes("attendre-ci.mjs")), paquet = etapes.findIndex((e) => e.includes("ops/images/paquet-prive.sh"));
     assert.ok(verdict > 0 && paquet > verdict, f);
-    const condition = f === "web-image.yml" ? "if: ${{ github.event_name == 'push' || inputs.publier_commit != '' }}" : "if: ${{ github.event_name == 'push' }}";
+    const condition = f !== "caddy-image.yml" ? "if: ${{ github.event_name == 'push' || inputs.publier_commit != '' }}" : "if: ${{ github.event_name == 'push' }}";
     assert.ok(etapes[verdict].includes(condition) && !etapes[verdict].includes("continue-on-error"), f);
     assert.ok(etapes.slice(verdict + 1, paquet + 1).every((e) => !/always\(\)|failure\(\)|cancelled\(\)/.test(e)), f);
     assert.ok(etapes.slice(1, verdict).every((e) => !/docker push|push: true/.test(e)), f);
