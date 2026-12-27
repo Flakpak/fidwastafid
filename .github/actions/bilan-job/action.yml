@@ -1,0 +1,28 @@
+# .github/actions/bilan-job/action.yml — SRC-8 : dépose le bilan d'un job de collecte pour le job « message-fin », qui envoie le
+# message Discord unique. À appeler avec `if: always()`, après la dernière étape utile : même en échec ou coupé par sa limite,
+# le job laisse son bilan. S'il manque quand même, le message le dit.
+name: Bilan du job pour le message de fin de collecte
+description: Résultat des étapes, incidents du robot, alertes et photos du job, en artefact gardé un jour.
+
+inputs:
+  job:
+    description: "Nom du job, tel que dans le workflow."
+    required: true
+  etapes:
+    description: "toJSON(steps) du job ; seuls les résultats sont gardés."
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        STEPS_JSON: ${{ inputs.etapes }}
+      run: node .github/scripts/preparer-bilan.mjs "$RUNNER_TEMP/bilan-job"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: bilan-${{ inputs.job }}-${{ github.run_id }}
+        path: ${{ runner.temp }}/bilan-job/
+        retention-days: 1
+        if-no-files-found: error
+        overwrite: true

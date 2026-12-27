@@ -167,7 +167,7 @@ console.log("SRC-8 — registre, workflow, migration");
   const attendues = lireSourcesAttendues(yml.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1]);
   check("les six sont attendues, en dernier", attendues.slice(23).join() === SLUGS_SRC8.join());
   check("migration idempotente : enseignes et liste", SLUGS_SRC8.every((s) => sql.includes(`('${s}', '${C[s].nom.replace("'", "''")}')`)) && /on conflict \(slug\) do nothing/.test(sql) && !/\b(drop|delete|update)\b/i.test(sql.replace(/^--.*$/gm, "")));
-  const skechers = yml.slice(yml.indexOf("\n  skechers:\n"), yml.indexOf("\n  verification-disparus:\n"));
+  const skechers = yml.slice(yml.indexOf("\n  skechers:\n"), yml.indexOf("\n  message-fin:\n"));
   check("Skechers : son propre job, 15 minutes au plus de collecte et d'insertion", [...skechers.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].reduce((t, m) => t + Number(m[1]), 0) === 15);
   check("la vérification attend la fin de Skechers, avec un budget réduit", /verification-disparus:\n(?: +#.*\n)* +needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]/.test(yml) && BUDGETS_PAR_SOURCE_MS.skechers + 5 * 60_000 < 17 * 60_000);
   check("contrôle de la clé avant la collecte de Skechers", skechers.indexOf("controler-cle-robot") > 0 && skechers.indexOf("controler-cle-robot") < skechers.indexOf("scraper-skechers"));
@@ -187,7 +187,7 @@ console.log("SRC-8 — registre, workflow, migration");
   check("une enseigne bloquée s'arrête avant la limite du job : budget de lecture plus une minute, 7 minutes d'insertion", CINQ.every((s) => { const u = s.replace("-", "_"); return limite(`scraping_${u}`) === C[s].budgetMs / 60_000 + 1 && limite(`insertion_${u}`) === 7; }));
   check("lecture des cinq : 18 minutes au plus", CINQ.reduce((t, s) => t + C[s].budgetMs, 0) === 18 * 60_000);
   check("contrôle de la clé avant la première enseigne", cinq.indexOf("run controler-cle-robot") > 0 && cinq.indexOf("run controler-cle-robot") < cinq.indexOf("scraper-delonghi"));
-  check("la vérification des offres et celle des sources attendent les trois jobs", (yml.match(/^ {4}needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]$/gm) ?? []).length === 2);
+  check("la vérification des offres, celle des sources et le message attendent les trois jobs", (yml.match(/^ {4}needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]$/gm) ?? []).length === 3);
   const recus = [...verification.matchAll(/name: (etat-robot-\S+ \S+ \S+)/g)].map((m) => m[1]);
   const envoyes = [cinq, skechers, pipeline].map((b) => b.match(/name: (etat-robot-\S+ \S+ \S+)/)?.[1]);
   check("état du robot des trois jobs reçu, celui de « pipeline » en dernier", envoyes.every((n) => recus.includes(n)) && recus.length === 3 && recus.at(-1) === envoyes[2]);
@@ -216,14 +216,9 @@ console.log("SRC-8 — registre, workflow, migration");
     return r.code === 0 && r.sortie.includes(`enregistrer-echec-scraping ${s} coupee`) && !r.sortie.includes(`run scraper-${s}`);
   }));
   check("non coupée : son collecteur est lancé", SLUGS_SRC8.every((s) => jouer(s, "").sortie.includes(`run scraper-${s}`)));
-  check("sources d'un autre job : exactement celles qui ne sont pas dans « pipeline »", [...SOURCES_AUTRE_JOB].sort().join() === [...SLUGS_SRC8].sort().join());
-  const bilan = (l) => evaluerSources({ attendues: ["kiabi", ...CINQ], lignes: [{ source: "kiabi", cause: "ok", inseres: 1, interrompu: false }, ...l], etapes: { scraping: { outcome: "success" } } });
-  const finies = bilan(CINQ.map((source, i) => ({ source, cause: "ok", inseres: 10 + i, interrompu: false })));
-  check("message : job à part déjà fini → les cinq enseignes avec leurs vrais nombres, run complet", statutRun(finies) === "complet" && finies.slice(1).map((s) => s.inseres).join() === "10,11,12,13,14");
-  const enCours = bilan([{ source: "delonghi", cause: "ok", inseres: 10, interrompu: false }]);
-  check("message : job à part pas fini → « pas encore de résultat », jamais « complet »", statutRun(enCours) === "partiel" && enCours.slice(2).every((s) => s.detail === "pas encore de résultat (job à part)"));
-  const sources = evaluerSources({ attendues: ["kiabi", "skechers"], lignes: [{ source: "kiabi", cause: "ok", inseres: 1, interrompu: false }] });
-  check("message de fin de run : Skechers sans résultat est signalé, jamais annoncé « complet »", statutRun(sources) === "partiel" && /job à part/.test(sources[1].detail));
+  check("sources d'un autre job : exactement celles de SRC-8", Object.values(SOURCES_AUTRE_JOB).flat().sort().join() === [...SLUGS_SRC8].sort().join());
+  const muette = evaluerSources({ attendues: ["kiabi", "skechers"], lignes: [{ source: "kiabi", cause: "ok", inseres: 1, interrompu: false }] });
+  check("source sans résultat : jamais annoncée « complet » (cas détaillés : message-fin.test.mjs)", statutRun(muette) === "partiel" && muette[1].statut === "echec");
 }
 
 if (echecs) {

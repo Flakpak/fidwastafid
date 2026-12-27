@@ -27,6 +27,15 @@ export function noterNonPubliees(resume, dossier) {
   completerFichierRun(NOMBRES, Object.fromEntries(resume.map((l) => [l.source, l.motifs?.image_absente ?? 0])), dossier);
 }
 
+/** Photos non lues d'un job à part (SRC-8) : la publication ne les a pas comptées, leur nombre vient de la lecture elle-même. */
+export function photosHorsPublication(dossier) {
+  return Object.entries(lireFichierRun(CAUSES, dossier))
+    .map(([source, causes]) => ({ source, n: Object.values(causes).reduce((a, b) => a + b, 0), causes: Object.entries(causes).sort(([, x], [, y]) => y - x).map(([c]) => c) }))
+    .filter(({ n }) => n > 0)
+    .sort((a, b) => b.n - a.n || (a.source < b.source ? -1 : 1))
+    .map(({ source, n, causes }) => `${source} : ${n} photo(s) non lue(s) (${causes.slice(0, 3).join(", ")})`);
+}
+
 /** Une ligne par source concernée, la plus touchée d'abord. */
 export function lignesPhotosNonLues(dossier) {
   const causes = lireFichierRun(CAUSES, dossier);
