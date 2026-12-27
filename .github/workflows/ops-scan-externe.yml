@@ -43,8 +43,9 @@ jobs:
           [[ "$CIBLE" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "FWS_CIBLE n'est pas une adresse IPv4 : scan NON VALABLE"; exit 2; }
           # dossier de la machine GitHub, détruite après le passage ; jamais conservé en artefact
           d="$(mktemp -d)"
-          # 200 paquets par seconde au plus : 65 535 ports en 6 à 11 minutes, un seul nouvel essai par port
-          options=(-sS -Pn -n -T3 --max-rate 200 --max-retries 1)
+          # 200 paquets par seconde, ni plus ni moins : 65 535 ports en 11 minutes environ, un seul nouvel essai par port.
+          # Sans --min-rate, nmap ralentit seul devant un serveur muet (5 ports par seconde) et dépasse la limite (27/12/2026).
+          options=(-sS -Pn -n -T3 --min-rate 200 --max-rate 200 --max-retries 1)
           nmap_discret() { sudo nmap "${options[@]}" "$@" >/dev/null 2>&1 || echo "nmap : arrêt anormal"; }
           nmap_discret -p 443 -oX "$d/avant.xml" fidwastafid.com
           printf '%s\n' "$CIBLE" > "$d/cible"   # lue dans un fichier : absente de la liste des processus
