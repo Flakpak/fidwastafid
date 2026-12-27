@@ -1,31 +1,71 @@
-# ops-scan-externe.yml — scan externe du serveur depuis un runner GitHub (preuve SOCLE-1).
-# L'adresse du serveur vient du secret FWS_CIBLE (gh secret set) : elle n'est ni écrite ni affichée.
-# Le rapport ne donne que « ouvert » ou « fermé ».
+# ops-scan-externe.yml — scan externe du serveur depuis un exécuteur GitHub (SOCLE-1, étendu par SEC-AUTO-2) : 65 535 ports TCP.
+# Jamais depuis le serveur ni depuis un poste. L'adresse vient du secret FWS_CIBLE : ni écrite ni affichée, le journal ne donne
+# que des numéros de ports (ops/securite/scan-ports.mjs ; la sortie de nmap n'est jamais affichée).
+# Attendu : AUCUN port ouvert, 443 compris (seul Cloudflare y accède). Témoin : le même outil, avec les mêmes options, doit voir
+# fidwastafid.com:443 ouvert avant ET après ; sinon le scan est NON VALABLE, jamais « bon ».
+# IPv4 seulement (décision du 27/12/2026) : « IPv6 non testé de l'extérieur » est écrit dans chaque résumé.
+# Alerte Discord : port ouvert, scan non valable, échec. « Pas de scan réussi depuis 8 jours » : surveillance-site.yml.
 name: ops-scan-externe
 
 on:
+  schedule:
+    # le mercredi, hors des vagues et des sauvegardes (15:41 à Paris l'hiver, 16:41 l'été)
+    - cron: "41 14 * * 3"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ops-scan-externe
+  cancel-in-progress: false
+
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: Sondes TCP depuis Internet
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: ops/securite
+
+      - name: Installer nmap
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends nmap >/dev/null
+
+      - name: Scan des 65 535 ports TCP, témoin avant et après
+        id: scan
         env:
-          FWS_CIBLE: ${{ secrets.FWS_CIBLE }}
+          CIBLE: ${{ secrets.FWS_CIBLE }}
         run: |
-          set +x
-          [ -n "$FWS_CIBLE" ] || { echo "secret FWS_CIBLE absent"; exit 1; }
-          echo "::add-mask::$FWS_CIBLE"
-          sonde() { # nom port
-            if timeout 6 bash -c "exec 3<>/dev/tcp/${FWS_CIBLE}/$2" 2>/dev/null; then echo "SCAN|$1|port $2|ouvert"; else echo "SCAN|$1|port $2|fermé"; fi
-          }
-          sonde ssh 22
-          sonde https_hors_cloudflare 443
-          sonde conteneur_de_test_publie 18080
-          sonde recette 8444
-          sonde http 80
-          sonde tailscale_ssh_alt 2222
+          set -uo pipefail
+          [ -n "$CIBLE" ] || { echo "secret FWS_CIBLE absent : scan NON VALABLE"; exit 2; }
+          echo "::add-mask::$CIBLE"
+          [[ "$CIBLE" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "FWS_CIBLE n'est pas une adresse IPv4 : scan NON VALABLE"; exit 2; }
+          # dossier de la machine GitHub, détruite après le passage ; jamais conservé en artefact
+          d="$(mktemp -d)"
+          # 200 paquets par seconde au plus : 65 535 ports en 6 à 11 minutes, un seul nouvel essai par port
+          options=(-sS -Pn -n -T3 --max-rate 200 --max-retries 1)
+          nmap_discret() { sudo nmap "${options[@]}" "$@" >/dev/null 2>&1 || echo "nmap : arrêt anormal"; }
+          nmap_discret -p 443 -oX "$d/avant.xml" fidwastafid.com
+          printf '%s\n' "$CIBLE" > "$d/cible"   # lue dans un fichier : absente de la liste des processus
+          nmap_discret -p 1-65535 --host-timeout 24m -oX "$d/cible.xml" -iL "$d/cible"
+          nmap_discret -p 443 -oX "$d/apres.xml" fidwastafid.com
+          sudo chown -R "$USER" "$d"
+          code=0
+          node ops/securite/scan-ports.mjs --cible "$d/cible.xml" --temoin-avant "$d/avant.xml" --temoin-apres "$d/apres.xml" > "$d/resume" || code=$?
+          cat "$d/resume"
+          { echo "### Scan externe"; echo '```'; cat "$d/resume"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "ouverts=$(sed -n 's/^PORTS OUVERTS : //p' "$d/resume")" >> "$GITHUB_OUTPUT"
+          exit "$code"
+
+      - name: Alerte Discord (port ouvert, scan non valable ou en échec)
+        if: ${{ failure() || cancelled() }}
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          OUVERTS: ${{ steps.scan.outputs.ouverts }}
+        run: |
+          set -uo pipefail
+          [ -n "$WEBHOOK" ] || { echo "webhook absent : alerte non envoyée"; exit 1; }
+          if [ -n "$OUVERTS" ]; then texte="🚨 Scan externe : port(s) ouvert(s) sur le serveur : $OUVERTS (attendu : aucun)."; else texte="⚠️ Scan externe NON VALABLE : aucune conclusion sur les ports du serveur."; fi
+          printf 'url = "%s"\n' "$WEBHOOK" | curl -fsS -o /dev/null -K - -H 'Content-Type: application/json' \
+            --data "{\"content\":\"$texte IPv6 non testé de l'extérieur. Voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\",\"allowed_mentions\":{\"parse\":[]}}"
