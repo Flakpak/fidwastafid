@@ -199,7 +199,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
 // ------------------------------------------------------------------
 console.log("workflow — isolement des sources et étapes aval");
 const debutJob = WORKFLOW.indexOf("\n  pipeline:\n");
-const finJob = WORKFLOW.indexOf("\n  verification-disparus:\n");
+const finJob = WORKFLOW.indexOf("\n  message-fin:\n"); // le message a son job (SRC-8) : tests/message-fin.test.mjs
 const corps = WORKFLOW.slice(debutJob, finJob);
 // Étapes : { nom, id, si, continuer, commande }, lues par blocs « - name: » / « - uses: » / « - run: ».
 const etapes = [];
@@ -228,12 +228,11 @@ for (const [source, [scraping, insertion]] of principales) {
   const siFichier = [...SLUGS_SRC6, ...SLUGS_SRC8].includes(source) ? ` && steps.${scraping}.outputs.fichier != ''` : "";
   check(`${source} : insertion seulement si le scraping a réussi`, parId(insertion)?.si === `steps.${scraping}.outcome == 'success'${siFichier}`);
 }
-for (const id of [...Object.keys(ETAPES_AVAL), "fin_run"]) {
+for (const id of Object.keys(ETAPES_AVAL)) {
   check(`étape ${id} : exécutée sauf annulation`, parId(id)?.si === "${{ !cancelled() }}");
 }
-check("ordre : étapes aval après toutes les sources", ["publication", "expiration_auto_draft", "revalidation", "fin_run"].every((id) => etapes.indexOf(parId(id)) > etapes.indexOf(parId("insertion_biougnach"))));
-check("anciennes alertes séparées retirées du job (un seul message)", !corps.includes("signaler-robots") && !corps.includes("signaler-run\n") && corps.includes("signaler-fin-run"));
-check("le message reçoit les résultats des étapes", /STEPS_JSON: \$\{\{ toJSON\(steps\) \}\}/.test(corps) && /RUN_ID: \$\{\{ github\.run_id \}\}/.test(corps));
+check("ordre : étapes aval après toutes les sources", ["publication", "expiration_auto_draft", "revalidation"].every((id) => etapes.indexOf(parId(id)) > etapes.indexOf(parId("insertion_biougnach"))));
+check("anciennes alertes séparées retirées du job (un seul message)", !corps.includes("signaler-robots") && !corps.includes("signaler-run\n") && !corps.includes("signaler-fin-run"));
 check("enregistrement d'échec Bringo sous le nom canonique", !/enregistrer-echec-scraping bringo (injoignable|rien_retenu)/.test(corps) && /enregistrer-echec-scraping bringo-casablanca injoignable/.test(corps));
 
 // Simulation des règles de GitHub Actions : l'échec forcé d'une étape ne doit empêcher ni les
@@ -265,7 +264,7 @@ function simuler(echouant) {
   return { resultats, jobEnEchec, journal };
 }
 const tous = principales.flatMap(([, ids]) => ids);
-const aval = [...Object.keys(ETAPES_AVAL), "fin_run"];
+const aval = Object.keys(ETAPES_AVAL);
 {
   const s = simuler(new Set());
   check("simulation sans échec : toutes les sources et étapes aval réussissent", [...tous, ...aval].every((id) => s.resultats[id] === "success") && !s.jobEnEchec);
@@ -274,16 +273,16 @@ for (const [source, [scraping, insertion]] of principales) {
   const s = simuler(new Set([scraping]));
   const autres = tous.filter((id) => ![scraping, insertion].includes(id));
   check(`échec forcé du scraping de ${source} : ${autres.length} autres étapes de sources exécutées`, autres.every((id) => s.resultats[id] === "success"));
-  check(`échec forcé du scraping de ${source} : insertion sautée, étapes aval et message exécutés`, s.resultats[insertion] === "skipped" && aval.every((id) => s.resultats[id] === "success"));
+  check(`échec forcé du scraping de ${source} : insertion sautée, étapes aval exécutées`, s.resultats[insertion] === "skipped" && aval.every((id) => s.resultats[id] === "success"));
   check(`échec forcé du scraping de ${source} : le job reste vert (échec porté par le message)`, !s.jobEnEchec);
   const t = simuler(new Set([insertion]));
   check(`échec forcé de l'insertion de ${source} : les autres sources et l'aval continuent`, tous.filter((id) => id !== insertion).every((id) => t.resultats[id] === "success") && aval.every((id) => t.resultats[id] === "success"));
 }
 {
   const s = simuler(new Set(tous.filter((id) => id.startsWith("scraping"))));
-  check("tous les scrapings en échec : étapes aval et message exécutés", aval.every((id) => s.resultats[id] === "success"));
+  check("tous les scrapings en échec : étapes aval exécutées", aval.every((id) => s.resultats[id] === "success"));
   const t = simuler(new Set(["publication"]));
-  check("publication en échec : les étapes suivantes et le message s'exécutent, job en échec signalé", ["expiration_auto_draft", "revalidation", "fin_run"].every((id) => t.resultats[id] === "success") && t.jobEnEchec);
+  check("publication en échec : les étapes suivantes s'exécutent, job en échec signalé", ["expiration_auto_draft", "revalidation"].every((id) => t.resultats[id] === "success") && t.jobEnEchec);
 }
 
 // ------------------------------------------------------------------

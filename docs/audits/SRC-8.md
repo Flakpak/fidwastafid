@@ -35,7 +35,21 @@ De'Longhi, Puma, Dolidol, King Jouet et Gobébé quittent le job `pipeline` pour
 
 **Quand des offres arrivent-elles après la publication ?** Seulement si le job `pipeline` finit avant le nouveau : une journée courte (11 à 14 min du 23 au 26/12, SRC-6 non compris), plusieurs enseignes de SRC-6 coupées ou refusées, ou un démarrage tardif du nouveau job. Avec SRC-6 en service, `pipeline` dure 23 min ou plus, même un jour court, le nouveau job 17 : cas rare. Gobébé, dernière collectée, serait la première touchée. Même règle pour Skechers.
 
-**Message Discord de fin de collecte.** Il part du job `pipeline`. Si le nouveau job a fini, les cinq enseignes y ont leurs vrais nombres. Sinon : « pas encore de résultat (job à part) », et la collecte est annoncée partielle, jamais complète. Dans tous les cas, leurs incidents du robot et leurs photos refusées restent dans le journal de leur job. Correction la plus simple, non faite : envoyer le message depuis un petit job qui attend les trois collectes et reçoit leurs états ; une à deux minutes GitHub de plus par jour.
+**Message Discord de fin de collecte (27/12/2026).** Un seul message, envoyé par le job `message-fin` une fois les trois collectes finies. Chaque job lui laisse un bilan (résultat des étapes, incidents du robot, alertes, photos non lues), gardé un jour ; aucune sortie d'étape n'y figure.
+
+| Cas | Message | Essai |
+|---|---|---|
+| Tout réussi | COMPLET, 29 sources sur 29, vrais nombres | `message-fin.test.mjs` |
+| Une enseigne en échec | PARTIEL, enseigne et cause nommées | idem |
+| Un job annulé, non lancé ou coupé par sa limite | le message part, PARTIEL ; job nommé, sources déjà déposées avec leurs vrais nombres | idem |
+| Une enseigne coupée par `SOURCES_COUPEES` | COMPLET, « coupée par l'interrupteur » | idem |
+| État d'un job illisible | dit dans le message ; PARTIEL seulement si une source manque ou si le job a échoué | idem |
+| Message non envoyé | alerte GitHub `alerte-message-fin` | idem |
+
+- Publication, expirations et mise à jour du site restent dans `pipeline`. `verification-disparus` n'attend pas ce job.
+- Place : si les 29 sources ne tiennent pas à une ligne chacune sous 2 000 caractères, les sources « ok » sont groupées par résultat (« déjà en base : inwi 0, kiabi 0 »), et c'est le résumé qui est coupé.
+- Photos des jobs à part : « N photo(s) non lue(s) », nombre venu de la lecture ; la publication, dans `pipeline`, ne les compte pas.
+- Un parcours interrompu (« dégradée ») rend toujours la collecte partielle, comme avant.
 
 ### Durées, un jour chargé (base du 19/12, la plus longue des 13 dernières collectes)
 
@@ -57,7 +71,8 @@ Calcul sur les 13 collectes du 14 au 26/12, stocks entrés, chaque job arrondi �
 |---|---|
 | Aujourd'hui (mesuré) | 840 |
 | SRC-6 et SRC-8, avant ce changement | 1 990 |
-| SRC-6 et SRC-8, après | **2 050** |
-| OFFRES-1 compris, avant, puis après | 2 020, puis **2 080** |
+| SRC-6 et SRC-8, après | 2 050 |
+| OFFRES-1 compris, avant, puis après | 2 020, puis 2 080 |
+| Avec le job du message (1 à 2 min par jour) : SRC-6 et SRC-8, puis OFFRES-1 compris | **2 080 à 2 110**, puis **2 110 à 2 140** |
 
-Soit 60 minutes de plus par mois. Sans coût tant que le dépôt est public ; une fois privé, 3 000 minutes sont comprises par mois, essais des PR en plus de la collecte.
+Soit 60 minutes de plus par mois pour la collecte en parallèle, et 30 à 60 pour le message (estimation). Sans coût tant que le dépôt est public ; une fois privé, 3 000 minutes sont comprises par mois, essais des PR en plus de la collecte.

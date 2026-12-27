@@ -23,7 +23,7 @@ export function separerEditions(resume) {
   return { editions: editions.map((t) => t.slice(0, LIMITE_DISCORD)), reste };
 }
 
-/** Étapes du workflow de chaque source attendue : [scraping, insertion] (ids du job `pipeline`). */
+/** Étapes du workflow de chaque source attendue : [scraping, insertion] (ids dans son job). */
 export const ETAPES_SOURCES = {
   "bringo-casablanca": ["scraping", "insertion"],
   inwi: ["scraping_inwi", "insertion_inwi"],
@@ -56,8 +56,14 @@ export const ETAPES_SOURCES = {
   skechers: ["scraping_skechers", "insertion_skechers"],
 };
 
-/** Sources collectées par un autre job (nouvelles-enseignes, skechers) : leurs étapes ne sont pas celles du job « pipeline », qui envoie le message. */
-export const SOURCES_AUTRE_JOB = ["delonghi", "puma", "dolidol", "king-jouet", "gobebe", "skechers"];
+/** Jobs de collecte et sources des jobs à part ; toutes les autres sources sont dans « pipeline ». */
+export const JOB_PRINCIPAL = "pipeline";
+export const SOURCES_AUTRE_JOB = {
+  "nouvelles-enseignes": ["delonghi", "puma", "dolidol", "king-jouet", "gobebe"],
+  skechers: ["skechers"],
+};
+export const JOBS_COLLECTE = [JOB_PRINCIPAL, ...Object.keys(SOURCES_AUTRE_JOB)];
+export const jobDeSource = (source) => Object.keys(SOURCES_AUTRE_JOB).find((j) => SOURCES_AUTRE_JOB[j].includes(source)) ?? JOB_PRINCIPAL;
 
 /** Étapes aval : exécutées quel que soit le résultat des sources (50ᵉ amendement). */
 export const ETAPES_AVAL = {
@@ -158,13 +164,23 @@ export function analyserIncidents(incidents = []) {
   return { domaines, urlsRefusees, suspendus, sansSignature };
 }
 
+/** Pourquoi une source n'a laissé aucune ligne, vu de son job ; null si le job ne l'explique pas. */
+function raisonJob(bilan) {
+  if (!bilan) return null;
+  if (bilan.resultat === "cancelled") return `job ${bilan.job} annulé ou coupé avant la fin`;
+  if (bilan.resultat === "skipped") return `job ${bilan.job} non exécuté`;
+  if (bilan.resultat === "failure") return `job ${bilan.job} en échec`;
+  return bilan.lisible ? null : `état du job ${bilan.job} illisible`;
+}
+
 /**
  * Résultat de chaque source attendue.
  * @param {{ attendues: string[], lignes: Array<{ source: string, cause: string, extraits?: number, retenus?: number, inseres?: number, interrompu?: boolean | null }>,
- *   etapes?: Record<string, { outcome?: string }>, incidents?: ReturnType<typeof analyserIncidents> }} entree
+ *   etapes?: Record<string, { outcome?: string }>, incidents?: ReturnType<typeof analyserIncidents>,
+ *   bilans?: ReturnType<typeof import("./bilansJobs.mjs").lireBilans> }} entree `bilans` : pour dire pourquoi une source n'a pas de ligne.
  * @returns {Array<{ source: string, statut: "ok" | "degrade" | "echec", cause: string | null, inseres: number, refus: number, detail: string }>}
  */
-export function evaluerSources({ attendues, lignes, etapes = {}, incidents = analyserIncidents([]) }) {
+export function evaluerSources({ attendues, lignes, etapes = {}, incidents = analyserIncidents([]), bilans = [] }) {
   return attendues.map((source) => {
     // Plusieurs lignes pour une source (étape rejouée) : la dernière du run.
     const ligne = [...lignes].reverse().find((l) => l.source === source);
@@ -173,9 +189,6 @@ export function evaluerSources({ attendues, lignes, etapes = {}, incidents = ana
     const hote = fragment ? [...incidents.domaines.keys()].find((h) => h.endsWith(fragment)) : undefined;
     const causeDomaine = hote ? `robots.txt de ${hote} : ${incidents.domaines.get(hote)}` : null;
 
-    if (!ligne && SOURCES_AUTRE_JOB.includes(source)) {
-      return { source, statut: "echec", cause: null, inseres: 0, refus, detail: ["pas encore de résultat (job à part)", causeDomaine].filter(Boolean).join(" — ") };
-    }
     if (!ligne) {
       const [scraping, insertion] = ETAPES_SOURCES[source] ?? [];
       const sortie = (id) => etapes[id]?.outcome;
@@ -186,7 +199,9 @@ export function evaluerSources({ attendues, lignes, etapes = {}, incidents = ana
             ? "étape de collecte en échec"
             : sortie(scraping) === "skipped"
               ? "étape de collecte non exécutée"
-              : "aucune ligne pipeline_runs";
+              : [sortie(scraping), sortie(insertion)].includes("cancelled")
+                ? "étape coupée avant la fin"
+                : (raisonJob(bilans.find((b) => b.job === jobDeSource(source))) ?? "aucune ligne pipeline_runs");
       return { source, statut: "echec", cause: null, inseres: 0, refus, detail: [etape, causeDomaine].filter(Boolean).join(" — ") };
     }
     const cause = ligne.cause;
@@ -227,8 +242,8 @@ const ENTETES = {
  * Priorité de conservation : en-tête, lien, bilan chiffré, étapes aval, alertes, sources en échec,
  * offres non publiées faute de photo, puis le reste ; ce qui ne tient pas est remplacé par « … et N autres ».
  */
-export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], alertes = [], photos = [], resume = [], limite = LIMITE_DISCORD, mode = null }) {
-  const statut = statutRun(sources, aval);
+export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], jobs = [], alertes = [], photos = [], resume = [], limite = LIMITE_DISCORD, mode = null }) {
+  const statut = statutRun(sources, [...aval, ...jobs]);
   const collectees = sources.filter((s) => s.statut !== "echec").length;
   const inseresTotal = sources.reduce((n, s) => n + s.inseres, 0);
   const sansInsertion = sources.filter((s) => s.inseres === 0).map((s) => s.source);
@@ -254,40 +269,81 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
   // Le contenu est celui d'avant DATA-3b ; la ligne « mode : base|api » (DATA-3b) s'y ajoute, après le lien du run, SEULEMENT
   // si elle tient sous la limite sans faire sortir une autre ligne : un message plein est identique dans les deux modes.
   const fixes = [entete, run, ...bilan].filter(Boolean);
-  const blocs = [
-    { titre: null, lignes: aval.length ? [`Étapes aval en échec : ${aval.join(", ")}`] : [] },
-    { titre: null, lignes: alertes },
-    { titre: "Sources en échec ou dégradées :", lignes: lignesSources(["echec", "degrade"]) },
-    { titre: null, lignes: photos },
-    { titre: "Sans insertion :", lignes: sansInsertion.length ? [sansInsertion.join(", ")] : [] },
-    { titre: "Sources ok :", lignes: lignesSources(["ok"]) },
-    { titre: "Résumé du run :", lignes: resume },
-  ].filter((b) => b.lignes.length > 0);
-
-  const sortie = [...fixes];
-  let longueur = sortie.join("\n").length;
-  let omises = 0;
-  const RESERVE = "… et 99 autres".length + 1;
-  for (const bloc of blocs) {
-    const lignes = bloc.titre ? [bloc.titre, ...bloc.lignes.map((l) => l)] : bloc.lignes;
-    for (const [i, ligne] of lignes.entries()) {
-      const court = ligne.length > 300 ? `${ligne.slice(0, 297)}…` : ligne;
-      if (longueur + 1 + court.length + RESERVE <= limite) {
-        sortie.push(court);
-        longueur += 1 + court.length;
-      } else if (!(bloc.titre && i === 0)) {
-        omises++;
-      } else {
-        omises += lignes.length - 1; // titre non gardé : ses lignes non plus
-        break;
-      }
-    }
-  }
-  if (omises > 0) sortie.push(`… et ${omises} autres`);
+  // Vingt-neuf sources ne tiennent pas toujours à une ligne chacune : si l'une d'elles devait être coupée, les sources ok
+  // passent en forme groupée (nom et nombre inséré), avant les photos, pour qu'aucun résultat ne manque (SRC-8).
+  const detaille = composer(fixes, blocsMessage(false), limite);
+  const { sortie } = detaille.sourcesOmises ? composer(fixes, blocsMessage(true), limite) : detaille;
   if (mode) {
     const ligneMode = `mode : ${mode}`;
     const position = [entete, run].filter(Boolean).length;
     if (sortie.join("\n").length + 1 + ligneMode.length <= limite) sortie.splice(position, 0, ligneMode);
   }
   return sortie.join("\n").slice(0, limite);
+
+  function blocsMessage(groupe) {
+    const photosEtSources = [
+      { titre: null, lignes: photos },
+      { titre: "Sans insertion :", lignes: !groupe && sansInsertion.length ? [sansInsertion.join(", ")] : [] },
+      { titre: "Sources ok :", lignes: groupe ? sourcesGroupees(sources) : lignesSources(["ok"]), sources: true },
+    ];
+    return [
+      { titre: null, lignes: aval.length ? [`Étapes aval en échec : ${aval.join(", ")}`] : [] },
+      { titre: null, lignes: jobs.length ? [`Collecte incomplète : ${jobs.join(", ")}`] : [] },
+      { titre: null, lignes: alertes },
+      { titre: "Sources en échec ou dégradées :", lignes: lignesSources(["echec", "degrade"]), sources: true },
+      ...(groupe ? photosEtSources.reverse() : photosEtSources),
+      { titre: "Résumé du run :", lignes: resume },
+    ].filter((b) => b.lignes.length > 0);
+  }
+}
+
+/** Sources ok regroupées par résultat : « • déjà en base : inwi 0, kiabi 0 », en lignes courtes. */
+function sourcesGroupees(sources) {
+  const groupes = new Map();
+  for (const s of sources.filter((x) => x.statut === "ok")) {
+    const nom = `${s.source} ${s.inseres}${s.refus ? ` (${s.refus} URL refusée(s))` : ""}`;
+    groupes.set(s.detail, [...(groupes.get(s.detail) ?? []), nom]);
+  }
+  const lignes = [];
+  for (const [detail, noms] of groupes) {
+    const debut = `• ${detail === "ok" ? "insérés" : detail} : `;
+    let ligne = debut;
+    for (const nom of noms) {
+      if (ligne !== debut && ligne.length + 2 + nom.length > 280) {
+        lignes.push(ligne);
+        ligne = debut;
+      }
+      ligne += `${ligne === debut ? "" : ", "}${nom}`;
+    }
+    lignes.push(ligne);
+  }
+  return lignes;
+}
+
+/** Assemble les blocs sous la limite ; ce qui ne tient pas est compté. `sourcesOmises` : au moins une source coupée. */
+function composer(fixes, blocs, limite) {
+  const sortie = [...fixes];
+  let longueur = sortie.join("\n").length;
+  let omises = 0;
+  let sourcesOmises = false;
+  const RESERVE = "… et 99 autres".length + 1;
+  for (const bloc of blocs) {
+    const lignes = bloc.titre ? [bloc.titre, ...bloc.lignes] : bloc.lignes;
+    for (const [i, ligne] of lignes.entries()) {
+      const court = ligne.length > 300 ? `${ligne.slice(0, 297)}…` : ligne;
+      if (longueur + 1 + court.length + RESERVE <= limite) {
+        sortie.push(court);
+        longueur += 1 + court.length;
+        continue;
+      }
+      if (bloc.sources) sourcesOmises = true;
+      if (bloc.titre && i === 0) {
+        omises += lignes.length - 1; // titre non gardé : ses lignes non plus
+        break;
+      }
+      omises++;
+    }
+  }
+  if (omises > 0) sortie.push(`… et ${omises} autres`);
+  return { sortie, sourcesOmises };
 }

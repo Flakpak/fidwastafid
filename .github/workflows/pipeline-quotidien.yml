@@ -1669,21 +1669,13 @@ jobs:
         if: always()
         run: pnpm --filter pipeline run resumer-autre
 
-      # Message Discord UNIQUE de fin de run (lot CONF-1, 50ᵉ amendement) : statut
-      # « complet / partiel / échoué », une ligne par source attendue, domaines
-      # injoignables et URL refusées (nombres exacts), sources sans insertion,
-      # étapes aval en échec, plafonds et vérifications reportées. Toujours
-      # envoyé : le silence ne prouve plus rien. Remplace les anciennes étapes
-      # « conformité de la collecte » et « résumé du run ».
-      - name: Message Discord de fin de run
-        id: fin_run
-        if: ${{ !cancelled() }}
-        env:
-          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RUN_ID: ${{ github.run_id }}
-          STEPS_JSON: ${{ toJSON(steps) }}
-        run: pnpm --filter pipeline run signaler-fin-run
+      # SRC-8 : le message de fin de collecte part du job « message-fin », qui lit ce bilan.
+      - name: Bilan du job pour le message de fin de collecte
+        if: always()
+        uses: ./.github/actions/bilan-job
+        with:
+          job: pipeline
+          etapes: ${{ toJSON(steps) }}
 
       # Préserve l'acquis d'archivage (dossiers horodatés) sans rien stocker
       # dans le repo — artefact du run, pas un commit. `if: always()` :
@@ -1735,9 +1727,9 @@ jobs:
 
             Depuis le 50ᵉ amendement, les sources (Bringo compris) sont isolées par
             `continue-on-error` : leurs échecs ne font plus échouer le job, ils se lisent dans
-            le message Discord de fin de run et les annotations. Un échec ici vient donc
-            d'une étape commune (expiration initiale, publication, expirations, revalidation,
-            message de fin de run) ou de l'installation.
+            le message Discord de fin de collecte (job `message-fin`) et les annotations. Un échec ici vient donc
+            d'une étape commune (expiration initiale, publication, expirations, revalidation)
+            ou de l'installation.
 
             La collecte dépose ses résultats par l'API d'ingestion du site : vérifier aussi
             `/api/sante` (`ingestion` doit valoir « ok ») et les secrets `INGESTION_*`.
@@ -2089,6 +2081,14 @@ jobs:
             echo "::warning::gobebe — tout ce qui a été retenu était déjà en base sur ce run : $resume"
           fi
 
+      # SRC-8 : le message de fin de collecte part du job « message-fin », qui lit ce bilan.
+      - name: Bilan du job pour le message de fin de collecte
+        if: always()
+        uses: ./.github/actions/bilan-job
+        with:
+          job: nouvelles-enseignes
+          etapes: ${{ toJSON(steps) }}
+
       - name: Archive des extractions du jour
         if: always()
         uses: actions/upload-artifact@v7
@@ -2221,6 +2221,14 @@ jobs:
             echo "::warning::skechers — tout ce qui a été retenu était déjà en base sur ce run : $resume"
           fi
 
+      # SRC-8 : le message de fin de collecte part du job « message-fin », qui lit ce bilan.
+      - name: Bilan du job pour le message de fin de collecte
+        if: always()
+        uses: ./.github/actions/bilan-job
+        with:
+          job: skechers
+          etapes: ${{ toJSON(steps) }}
+
       - name: Archive des extractions du jour
         if: always()
         uses: actions/upload-artifact@v7
@@ -2240,6 +2248,80 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
           overwrite: true
+
+  # ----------------------------------------------------------------------
+  # MESSAGE DE FIN DE COLLECTE (50ᵉ amendement ; job séparé depuis SRC-8) — un seul message Discord par collecte, « complet /
+  # partiel / échoué », une fois les trois collectes finies : résultat de chaque source attendue, domaines injoignables et URL
+  # refusées (nombres exacts), photos non lues, étapes en échec, plafonds. always() : il part même si un job a échoué, a été
+  # annulé ou coupé par sa limite. Un bilan illisible est dit dans le message. Aucune requête vers une enseigne.
+  # ----------------------------------------------------------------------
+  message-fin:
+    needs: [verrou, pipeline, nouvelles-enseignes, skechers]
+    if: ${{ always() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Bilan de la collecte
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bilan-pipeline-${{ github.run_id }}
+          path: ${{ runner.temp }}/bilans/pipeline
+
+      - name: Bilan de la collecte des nouvelles enseignes
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bilan-nouvelles-enseignes-${{ github.run_id }}
+          path: ${{ runner.temp }}/bilans/nouvelles-enseignes
+
+      - name: Bilan de la collecte de Skechers
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bilan-skechers-${{ github.run_id }}
+          path: ${{ runner.temp }}/bilans/skechers
+
+      - name: Message Discord de fin de collecte
+        id: fin_run
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          BILANS_DOSSIER: ${{ runner.temp }}/bilans
+          RESULTATS_JSON: >-
+            {"pipeline": "${{ needs.pipeline.result }}",
+            "nouvelles-enseignes": "${{ needs.nouvelles-enseignes.result }}",
+            "skechers": "${{ needs.skechers.result }}"}
+        run: pnpm --filter pipeline run signaler-fin-run
+
+      # Message non envoyé : le silence n'est jamais l'option, une alerte GitHub le remplace.
+      - name: Alerte — message de fin de collecte non envoyé
+        if: failure()
+        uses: ./.github/actions/alerte-issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        with:
+          label: alerte-message-fin
+          depot: ${{ github.repository }}
+          titre: "Message de fin de collecte non envoyé"
+          corps: |
+            Le job `message-fin` du workflow **Pipeline quotidien** a **échoué** :
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            La collecte n'est pas en cause : son résultat se lit dans les trois jobs `pipeline`, `nouvelles-enseignes` et `skechers`.
 
   # ----------------------------------------------------------------------
   # VÉRIFICATION DES OFFRES EN LIGNE (lot SEO-2f, 31e amendement ; job séparé depuis SRC-6) — après la collecte, donc

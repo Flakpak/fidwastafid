@@ -4,14 +4,16 @@
 // message, toujours envoyé (« run complet / partiel / échoué »), construit par
 // _lib/messageFinRun.mjs. Code 1 si l'envoi échoue.
 //
-// Entrées : RUNNER_TEMP (incidents du robot, résumé du run), RUN_ID et RUN_URL,
-// DATABASE_URL (lignes pipeline_runs du run), SOURCES_ATTENDUES, STEPS_JSON
-// (toJSON(steps) du job), DISCORD_ALERTE_WEBHOOK.
+// Entrées : BILANS_DOSSIER (un sous-dossier par job de collecte) et RESULTATS_JSON ({ job: résultat }), RUN_ID et
+// RUN_URL, SOURCES_ATTENDUES, DISCORD_ALERTE_WEBHOOK. Envoyé par le job « message-fin », après les trois collectes (SRC-8).
+// Sans BILANS_DOSSIER (essais de parité, tout dans un seul dossier) : RUNNER_TEMP et STEPS_JSON.
+// Bilan d'un job absent ou abîmé : le message part quand même et le dit.
 // Base illisible : le message part quand même, avec la mention de l'erreur.
 // ============================================================
 
 import { lireBilanRun } from "@fidwastafid/ingestion/lib/lectures.mjs";
-import { analyserIncidents, etapesAvalEnEchec, evaluerSources, lireSourcesAttendues, messageFinRun, separerEditions } from "./_lib/messageFinRun.mjs";
+import { lignesIllisibles, lireBilans, jobsEnEchec } from "./_lib/bilansJobs.mjs";
+import { analyserIncidents, etapesAvalEnEchec, evaluerSources, JOB_PRINCIPAL, lireSourcesAttendues, messageFinRun, separerEditions } from "./_lib/messageFinRun.mjs";
 import { ligneAnomalie } from "./_lib/plafondInsertion.mjs";
 import { lignesPhotosNonLues } from "./_lib/photosNonLues.mjs";
 import { lireAlertes, lireResume } from "./_lib/resumeRun.mjs";
@@ -20,9 +22,9 @@ import { lireIncidents } from "./robots.mjs";
 import { creerAcces, ErreurConfiguration } from "./_lib/acces.mjs";
 import { lireBilanRun as lireBilanApi } from "./_lib/collecteApi.mjs";
 
-const { RUNNER_TEMP, RUN_ID, RUN_URL, DISCORD_ALERTE_WEBHOOK, DATABASE_URL, SOURCES_ATTENDUES, STEPS_JSON } = process.env;
-if (!RUNNER_TEMP) {
-  console.error("Erreur : RUNNER_TEMP absent, incidents illisibles.");
+const { BILANS_DOSSIER, RESULTATS_JSON, RUNNER_TEMP, RUN_ID, RUN_URL, DISCORD_ALERTE_WEBHOOK, DATABASE_URL, SOURCES_ATTENDUES, STEPS_JSON } = process.env;
+if (!BILANS_DOSSIER && !RUNNER_TEMP) {
+  console.error("Erreur : BILANS_DOSSIER et RUNNER_TEMP absents, incidents illisibles.");
   process.exit(1);
 }
 
@@ -38,12 +40,21 @@ try {
   notes.push(`⚠️ accès aux données : ${err.message}`);
 }
 
-let etapes = {};
-try {
-  etapes = STEPS_JSON ? JSON.parse(STEPS_JSON) : {};
-} catch (err) {
-  notes.push(`⚠️ résultats des étapes illisibles : ${err.message}`);
+let bilans;
+if (BILANS_DOSSIER) {
+  bilans = lireBilans(BILANS_DOSSIER, JSON.parse(RESULTATS_JSON || "{}"));
+} else {
+  let etapes = {};
+  try {
+    etapes = STEPS_JSON ? JSON.parse(STEPS_JSON) : {};
+  } catch (err) {
+    notes.push(`⚠️ résultats des étapes illisibles : ${err.message}`);
+  }
+  bilans = [{ job: JOB_PRINCIPAL, resultat: null, lisible: true, etapes, incidents: lireIncidents(RUNNER_TEMP), alertes: lireAlertes(RUNNER_TEMP), resume: lireResume(RUNNER_TEMP), photos: lignesPhotosNonLues(RUNNER_TEMP) }];
 }
+// Noms d'étapes distincts d'un job à l'autre, sauf le contrôle de la clé : lui est jugé job par job.
+const etapes = Object.assign({}, ...bilans.map((b) => b.etapes));
+const aval = bilans.flatMap((b) => etapesAvalEnEchec(b.etapes).map((libelle) => ({ job: b.job, libelle: b.job === JOB_PRINCIPAL ? libelle : `${libelle} (${b.job})` })));
 
 if (etapes.sources_retirees?.outcome === "failure") notes.push("⚠️ contrôle quotidien des sources retirées en échec (voir le journal du run)");
 
@@ -74,18 +85,21 @@ if (!acces) {
 const anomalie = ligneAnomalie(lignes.reduce((n, l) => n + (Number(l.inseres) || 0), 0));
 if (anomalie) notes.push(anomalie);
 
-const incidents = analyserIncidents(lireIncidents(RUNNER_TEMP));
-const sources = evaluerSources({ attendues, lignes, etapes, incidents });
+const incidents = analyserIncidents(bilans.flatMap((b) => b.incidents));
+const sources = evaluerSources({ attendues, lignes, etapes, incidents, bilans });
 const jour = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
-const { editions, reste } = separerEditions(lireResume(RUNNER_TEMP));
+const resumes = bilans.map((b) => separerEditions(b.resume));
+const editions = resumes.flatMap((r) => r.editions);
+const reste = resumes.flatMap((r) => r.reste);
 const message = messageFinRun({
   jour,
   run: RUN_URL,
   sources,
   incidents,
-  aval: etapesAvalEnEchec(etapes),
-  alertes: lireAlertes(RUNNER_TEMP),
-  photos: lignesPhotosNonLues(RUNNER_TEMP),
+  aval: aval.map((a) => a.libelle),
+  jobs: jobsEnEchec(bilans, aval.map((a) => a.job)),
+  alertes: [...lignesIllisibles(bilans), ...bilans.flatMap((b) => b.alertes)],
+  photos: bilans.flatMap((b) => b.photos),
   resume: [...notes, ...reste],
   mode: acces?.mode ?? "configuration invalide",
 });
