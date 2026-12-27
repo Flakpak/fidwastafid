@@ -53,6 +53,9 @@ export function choisirPreuve({ executions, lire, ...contexte }) {
 }
 
 /** Décision complète. `trouverPreuve()` n'est appelée que si elle peut servir. */
+/** Une fusion faite avec le jeton interne ne déclenche rien : maj-auto.yml lance ci.yml sur main, traité alors comme l'envoi de la fusion. */
+export const commeUnEnvoi = ({ evenement, apresFusion, reference }) => evenement === "workflow_dispatch" && apresFusion === "true" && reference === "refs/heads/main";
+
 export function decider({ evenement, brouillon = false, dimanche = false, fichiers = [], trouverPreuve = () => ({ essais: [], raison: "aucune" }) }) {
   const complet = (motif) => ({ requis: [...ESSAIS], prouves: [], reportes: [], joues: [...ESSAIS], motif });
   // Chaque nuit : ce qui dépend de services extérieurs (Supabase). Le dimanche : tout (images de base, paquets, versions).
@@ -108,7 +111,8 @@ function lirePreuve({ commit, arbre, depot, sauf }) {
 
 function principal() {
   const env = process.env;
-  const evenement = env.GITHUB_EVENT_NAME;
+  const apresFusion = commeUnEnvoi({ evenement: env.GITHUB_EVENT_NAME, apresFusion: env.APRES_FUSION, reference: env.GITHUB_REF });
+  const evenement = apresFusion ? "push" : env.GITHUB_EVENT_NAME;
   const ev = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"));
   const arbre = git("rev-parse", "HEAD^{tree}");
   const lignes = (t) => t.split("\0").filter(Boolean);
@@ -124,9 +128,10 @@ function principal() {
       fichiers = lignes(git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"));
       commit = ev.pull_request.head.sha;
     } else if (evenement === "push") {
-      fichiers = lignes(git("diff", "--name-only", "--no-renames", "-z", ev.before, "HEAD"));
+      const avant = apresFusion ? git("rev-parse", "HEAD^1") : ev.before;
+      fichiers = lignes(git("diff", "--name-only", "--no-renames", "-z", avant, "HEAD"));
       // la preuve ne vaut que pour UNE fusion : le commit précédent de main est le premier parent
-      if (git("rev-parse", "HEAD^1") === ev.before) commit = git("rev-parse", "HEAD^2");
+      if (git("rev-parse", "HEAD^1") === avant) commit = git("rev-parse", "HEAD^2");
     }
   } catch (e) {
     console.log(`::notice::différences ou parents illisibles, passage prudent (${String(e.message).split("\n")[0]})`);

@@ -203,3 +203,13 @@ test("Discord simulé : rien ne part vers le réseau, les messages sont écrits 
   // sans détournement ni webhook : échec explicite, jamais silencieux
   await assert.rejects(() => envoyerMessages(d.messages, {}, reseau), /DISCORD_ALERTE_WEBHOOK absent/);
 });
+
+test("SEC-AUTO-2 : interrupteur sur ARRET : aucune reconstruction, aucune tentative comptée, reprise ensuite ; état des versions gardé", () => {
+  const faille = rapport([vuln("CVE-2026-1", "busybox", "HIGH", "1.37.0-r20", "1.37.0-r24")]);
+  const a = decider({ analyse: analyser({ site: faille }), etat: { versions: { semaine: "x" } }, maintenant: jour(0), suspendu: true });
+  assert.equal(a.reconstruire.site, false);
+  assert.deepEqual(a.etat.tentatives, {});
+  assert.deepEqual(a.etat.versions, { semaine: "x" });
+  assert.match(a.resume, /SUSPENDUE/);
+  assert.equal(decider({ analyse: analyser({ site: faille, maintenant: jour(1) }), etat: a.etat, maintenant: jour(1) }).reconstruire.site, true);
+});

@@ -41,7 +41,7 @@ l'ordre des colonnes. Dates en JJ/MM/AAAA.
 | pnpm | `outil:pnpm@11` | non | 11.11.0 | 12.31.0 | 30/04/2027 | https://github.com/pnpm/pnpm/blob/main/SECURITY.md | 28/02/2027 | en retard : la 12 est sortie le 26/08/2026 |
 | Tailwind CSS | `npm:tailwindcss@4` `npm:@tailwindcss/postcss@4` | non | 4.3.3 | 4.3.5 | non publiée | https://github.com/tailwindlabs/tailwindcss/releases | 26/03/2027 | à jour (majeure) |
 | jsdom (essais) | `npm:jsdom@30` `npm:@types/jsdom@30` | non | 30.0.1 | 31.3.0 | non publiée | https://github.com/jsdom/jsdom/releases | 03/02/2027 | à étudier : la 31 est sortie le 05/11/2026 (90 jours) |
-| Actions GitHub | `action:actions/checkout@7` `action:actions/checkout@4` `action:actions/setup-node@7` `action:actions/upload-artifact@7` `action:actions/upload-artifact@4` `action:actions/download-artifact@8` `action:pnpm/action-setup@6` `action:docker/login-action@4` `action:docker/build-push-action@7` `action:docker/setup-buildx-action@4` `action:aquasecurity/trivy-action@0.36` `action:sigstore/cosign-installer@4` | non | majeures en cours | checkout 7.0.1, setup-node 7.2.0, upload-artifact 7.0.2 | non publiée | https://github.com/actions/checkout/releases | 26/03/2027 | à jour (majeures) |
+| Actions GitHub | `action:actions/checkout@7` `action:actions/setup-node@7` `action:actions/upload-artifact@7` `action:actions/download-artifact@8` `action:pnpm/action-setup@6` `action:docker/login-action@4` `action:docker/build-push-action@7` `action:docker/setup-buildx-action@4` `action:aquasecurity/trivy-action@0.36` `action:sigstore/cosign-installer@4` | non | majeures en cours | checkout 7.0.1, setup-node 7.2.0, upload-artifact 7.0.2 | non publiée | https://github.com/actions/checkout/releases | 26/03/2027 | à jour (majeures) |
 | Image du NAS (Alpine) | `image:alpine:3.21` | non | 3.21 | 3.25.1 | 01/11/2026 | https://alpinelinux.org/releases/ | 10/01/2027 | en retard : PLUS MAINTENUE ; branche ops/nas-alpine |
 | Supabase | `npm:@supabase/supabase-js@2` `image:supabase/postgres:17.6.1.141` `service:supabase` | non | 2.112.2 (projet figé) | 2.121.0 | sans objet : à supprimer | https://github.com/supabase/supabase-js/releases | 04/01/2027 | à supprimer, après contrôle de l'historique et avec l'accord de Kamel |
 | Vercel | `service:vercel` | non | projet arrêté | sans objet | sans objet : à supprimer | https://vercel.com/docs | 11/01/2027 | à supprimer, après contrôle de l'historique et avec l'accord de Kamel |
@@ -52,7 +52,11 @@ Chaque règle `ignore` de `.github/dependabot.yml` doit figurer ici ; l'échéan
 
 | Paquet | Versions ignorées | Élément | Raison |
 |---|---|---|---|
-| `next` | majeures | Next.js | chantier à part : la 16 change l'outil de construction |
+| `next` | majeures et mineures | Next.js | chantier à part : la 16 change l'outil de construction ; mineures : amendement 71 |
+| `react` | majeures et mineures | React | mineures : amendement 71, seules les correctives de la série s'installent |
+| `react-dom` | majeures et mineures | React | comme `react` |
+| `better-auth` | majeures et mineures | Better Auth | amendement 71 |
+| `postgres` | majeures | PostgreSQL | une majeure demande une migration de la base |
 | `zod` | majeures | zod et zod-to-openapi | casse mesurée des schémas |
 | `@asteasolutions/zod-to-openapi` | majeures | zod et zod-to-openapi | exige zod 4 depuis la version 8 |
 | `typescript` | majeures | TypeScript | casse mesurée des types |

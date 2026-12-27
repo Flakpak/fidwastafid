@@ -115,7 +115,8 @@ function tronquer(lignes, max = 1700) {
   return texte.trimEnd() + (n < lignes.length ? `\n… et ${lignes.length - n} autre(s) (voir le résumé de l'exécution)` : "");
 }
 
-export function decider({ analyse, etat: etatPrecedent, maintenant }) {
+/** `suspendu` : interrupteur sur ARRET (amendement 71) ; aucune reconstruction, et aucune tentative comptée pendant l'arrêt. */
+export function decider({ analyse, etat: etatPrecedent, maintenant, suspendu = false }) {
   const etat = JSON.parse(JSON.stringify(etatPrecedent || {}));
   etat.alertes ||= {};
   etat.tentatives ||= {};
@@ -152,6 +153,7 @@ export function decider({ analyse, etat: etatPrecedent, maintenant }) {
   for (const composant of ["site", "caddy"]) {
     const a = aCorriger[composant];
     if (!a.length) continue;
+    if (suspendu) { raisons.push(`${COMPOSANTS[composant].nom} : correctif disponible, reconstruction SUSPENDUE par l'interrupteur`); continue; }
     const eligibles = a.filter(({ cle }) => {
       const t = etat.tentatives[cle];
       if (!t) return true;
@@ -279,7 +281,7 @@ async function principal(argv) {
     writeFileSync(o.sortie, JSON.stringify(analyse, null, 2));
   } else if (commande === "decider") {
     const etat = o.etat && existsSync(o.etat) ? lire(o.etat) : {};
-    const d = decider({ analyse: lire(o.analyse), etat, maintenant: o.maintenant });
+    const d = decider({ analyse: lire(o.analyse), etat, maintenant: o.maintenant, suspendu: o.suspendu === true });
     writeFileSync(o.sortie, JSON.stringify(d, null, 2));
     console.log(d.resume);
   } else if (commande === "envoyer") {

@@ -258,6 +258,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (commande === "relever") await relever(o);
   else if (commande === "analyser") {
     const complet = lire(o.etat, {});
+    // installées par maj-auto.yml, dont l'état est à part
+    if (o.installees) complet.versions = { ...complet.versions, installees: lire(o.installees, {}).installees ?? [] };
     const d = analyser({ releve: lire(o.releve, { elements: {}, erreurs: ["relevé des versions absent"] }), registre: lireDepot(), etat: complet.versions, maintenant: o.maintenant, valeurInterrupteur: o.interrupteur, refusees: lire(o.refusees, []), fusions: lire(o.fusions, []) });
     writeFileSync(o.sortie, JSON.stringify(d, null, 2));
     console.log(d.messages.map((m) => m.texte).join("\n\n") || "rien à signaler");

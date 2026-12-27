@@ -12,6 +12,15 @@ export function etat(execution, jobs) {
   return execution.status === "completed" ? "non" : "attente";
 }
 
+/**
+ * Exécution de ci.yml qui juge ce commit de main. Un envoi (push) l'emporte toujours. Sans envoi, la fusion a été faite avec le jeton
+ * interne (SEC-AUTO-2) : seul un passage lancé sur main, pour ce commit exact, est admis ; il est soumis au même verdict.
+ */
+export function choisirExecution(executions, commit) {
+  const siennes = executions.filter((r) => r.head_sha === commit).sort((a, b) => b.id - a.id);
+  return siennes.find((r) => r.event === "push") ?? siennes.find((r) => r.event === "workflow_dispatch" && r.head_branch === "main");
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { GITHUB_REPOSITORY: depot, GITHUB_SHA: commit } = process.env;
   const api = (c) => JSON.parse(execFileSync("gh", ["api", c], { encoding: "utf8", maxBuffer: 1 << 28 }));
@@ -19,7 +28,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let erreurs = 0;
   for (;;) {
     try {
-      const x = api(`repos/${depot}/actions/workflows/ci.yml/runs?head_sha=${commit}&event=push&per_page=20`).workflow_runs.sort((a, b) => b.id - a.id)[0];
+      const x = choisirExecution(api(`repos/${depot}/actions/workflows/ci.yml/runs?head_sha=${commit}&per_page=100`).workflow_runs, commit);
       const e = etat(x, x ? api(`repos/${depot}/actions/runs/${x.id}/jobs?per_page=100`).jobs : []);
       if (e === "oui") { console.log(`essais réussis ou déjà prouvés pour ${commit} (exécution ${x.id})`); break; }
       if (e === "non") { console.error(`::error::essais de main en échec pour ${commit} (exécution ${x.id}) : rien n'est publié`); process.exit(1); }

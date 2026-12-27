@@ -37,6 +37,9 @@ const REGLES = [
   [/^apps\/pipeline\//, SITE], // le site importe apps/pipeline/remise.mjs
   [/^apps\/pipeline\/purger-(images|lignes)\.mjs$/, ["base"]], // lus par ops/vps/ci/taches-test.sh
   [/^scripts\//, ["qualite"]],
+  // SEC-AUTO-2 : versions npm. Aucun essai de ops/, de la base ou de Caddy n'installe de paquet npm (vérifié par tests/ci-eco.test.mjs).
+  // pnpm-workspace.yaml (surcharges, âge minimal) et package.json de la racine (scripts, pnpm) restent en passage complet.
+  [/^pnpm-lock\.yaml$/, SITE],
 ];
 
 /** Essais d'un fichier ; null = fichier non classé. */

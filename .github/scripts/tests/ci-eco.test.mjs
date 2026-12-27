@@ -4,9 +4,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { choisir, classer, ESSAIS, LOURDS } from "../choisir-essais.mjs";
-import { ancienUserAgent, choisirPreuve, decider, examinerPreuve } from "../tri.mjs";
+import { ancienUserAgent, choisirPreuve, commeUnEnvoi, decider, examinerPreuve } from "../tri.mjs";
 import { JOBS, juger } from "../verdict.mjs";
-import { etat } from "../attendre-ci.mjs";
+import { choisirExecution, etat } from "../attendre-ci.mjs";
 
 const essais = (...f) => choisir(f).essais;
 const SITE = ["qualite", "integration", "image"];
@@ -36,7 +36,7 @@ test("fichiers lus par un essai d'un autre domaine", () => {
   assert.ok(essais("ops/vps/etc/recette-ingestion.sql").includes("integration"));
 });
 test("workflows, scripts de la CI, fichiers non classés, liste vide : passage complet", () => {
-  for (const f of [".github/workflows/ci.yml", ".github/scripts/tri.mjs", ".github/actions/alerte-issue/action.yml", ".github/dependabot.yml", "package.json", "pnpm-lock.yaml", "tsconfig.base.json", ".dockerignore", "eslint.config.js", "docs/outil.sh", "docs/outil.mjs", "nouveau/fichier.x", "packages/nouveau/index.ts"]) {
+  for (const f of [".github/workflows/ci.yml", ".github/scripts/tri.mjs", ".github/actions/alerte-issue/action.yml", ".github/dependabot.yml", "package.json", "pnpm-workspace.yaml", "tsconfig.base.json", ".dockerignore", "eslint.config.js", "docs/outil.sh", "docs/outil.mjs", "nouveau/fichier.x", "packages/nouveau/index.ts"]) {
     assert.deepEqual(essais("docs/SUIVI.md", f), ESSAIS, f);
   }
   assert.deepEqual(essais(), ESSAIS);
@@ -98,7 +98,8 @@ test("PRIVE-1 : le paquet privé n'est créé qu'après le verdict, sur les troi
     const etapes = workflow(f).split(/\n {6}- /);
     const verdict = etapes.findIndex((e) => e.includes("attendre-ci.mjs")), paquet = etapes.findIndex((e) => e.includes("ops/images/paquet-prive.sh"));
     assert.ok(verdict > 0 && paquet > verdict, f);
-    assert.ok(etapes[verdict].includes("if: ${{ github.event_name == 'push' }}") && !etapes[verdict].includes("continue-on-error"), f);
+    const condition = f === "web-image.yml" ? "if: ${{ github.event_name == 'push' || inputs.publier_commit != '' }}" : "if: ${{ github.event_name == 'push' }}";
+    assert.ok(etapes[verdict].includes(condition) && !etapes[verdict].includes("continue-on-error"), f);
     assert.ok(etapes.slice(verdict + 1, paquet + 1).every((e) => !/always\(\)|failure\(\)|cancelled\(\)/.test(e)), f);
     assert.ok(etapes.slice(1, verdict).every((e) => !/docker push|push: true/.test(e)), f);
   }
@@ -145,8 +146,8 @@ test("verdict : un essai prévu mais en échec, annulé ou ignoré empêche la f
 test("verdict : preuve cumulée, essai partiel de Dependabot jamais prouvé, date d'origine gardée", () => {
   const d = decider({ evenement: "pull_request", fichiers: [...site, ...ops], trouverPreuve: prouve(["qualite", "integration", "ops"]) });
   const b = besoins(d); b.tri.outputs.date_preuve = "2026-12-20T10:00:00Z";
-  assert.deepEqual(juger(b, "2026-12-22T10:00:00Z").preuve, { arbre: A, essais: [...SITE, "ops", "base"], date: "2026-12-20T10:00:00Z" });
-  const c = besoins(decider({ evenement: "pull_request", fichiers: site })); c.integration.outputs.complet = "non";
+  assert.deepEqual(juger(b, "2026-12-22T10:00:00Z").preuve, { arbre: A, essais: [...SITE, "ops", "base"], date: "2026-12-20T10:00:00Z", requis: [...SITE, "ops", "base"], joues: [...SITE, "ops", "base"], integration: "complet" });
+  const c = besoins(decider({ evenement: "pull_request", fichiers: site })); c.integration.outputs.complet = "simule";
   assert.deepEqual(juger(c, "x").preuve.essais, ["qualite", "image"]);
 });
 test("publication depuis main : seulement après la réussite du verdict de ce commit", () => {
@@ -169,4 +170,31 @@ test("ci.yml : chaque essai a sa condition prudente, chaque job compte dans le v
   const needs = /openapi-check:[\s\S]*?needs: \[([^\]]+)\]/.exec(ci)[1].split(",").map((x) => x.trim()).sort();
   assert.deepEqual(needs, ["tri", ...Object.keys(JOBS)].sort());
   assert.ok(LOURDS.every((e) => ESSAIS.includes(e)));
+});
+
+test("SEC-AUTO-2 : après une fusion au jeton interne, main est traité comme un envoi ; ailleurs, passage complet", () => {
+  assert.equal(commeUnEnvoi({ evenement: "workflow_dispatch", apresFusion: "true", reference: "refs/heads/main" }), true);
+  for (const o of [{ reference: "refs/heads/x" }, { apresFusion: "false" }, { apresFusion: undefined }, { evenement: "schedule" }]) assert.equal(commeUnEnvoi({ evenement: "workflow_dispatch", apresFusion: "true", reference: "refs/heads/main", ...o }), false);
+});
+test("SEC-AUTO-2 : attendre-ci ne s'assouplit pas : l'envoi l'emporte, sinon seul un passage sur main pour ce commit", () => {
+  const r = (id, event, o = {}) => ({ id, event, head_sha: C, head_branch: "main", ...o });
+  assert.equal(choisirExecution([r(1, "push"), r(9, "workflow_dispatch")], C).id, 1);
+  assert.equal(choisirExecution([r(3, "workflow_dispatch"), r(4, "workflow_dispatch")], C).id, 4);
+  for (const x of [r(1, "pull_request"), r(1, "schedule"), r(1, "workflow_dispatch", { head_branch: "autre" }), r(1, "workflow_dispatch", { head_sha: B })]) assert.equal(choisirExecution([x], C), undefined);
+  assert.equal(etat(undefined, []), "attente");
+});
+test("SEC-AUTO-2 : la preuve dit ce qui était exigé, ce qui a été joué, et si l'intégration était simulée ou sautée", () => {
+  const juge = (complet) => { const d = decider({ evenement: "pull_request", fichiers: site }); const b = besoins(d); b.integration.outputs.complet = complet; return juger(b, "2026-12-22T12:00:00Z").preuve; };
+  for (const [complet, attendu] of [["oui", "complet"], ["simule", "simule"], ["non", "saute"], [undefined, "saute"]]) {
+    const p = juge(complet);
+    assert.equal(p.integration, attendu); assert.deepEqual(p.requis, SITE); assert.deepEqual(p.joues, SITE);
+    assert.equal(p.essais.includes("integration"), attendu === "complet");
+  }
+});
+test("SEC-AUTO-2 : pnpm-lock.yaml lance les essais du site ; aucun essai du serveur n'installe de paquet npm", () => {
+  assert.deepEqual(essais("pnpm-lock.yaml", "apps/web/package.json"), SITE);
+  assert.deepEqual(essais("pnpm-lock.yaml", "package.json"), ESSAIS);
+  const lus = execFileSync("git", ["ls-files", "ops", ".github/workflows/ops-vps.yml", ".github/workflows/base-donnees.yml", ".github/workflows/caddy-essai.yml"], { encoding: "utf8" }).split("\n").filter((f) => /\.(sh|yml|py)$|Dockerfile/.test(f) && !/^ops\/(essais|site)\//.test(f));
+  assert.ok(lus.length > 30);
+  for (const f of lus) assert.doesNotMatch(readFileSync(f, "utf8").replace(/^\s*#.*$/gm, ""), /\b(pnpm|npm|npx) (install|i|ci|add|--filter|exec|run)\b|node_modules\//, f);
 });

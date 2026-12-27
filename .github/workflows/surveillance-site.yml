@@ -119,7 +119,7 @@ jobs:
       # facturée en plus) : si la dernière analyse réussie a plus de 48 h, alerte Discord ; message de fin à la reprise.
       - name: Analyse de sécurité — extraction du script de décision
         if: ${{ !cancelled() && !inputs.bascule }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: ops/securite
           sparse-checkout-cone-mode: true

@@ -21,10 +21,18 @@ export function juger(besoins, maintenant) {
     if (r !== (prevu ? "success" : "skipped")) erreurs.push(`${job} : ${r ?? "absent"} (attendu : ${prevu ? "success" : "skipped"})`);
     else if (prevu) joues.push(...essais.filter((e) => s[e] === "oui"));
   }
-  // Dependabot n'a pas les secrets : l'essai d'intégration y est partiel, donc jamais prouvé (main le rejoue en entier).
-  const partiel = besoins.integration?.outputs?.complet === "non";
+  // Dependabot n'a pas les secrets : l'essai d'intégration y est joué contre une authentification simulée, donc jamais prouvé (main
+  // rejoue le vrai). Toute autre réponse que « oui » compte comme partielle.
+  const complet = besoins.integration?.outputs?.complet;
+  const partiel = joues.includes("integration") && complet !== "oui";
   const essais = ESSAIS.filter((e) => (joues.includes(e) && !(e === "integration" && partiel)) || (s.prouves ?? "").split(" ").includes(e) || (e === "migrations" && s.migrations === "oui"));
-  return { erreurs, preuve: erreurs.length ? null : { arbre: s.arbre, essais, date: s.date_preuve || maintenant } };
+  return { erreurs, preuve: erreurs.length ? null : {
+    arbre: s.arbre, essais, date: s.date_preuve || maintenant,
+    // lus par ops/securite/fusion.mjs : ce que CE passage exigeait, ce qui a été joué, et comment l'intégration l'a été
+    requis: ESSAIS.filter((e) => s[e] === "oui" || [s.prouves, s.reportes].some((l) => (l ?? "").split(" ").includes(e))),
+    joues: ESSAIS.filter((e) => joues.includes(e) || (s.prouves ?? "").split(" ").includes(e) || (e === "migrations" && s.migrations === "oui")),
+    integration: partiel ? (complet === "simule" ? "simule" : "saute") : "complet",
+  } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

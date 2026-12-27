@@ -1,0 +1,91 @@
+# maj-auto.yml — SEC-AUTO-2, amendement 71 : fusion automatique des mises à jour proposées par Dependabot.
+#
+# LIVRÉ ARRÊTÉ : sans la variable MAJ_AUTO, le job ne démarre pas (aucune minute). MARCHE : actif. « ARRET AAAA-MM-JJ » : plus aucune
+# fusion ; une mise à jour déjà fusionnée reste suivie jusqu'à son installation ou son refus.
+#
+# Sûreté :
+#   - jamais « pull_request_target » : ce workflow tourne depuis main et n'exécute AUCUNE ligne de la PR, il lit ses fichiers ;
+#   - toutes les décisions sont dans ops/securite/fusion.mjs (essayées avec des horloges simulées) ;
+#   - une fusion faite avec le jeton interne ne déclenche rien : ci.yml et web-image.yml sont lancés explicitement sur main, avec les
+#     mêmes attentes et les mêmes analyses qu'un envoi ;
+#   - pas d'attente active : chaque passage suit la mise à jour en cours, puis en fusionne UNE au plus.
+# Heures : hors de toutes les fenêtres interdites, hiver comme été, avec 45 minutes devant elles. Un passage retardé par GitHub relit l'heure.
+
+name: Mises à jour automatiques
+
+on:
+  schedule:
+    - cron: "10 9 * * *"
+    - cron: "5 13 * * *" # 14:05 ou 15:05 à Paris : seule heure admise pour la collecte
+    - cron: "50 14 * * *"
+    - cron: "5 19 * * *"
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Essai : tout est lu et décidé, rien n'est fusionné ni envoyé"
+        type: boolean
+        default: true
+
+concurrency:
+  group: maj-auto
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  passage:
+    if: ${{ github.ref == 'refs/heads/main' && (vars.MAJ_AUTO != '' || inputs.essai) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # fusion
+      pull-requests: write # fusion
+      actions: write # lancer ci.yml et web-image.yml, lire les essais
+      issues: write # noter une version refusée
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: État du passage précédent
+        run: |
+          set -euo pipefail
+          mkdir -p etat
+          # une liste illisible arrête le passage ; aucun état trouvé : maj-auto.mjs retrouve une fusion récente par ses propres moyens
+          ids="$(gh run list --workflow maj-auto.yml --limit 15 --json databaseId,status --jq '.[] | select(.status == "completed") | .databaseId')"
+          for id in $ids; do
+            if gh run download "$id" -n etat-maj -D etat 2>/dev/null && [ -s etat/maj.json ]; then echo "état repris de l'exécution $id"; exit 0; fi
+          done
+          echo "::notice::aucun état précédent"
+
+      - name: Passage
+        env:
+          MAJ_AUTO: ${{ vars.MAJ_AUTO }}
+          MAJ_GEL_COLLECTE: ${{ vars.MAJ_GEL_COLLECTE }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          ESSAI: ${{ inputs.essai && '--essai' || '' }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086 # vide ou « --essai »
+          node ops/securite/maj-auto.mjs passage $ESSAI --etat etat/maj.json --sortie etat/maj.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # même après un échec : une fusion déjà faite ne doit jamais être oubliée
+      - name: Conserver l'état
+        if: ${{ always() && !inputs.essai && hashFiles('etat/maj.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: etat-maj
+          path: etat/maj.json
+          retention-days: 90
+
+      - name: Alerte Discord (passage en échec)
+        if: ${{ failure() && !inputs.essai }}
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: |
+          set -uo pipefail
+          [ -n "$WEBHOOK" ] || { echo "webhook absent : alerte non envoyée"; exit 1; }
+          printf 'url = "%s"\n' "$WEBHOOK" | curl -sS -o /dev/null -K - -H 'Content-Type: application/json' \
+            --data "{\"content\":\"❌ Le passage des mises à jour automatiques a échoué (voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).\",\"allowed_mentions\":{\"parse\":[]}}"
