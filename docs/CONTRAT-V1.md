@@ -790,6 +790,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 67ᵉ amendement — Photos AVIF. Le pipeline reconnaît aussi le format AVIF à ses premiers octets, en plus de JPEG, PNG et WebP (43ᵉ amendement). L'image est convertie en WebP comme les autres. L'upload admin ne change pas.
 
+**Amendement 70 — Clics vers les enseignes.** Le site compte, sans cookie, les clics vers les enseignes et les affichages des offres. Chaque clic garde une copie de l'offre au moment du clic, le bouton cliqué, le rang de l'offre, la page et sa langue, l'heure, la provenance (site d'origine et code de campagne), le type d'appareil, le pays, les filtres, le tri et la recherche en cours. Ni l'adresse IP, ni le compte, ni aucun identifiant de visiteur n'est enregistré. Le détail est gardé 25 mois au plus, puis seulement des totaux par jour. Ces données ne sont visibles que par l'administrateur. Cet amendement remplace la phrase « Aucun clic n'est mesuré » de l'amendement 53.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
