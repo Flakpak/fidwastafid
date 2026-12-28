@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Deal, VoteSens } from "@fidwastafid/schemas";
 import { fusionnerSansDoublon, messageErreurFeed } from "../../lib/feedPagination.js";
+import { lireMesVotes } from "../../lib/mesVotes.js";
+import { estListePaginee, type DonneesPaginees, type ListeGardee } from "../../lib/retourListe.js";
+import { useGarderListe, useListeRetrouvee } from "../../lib/useRetourListe.js";
 import { DealCard } from "../DealCard.js";
 
 type DealCarte = Deal & { vuLe?: string | null };
@@ -10,17 +13,28 @@ type DealCarte = Deal & { vuLe?: string | null };
 /**
  * Offres rattachées d'une page événement : première page rendue par le serveur,
  * puis « Charger plus » par curseur (amendement 54). À remonter (`key`) quand le
- * filtre change.
+ * filtre change. Au retour d'une page du site, la liste déjà chargée revient (RETOUR-FIL-1, comme le fil).
  */
-export function ListeAnnonces({
+export function ListeAnnonces(props: Omit<ComponentProps<typeof Liste>, "retrouvee">) {
+  const retrouvee = useListeRetrouvee((d): d is DonneesPaginees<DealCarte> => estListePaginee(d));
+  if (!retrouvee) return <Liste key="serveur" {...props} retrouvee={null} />;
+  const { deals, curseur } = retrouvee.donnees;
+  return <Liste key={retrouvee.id} {...props} initial={deals} curseurInitial={curseur} retrouvee={retrouvee} />;
+}
+
+function Liste({
   slug,
   filtre,
   initial,
   curseurInitial,
   mesVotes,
   connecte,
+  badge,
+  retrouvee,
 }: {
+  retrouvee: ListeGardee<DonneesPaginees<DealCarte>> | null;
   slug: string;
+  badge?: string;
   filtre: string;
   initial: DealCarte[];
   curseurInitial: string | null;
@@ -29,9 +43,25 @@ export function ListeAnnonces({
 }) {
   const [deals, setDeals] = useState(initial);
   const [curseur, setCurseur] = useState(curseurInitial);
-  const [votes, setVotes] = useState(mesVotes);
+  /** Clé absente = pas encore su, `null` = non voté. Liste retrouvée : la page n'a lu que les votes de sa première partie. */
+  const [votes, setVotes] = useState<Record<string, VoteSens | null>>(() =>
+    retrouvee ? {} : Object.fromEntries(initial.map((d) => [d.publicId, mesVotes[d.publicId] ?? null]))
+  );
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!connecte || !retrouvee) return;
+    void lireMesVotes(retrouvee.donnees.deals.map((d) => d.publicId)).then((lus) => setVotes((prec) => ({ ...prec, ...lus })));
+  }, [connecte, retrouvee]);
+
+  const liste = useRef<HTMLDivElement>(null);
+  useGarderListe(
+    liste,
+    deals.map((d) => d.publicId),
+    { deals, curseur },
+    retrouvee
+  );
 
   const chargerPlus = async () => {
     if (!curseur || chargement) return;
@@ -48,11 +78,8 @@ export function ListeAnnonces({
       const body = (await res.json()) as { data: DealCarte[]; nextCursor: string | null };
       if (connecte && body.data.length > 0) {
         // Avant l'ajout : la carte n'applique l'état voté qu'à son montage.
-        const v = await fetch(`/api/v1/deals/mes-votes?ids=${body.data.map((d) => d.publicId).join(",")}`);
-        if (v.ok) {
-          const lus = (await v.json()) as { votes: Record<string, VoteSens> };
-          setVotes((prec) => ({ ...prec, ...lus.votes }));
-        }
+        const lus = await lireMesVotes(body.data.map((d) => d.publicId));
+        setVotes((prec) => ({ ...prec, ...lus }));
       }
       setDeals((prec) => fusionnerSansDoublon(prec, body.data));
       setCurseur(body.nextCursor);
@@ -65,14 +92,15 @@ export function ListeAnnonces({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={liste} className="flex flex-col gap-3">
       {deals.map((d) => (
         <DealCard
           key={d.publicId}
           deal={d}
           variant="evenement"
           vuLe={d.vuLe}
-          monVote={connecte ? (votes[d.publicId] ?? null) : undefined}
+          badge={badge}
+          monVote={connecte ? votes[d.publicId] : undefined}
         />
       ))}
       {erreur && (

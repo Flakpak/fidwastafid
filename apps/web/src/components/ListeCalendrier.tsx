@@ -97,7 +97,7 @@ function GrandeCarte({
             >
               {carte.ligne.nom}
             </p>
-            <p className="font-bold">{dateCarte(carte)}</p>
+            {dateCarte(carte) && <p className="font-bold">{dateCarte(carte)}</p>}
           </div>
         </div>
         <div className={`flex flex-col gap-3 p-5 ${bf ? "" : "bg-(--ev-voile-fort)"} ${encre}`}>
@@ -161,7 +161,7 @@ function PetiteCarte({ carte, aujourdhui, classeAnton }: { carte: CarteCalendrie
             >
               {carte.ligne.nom}
             </span>
-            <span className="text-sm font-bold">{dateCarte(carte)}</span>
+            {dateCarte(carte) && <span className="text-sm font-bold">{dateCarte(carte)}</span>}
           </span>
           {j && <span className="shrink-0 text-xl font-black tabular-nums">{j}</span>}
         </div>

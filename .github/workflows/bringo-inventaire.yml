@@ -4,9 +4,10 @@
 # paramètre, client unique : robots.txt et User-Agent déclaré) et met à jour la
 # liste lue par pipeline-quotidien.yml. Aucune base, aucune insertion.
 #
-# La liste vit dans le cache GitHub Actions (`bringo-rayons-*`) : `main` est
-# protégée, un workflow n'y écrit pas. Le pipeline quotidien la restaure chaque
-# jour ; cache absent : bringo-categories.txt du dépôt sert de liste.
+# La liste est l'artefact `bringo-rayons` de ce run (SOURCES-2) : `main` est
+# protégée, un workflow n'y écrit pas, et le cache GitHub évinçait la liste. Le
+# pipeline quotidien lit celui du dernier inventaire réussi ; absent ou de plus
+# de 8 jours : bringo-categories.txt du dépôt sert de liste, avec une alerte.
 # Inventaire en échec (refus robots.txt, blocage, pages illisibles) : rien n'est
 # enregistré, la liste en vigueur reste, l'échec est signalé.
 
@@ -19,6 +20,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   issues: write
 
@@ -56,24 +58,21 @@ jobs:
         run: pnpm --filter pipeline run controler-cle-robot
 
       - name: Liste en vigueur
-        uses: actions/cache/restore@v6
-        with:
-          path: apps/pipeline/bringo-rayons.txt
-          key: bringo-rayons-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bringo-rayons-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/liste-bringo.sh
 
       - name: Inventaire
-        run: |
-          cd apps/pipeline
-          [ -f bringo-rayons.txt ] || cp bringo-categories.txt bringo-rayons.txt
-          cd ../..
-          pnpm --filter pipeline run inventaire-bringo bringo-rayons.txt
+        run: pnpm --filter pipeline run inventaire-bringo bringo-rayons.txt
 
       - name: Liste mise à jour
-        uses: actions/cache/save@v6
+        uses: actions/upload-artifact@v7
         with:
+          name: bringo-rayons
           path: apps/pipeline/bringo-rayons.txt
-          key: bringo-rayons-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
       - name: Alerte — conformité de la collecte
         if: always()

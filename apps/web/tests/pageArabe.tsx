@@ -74,8 +74,14 @@ simuler("../src/app/api/v1/_lib/hubs.ts", {
   // Choix des 12 offres (src/lib/selectionAr.ts, testé à part) : la sélection moins les offres exclues.
   fetchDealsAr: async (exclus: string) => SELECTION.filter((d) => !exclus.split(",").includes(d.publicId)).slice(0, 12),
   fetchDealsAnnonces: async () => annonces,
+  resumeAnnonces: async () => ({ nombre: annonces.length, enseignes: [] }),
   fetchListeEvenement: async () => null,
   jourDeLaPage: async () => ({ jour, maintenant: Date.parse(`${jour}T12:00:00Z`) }),
+});
+const { HUBS_EVENEMENTS: EVENEMENTS_DU_SITE } = await import("../content/hubs.js");
+simuler("../src/app/api/v1/_lib/evenements.ts", {
+  evenementsDuSite: async () => EVENEMENTS_DU_SITE,
+  vitrineEvenement: async () => ({ deals: SELECTION.slice(0, 6), nombre: 6, edition: null }),
 });
 simuler("../src/app/api/v1/_lib/votes.ts", {
   fetchMesVotes: async (_id: string, ids: string[]) => {

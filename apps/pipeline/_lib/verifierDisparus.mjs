@@ -25,6 +25,10 @@ import {
   lireShopifyJs,
   lirePrestashop,
   lireYvesRocher,
+  lirePlaystore,
+  lireLeMobilier,
+  lireDecathlon,
+  idDecathlon,
   ficheProduitPrestashop,
   lireWoo,
   memePrix,
@@ -33,6 +37,7 @@ import {
 import {
   JOURS_CANDIDAT,
   PLAFOND_VERIFICATIONS,
+  BUDGET_SITE_MS,
   MOTIFS,
   expire,
   HOTES_VERIFIABLES,
@@ -43,8 +48,11 @@ import {
 } from "@fidwastafid/ingestion/lib/verificationsBase.mjs";
 
 // Partie base déplacée dans le module partagé (DATA-3a) : réexportée ici, chemins inchangés.
-export { JOURS_CANDIDAT, PLAFOND_VERIFICATIONS, MOTIFS, expire, chargerCandidats, selectionner, relevesVerification, appliquer };
+export { JOURS_CANDIDAT, PLAFOND_VERIFICATIONS, BUDGET_SITE_MS, MOTIFS, expire, chargerCandidats, selectionner, relevesVerification, appliquer };
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
+import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
+import { SOURCES_SRC8 } from "./sourcesSrc8.mjs";
+import { dateFinDolidol, lireDolidol, lirePageWoo, lirePuma, varianteDuLien } from "./lecteursProduit.mjs";
 
 export const JOURS_SANS_EXTRACTION = 7;
 export const JOURS_NON_REVU = 21;
@@ -194,6 +202,79 @@ for (const [source, cfg] of Object.entries(SOURCES_SRC5)) {
     };
   }
 }
+
+/**
+ * Règles du lot SRC-6 (65ᵉ amendement). Fiche inexistante : 404 sur les cinq sites (mesuré le 23/12/2026).
+ *  - iStyle, Mojaa : Shopify, comme SRC-5.
+ *  - Playstore : /fr/<rayon>/<slug>, sans numéro ni .html ; /fr/<rayon> est une catégorie.
+ *  - Le Mobilier : /<rayon>/<id>-<slug>.html.
+ *  - Decathlon : /p/<modèle>-<coloris>-<slug>.html ; le stock est celui du coloris, toutes tailles confondues.
+ */
+for (const [source, cfg] of Object.entries(SOURCES_SRC6)) {
+  if (cfg.methode === "shopify") {
+    REGLES[source] = {
+      hote: cfg.domaine,
+      identifiant: apres("products"),
+      api: (url) => `https://${cfg.domaine}/products/${encodeURIComponent(apres("products")(url))}.js`,
+      lire: ({ api, deal }) => lireShopifyJs(api, deal.prix),
+    };
+  }
+}
+REGLES.playstore = {
+  hote: SOURCES_SRC6.playstore.domaine,
+  identifiant: (url) => {
+    const s = segments(url);
+    return s.length === 3 && s[0] === "fr" && !["content", "brand", "module", "supplier"].includes(s[1]) ? s[2] : null;
+  },
+  lire: ({ html }) => lirePlaystore(html),
+};
+REGLES.lemobilier = { hote: SOURCES_SRC6.lemobilier.domaine, identifiant: idPrestashop, lire: ({ html }) => lireLeMobilier(html) };
+REGLES.decathlon = { hote: SOURCES_SRC6.decathlon.domaine, identifiant: idDecathlon, lire: ({ html, deal }) => lireDecathlon(html, deal.lien) };
+
+/**
+ * Règles du lot SRC-8 (69ᵉ amendement). Fiche inexistante : 404 sur les six sites (mesuré le 25/12/2026).
+ *  - De'Longhi : Shopify, comme SRC-5 et SRC-6.
+ *  - Gobébé : /<slug>/ et Store API, comme Ambiance Design.
+ *  - Dolidol : /produit/<slug>/. Une offre porte sa dimension dans son lien : c'est elle qui est relue, sur la fiche ;
+ *    un produit sans dimension est relu par la Store API.
+ *  - Puma : /<rayon>/<id>-<slug>.html, stock par taille sur la fiche.
+ *  - Skechers : /produit/<slug>/ ; King Jouet : /categories/<rayons>/<slug>/ ; prix et stock lus sur la fiche.
+ */
+/**
+ * Budget de lecture plus court pour un site à Crawl-delay long (69ᵉ amendement). Skechers : 60 s par requête, donc 6 fiches,
+ * puis 5 témoins au plus ; avec les 12 minutes communes, les témoins feraient dépasser la limite de l'étape (17 minutes).
+ */
+export const BUDGETS_PAR_SOURCE_MS = { skechers: 6 * 60_000 };
+const unSegment = (url) => {
+  const s = segments(url);
+  return s.length === 1 ? s[0] : null;
+};
+const apiWoo = (domaine, identifiant) => (url) => `https://${domaine}/wp-json/wc/store/v1/products?slug=${encodeURIComponent(identifiant(url) ?? "")}`;
+REGLES.delonghi = {
+  hote: SOURCES_SRC8.delonghi.domaine.replace(/^www\./, ""),
+  identifiant: apres("products"),
+  api: (url) => `https://${SOURCES_SRC8.delonghi.domaine}/products/${encodeURIComponent(apres("products")(url))}.js`,
+  lire: ({ api, deal }) => lireShopifyJs(api, deal.prix),
+};
+REGLES.puma = { hote: SOURCES_SRC8.puma.domaine, identifiant: idPrestashop, lire: ({ html }) => lirePuma(html), pageSansProduit: (html) => !ficheProduitPrestashop(html) };
+/** Produit sans dimension : prix et stock par l'API, date de fin sur la page déjà ouverte pour le lien. */
+const avecFinDolidol = (offre, html) => offre && { ...offre, ...dateFinDolidol(html) };
+REGLES.dolidol = {
+  hote: SOURCES_SRC8.dolidol.domaine,
+  identifiant: apres("produit"),
+  api: apiWoo(SOURCES_SRC8.dolidol.domaine, apres("produit")),
+  lire: ({ api, html, deal }) => (varianteDuLien(deal.lien) ? lireDolidol(html, deal.lien) : avecFinDolidol(lireWoo(api, html), html)),
+};
+REGLES["king-jouet"] = {
+  hote: SOURCES_SRC8["king-jouet"].domaine,
+  identifiant: (url) => {
+    const s = segments(url);
+    return s[0] === "categories" && s.length >= 3 ? s.at(-1) : null;
+  },
+  lire: ({ html, deal }) => lirePageWoo(html, deal.prix),
+};
+REGLES.gobebe = { hote: SOURCES_SRC8.gobebe.domaine, identifiant: unSegment, api: apiWoo(SOURCES_SRC8.gobebe.domaine, unSegment), lire: ({ api, html }) => lireWoo(api, html) };
+REGLES.skechers = { hote: SOURCES_SRC8.skechers.domaine, identifiant: apres("produit"), lire: ({ html, deal }) => lirePageWoo(html, deal.prix) };
 
 const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
 
@@ -360,11 +441,12 @@ export function creerOuvreur({ envoyer = requeter, pause = attendre, maintenant 
 }
 
 /** Ligne du résumé Discord si le plafond reporte des vérifications, sinon null. */
-export function messageReportees({ candidats, totalCandidats }) {
-  const reportees = totalCandidats - candidats.length;
-  return reportees > 0
-    ? `⏸️ Vérification des disparus : ${totalCandidats} candidats, plafond de ${PLAFOND_VERIFICATIONS}, ${reportees} reporté(s) au prochain run.`
-    : null;
+export function messageReportees({ auDela = {}, horsBudget = {} }) {
+  const parSource = new Map();
+  for (const lot of [auDela, horsBudget]) for (const [s, n] of Object.entries(lot)) if (n > 0) parSource.set(s, (parSource.get(s) ?? 0) + n);
+  if (parSource.size === 0) return null;
+  const total = [...parSource.values()].reduce((a, b) => a + b, 0);
+  return `⏸️ Vérification des disparus : ${total} offre(s) reportée(s) au prochain run (${[...parSource].map(([s, n]) => `${s} ${n}`).join(", ")}).`;
 }
 
 /** Tire `n` éléments au hasard, sans remise. */
@@ -413,12 +495,44 @@ export async function trancherAbsentsApi(source, lot, temoins, { ouvrirUrl, hasa
 }
 
 /** Vérifie tous les candidats et applique le garde-fou. N'écrit rien. */
-export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasard = Math.random }) {
-  const verifications = await Promise.all(candidats.map((deal) => verifierDeal(deal, ouvrirUrl)));
+/**
+ * Ouvre les fiches : les sites en parallèle, une fiche à la fois par site, plus anciennes d'abord. Chaque site a son
+ * propre budget de temps ; ce qui n'est pas lu reste en ligne et passe en premier au run suivant.
+ */
+export async function visiter(candidats, { ouvrirUrl, maintenant = Date.now, budgetMs = BUDGET_SITE_MS }) {
+  const depart = maintenant();
+  const parSource = new Map();
+  for (const d of candidats) parSource.set(d.source, [...(parSource.get(d.source) ?? []), d]);
+  const horsBudget = {};
+  const lots = await Promise.all(
+    [...parSource].map(async ([source, lot]) => {
+      const faites = [];
+      for (const deal of lot) {
+        if (maintenant() - depart >= Math.min(budgetMs, BUDGETS_PAR_SOURCE_MS[source] ?? Infinity)) {
+          horsBudget[source] = lot.length - faites.length;
+          break;
+        }
+        faites.push(await verifierDeal(deal, ouvrirUrl));
+      }
+      return faites;
+    })
+  );
+  return { verifications: lots.flat(), horsBudget };
+}
+
+export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasard = Math.random, ...visite }) {
+  const { verifications, horsBudget } = await visiter(candidats, { ouvrirUrl, ...visite });
   const sources = {};
   for (const source of new Set(verifications.map((v) => v.deal.source))) {
     const lot = verifications.filter((v) => v.deal.source === source);
     const temoinsApi = await trancherAbsentsApi(source, lot, temoins.get(source) ?? [], { ouvrirUrl, hasard });
+    // Lue avant ses 3 jours : pas encore candidate (31ᵉ amendement). Seule la preuve de présence compte ; le reste attend demain.
+    for (const v of lot) {
+      if (v.deal.age > JOURS_CANDIDAT || v.decision === "conserve" || v.decision === "inconclusif") continue;
+      v.reponse = { ...v.reponse, erreur: `${v.decision} lu avant ${JOURS_CANDIDAT} jours, à confirmer au prochain run` };
+      v.decision = "inconclusif";
+      v.offre = null;
+    }
     const prevues = lot.filter((v) => expire(v.decision)).length;
     const bilan = {
       actifs: actifs.get(source) ?? 0,
@@ -439,7 +553,7 @@ export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasar
     }
     sources[source] = bilan;
   }
-  return { verifications, sources };
+  return { verifications, sources, horsBudget };
 }
 
 const expirees = (s) => (s.bloquee ? 0 : MOTIFS.reduce((n, m) => n + s[m], 0));

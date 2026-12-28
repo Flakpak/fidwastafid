@@ -95,7 +95,7 @@ export function EnteteFete({
         </div>
         <div aria-hidden="true" className="h-[70px]" />
         <h1 className="relative font-arabic text-[44px] font-bold leading-tight">{titrePrincipal ?? evenement.nom}</h1>
-        {edition && <p className="relative font-bold">{`Jusqu'au ${jourMois(edition.fin)}`}</p>}
+        {edition?.fin && <p className="relative font-bold">{`Jusqu'au ${jourMois(edition.fin)}`}</p>}
         <div className={RANGEE_REPERES}>
           <Repere valeur={String(nombre)} libelle="promos en cours" />
           {remise !== null && <Repere valeur={texteRemise(remise)} libelle="meilleure remise" />}
@@ -176,7 +176,7 @@ export function EnteteBlackFriday({
                 <span className="ev-pouls inline-block rounded-full bg-white px-2.5 py-0.5 text-xs font-black uppercase text-(--ev-vert)">
                   En cours
                 </span>
-                <span>{`${nombre} promos · jusqu'au ${jourMois(edition.fin)}`}</span>
+                <span>{edition.fin ? `${nombre} promos · jusqu'au ${jourMois(edition.fin)}` : `${nombre} promos`}</span>
               </p>
               {secondesRestantes > 0 && <CompteARebours secondesInitiales={secondesRestantes} taille="page" libelle />}
             </div>

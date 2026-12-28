@@ -33,6 +33,7 @@
 import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter } from "./robots.mjs";
+import { creerSignaux } from "./_lib/evenementsCollecte.mjs";
 import { pathToFileURL } from "node:url";
 import * as cheerio from "cheerio";
 
@@ -183,7 +184,17 @@ async function main() {
   // jamais de plafond ni d'interruption. Elle ne couvre qu'une PARTIE des
   // promotions de la source (carrousels) : ce n'est pas un plafond de
   // pagination, mais une source partielle par construction (amendement).
-  ecrireArchiveEtTrace(fichierSortie, deals, { lus: extraits.length + rejets.length, plafondAtteint: false, interrompu: false, enseigne: ENSEIGNE, releves });
+  // Événements (amendement 63) : titres explicites seulement, aucune requête de plus ; null hors fenêtre ou si le marquage est coupé.
+  const signaux = creerSignaux(ENSEIGNE);
+  signaux?.titres(releves);
+  ecrireArchiveEtTrace(fichierSortie, deals, {
+    lus: extraits.length + rejets.length,
+    plafondAtteint: false,
+    interrompu: false,
+    enseigne: ENSEIGNE,
+    releves,
+    ...(signaux ? { evenements: signaux.champ() } : {}),
+  });
 
   console.log(`\n✅ ${deals.length} deal(s) Univers Para Discount retenu(s)`);
   console.log(`→ Archive : ${fichierSortie}`);

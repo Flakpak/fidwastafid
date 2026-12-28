@@ -123,11 +123,20 @@ export type SlugEvenement = "black-friday" | "ramadan" | "aid" | "rentree" | "so
 /** Une édition datée d'un événement. Dates au jour de Casablanca, AAAA-MM-JJ. */
 export interface EditionEvenement {
   debut: string;
-  fin: string;
-  jourJ: string;
+  /** null : édition constatée chez les enseignes, dont la fin n'est pas connue ; aucune date n'est alors affichée. */
+  fin: string | null;
+  jourJ: string | null;
   darija: string | null;
-  /** Affiché sous l'intro quand l'édition compte moins de SEUIL_INDEXATION_CATEGORIE deals. */
-  messagePeuDeDeals: string;
+  /** Affiché sous l'intro quand l'édition compte moins de SEUIL_INDEXATION_CATEGORIE deals ; null = pas de phrase. */
+  messagePeuDeDeals: string | null;
+  /** Édition ouverte et fermée automatiquement (amendement 63), lue en base : jamais écrite dans ce fichier. */
+  automatique?: {
+    /** Année de l'édition (« Soldes d'hiver 2027 » peuvent commencer fin décembre 2026). */
+    annee: number;
+    fermee: boolean;
+    /** Dernier jour possible, jamais affiché. */
+    finFenetre: string;
+  };
 }
 
 /** Jour J affiché au calendrier (trente-quatrième amendement). N'ouvre ni édition, ni page indexable. */
@@ -155,6 +164,8 @@ export interface HubEvenement {
   finHabituelle?: string;
   /** Le titre principal (H1) est le titre validé, et non le nom de l'événement (soldes d'hiver, lot EV-PAGES). */
   titreEnH1?: boolean;
+  /** Offres rattachées (amendement 63) : badge des cartes et titre du bloc des enseignes ; absent = éléments masqués. */
+  rattachement?: { badge: string; titreEnseignes: string };
   /** Questions fréquentes propres à l'événement, sous la liste (lot EV-CONTENU-a) ; null = pas de bloc. */
   faq: readonly QuestionFrequente[] | null;
 }
@@ -258,6 +269,8 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
     joursJ: [],
     finHabituelle: "01-31",
     titreEnH1: true,
+    // Textes validés mot pour mot par Kamel le 23/12/2026.
+    rattachement: { badge: "Soldes", titreEnseignes: "Enseignes qui proposent des soldes" },
     faq: FAQ_SOLDES_HIVER,
     textes: {
       enSaison: {

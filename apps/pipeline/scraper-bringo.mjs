@@ -4,10 +4,12 @@
 //   npm install cheerio
 //   node scraper-bringo.mjs <url-listing-OU-fichier.txt> <ville> [--tous]
 //   Ex : node scraper-bringo.mjs "https://www.bringo.ma/fr_MA/store/…/high-tech-multimedia" Casablanca
-//   Ex : node scraper-bringo.mjs bringo-categories.txt Casablanca
+//   Ex : node scraper-bringo.mjs bringo-rayons.txt Casablanca
 //
 // Mode fichier : un .txt avec une URL de catégorie par ligne
-// (lignes vides et lignes commençant par # ignorées).
+// (lignes vides et lignes commençant par # ignorées) : les rayons lus chaque jour,
+// puis, après « # Roulement », ceux lus 60 par 60, jour après jour (lot SOURCES-2).
+// Fichier absent, illisible ou de plus de 8 jours : bringo-categories.txt et alerte Discord.
 //
 // Par défaut : ne garde QUE les produits remisés (discount > 0).
 // Option --tous : garde tout (utile pour tester une page).
@@ -19,29 +21,42 @@
 // CONTRAT-V1 §3, trente-deuxième amendement).
 // ============================================================
 
-import { readFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { pathToFileURL } from "node:url";
 import * as cheerio from "cheerio";
 import { mapCategorie, rayonDepuisUrl } from "./_lib/categoriser.mjs";
-import { requeter } from "./robots.mjs";
+import { noterAlerte } from "./_lib/resumeRun.mjs";
+import { creerBudgetTemps, delais, requeter } from "./robots.mjs";
 
 const BASE = "https://www.bringo.ma";
 /** Magasin lu (rayons), et page de navigation qui liste ses rayons. */
 export const MAGASIN = `${BASE}/fr_MA/store/carrefour-hypermarket-carrefour-sidi-maarouf/`;
 export const NAVIGATION = `${BASE}/fr_MA/stores/carrefour-hypermarket`;
-export const MAX_PAGES = 60; // plafond de rayons par run
-/** Durée du parcours au-delà de laquelle il est signalé (lot SRC-2). */
-export const DUREE_MAX_MS = 5 * 60_000;
+export const MAX_PAGES = 60; // rayons lus chaque jour
+/** Autres rayons en promotion, lus par roulement en plus des premiers (lot SOURCES-2). */
+export const MAX_ROULEMENT = 60;
+/** Durée du parcours au-delà de laquelle il est signalé (lot SRC-2) ; budget de la source : 15 minutes. */
+export const DUREE_MAX_MS = 10 * 60_000;
 const THROTTLE_MS = 2000; // politesse : 2 s entre pages
 
-/** Au-delà, le réexamen hebdomadaire ne tourne plus : signalé. */
-const MAX_AGE_JOURS = 15;
+/** Au-delà, l'inventaire hebdomadaire ne tourne plus : liste du dépôt, et alerte. */
+export const MAX_AGE_JOURS = 8;
+/** Liste du dépôt, en repli. */
+export const LISTE_DEPOT = new URL("./bringo-categories.txt", import.meta.url);
+/** Sépare les rayons lus chaque jour des rayons lus par roulement. */
+export const MARQUE_ROULEMENT = "# Roulement";
 
 export const urlRayon = (slug) => MAGASIN + slug;
 
+const partie = (texte, i) => texte.split(new RegExp(`^${MARQUE_ROULEMENT}.*$`, "m"))[i] ?? "";
+/** Rayons lus chaque jour. */
+export const lireListe = (texte) => lireUrls(partie(texte, 0));
+/** Autres rayons en promotion, lus par roulement. */
+export const lireRoulement = (texte) => lireUrls(partie(texte, 1));
+
 /** URL d'une liste : un rayon du magasin par ligne, sans paramètre. */
-export function lireListe(texte) {
+function lireUrls(texte) {
   const urls = texte.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
   for (const u of urls) {
     if (!u.startsWith(MAGASIN) || !/^[a-z0-9-]+$/.test(u.slice(MAGASIN.length))) throw new Error(`rayon Bringo invalide : ${u}`);
@@ -55,10 +70,43 @@ export function ageInventaire(texte, maintenant = Date.now()) {
   return date ? Math.floor((maintenant - Date.parse(date)) / 86_400_000) : null;
 }
 
+/**
+ * Liste à lire : celle du dernier inventaire si elle est lisible et a 8 jours au plus, sinon celle du dépôt, avec
+ * le motif du repli (jamais en silence : l'appelant alerte).
+ * @returns {{ texte: string, repli: string | null }}
+ */
+export function chargerListe(chemin, { depot = LISTE_DEPOT, maintenant = Date.now() } = {}) {
+  let repli = null;
+  if (!existsSync(chemin)) repli = "liste de l'inventaire introuvable";
+  else {
+    const texte = readFileSync(chemin, "utf8");
+    try {
+      const age = ageInventaire(texte, maintenant);
+      if (lireListe(texte).length === 0) repli = "liste de l'inventaire vide";
+      else if (age === null) repli = "liste de l'inventaire non datée";
+      else if (age > MAX_AGE_JOURS) repli = `liste de l'inventaire vieille de ${age} jours`;
+      else {
+        lireRoulement(texte);
+        return { texte, repli };
+      }
+    } catch (err) {
+      repli = `liste de l'inventaire illisible (${err.message})`;
+    }
+  }
+  return { texte: readFileSync(depot, "utf8"), repli };
+}
+
+/** Rayons du roulement pour ce jour (UTC) : `max` à la suite, chaque jour les suivants, en boucle. */
+export function rayonsDuJour(roulement, maintenant = Date.now(), max = MAX_ROULEMENT) {
+  if (roulement.length <= max) return [...roulement];
+  const debut = (Math.floor(maintenant / 86_400_000) * max) % roulement.length;
+  return Array.from({ length: max }, (_, i) => roulement[(debut + i) % roulement.length]);
+}
+
 /** Parcours : URL sans aucun paramètre, sans doublon, plafonné. */
-export function preparerParcours(urls) {
+export function preparerParcours(urls, max = MAX_PAGES) {
   const pages = [...new Set(urls.map((u) => { const { origin, pathname } = new URL(u); return origin + pathname; }))];
-  return { pages: pages.slice(0, MAX_PAGES), tronque: pages.length > MAX_PAGES };
+  return { pages: pages.slice(0, max), tronque: pages.length > max };
 }
 
 /** Le rayon a une page suivante, que robots.txt interdit de lire. */
@@ -123,14 +171,20 @@ export function parseProducts(html, rayon = "") {
 }
 
 /** Lit chaque page du parcours ; une page en échec n'arrête pas les autres. */
-export async function parcourir(urls, { lirePage = fetchPage, pause = (ms) => new Promise((f) => setTimeout(f, ms)) } = {}) {
-  const { pages, tronque } = preparerParcours(urls);
+export async function parcourir(urls, { lirePage = fetchPage, pause = (ms) => new Promise((f) => setTimeout(f, ms)), max = MAX_PAGES, budget = creerBudgetTemps() } = {}) {
+  const { pages, tronque } = preparerParcours(urls, max);
   const dejaVus = new Set();
   // Trace de passage (lot SEO-2e) : lus = produits lus ; plafond = parcours
   // tronqué, ou rayon dont la suite n'est pas lue ; interrompu = au moins une
   // page en échec.
-  const bilan = { tous: [], lus: 0, plafondAtteint: tronque, interrompu: false };
+  // partiel : budget de temps de la source épuisé (52ᵉ amendement), ce qui est lu est gardé.
+  const bilan = { tous: [], lus: 0, pagesLues: 0, plafondAtteint: tronque, interrompu: false, partiel: false };
   for (const [i, url] of pages.entries()) {
+    if (budget.epuise()) {
+      console.log(`::warning::Budget de temps de Bringo épuisé : ${pages.length - i} rayon(s) non lu(s).`);
+      bilan.partiel = true;
+      break;
+    }
     if (i > 0) await pause(THROTTLE_MS);
     console.log(`📄 Page ${i + 1}/${pages.length} : ${url}`);
     try {
@@ -138,6 +192,7 @@ export async function parcourir(urls, { lirePage = fetchPage, pause = (ms) => ne
       const produits = parseProducts(html, rayonDepuisUrl(url));
       if (aUneSuite(html)) bilan.plafondAtteint = true;
       bilan.lus += produits.length;
+      bilan.pagesLues++;
       const nouveaux = produits.filter((p) => !dejaVus.has(p._key));
       nouveaux.forEach((p) => dejaVus.add(p._key));
       bilan.tous.push(...nouveaux);
@@ -167,20 +222,25 @@ async function main() {
   const GARDER_TOUT = FLAG === "--tous";
 
   let listings = [URL_LISTING];
+  let resteAuRoulement = false;
   if (URL_LISTING.endsWith(".txt")) {
-    const texte = readFileSync(URL_LISTING, "utf8");
-    listings = lireListe(texte);
+    const { texte, repli } = chargerListe(URL_LISTING);
+    const premiers = lireListe(texte);
+    const roulement = lireRoulement(texte);
+    const duJour = rayonsDuJour(roulement);
+    listings = [...premiers.slice(0, MAX_PAGES), ...duJour];
+    resteAuRoulement = roulement.length > duJour.length || premiers.length > MAX_PAGES;
     const age = ageInventaire(texte);
-    if (age === null || age > MAX_AGE_JOURS) {
-      console.log(`::warning::Inventaire Bringo ${age === null ? "non daté" : `vieux de ${age} jours`} : le réexamen hebdomadaire ne tourne plus.`);
-    }
+    const date = age === null ? "non datée" : `inventaire d'il y a ${age} jour(s)`;
+    if (repli) noterAlerte("bringo-liste", `⚠️ bringo-casablanca : ${repli}, liste du dépôt utilisée (${date})`);
+    console.log(`📋 Liste (${date}) : ${premiers.length} rayons quotidiens, ${duJour.length} sur ${roulement.length} par roulement.`);
   }
 
   const debut = Date.now();
-  const { tous, lus, plafondAtteint, interrompu } = await parcourir(listings);
+  const { tous, lus, pagesLues, plafondAtteint, interrompu, partiel } = await parcourir(listings, { max: MAX_PAGES + MAX_ROULEMENT });
   const secondes = Math.round((Date.now() - debut) / 1000);
-  console.log(`⏱ Parcours : ${secondes} s`);
-  if (secondes * 1000 > DUREE_MAX_MS) console.log(`::warning::Parcours Bringo : ${secondes} s, au-delà de 5 min.`);
+  console.log(`⏱ Parcours : ${secondes} s, ${pagesLues} rayon(s) lu(s) sur ${listings.length}`);
+  if (secondes * 1000 > DUREE_MAX_MS) console.log(`::warning::Parcours Bringo : ${secondes} s, au-delà de ${DUREE_MAX_MS / 60_000} min.`);
   // Rien lu et parcours interrompu : panne, pas un état de marché. Aucune archive : le workflow
   // enregistre l'échec « injoignable » (série à seuil 2).
   if (interrompu && lus === 0) {
@@ -210,8 +270,10 @@ async function main() {
   // Relevés (lot SEO-2e-bis) : tous les produits lus, remisés ou non.
   ecrireArchiveEtTrace(fichierSortie, deals, {
     lus,
-    plafondAtteint,
+    plafondAtteint: plafondAtteint || resteAuRoulement,
     interrompu,
+    partielCrawlDelay: partiel,
+    crawlDelayS: delais()["www.bringo.ma"]?.crawlDelayS ?? null,
     enseigne: "Carrefour",
     releves: tous.map((p) => ({
       titre: p.titre,

@@ -105,6 +105,10 @@ preparer_serveur() {
   git init -q --bare "$T/github.git"; git init -q -b main "$TRAVAIL"; git init -q --bare "$ETAT/depot.git"
   git -C "$ETAT/depot.git" config "url.file://$T/github.git.insteadOf" https://github.com/Flakpak/fidwastafid.git
   git -C "$RACINE_DEPOT" archive "$DEPART" ops packages/db | tar -x -C "$TRAVAIL"; reduire
+  # Scripts d'avant PG-RETOUR, mais migrations de la version ESSAYÉE, dès le départ : ses droits (base-droits.sql) citent les tables
+  # de ses migrations, et le serveur applique toujours les deux au même commit. Dès le départ, et non avec version_essayee : une
+  # table créée pendant l'essai fausserait la comparaison des données avant et après le changement d'image.
+  rm -rf "${TRAVAIL:?}"/packages/db/migrations*; cp -R "$RACINE_DEPOT"/packages/db/migrations* "$TRAVAIL/packages/db/"
   install -m 0755 "$TRAVAIL/ops/vps/bin/fws-appliquer" /usr/local/sbin/
   install -m 0755 "$TRAVAIL/ops/securite/fenetres.sh" /usr/local/lib/fws-fenetres
   publier "$ANCIENNE"
@@ -134,6 +138,12 @@ preparer_serveur() {
   donnees > "$T/avant"
 }
 version_essayee() { rm -rf "${TRAVAIL:?}/ops"; cp -R "$RACINE_DEPOT/ops" "$TRAVAIL/ops"; reduire; }
+migrations_a_jour() { # après l'installation de la version essayée : sa dernière migration est inscrite dans la base
+  local f derniere=""
+  for f in "$RACINE_DEPOT"/packages/db/migrations/*.sql; do derniere="${f##*/}"; done
+  verif "dernière migration de la version essayée inscrite dans schema_migrations ($derniere)" \
+    test "$(sql "select count(*) from public.schema_migrations where id = '$derniere'")" = 1
+}
 
 mesurer() { rm -f "$T/fin"; python3 "$ICI/base-image-sonde.py" mesurer "$T/mesure" "$T/fin" & MESURE=$!; sleep 1; }
 fin_mesure() { sleep 2; touch "$T/fin"; wait "$MESURE"; read -r REQUETES ECHECS SILENCE < "$T/mesure"; }
@@ -144,6 +154,7 @@ groupe_passage() {
   version_essayee; publier "$NOUVELLE"; mesurer
   if appliquer; then ok "un seul fws-appliquer"; else ko "fws-appliquer en erreur"; fi
   fin_mesure
+  migrations_a_jour
   verif "nouvelle image en service" test "$(en_service)" = "$NOUVELLE"
   verif "données identiques (comptages de toutes les tables, contenu, même grappe)" meme_donnees
   verif "précédente notée, rien en suspens, aucun refus" test "$(cat "$ETAT/base-image-precedente")" = "$ANCIENNE" -a ! -e "$ETAT/base-image-changement" -a ! -e "$ETAT/base-image-refus"
@@ -204,6 +215,7 @@ a_l_heure() { local h="$1"; shift; FWS_MAINTENANT="$(date -u -d "$h" +%s)" "$@";
 groupe_refus() {
   echo "== refus : la base en service n'est pas touchée"
   version_essayee; publier "$ANCIENNE"; appliquer || ko "installation de la version essayée"
+  migrations_a_jour
   # fenêtre interdite : par fws-appliquer, dont la suite doit être faite
   refus "fenêtre interdite (24/12 08:24:59 UTC)" "$NOUVELLE" "vague(8h)" 0 non a_l_heure 2026-12-24T08:24:59Z appliquer
   verif "le reste de l'installation continue" contient "SUITE atteinte"
@@ -253,6 +265,7 @@ echec() { # description, image, raison attendue
 groupe_echecs() {
   echo "== échec après le changement : retour automatique"
   version_essayee; publier "$ANCIENNE"; appliquer || ko "installation de la version essayée"
+  migrations_a_jour
   echec "image qui ne démarre pas sur les données" fws-pg-essai:arret "s'arrête au démarrage"
   if complet; then
     echec "image qui démarre mais refuse le site" fws-pg-essai:porte "fws_web"
@@ -291,6 +304,7 @@ reparer() { # description, image attendue ensuite
 groupe_coupures() {
   echo "== script tué au milieu, puis relancé"
   version_essayee; publier "$ANCIENNE"; appliquer || ko "installation de la version essayée"
+  migrations_a_jour
   local m="$ETAT/base-image-changement" e="$ETAT/base-image.env"
   if complet; then
     remettre; publier "$NOUVELLE"; tuer_quand "docker inspect fws-restauration >/dev/null"

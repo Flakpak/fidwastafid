@@ -42,6 +42,18 @@ export const SOURCES_ADMIN: SourceAdmin[] = [
   { slug: "yves-rocher", domaine: "yves-rocher.ma", label: "Yves Rocher" },
   { slug: "excellence", domaine: "excellence.ma", label: "Excellence" },
   { slug: "electrobousfiha", domaine: "electrobousfiha.com", label: "Electrobousfiha" },
+  // Lot SRC-6 (65ᵉ amendement) ; Decathlon est plus haut.
+  { slug: "istyle", domaine: "istyle.ma", label: "iStyle" },
+  { slug: "playstore", domaine: "playstore.ma", label: "Playstore" },
+  { slug: "lemobilier", domaine: "lemobilier.ma", label: "Le Mobilier" },
+  { slug: "mojaa", domaine: "ma.mojaa.com", label: "Mojaa" },
+  // Lot SRC-8 (69ᵉ amendement).
+  { slug: "delonghi", domaine: "delonghi.ma", label: "De'Longhi" },
+  { slug: "puma", domaine: "ma.puma.com", label: "Puma" },
+  { slug: "dolidol", domaine: "dolidol.ma", label: "Dolidol" },
+  { slug: "king-jouet", domaine: "king-jouet.ma", label: "King Jouet" },
+  { slug: "gobebe", domaine: "gobebe.ma", label: "Gobébé" },
+  { slug: "skechers", domaine: "skechers.ma", label: "Skechers" },
 ];
 
 /**

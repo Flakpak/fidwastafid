@@ -33,8 +33,9 @@ export function horsDoublons(lignes) {
 /** Série de runs consécutifs (depuis le plus récent) partageant la même
  *  cause non-'ok'. `causes` déjà triées du plus récent au plus ancien. */
 export function serieActuelle(causes) {
-  // « partiel_crawl_delay » (52ᵉ amendement) n'est pas un échec : il remet la série à zéro comme « ok ».
-  if (causes.length === 0 || causes[0] === "ok" || causes[0] === "partiel_crawl_delay") return null;
+  // « partiel_crawl_delay » (52ᵉ amendement) et « coupee » (65ᵉ : source coupée exprès) ne sont pas des échecs :
+  // ils remettent la série à zéro comme « ok ».
+  if (causes.length === 0 || ["ok", "partiel_crawl_delay", "coupee"].includes(causes[0])) return null;
   const cause = causes[0];
   let serie = 0;
   for (const c of causes) {

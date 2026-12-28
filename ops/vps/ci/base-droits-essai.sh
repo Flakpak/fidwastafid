@@ -46,6 +46,8 @@ i public.pipeline_ecartes SI; i public.journal_audit SI
 for t in enseignes memoire_curation deals_protection; do i "public.$t" S; done
 # DATA-3a : API d'ingestion (aucun DELETE nulle part pour ce rôle)
 i public.sources_retirees_etat SIU; i public.ingestion_depots SIU; i public.ingestion_nonces SI; i public.verifications_liens SI; i public.ingestion_jetons SU
+# EV-MARQUAGE : éditions d'événement et offres rattachées (lecture pour le site, aucun DELETE pour l'ingestion)
+for t in evenement_editions evenement_constats deal_evenements; do w "public.$t" S; i "public.$t" SIU; done
 
 # toutes les relations des trois schémas, avec une colonne modifiable
 mapfile -t RELATIONS < <(psqlb -At -F ' ' <<'SQL'

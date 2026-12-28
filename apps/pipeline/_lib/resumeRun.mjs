@@ -3,6 +3,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { completerFichierRun, lireFichierRun } from "./fichierRun.mjs";
 
 const chemin = (dossier) => join(dossier, "fidwastafid-resume.json");
 
@@ -17,6 +18,14 @@ export function noterResume(lignes, dossier = process.env.RUNNER_TEMP || null) {
     writeFileSync(chemin(dossier), JSON.stringify({ ...lireResume(dossier), ...lignes }));
   }
 }
+
+const ALERTES = "fidwastafid-alertes.json";
+/** Alertes du run : placées en tête du message de fin de run, avant ce que la limite de Discord peut couper (lot SOURCES-2). */
+export function noterAlerte(cle, texte, dossier) {
+  console.log(`::warning::${texte}`);
+  completerFichierRun(ALERTES, { [cle]: texte }, dossier);
+}
+export const lireAlertes = (dossier) => Object.values(lireFichierRun(ALERTES, dossier));
 
 /** Message Discord, ou null si rien à signaler. */
 export function messageResume(lignes, run = "") {

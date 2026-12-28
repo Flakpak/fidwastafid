@@ -19,7 +19,9 @@ import {
   TITRE_AR,
 } from "../../../content/ar.js";
 import { CHEMIN_AR, LANGUES_ALTERNATES, evenementAr, visuelEvenementAr } from "../../lib/ar.js";
+import { etatEvenement, evenementParSlug } from "../../lib/hubs.js";
 import { offresBandeau, offresFlottantes } from "../../lib/selectionAr.js";
+import { evenementsDuSite } from "../api/v1/_lib/evenements.js";
 import { categoriesIndexables, fetchDealsAnnonces, fetchDealsAr, jourDeLaPage } from "../api/v1/_lib/hubs.js";
 
 /**
@@ -45,6 +47,9 @@ export const metadata: Metadata = {
   },
 };
 
+/** Offres annoncées affichées au plus, comme le bloc des meilleures offres. */
+const MAX_ANNONCES_AR = 12;
+
 type PageParams = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const FLECHE = (
@@ -55,9 +60,11 @@ const FLECHE = (
 
 export default async function PageArabe({ searchParams }: PageParams) {
   const { jour } = await jourDeLaPage(await searchParams);
-  const evenement = evenementAr(jour);
+  const evenements = await evenementsDuSite();
+  const evenement = evenementAr(jour, evenements);
   // Offres annoncées par l'enseigne : pendant une édition seulement, jamais d'offre ordinaire.
-  const annonces = evenement?.enEdition ? await fetchDealsAnnonces() : [];
+  const hub = evenement?.enEdition ? evenementParSlug(evenement.slug, evenements) : null;
+  const annonces = hub ? await fetchDealsAnnonces(hub.slug, etatEvenement(hub, jour).edition, MAX_ANNONCES_AR) : [];
   const [meilleures, indexables] = await Promise.all([
     fetchDealsAr(annonces.map((d) => d.publicId).sort().join(",")),
     categoriesIndexables(),

@@ -108,7 +108,7 @@ if (champsEnCause.length) console.log(`       champs en cause : ${champsEnCause.
 
 // Bornes : le pipeline tronque, le schéma refuse ce qui dépasse ou n'est pas fini.
 const un = corps.verifications.find((v: { decision: string }) => v.decision === "conserve");
-type V = { deal: { titre: string }; reponse: { erreur?: string | null; urlFinale?: string | null }; offre?: { prix?: unknown; barre?: unknown } | null; decision: string; verifieLe?: string };
+type V = { deal: { titre: string }; reponse: { erreur?: string | null; urlFinale?: string | null }; offre?: { prix?: unknown; barre?: unknown; dateFin?: unknown } | null; decision: string; verifieLe?: string };
 const avec = (m: (v: V) => void) => {
   const copie = JSON.parse(JSON.stringify({ verifications: [un] }));
   m(copie.verifications[0]);
@@ -124,6 +124,8 @@ check("refuse une décision inconnue", !avec((v) => (v.decision = "autre")));
 check("accepte un prix null (rupture)", avec((v) => (v.offre!.prix = null)));
 check("accepte une offre absente", avec((v) => delete v.offre));
 check("accepte une offre null", avec((v) => (v.offre = null)));
+check("accepte une date de fin, ou aucune (SRC-6)", avec((v) => (v.offre!.dateFin = "2027-01-31")) && avec((v) => (v.offre!.dateFin = null)));
+check("refuse une date de fin qui n'est pas un jour", !avec((v) => (v.offre!.dateFin = "31 janvier")));
 check("accepte verifieLe absent", avec((v) => delete v.verifieLe));
 
 // Autre route à risque identique : le détail d'une source retirée (message réseau long) est tronqué à 300 signes.

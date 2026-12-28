@@ -34,8 +34,10 @@
 import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
 import { requeter } from "./robots.mjs";
+import { creerSignaux, lecteurJson } from "./_lib/evenementsCollecte.mjs";
 import { pathToFileURL } from "node:url";
 
+const DOMAINE = "kiabi.ma";
 const URL_BASE = "https://kiabi.ma/products.json";
 const CATEGORIE = "Mode"; // enum canonique (packages/schemas)
 const ENSEIGNE = "kiabi";
@@ -187,6 +189,8 @@ async function main() {
   // Trace de passage (lot SEO-2e).
   let finCatalogue = false;
   let interrompu = false;
+  // Événements (amendement 63) : null hors fenêtre ou EVENEMENTS_MARQUAGE=off, la collecte est alors inchangée.
+  const signaux = creerSignaux(ENSEIGNE);
 
   for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum++) {
     const url = urlPage(pageNum);
@@ -210,6 +214,7 @@ async function main() {
     const nbProduits = payload?.products?.length || 0;
     const { deals, rejets, releves } = parseProduits(payload);
     tousReleves.push(...releves);
+    signaux?.produitsShopify(payload?.products, DOMAINE);
     totalProduits += nbProduits;
     totalRejets += rejets.length;
     tousDeals.push(...deals);
@@ -224,6 +229,8 @@ async function main() {
     }
     if (pageNum < MAX_PAGES) await new Promise((r) => setTimeout(r, THROTTLE_MS));
   }
+
+  await signaux?.lirePages({ domaine: DOMAINE, lireJson: lecteurJson(requeter, { avant: () => new Promise((r) => setTimeout(r, THROTTLE_MS)) }) });
 
   const now = new Date().toISOString();
   const deals = tousDeals.map((d) => ({
@@ -244,6 +251,7 @@ async function main() {
     interrompu,
     enseigne: ENSEIGNE,
     releves: tousReleves,
+    ...(signaux ? { evenements: signaux.champ({ interrompu }) } : {}),
   });
 
   console.log(`\n✅ ${deals.length} deal(s) Kiabi retenu(s) sur ${totalProduits} produit(s) | ${totalRejets} écarté(s)`);

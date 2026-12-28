@@ -16,6 +16,8 @@ export const traceSchema = z.object({
   releves: z.array(z.object({ titre: z.string(), prix: z.number().finite() }).passthrough()).max(MAX_ELEMENTS.releves),
   partielCrawlDelay: z.boolean().optional(),
   crawlDelayS: z.number().finite().nullable().optional(),
+  // Amendement 63, facultatif : une forme invalide est signalée par le traitement (validerEvenements), elle ne refuse jamais la source.
+  evenements: z.unknown().optional(),
 });
 
 export const depotSchema = z.object({
@@ -28,7 +30,7 @@ export const depotSchema = z.object({
 
 export const runSchema = z.object({ run_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
 
-export const echecSchema = z.object({ source: sourceSchema, cause: z.enum(["injoignable", "rien_retenu"]) });
+export const echecSchema = z.object({ source: sourceSchema, cause: z.enum(["injoignable", "rien_retenu", "coupee"]) });
 
 export const publierAutoSchema = z.object({ auto_publication: z.literal("on") });
 export const etapeVideSchema = z.object({}).strict();
@@ -58,7 +60,7 @@ export const verificationsSchema = z.object({
           .passthrough(),
         reponse: z.object({ code: z.number().int().nullable().optional(), urlFinale: z.string().max(2000).nullable().optional(), erreur: z.string().max(500).nullable().optional() }).passthrough(),
         // Une rupture n'a pas de prix (prix: null) ; un prix barré est absent, null ou un nombre. Nombres finis uniquement.
-        offre: z.object({ prix: z.number().finite().nullable().optional(), barre: z.number().finite().nullable().optional() }).passthrough().nullable().optional(),
+        offre: z.object({ prix: z.number().finite().nullable().optional(), barre: z.number().finite().nullable().optional(), dateFin: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }).passthrough().nullable().optional(),
         decision: z.enum(decisions),
         verifieLe: z.string().max(40).optional(),
       })

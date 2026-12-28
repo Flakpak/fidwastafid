@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { BOM, cellule, formaterValeur, ligneCsv, ligneEntetes, type ColonneExport } from "../src/lib/exportCsv.js";
 import { CAS_CONTENU_EXCLU, CATEGORIE_SLUGS, contenuExclu, termeExclu } from "@fidwastafid/schemas";
 import { indexXml, plusRecent, entreesAccueil, urlsetXml } from "../src/lib/sitemap.js";
-import { sniffImageMime } from "../src/app/api/v1/_lib/dealImage.js";
+import { InvalidImageError, processAndStoreDealImage, sniffImageMime } from "../src/app/api/v1/_lib/dealImage.js";
 import { POST as postRevalidate } from "../src/app/api/revalidate/route.js";
 import { avecSuffixe, nettoyerTitre } from "../src/lib/titre.js";
 import { dealOgDescription, dealMetaDescription, dealOgTitle, dealTitle, dealJsonLd, offreTerminee } from "../src/app/deal/[slugAndId]/seo.js";
@@ -433,6 +433,12 @@ check("PNG valide -> image/png", sniffImageMime(validPng) === "image/png");
 check("WebP valide -> image/webp", sniffImageMime(validWebp) === "image/webp");
 check(".exe renommé .jpg -> rejeté (null)", sniffImageMime(fakeExeAsJpg) === null);
 check("texte brut -> rejeté (null)", sniffImageMime(plainText) === null);
+const avif = Buffer.concat([Buffer.from([0, 0, 0, 0x1c]), Buffer.from("ftypavif"), Buffer.alloc(4), Buffer.from("avifmif1miaf"), Buffer.alloc(32)]);
+check("AVIF -> rejeté (null) : accepté par le pipeline seulement (67e amendement)", sniffImageMime(avif) === null);
+check(
+  "AVIF -> refusé par le traitement de l'upload admin",
+  await processAndStoreDealImage("essai", avif).then(() => false, (err) => err instanceof InvalidImageError)
+);
 check("buffer vide -> rejeté (null)", sniffImageMime(Buffer.alloc(0)) === null);
 check("buffer trop court pour toute signature -> rejeté (null)", sniffImageMime(Buffer.from([0xff, 0xd8])) === null);
 

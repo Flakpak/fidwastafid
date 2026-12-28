@@ -7,13 +7,14 @@ import { Feed } from "./Feed.js";
 import { lireFiltresUrl } from "../lib/filtresFeed.js";
 import { resolveCurrentUser } from "../lib/currentUser.js";
 import { fetchFeed, fetchTotal, versSearchParams } from "../lib/feedServeur.js";
-import { evenementParSlug, etatEvenement, LIMITE_DEALS_EVENEMENT_EN_COURS, TITRE_ACCUEIL } from "../lib/hubs.js";
+import { evenementParSlug, etatEvenement, TITRE_ACCUEIL } from "../lib/hubs.js";
 import { LANGUES_ALTERNATES } from "../lib/ar.js";
 import { HeroAccueil } from "../components/HeroAccueil.js";
 import { evenementEnVue, jours, texteCarte } from "../lib/calendrier.js";
 import { estBlackFriday, remisesDistinctes, secondesRestantes, vignettesBande } from "../lib/evenementVisuel.js";
 import { lienWhatsApp } from "../lib/liens.js";
-import { categoriesFiltre, fetchDealsEvenement, jourDeLaPage } from "./api/v1/_lib/hubs.js";
+import { evenementsDuSite, vitrineEvenement } from "./api/v1/_lib/evenements.js";
+import { categoriesFiltre, jourDeLaPage } from "./api/v1/_lib/hubs.js";
 import { CLASSE_ANTON } from "./polices.js";
 
 
@@ -78,11 +79,12 @@ function lienBlackFriday(jour: string) {
  * sélection événement (mêmes règles que sa page), jamais des valeurs fixes.
  */
 async function carteEvenement(jour: string, maintenant: number) {
-  const e = evenementEnVue(jour);
+  const evenements = await evenementsDuSite();
+  const e = evenementEnVue(jour, evenements);
   if (!e) return null;
-  const deals = await fetchDealsEvenement(LIMITE_DEALS_EVENEMENT_EN_COURS);
+  const { deals, nombre: affichees } = await vitrineEvenement(e.slug, jour, evenements);
   const enCours = e.etat === "en-cours";
-  const nombre = enCours ? deals.length : 0;
+  const nombre = enCours ? affichees : 0;
   return {
     evenement: e,
     texte: texteCarte(e, nombre),
@@ -90,7 +92,7 @@ async function carteEvenement(jour: string, maintenant: number) {
     vignettes: vignettesBande(deals),
     remises: remisesDistinctes(deals, 6),
     nombre,
-    secondesRestantes: enCours && estBlackFriday(e.slug) ? secondesRestantes(e.fin, maintenant) : null,
+    secondesRestantes: enCours && e.fin && estBlackFriday(e.slug) ? secondesRestantes(e.fin, maintenant) : null,
     whatsapp: lienWhatsApp(),
     classeAnton: CLASSE_ANTON,
   };

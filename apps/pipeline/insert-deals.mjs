@@ -17,12 +17,13 @@
 // ============================================================
 
 import { readFileSync } from "node:fs";
-import { traiterImage, storageDisponible, bilanImages } from "./images.mjs";
+import { traiterImage, storageDisponible, bilanImages, causesImages } from "./images.mjs";
 import { extraireDescription } from "./fiche-produit.mjs";
 import { resoudreFichierArgument } from "./argv.mjs";
 import { sourceDepuisFichier } from "./_lib/pipelineRuns.mjs";
 import { lireTrace } from "./_lib/traceScraper.mjs";
 import { creerBudget } from "./_lib/plafondInsertion.mjs";
+import { noterCausesPhotos } from "./_lib/photosNonLues.mjs";
 import { noterResume } from "./_lib/resumeRun.mjs";
 import { traiterDepot } from "@fidwastafid/ingestion/lib/traiterDepot.mjs";
 import { demarrer } from "./_lib/acces.mjs";
@@ -111,6 +112,7 @@ async function executerBase() {
 try {
   if (acces.mode === "api") await executerApi();
   else await executerBase();
+  noterCausesPhotos(sourceDepuisFichier(fichier), causesImages());
 } catch (err) {
   console.error("❌ Échec :", err.message);
   if (err.message.includes("check constraint")) {

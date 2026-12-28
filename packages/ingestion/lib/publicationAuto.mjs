@@ -45,6 +45,19 @@ export const SOURCES_CRON = [
   "yves-rocher",
   "excellence",
   "electrobousfiha",
+  // Lot SRC-6 (65ᵉ amendement)
+  "decathlon",
+  "istyle",
+  "playstore",
+  "lemobilier",
+  "mojaa",
+  // Lot SRC-8 (69ᵉ amendement)
+  "delonghi",
+  "puma",
+  "dolidol",
+  "king-jouet",
+  "gobebe",
+  "skechers",
 ];
 
 const HOTE = `lower(substring(d.lien from '^https?://([^/]+)'))`;

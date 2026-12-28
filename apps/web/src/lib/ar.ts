@@ -3,6 +3,7 @@
  * aucun réseau. Testées dans tests/pageArabe.tsx.
  */
 import { NOMS_EVENEMENTS_AR } from "../../content/ar.js";
+import { HUBS_EVENEMENTS, type HubEvenement } from "../../content/hubs.js";
 import { evenementEnVue } from "./calendrier.js";
 import { evenementParSlug } from "./hubs.js";
 
@@ -28,8 +29,8 @@ export interface EvenementAr {
  * les soldes d'hiver du 15 décembre au 31 janvier, sinon null (bloc masqué).
  * Un événement sans nom arabe validé donne aussi null : rien n'est inventé.
  */
-export function evenementAr(jour: string): EvenementAr | null {
-  const vue = evenementEnVue(jour);
+export function evenementAr(jour: string, evenements: readonly HubEvenement[] = HUBS_EVENEMENTS): EvenementAr | null {
+  const vue = evenementEnVue(jour, evenements);
   if (vue) {
     const nom = NOMS_EVENEMENTS_AR[vue.slug === "aid" ? `aid:${vue.nom}` : vue.slug];
     return nom ? { slug: vue.slug, nom, chemin: vue.chemin, enEdition: vue.etat === "en-cours" } : null;

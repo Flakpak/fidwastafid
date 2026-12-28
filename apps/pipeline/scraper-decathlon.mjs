@@ -4,27 +4,13 @@
 //   npm install cheerio
 //   node scraper-decathlon.mjs
 //
-// Quatrième source de diversification (spike docs/SPIKE-SOURCES.md du
-// 22/07/2026, verdict ORANGE levé au reconstat du 23/07/2026), sur le modèle
-// du scraper universparadiscount. Cible : la catégorie promotions native
-// server-rendered https://www.decathlon.ma/5080-promotions (PAS
-// /content/179-soldes, dont les widgets Alpine.js ne sont pas hydratés dans
-// le HTML brut — cf. spike). Pagination ?page=N (robots.txt autorise cette
-// catégorie, ses produits /p/… et ?page= ; seuls compte/panier/filtres/
-// recherche sont Disallow). Images sur le CDN contents.mediadecathlon.com
-// (robots 410 = aucune restriction déclarée).
+// Source reprise par le lot SRC-6 (65ᵉ amendement) après son retrait du 15/08/2026 : le site répond au robot signé. Page
+// /5080-promotions, pagination ?page=N (autorisée par robots.txt), toutes les pages, puis le stock sur la fiche : la liste
+// ne le donne pas (un moulinet à 99 DH y figurait, épuisé). Une seule
+// offre par modèle, la plus remisée en stock : jamais une par coloris ni par taille.
 //
-// CLIENT HTTP : Node fetch/undici passe ici en 200 partout (testé au
-// reconstat, 5 requêtes successives) — le blocage Cloudflare par empreinte
-// TLS qui a fait abandonner mrbricolage NE se reproduit PAS. En-tête
-// `x-bot: YES` présent (détection sans blocage, contenu servi complet).
-//
-// GARDE ANTI-POLLUTION (surcoût #1 du spike) : le spike avait observé un bug
-// de cache inter-tenant (Decathlon servant parfois le contenu d'un AUTRE
-// site sous une URL Decathlon valide). Non reproduit au reconstat (5 req.
-// propres), mais pageEstDecathlon() vérifie AVANT parsing que chaque page
-// est bien du Decathlon (titre + absence de marqueur étranger connu) —
-// une page polluée est sautée avec ::warning::, jamais parsée.
+// GARDE ANTI-POLLUTION : le site a servi un jour le contenu d'un AUTRE site sous une URL Decathlon valide (spike de
+// juillet 2026). pageEstDecathlon() vérifie chaque page AVANT lecture ; une page polluée est sautée et signalée.
 //
 // Sortie : extractions/AAAA-MM-JJ_HH-mm_decathlon.json — MÊME format que les
 // autres scrapers, consommé tel quel par insert-deals.mjs (résolution
@@ -37,7 +23,10 @@
 
 import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
-import { requeter } from "./robots.mjs";
+import { requeter, creerBudgetTemps } from "./robots.mjs";
+import { idDecathlon, prixDecathlon } from "./_lib/lecteursProduit.mjs";
+import { chargerDejaEnLigne, garderUnParModele, lireStockSurFiche, resumeSimulation } from "./scraper-src5.mjs";
+import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
 import { pathToFileURL } from "node:url";
 import * as cheerio from "cheerio";
 
@@ -45,10 +34,8 @@ const URL_BASE = "https://www.decathlon.ma/5080-promotions";
 const CATEGORIE = "Sport"; // enum canonique (packages/schemas)
 const ENSEIGNE = "decathlon";
 const VILLE = "National"; // catalogue national, pas de ville précise
-// Cap délibéré : le catalogue promo fait ~66 pages (~1580 produits) ; on n'en
-// scrape qu'une tranche par run pour ne pas noyer la file admin auto_draft
-// (source secondaire) ni marteler le site. Throttle aligné sur Bringo.
-const MAX_PAGES = 5;
+// SRC-6 (65ᵉ amendement) : toutes les pages sont lues (54 le 23/12/2026) ; plafond de sécurité seulement.
+export const MAX_PAGES = 90;
 const THROTTLE_MS = 2000;
 
 async function fetchPage(url) {
@@ -56,6 +43,7 @@ async function fetchPage(url) {
     headers: {
       "Accept-Language": "fr-FR,fr;q=0.9",
     },
+    delaiMs: 60_000,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} sur ${url}`);
   return res.text();
@@ -75,21 +63,11 @@ export function pageEstDecathlon(html) {
 }
 
 /**
- * Prix Decathlon au format français — « 259,00 MAD », « 1 299,00 MAD », y
- * compris précédé d'un texte lecteur d'écran (« Prix avant la réduction
- * 299,00 MAD »). Isole le premier motif nombre-virgule-2décimales, ignore le
- * reste. On parse le TEXTE affiché (précision complète) et jamais le
- * data-value de current-price, qui est tronqué à l'entier (259 pour 259,00).
- * null si aucun prix exploitable — jamais une valeur devinée.
+ * Prix affiché : « 299 MAD », « 1 299 MAD », « 259,00 MAD », y compris précédé d'un texte lecteur d'écran. Le site a
+ * retiré les centimes entre août et le 13/12/2026 : la lecture exigeait « ,00 » et ne reconnaissait plus aucun produit, ce
+ * qui a aussi rendu muet le contrôle des sources retirées. Texte affiché seulement, jamais `data-value`. null sinon.
  */
-export function parsePrixDeca(texte) {
-  if (!texte) return null;
-  const m = texte.match(/(\d[\d\s]*),(\d{2})/);
-  if (!m) return null;
-  const entier = m[1].replace(/[\s]/g, "");
-  const valeur = Number(`${entier}.${m[2]}`);
-  return Number.isFinite(valeur) && valeur > 0 ? valeur : null;
-}
+export const parsePrixDeca = prixDecathlon;
 
 /** URL image directe (CDN Decathlon). Le src n'est pas lazy-loadé ici (URL
  *  complète directement). Retient uniquement l'hôte CDN attendu — jamais une
@@ -134,7 +112,7 @@ export function parseListing(html) {
     // Rejet prime sur invention (CONTRAT-V1) : les deux prix doivent être
     // présents, parseables et cohérents (normal ≥ promo). Une carte non
     // remisée (pas de prix barré) est rejetée, jamais complétée.
-    if (nom && prixPromo != null) releves.push({ titre: nom, prix: prixPromo, prixNormal, lien, dateFin: null, photoUrl, categorie: CATEGORIE });
+    if (nom && prixPromo != null) releves.push({ titre: nom, prix: prixPromo, prixNormal, lien, dateFin: null, photoUrl, categorie: CATEGORIE, marque: $c.find('[data-testid="product-card-brand"]').first().text().trim() || null });
     if (!nom) {
       rejets.push({ nom: "(sans nom)", raison: "nom introuvable" });
       return;
@@ -164,94 +142,107 @@ export function parseListing(html) {
 }
 
 /** URL de la page N du listing promos (pagination ?page=). */
-function urlPage(n) {
-  return n === 1 ? URL_BASE : `${URL_BASE}?page=${n}`;
+export const urlPage = (n) => (n === 1 ? URL_BASE : `${URL_BASE}?page=${n}`);
+
+/** Nombre de pages annoncé par le site (« 1 of 54 »), ou null s'il n'est pas affiché. */
+export function dernierePage(html) {
+  const m = /(\d+)\s*(?:of|sur|\/)\s*(\d+)/.exec(cheerio.load(html)('[data-testid="pagination-info"]').first().text());
+  return m ? Number(m[2]) : null;
+}
+
+/**
+ * Lit TOUTES les pages de promotions (sinon le plafond de 100 ne garde pas les meilleures remises), puis le stock sur la
+ * fiche. Aucun effet de bord hors `lire`, `pause`, `journaliser` et le budget : testable sans réseau.
+ */
+export async function collecterDecathlon({ lire, budget, enLigne = null, pause = (ms) => new Promise((r) => setTimeout(r, ms)), journaliser = console.log }) {
+  const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, pages: 0, pagesPolluees: 0, interrompu: false, partiel: false, plafond: false };
+  const vus = new Set();
+  let derniere = null;
+  for (let n = 1; n <= MAX_PAGES; n++) {
+    if (n > 1 && budget.epuise()) {
+      etat.partiel = true;
+      break;
+    }
+    if (n > 1) await pause(THROTTLE_MS);
+    const url = urlPage(n);
+    journaliser(`📄 Page ${n}${derniere ? `/${derniere}` : ""} : ${url}`);
+    let html;
+    etat.requetes++;
+    try {
+      html = await lire(url);
+    } catch (err) {
+      if (n === 1) throw err; // page 1 : source inexploitable
+      journaliser(`   ::warning::page en échec (${err.message}) — arrêt de la pagination.`);
+      etat.interrompu = true;
+      break;
+    }
+    // Garde anti-pollution : ne jamais lire une page qui n'est pas du Decathlon (cache partagé entre sites, SPIKE-SOURCES).
+    if (!pageEstDecathlon(html)) {
+      etat.pagesPolluees++;
+      etat.interrompu = true;
+      journaliser("   ::warning::page ignorée — contenu non-Decathlon détecté (cache inter-tenant ?)");
+      if (derniere !== null && n >= derniere) break;
+      continue;
+    }
+    etat.pages++;
+    derniere = dernierePage(html) ?? derniere;
+    const { deals, rejets, releves } = parseListing(html);
+    etat.lus += deals.length + rejets.length;
+    etat.rejets += rejets.length;
+    const nouveaux = deals.filter((d) => d.lien && !vus.has(d.lien));
+    for (const d of nouveaux) vus.add(d.lien);
+    etat.deals.push(...nouveaux);
+    etat.releves.push(...releves);
+    if (n >= (derniere ?? Infinity) || nouveaux.length === 0) break;
+    if (n === MAX_PAGES) journaliser(`   ::warning::${MAX_PAGES} pages lues sur ${derniere ?? "?"} : plafond de sécurité atteint.`);
+  }
+  const modele = (lien) => idDecathlon(lien)?.split("-")[0] ?? lien;
+  await lireStockSurFiche("decathlon", etat, { lire, budget, enLigne, modele, journaliser });
+  // Lien /p/<modèle>-<coloris>- : le modèle seul, une fois le stock de chaque coloris connu.
+  garderUnParModele(etat, (d) => modele(d.lien), journaliser);
+  return etat;
 }
 
 // ---------- Main ----------
 async function main() {
-  let tous = [];
-  const tousReleves = [];
-  let totalRejets = 0;
-  let pagesPolluees = 0;
-  const dejaVus = new Set(); // dédup intra-run par lien produit
-  // Trace de passage (lot SEO-2e). Une page en échec ou ignorée (pollution)
-  // = lecture partielle : prudence, comptée comme interruption.
-  let lus = 0;
-  let finCatalogue = false;
-  let interrompu = false;
-
-  for (let pageNum = 1; pageNum <= MAX_PAGES; pageNum++) {
-    const url = urlPage(pageNum);
-    console.log(`📄 Page ${pageNum} : ${url}`);
-
-    let html;
-    try {
-      html = await fetchPage(url);
-    } catch (err) {
-      if (pageNum === 1) {
-        console.error(`❌ ${err.message}`);
-        process.exit(1);
-      }
-      console.log(`   (fin de pagination : ${err.message})`);
-      interrompu = true;
-      break;
-    }
-
-    // Garde anti-pollution : ne jamais parser une page qui n'est pas du
-    // Decathlon (bug de cache inter-tenant du spike).
-    if (!pageEstDecathlon(html)) {
-      pagesPolluees++;
-      console.log(`   ::warning::page ignorée — contenu non-Decathlon détecté (cache inter-tenant ?)`);
-      continue;
-    }
-
-    const { deals, rejets, releves } = parseListing(html);
-    tousReleves.push(...releves);
-    lus += deals.length + rejets.length;
-    const nouveaux = deals.filter((d) => !d.lien || !dejaVus.has(d.lien));
-    if (deals.length === 0 || nouveaux.length === 0) {
-      console.log("   (aucune carte nouvelle — fin de la pagination)");
-      finCatalogue = true;
-      break;
-    }
-    nouveaux.forEach((d) => d.lien && dejaVus.add(d.lien));
-    totalRejets += rejets.length;
-    console.log(`   ${nouveaux.length} carte(s) retenue(s) | ${rejets.length} rejetée(s)`);
-    tous = tous.concat(nouveaux);
-
-    if (pageNum < MAX_PAGES) await new Promise((r) => setTimeout(r, THROTTLE_MS));
+  const simulation = process.argv.includes("--simulation");
+  const debut = Date.now();
+  let etat;
+  try {
+    etat = await collecterDecathlon({
+      lire: fetchPage,
+      budget: creerBudgetTemps({ budgetMs: SOURCES_SRC6.decathlon.budgetMs }),
+      enLigne: simulation ? null : await chargerDejaEnLigne("decathlon"),
+    });
+  } catch (err) {
+    console.error(`❌ ${err.message}`);
+    process.exit(1);
   }
-
   const now = new Date().toISOString();
-  const deals = tous.map((d) => ({
-    ...d,
-    enseigne: ENSEIGNE,
-    ville: VILLE,
-    statut: "auto_draft",
-    source_type: "scraper_decathlon",
-    extrait_le: now,
-  }));
+  const deals = etat.deals.map((d) => ({ ...d, enseigne: ENSEIGNE, ville: VILLE, statut: "auto_draft", source_type: "scraper_decathlon", extrait_le: now }));
+  console.log(`\n✅ ${deals.length} deal(s) Decathlon transmis sur ${etat.lus} carte(s) lue(s) en ${etat.pages} page(s) | ${etat.rejets} rejeté(s) | ${etat.pagesPolluees} page(s) polluée(s) ignorée(s)`);
+  if (simulation) {
+    console.log(`RESUME_SIMULATION=${JSON.stringify(resumeSimulation(ENSEIGNE, deals, etat, null, debut))}`);
+    return;
+  }
 
   // Archivage daté : extractions/AAAA-MM-JJ_HH-mm_decathlon.json (non committé)
   mkdirSync("extractions", { recursive: true });
-  const horodatage = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
+  const horodatage = now.slice(0, 16).replace("T", "_").replace(":", "-");
   const fichierSortie = `extractions/${horodatage}_decathlon.json`;
   ecrireArchiveEtTrace(fichierSortie, deals, {
-    lus,
-    plafondAtteint: !finCatalogue && !interrompu && pagesPolluees === 0,
-    interrompu: interrompu || pagesPolluees > 0,
+    lus: etat.lus,
+    plafondAtteint: etat.plafond || etat.partiel,
+    interrompu: etat.interrompu,
     enseigne: ENSEIGNE,
-    releves: tousReleves,
+    releves: etat.releves,
+    partielCrawlDelay: etat.partiel,
   });
-
-  console.log(`\n✅ ${deals.length} deal(s) Decathlon retenu(s) | ${totalRejets} rejeté(s) | ${pagesPolluees} page(s) polluée(s) ignorée(s)`);
   console.log(`→ Archive : ${fichierSortie}`);
   console.log(`→ Prochaine étape : node insert-deals.mjs ${fichierSortie}`);
 }
 
-// Exécuté seulement lancé directement (pas à l'import par les tests, qui
-// importent parseListing/parsePrixDeca/pageEstDecathlon sans requête réseau).
+// Exécuté seulement lancé directement (pas à l'import par les tests).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await main();
 }

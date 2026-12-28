@@ -7,7 +7,7 @@
  *   - aucun doublon : après la panne (et la reprise prévue), les tables sont identiques à celles d'un run sans panne ;
  *   - aucune perte silencieuse : tout ce qui manque est compté dans le bilan et signalé dans la sortie du script ;
  *   - les autres sources continuent ;
- *   - panne totale de l'API pendant tout un run : durée < 45 minutes ;
+ *   - panne totale de l'API pendant tout un run : durée < 70 minutes (limite du job) ;
  *   - mode « api » sans secret, et mode inconnu : erreur claire AVANT toute requête (API, enseigne, base).
  *
  * Environnement : PARITE_ARTEFACTS_REDUITS (4 sources du 15/12), PARITE_ARTEFACTS (archives complètes), PARITE_DB (une base
@@ -376,8 +376,9 @@ const tous: Record<string, () => Promise<Resultat>> = {
     regle = () => ({ t: "passe" });
     await dormir(5000);
     const n = Number((await sql("select count(*)::int as n from verifications_liens"))[0].n);
+    const nbSources = Number((await sql("select count(distinct e.slug)::int as n from verifications_liens v join deals d on d.id = v.deal_id join enseignes e on e.id = d.enseigne_id"))[0].n);
     const envois = vues.filter((x) => x.methode === "POST" && /\/verifications$/.test(x.chemin)).length;
-    return { scenario: "delai-depasse-sur-verifications", constats: [constat("une seule requête envoyée (jamais renvoyée automatiquement)", envois === 1, `${envois}`), constat("erreur nommée « résultat inconnu »", /résultat inconnu|ErreurResultatInconnu/.test(v.sortie), `code ${v.code}`), constat("aucun doublon : autant de vérifications qu'en référence", n === refVerif, `${n} / ${refVerif}`)], mesures: { code: v.code, ms: v.ms } };
+    return { scenario: "delai-depasse-sur-verifications", constats: [constat("une requête par source (jamais renvoyée automatiquement)", envois === nbSources, `${envois}`), constat("erreur nommée « résultat inconnu »", /résultat inconnu|ErreurResultatInconnu/.test(v.sortie), `code ${v.code}`), constat("aucun doublon : autant de vérifications qu'en référence", n === refVerif, `${n} / ${refVerif}`)], mesures: { code: v.code, ms: v.ms } };
   },
 
   async "api-coupee-tout-un-run"() {
@@ -403,7 +404,7 @@ const tous: Record<string, () => Promise<Resultat>> = {
     const duree = Date.now() - t0;
     const rien = !(await sql("select 1 from deals limit 1")).length;
     await demarrerBackend();
-    return { scenario: "api-coupee-tout-un-run", constats: [constat("durée totale < 45 minutes", duree < 45 * 60_000, `${Math.round(duree / 1000)} s`), constat("aucune écriture sans l'API", rien), constat("chaque étape échoue avec une erreur nommée ou signale la panne (aucune ne reste muette)", etapes.filter((e) => e.code === 0).length < etapes.length)], mesures: { duree_s: Math.round(duree / 1000), sources: fichiers.length, etapes } };
+    return { scenario: "api-coupee-tout-un-run", constats: [constat("durée totale < 70 minutes", duree < 70 * 60_000, `${Math.round(duree / 1000)} s`), constat("aucune écriture sans l'API", rien), constat("chaque étape échoue avec une erreur nommée ou signale la panne (aucune ne reste muette)", etapes.filter((e) => e.code === 0).length < etapes.length)], mesures: { duree_s: Math.round(duree / 1000), sources: fichiers.length, etapes } };
   },
 
   async "mode-sans-secret-et-inconnu"() {

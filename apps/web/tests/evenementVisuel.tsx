@@ -34,7 +34,7 @@ import {
   texteLecteurDecompte,
   vignettesBande,
 } from "../src/lib/evenementVisuel.js";
-import { etatEvenement, evenementParSlug, h1Evenement, textesEvenement } from "../src/lib/hubs.js";
+import { avecEditionsConstatees, etatEvenement, evenementParSlug, h1Evenement, textesEvenement } from "../src/lib/hubs.js";
 import { composerListe, TAILLE_LISTE_EVENEMENT } from "../src/lib/listeEvenement.js";
 import { lienWhatsApp, WHATSAPP_CANAL_URL } from "../src/lib/liens.js";
 import { nettoyerTitre } from "../src/lib/titre.js";
@@ -218,7 +218,7 @@ const pageProps = (ev: typeof bf, edition: PageEvenementProps["edition"], filtre
   titreLiens: "LIENS",
   joursAvantAid: ev.slug === "ramadan" && edition ? joursAvantAidElFitr("2027-02-20") : null,
   joursAvantDebut: edition ? null : joursAvantProchainRendezVous(ev.slug, "2026-12-03"),
-  secondesRestantes: ev.slug === "black-friday" && edition ? secondesRestantes(edition.fin, t0) : 0,
+  secondesRestantes: ev.slug === "black-friday" && edition?.fin ? secondesRestantes(edition.fin, t0) : 0,
   whatsapp: URL_CHAINE,
   classeAnton: "anton",
 });
@@ -445,7 +445,40 @@ for (const [nom, html] of Object.entries(ecrans)) {
   const hors = textesHorsListe(html);
   check(`${nom} : aucun texte hors section C${hors.length ? ` → ${JSON.stringify(hors)}` : ""}`, hors.length === 0);
 }
-check("date « Jusqu'au » au format jour mois", jourMois(editionBf.fin) === "30 novembre");
+check("date « Jusqu'au » au format jour mois", jourMois(editionBf.fin!) === "30 novembre");
+
+// ─── Édition constatée chez les enseignes (EV-MARQUAGE, amendement 63) ──────
+console.log("\nEV-MARQUAGE — soldes d'hiver : badge, enseignes, dates, deux blocs");
+{
+  const constatee = { evenement: "soldes-hiver", annee: 2027, debut: "2027-01-02", finFenetre: "2027-02-28", fermee: false };
+  const evenements = avecEditionsConstatees([constatee]);
+  const hiver = evenementParSlug("soldes-hiver", evenements)!;
+  const edition = etatEvenement(hiver, "2027-01-05").edition!;
+  const deux = [{ slug: "kiabi", nom: "Kiabi" }, { slug: "mobilia", nom: "Mobilia" }];
+  const ANNONCES = [deal(35, 100), deal(55, 100)];
+  const rendre = (p: Partial<Entree>, ed: PageEvenementProps["edition"] = edition) =>
+    renderToStaticMarkup(<Page {...pageProps(hiver, ed)} deals={parRemise([...DEALS, ...ANNONCES])} annonces={ANNONCES} {...p} />);
+  const ouverte = rendre({ enseignes: deux });
+  const fermee = rendre({ enseignes: deux }, null);
+  const blocs = (h: string) => [h.split('id="bloc-annonces"')[1]?.split('id="bloc-autres"')[0] ?? "", h.split('id="bloc-autres"')[1] ?? ""];
+  const idsDe = (h: string) => new Set([...h.matchAll(/(ev1b\d{6})/g)].map((m) => m[1]!));
+  const [un, autres] = blocs(ouverte);
+  check("titres des blocs, mot pour mot", [">Offres annoncées par les enseignes<", ">Autres bons plans du moment<", ">Enseignes qui proposent des soldes<"].every((t) => ouverte.includes(t)));
+  check("un deal n'est jamais dans les deux blocs", idsDe(un!).size === 2 && ANNONCES.every((d) => idsDe(un!).has(d.publicId) && !idsDe(autres!).has(d.publicId)) && idsDe(autres!).size === 6);
+  const badges = (h: string) => (h.match(/>Soldes</g) ?? []).length;
+  check("badge « Soldes » : sur chaque carte du bloc 1, aucune du bloc 2", badges(un!) === 2 && badges(autres!) === 0);
+  check("badge : frise (cartes, copie et grille fixe) et bandeau (deux copies)", badges(ligneDe(ouverte)) === 4 && badges(statiqueDe(ouverte)) === 2 && badges(ouverte.split("ev-ligne ")[0]!) === 4);
+  check("enseignes : liens vers leurs pages, à partir de deux seulement", ouverte.includes('href="/enseigne/kiabi"') && !rendre({ enseignes: deux.slice(0, 1) }).includes("Enseignes qui proposent"));
+  check("fin inconnue : aucune date de fin affichée", !/Jusqu(?:'|&#x27;)au|jusqu(?:'|&#x27;)au| au \d/.test(ouverte));
+  check("sans édition : ni badge, ni bloc 1, ni enseignes", badges(fermee) === 0 && !/bloc-annonces|bloc-enseignes|Offres annoncées/.test(fermee));
+  check("édition fermée ou hors fenêtre : la page revient hors saison", etatEvenement(evenementParSlug("soldes-hiver", avecEditionsConstatees([{ ...constatee, fermee: true }]))!, "2027-01-05").edition === null && etatEvenement(hiver, "2027-03-01").edition === null && etatEvenement(hiver, "2027-01-01").edition === null);
+  check("autres événements inchangés", evenements.filter((e) => e.slug !== "soldes-hiver").every((e) => HUBS_EVENEMENTS.includes(e)) && HUBS_EVENEMENTS.every((e) => e.slug === "soldes-hiver" || !e.rattachement));
+  const titreDe = (j: string, ev: typeof hiver) => JSON.stringify([h1Evenement(ev, j), textesEvenement(ev, j)]);
+  const statique = evenementParSlug("soldes-hiver")!;
+  check("hors édition : H1, titre et description identiques à aujourd'hui", titreDe("2026-12-30", hiver) === titreDe("2026-12-30", statique));
+  const cal = renderToStaticMarkup(<ListeCalendrier rubriques={rubriquesCalendrier("2027-01-05", evenements)} aujourdhui="2027-01-05" nombre={12} vignettes={[]} whatsapp={null} classeAnton="anton" />);
+  check("calendrier : édition en cours sans date de fin inventée", cal.includes("En ce moment") && !/jusqu/i.test(cal));
+}
 
 // ─── Contraste AA (calcul WCAG 2.x) ─────────────────────────────────────────
 console.log("\nEV-1b — contraste AA (4,5:1 ; 3:1 dès 24 px ou 18,66 px gras)");
