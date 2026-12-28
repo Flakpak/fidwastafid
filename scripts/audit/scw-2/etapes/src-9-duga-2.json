@@ -1,0 +1,16 @@
+{
+ "avant": [],
+ "sites": {
+  "duga": [
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=15&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=16&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=17&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=18&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=19&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/clavier-avec-fil-gamer-logitech-g213-clavier-rgb-5099206065925/",
+   "/switch-huawei-ekitengine-s110-24lp2sr-24ports-98012198/",
+   "/souris-sans-fil-hp-200-x6w31aa/",
+   "/barrette-memoire-ram-ballistix-black-rgb-ddr4-8-go-3600-mhz-balistix8g3600m-rgb/"
+  ]
+ }
+}
