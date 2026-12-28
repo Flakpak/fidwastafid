@@ -1,6 +1,8 @@
 # SRC-9 — Étude de huit sources : Connecto, iboga, SmartGSM, Babyfive, Coin des Prix, Techspace, Oraimo et Duga
 
 Lecture seule, 28/12/2026. Aucun collecteur, aucune écriture en base, aucune requête depuis le poste ou le serveur, aucune fusion.
+**Les décisions de Kamel du 29/12/2026 (section 9) complètent ce rapport : les tableaux 1 à 3 donnent l'état avant ces décisions.**
+
 Critères et code : `scripts/audit/src-9/` ; Duga : branche `audit/scw-2`, étapes `src-9-duga-1` et `src-9-duga-2`.
 
 | Passage | Lieu | Commit figé avant l'envoi | Exécution |
@@ -143,7 +145,7 @@ Autres apports : Duga 29 moniteurs, 7 manettes, 42 casques ; Techspace 43 monite
 | 3. Retour ET garantie écrits | **manque la garantie** : retour 7 jours, promotions exclues — <https://iboga.ma/delivery-return-2/> | **oui** : 14 jours et garantie légale — <https://smartgsm.ma/remboursements_retours/> | **oui** sur les fiches : retour si défaut ou erreur, garantie de 6 à 12 mois (absente d'un tapis) — même adresse |
 | Conclusion | non retenue | non retenue | retenue si l'adresse est confirmée |
 
-### Texte d'amendement proposé, NON VALIDÉ
+### Texte d'amendement proposé le 28/12/2026, remplacé par le texte validé de la section 9
 
 Le numéro 73 est libre : 70 est pris sur `feat/clics-1`, 71 et 72 sur `ops/sec-auto-2`. Rien n'est écrit dans `docs/CONTRAT-V1.md`.
 
@@ -156,7 +158,7 @@ Le numéro 73 est libre : 70 est pris sur `feat/clics-1`, 71 et 72 sur `ops/sec-
 
 1. **Babyfive** : seule source à couvrir poussettes et sièges auto.
 2. **Connecto** : 28 PC portables, collecte légère depuis GitHub.
-3. **Techspace** : après confirmation de l'adresse et validation de l'amendement 73.
+3. **Techspace** : adresse confirmée et amendement 73 validé le 29/12/2026 (section 9).
 4. **Duga** : apporte surtout les PC portables absents de Connecto. Il demande Scaleway chaque jour et un dédoublonnage avec Connecto.
 
 SmartGSM est la seule source qui comblerait vraiment les téléphones et les tablettes : 148 téléphones et 20 tablettes. Un message au magasin
@@ -164,8 +166,8 @@ SmartGSM est la seule source qui comblerait vraiment les téléphones et les tab
 
 | Décision pour Kamel | Pourquoi |
 |---|---|
-| Valider ou corriger l'amendement 73 | condition pour Techspace |
-| Écarter, pour Connecto et Duga, tout barré au-dessus du double du prix | règle plus stricte que l'actuelle : elle demande un amendement |
+| Valider ou corriger l'amendement 73 | **tranché le 29/12/2026** : validé avec une correction (section 9) |
+| Écarter, pour Connecto et Duga, tout barré au-dessus du double du prix | **tranché le 29/12/2026** : amendement 74, étendu à Babyfive et Techspace (section 9) |
 | Babyfive et Duga malgré leurs conditions sur la reproduction | clauses citées sans décision |
 | SmartGSM : contacter le magasin, puis autoriser une nouvelle lecture | essai permis épuisé |
 
@@ -175,7 +177,7 @@ SmartGSM est la seule source qui comblerait vraiment les téléphones et les tab
 2. Duga : 4 fiches seulement cette fois (5 autres concordaient dans SCW-2) ; part du catalogue en promotion ; fiche inexistante.
 3. Les anciens prix de Babyfive, Techspace, SmartGSM et iboga : aucune référence exacte commune avec nos 23 sources.
 4. Les dix barrés de Connecto au-dessus du double qui ne viennent pas de Duga.
-5. L'existence réelle des magasins : seules les pages des sites ont été lues, aucun registre ni carte.
+5. L'existence réelle des magasins : l'audit n'a lu que les pages des sites. Ceux de Techspace ont été confirmés depuis par Kamel (section 9).
 6. Techspace : conditions sous `/policies/`, à ouvrir par une personne.
 7. Coin des Prix et Oraimo : tout le contenu.
 8. La lecture jour après jour n'est montrée que pour Connecto (deux dates). Babyfive et Techspace ont été lus un seul soir.
@@ -187,3 +189,37 @@ SmartGSM est la seule source qui comblerait vraiment les téléphones et les tab
 - Le comptage par famille et le repérage de « Tray » viennent d'une relecture à la main, après les résultats. Aucun critère ni seuil n'a changé.
 - Le tirage de Duga porte sur les 14 premières pages, seules connues au moment de figer l'étape 2.
 - Dépôt public : toutes les pages ont quitté GitHub chiffrées. Elles ne sont lisibles que sur le poste de Kamel.
+
+## 9. Décisions de Kamel du 29/12/2026
+
+Rien n'est écrit dans `docs/CONTRAT-V1.md` : ce sera fait avec le code des sources. Les numéros 73 et 74 sont libres ce jour, dans le contrat et
+l'index de toutes les branches.
+
+### Amendement 73, validé avec une correction du point (1)
+
+> **Amendement 73 — Revendeur dont la société n'est pas nommée.** Une source qui ne nomme pas sa société est acceptée seulement si trois points sont
+> prouvés : (1) un vrai magasin à une adresse complète, confirmée par une source indépendante du site (carte, annuaire professionnel ou registre) ;
+> (2) des produits neufs ; (3) des conditions de retour et de garantie écrites. Les points (2) et (3) se prouvent par une page du site. Un seul point
+> manquant : la source n'est pas retenue. Les preuves, avec l'adresse des pages et la date de lecture, sont gardées dans le rapport d'audit. Les autres
+> règles de collecte et de prix restent inchangées.
+
+Les mots « chacun par une page du site » du texte proposé sont retirés : ils contrediraient le nouveau point (1).
+
+### Amendement 74, validé
+
+> **Amendement 74 — Prix barré supérieur au double du prix.** Pour Connecto, Duga, Babyfive et Techspace, une offre dont l'ancien prix dépasse le double
+> du prix n'est pas publiée.
+
+Effet calculé sur les pages du 28/12/2026. Aucune offre des familles de la section 3 n'est retirée.
+
+| Site | Retenues avant | Barré au-dessus du double | Processeurs « Tray » | Retenues après |
+|---|---|---|---|---|
+| Connecto | 177 | 12 | 0 | **165** |
+| Duga | 642 | 17 | 0 | **625** |
+| Babyfive | 562 | 27 | 0 | **535** |
+| Techspace | 1 065 | 20 | 13 | **1 032** |
+
+### Techspace : point (1) rempli
+
+Adresse confirmée par Kamel sur Google Maps le 29/12/2026 : Casablanca (Magasin 15, rue Agadir) et Marrakech (El Manar 3, MAG 5). Les points (2) et (3)
+étaient déjà prouvés par les fiches (section 5) : les trois points sont remplis. Les processeurs « Tray » restent écartés.
