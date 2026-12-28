@@ -311,7 +311,7 @@ console.log("SRC-6 — vérification des offres en ligne dans son propre job");
   check("sa propre limite de temps, au-dessus du budget de lecture", Number(bloc.match(/timeout-minutes: (\d+)/)?.[1]) * 0.8 > 12);
   check("limite de l'étape sous celle du job : un dépassement alerte", Number(bloc.match(/ {8}timeout-minutes: (\d+)/)?.[1]) < Number(bloc.match(/\n {4}timeout-minutes: (\d+)/)?.[1]));
   check("étape retirée du job de collecte", etapes.every((e) => e.id !== "disparus") && !corps.includes("run verifier-disparus"));
-  const envoi = corps.match(/uses: actions\/upload-artifact@\S+\n\s+with:\n\s+name: (etat-robot-\S+ \S+ \S+)/)?.[1];
+  const envoi = corps.match(/uses: actions\/upload-artifact@\S+(?: # v\S+)?\n\s+with:\n\s+name: (etat-robot-\S+ \S+ \S+)/)?.[1];
   check("état du robot transmis d'un job à l'autre sous le même nom", Boolean(envoi) && bloc.includes(`name: ${envoi}`));
   const controle = bloc.indexOf("run controler-cle-robot");
   check("clé du robot contrôlée avant toute fiche, seulement si la collecte n'a rien transmis (64ᵉ amendement)", bloc.includes('if [ -f "$RUNNER_TEMP/fidwastafid-robots/controle-cle.json" ]; then') && controle > bloc.indexOf("actions/download-artifact") && controle < bloc.indexOf("run verifier-disparus"));

@@ -7,6 +7,10 @@
 #   - PostgreSQL : analyse et alerte seulement, jamais de mise à jour automatique ;
 #   - alertes Discord (DISCORD_ALERTE_WEBHOOK) : première immédiate, un rappel par jour au plus, un message de fin ;
 #     les autres failles graves : un seul résumé, le lundi.
+# SEC-AUTO-2 (amendements 71 et 72) : contrôle quotidien des VERSIONS, indépendant des bases de failles (ops/securite/versions.mjs) :
+# version en service lue dans les images contre dernière corrective publiée, avis publiés dans les dépôts officiels (dont vercel/next.js),
+# fins de support et échéances de docs/VERSIONS.md, résumé du lundi et du 1er du mois. Interrupteur MAJ_AUTO : absent = détection seule ;
+# MARCHE = un retard de Node, d'Alpine ou de Caddy lance aussi la reconstruction ; « ARRET date » = aucune reconstruction du tout.
 # L'état (alertes ouvertes, tentatives de reconstruction) passe d'un jour à l'autre par un artefact de l'exécution précédente.
 # Le serveur installe lui-même (fws-deployer pour le site, fws-caddy-deployer pour Caddy), avec retour arrière.
 
@@ -59,7 +63,11 @@ jobs:
       contents: read
       packages: read
       actions: read
+      issues: read # versions refusées
+      pull-requests: read # fusions faites malgré une échéance dépassée
     outputs:
+      majeures: ${{ steps.decision.outputs.majeures }}
+      caddy_securite: ${{ steps.decision.outputs.caddy_securite }}
       site: ${{ steps.decision.outputs.site }}
       caddy: ${{ steps.decision.outputs.caddy }}
       commit_site: ${{ steps.commit.outputs.commit }}
@@ -67,11 +75,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # PRIVE-1 : images privées ; la connexion sert à docker, à buildx et à Trivy (config.json du runner)
       - name: Connexion à ghcr.io
-        uses: docker/login-action@v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -100,7 +108,7 @@ jobs:
       - name: Trivy — image du site (HIGH et CRITICAL, avec et sans correctif)
         id: trivy-site
         continue-on-error: true
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.site }}
           scanners: vuln
@@ -113,7 +121,7 @@ jobs:
       - name: Trivy — image de Caddy
         id: trivy-caddy
         continue-on-error: true
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.caddy }}
           scanners: vuln
@@ -126,7 +134,7 @@ jobs:
       - name: Trivy — image de PostgreSQL
         id: trivy-postgres
         continue-on-error: true
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.images.outputs.postgres }}
           scanners: vuln
@@ -177,8 +185,44 @@ jobs:
           commit="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${{ steps.images.outputs.site }}" | sed -n 's/^APP_COMMIT=//p')"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
+      - name: Versions en service et dernières versions publiées (SEC-AUTO-2)
+        id: versions
+        # une panne ici ne doit pas empêcher les alertes de failles : elle est signalée par la dernière étape du job
+        continue-on-error: true
+        env:
+          COMMIT: ${{ steps.commit.outputs.commit }}
+          SITE: ${{ steps.images.outputs.site }}
+          CADDY: ${{ steps.images.outputs.caddy }}
+          POSTGRES: ${{ steps.images.outputs.postgres }}
+          MAJ_AUTO: ${{ vars.MAJ_AUTO }}
+        run: |
+          set -euo pipefail
+          # une valeur illisible reste vide : versions.mjs la signale « version en service illisible », jamais « à jour »
+          dans() { timeout 60 docker run --rm --network none --entrypoint sh "$1" -c "$2" 2>/dev/null || true; }
+          : > lock.yaml
+          if [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] && git fetch -q --depth 1 origin "$COMMIT"; then git show "$COMMIT:pnpm-lock.yaml" > lock.yaml || true; fi
+          next="$(dans "$SITE" 'f=$(find / -path "*node_modules/next/package.json" -not -path "/proc/*" 2>/dev/null | head -n1); [ -n "$f" ] && node -p "require(\"$f\").version"')"
+          node_="$(dans "$SITE" 'node --version')"
+          alpine="$(dans "$SITE" 'cat /etc/alpine-release')"
+          caddy="$(dans "$CADDY" 'caddy version' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
+          postgres="$(dans "$POSTGRES" 'postgres --version' | grep -oE '[0-9]+\.[0-9]+' | head -n1 || true)"
+          echo "en service : next $next, node $node_, alpine $alpine, caddy $caddy, postgres $postgres"
+          node ops/securite/versions.mjs relever --lock lock.yaml --next "$next" --node "$node_" --alpine "$alpine" --caddy "$caddy" --postgres "$postgres" --sortie releve.json \
+            || echo "::warning::relevé des versions en échec : signalé comme incomplet"
+          node ops/securite/maj-auto.mjs refusees > refusees.json
+          gh pr list --state merged --search "merged:>=$(date -u -d '3 days ago' +%Y-%m-%d)" --limit 200 --json number,title,body,author,mergedAt \
+            --jq '[.[] | {numero: .number, titre: .title, corps: .body, date: .mergedAt, auteur: (if .author.is_bot then ((.author.login | sub("^app/"; "")) + "[bot]") else .author.login end)}]' > fusions.json
+          mkdir -p maj
+          for id in $(gh run list --workflow maj-auto.yml --limit 10 --json databaseId --jq '.[].databaseId' 2>/dev/null || true); do
+            if gh run download "$id" -n etat-maj -D maj 2>/dev/null; then break; fi
+          done
+          node ops/securite/versions.mjs analyser --releve releve.json --etat etat/etat.json --maintenant "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --interrupteur "$MAJ_AUTO" \
+            --refusees refusees.json --fusions fusions.json --installees maj/maj.json --sortie versions.json | tee versions.txt
+
       - name: Analyse et décisions
         id: decision
+        env:
+          MAJ_AUTO: ${{ vars.MAJ_AUTO }}
         run: |
           set -euo pipefail
           maintenant="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -186,7 +230,11 @@ jobs:
           if [ -s kev.json ]; then args+=(--kev kev.json); else args+=(--kev-injoignable); fi
           if [ -n "${{ steps.serie.outputs.suivante }}" ]; then args+=(--serie-suivante "${{ steps.serie.outputs.suivante }}"); fi
           node ops/securite/securite.mjs "${args[@]}"
-          node ops/securite/securite.mjs decider --analyse analyse.json --etat etat/etat.json --maintenant "$maintenant" --sortie decision.json | tee resume.txt
+          # sans décision sur les versions (étape précédente en échec), l'interrupteur est relu ici : un arrêt reste un arrêt
+          suspendu=()
+          case "$MAJ_AUTO" in ""|MARCHE) ;; *) suspendu=(--suspendu) ;; esac
+          [ -s versions.json ] || echo '{"messages":[],"reconstruire":{"site":false,"caddy":false},"majeures":[]}' > versions.json
+          node ops/securite/securite.mjs decider "${suspendu[@]}" --analyse analyse.json --etat etat/etat.json --maintenant "$maintenant" --sortie decision.json | tee resume.txt
           {
             echo "### Analyse de sécurité du $maintenant"
             echo '```'
@@ -201,27 +249,45 @@ jobs:
             for c in site caddy postgres; do
               jq -r --arg c "$c" '.composants[$c] | if .ok then ([.constats[] | select(.sev=="CRITICAL")] ) as $k | ([.constats[] | select(.sev=="HIGH")]) as $h | "| \($c) | CRITICAL | \([$k[]|select(.corrigee!="")]|length) | \([$k[]|select(.corrigee=="")]|length) |\n| \($c) | HIGH | \([$h[]|select(.corrigee!="")]|length) | \([$h[]|select(.corrigee=="")]|length) |" else "| \($c) | analyse impossible | | |" end' analyse.json
             done
+            echo
+            echo "### Versions"
+            echo '```'
+            cat versions.txt 2>/dev/null || echo "contrôle des versions en échec"
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           {
-            echo "site=$(jq -r '.reconstruire.site' decision.json)"
-            echo "caddy=$(jq -r '.reconstruire.caddy' decision.json)"
+            # faille corrigeable (SEC-AUTO-1) OU corrective publiée depuis trois jours (SEC-AUTO-2, seulement en MARCHE)
+            echo "site=$(jq -s '.[0].reconstruire.site or .[1].reconstruire.site' decision.json versions.json)"
+            echo "caddy=$(jq -s '.[0].reconstruire.caddy or .[1].reconstruire.caddy' decision.json versions.json)"
+            echo "caddy_securite=$(jq '.reconstruire.caddy' decision.json)"
+            echo "majeures=$(jq -r '.majeures | join(" ")' versions.json)"
             echo "hors_analyse=$(jq -r '.hors_analyse | join(",")' decision.json)"
           } >> "$GITHUB_OUTPUT"
-          jq '.etat' decision.json > etat/etat.json
+          # l'état des versions voyage avec le reste ; contrôle en échec : l'état d'hier est gardé (decider recopie les clés qu'il ne connaît pas)
+          jq -s '.[0].etat + (if .[1].etat then {versions: .[1].etat} else {} end)' decision.json versions.json > etat/etat.json.tmp
+          mv etat/etat.json.tmp etat/etat.json
 
       - name: Messages Discord (première alerte, rappel du jour, fin, résumé du lundi)
         env:
           DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
-        run: node ops/securite/securite.mjs envoyer --decision decision.json
+        run: |
+          node ops/securite/securite.mjs envoyer --decision decision.json
+          node ops/securite/securite.mjs envoyer --decision versions.json
 
       - name: Conserver l'état pour demain
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: etat-securite
           path: etat/etat.json
           retention-days: 90
           if-no-files-found: error
         # étape placée APRÈS l'envoi : si Discord échoue, l'état n'avance pas et le message est renvoyé au prochain essai
+
+      - name: Contrôle des versions réussi ?
+        if: ${{ steps.versions.outcome != 'success' }}
+        run: |
+          echo "::error::contrôle des versions en échec : aucune conclusion sur les versions aujourd'hui"
+          exit 1
 
       - name: Alerte Discord (analyse du jour en échec)
         if: ${{ failure() }}
@@ -235,7 +301,8 @@ jobs:
 
   reconstruire:
     needs: analyse
-    if: ${{ always() && needs.analyse.result == 'success' }}
+    # l'analyse peut finir en échec pour les seules versions : une faille corrigeable est quand même corrigée
+    if: ${{ !cancelled() && (needs.analyse.outputs.site == 'true' || needs.analyse.outputs.caddy == 'true' || needs.analyse.outputs.hors_analyse != '' || needs.analyse.outputs.majeures != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     permissions:
@@ -244,7 +311,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Attendre une heure autorisée (fenêtres interdites, run du pipeline)
         if: ${{ needs.analyse.outputs.site == 'true' || needs.analyse.outputs.caddy == 'true' }}
@@ -262,9 +329,18 @@ jobs:
 
       - name: Reconstruire Caddy (dernière version de la série, base et Go rafraîchis)
         if: ${{ needs.analyse.outputs.caddy == 'true' }}
+        env:
+          SECURITE: ${{ needs.analyse.outputs.caddy_securite }}
         run: |
-          gh workflow run caddy-image.yml --ref main -f reconstruction=true
+          # un correctif de sécurité n'attend pas trois jours
+          gh workflow run caddy-image.yml --ref main -f reconstruction=true -f "securite=$SECURITE"
           echo "reconstruction de Caddy lancée (caddy-image.yml sur main)"
+
+      - name: Essayer la majeure qui corrige seule une faille grave (jamais de fusion)
+        if: ${{ needs.analyse.outputs.majeures != '' }}
+        env:
+          PAQUETS: ${{ needs.analyse.outputs.majeures }}
+        run: gh workflow run majeures.yml --ref main -f "paquets=$PAQUETS"
 
       - name: Bilan (une analyse incomplète n'est jamais une analyse réussie)
         if: ${{ always() && needs.analyse.outputs.hors_analyse != '' }}

@@ -30,6 +30,10 @@ on:
         description: "SEC-AUTO-1 : reconstruire l'image du MÊME commit (celui de :main) avec la base rafraîchie et les correctifs du jour ; lancé par securite-quotidienne.yml"
         type: string
         default: ""
+      publier_commit:
+        description: "SEC-AUTO-2 : publier ce commit de main, fusionné avec le jeton interne (qui ne déclenche rien) ; lancé par maj-auto.yml"
+        type: string
+        default: ""
 
 concurrency:
   group: web-image-${{ github.ref }}
@@ -53,6 +57,7 @@ jobs:
     permissions:
       contents: read
       actions: read # résultat de ci.yml pour ce commit
+      issues: read # versions refusées (étiquette maj-refusee)
       packages: write
       id-token: write
     steps:
@@ -65,19 +70,36 @@ jobs:
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit invalide"; exit 1; }
           [ "${GITHUB_REF}" = "refs/heads/main" ] || { echo "reconstruction : seulement depuis main (la signature a l'identité de main)"; exit 1; }
 
-      - uses: actions/checkout@v7
+      # Mêmes conditions qu'un envoi sur main : même commit, essais attendus plus bas. main a avancé : l'envoi suivant publie.
+      - name: Publication après une fusion automatique (SEC-AUTO-2) — ce commit exact, depuis main
+        if: ${{ inputs.publier_commit != '' }}
+        env:
+          COMMIT: ${{ inputs.publier_commit }}
+          AUTRES: ${{ inputs.reconstruire_commit }}${{ inputs.echec && 'echec' || '' }}
+        run: |
+          set -euo pipefail
+          [ -z "$AUTRES" ] || { echo "publier_commit ne se combine avec aucune autre entrée"; exit 1; }
+          [ "${GITHUB_REF}" = "refs/heads/main" ] && [ "$COMMIT" = "${GITHUB_SHA}" ] || { echo "publication : seulement le commit présent de main"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.reconstruire_commit }}
+
+      - name: "Aucune version refusée dans ce commit (SEC-AUTO-2)"
+        if: ${{ github.event_name == 'push' || inputs.publier_commit != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ops/securite/maj-auto.mjs refusees-presentes
 
       - name: "Date des correctifs Alpine (calculée une seule fois, la même pour l'analyse et la publication)"
         id: correctifs
         run: echo "du=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Construire l'image web (chargée localement pour l'analyse)
         if: ${{ !inputs.echec }}
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: apps/web/Dockerfile
@@ -99,7 +121,7 @@ jobs:
 
       - name: Trivy — vulnérabilités CRITICAL/HIGH corrigeables (bloquant)
         if: ${{ !inputs.echec }}
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}:analyse
           scanners: vuln
@@ -110,7 +132,7 @@ jobs:
 
       - name: Trivy — secrets dans l'image (bloquant)
         if: ${{ !inputs.echec }}
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}:analyse
           scanners: secret
@@ -118,14 +140,14 @@ jobs:
           format: table
 
       - name: "Essais de ce commit réussis (ci.yml), sinon rien n'est publié"
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ github.event_name == 'push' || inputs.publier_commit != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/attendre-ci.mjs
 
       - name: Connexion à ghcr.io
         if: ${{ github.event_name != 'pull_request' }}
-        uses: docker/login-action@v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -151,8 +173,8 @@ jobs:
 
       - name: Publier l'image web
         id: publier
-        if: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.reconstruire_commit != '')) && !inputs.echec }}
-        uses: docker/build-push-action@v7
+        if: ${{ (github.event_name == 'push' || inputs.publier_commit != '' || (github.event_name == 'workflow_dispatch' && inputs.reconstruire_commit != '')) && !inputs.echec }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: apps/web/Dockerfile
@@ -174,7 +196,7 @@ jobs:
       - name: Publier l'image défaillante de démonstration
         id: publier-echec
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.echec && github.ref == 'refs/heads/main' }}
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ops/site
           file: ops/site/Dockerfile.echec
@@ -183,7 +205,7 @@ jobs:
             ${{ env.IMAGE }}:test-echec
             ${{ steps.prive.outputs.prive == 'oui' && format('{0}:{1}', env.NOUVELLE, 'test-echec') || '' }}
 
-      - uses: sigstore/cosign-installer@v4.1.4
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         if: ${{ github.event_name != 'pull_request' }}
 
       - name: Signer l'image (cosign sans clé, identité de ce workflow)

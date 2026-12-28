@@ -7,6 +7,7 @@
 #              absent, image qui ne s'exécute pas : la base n'est pas touchée (même conteneur, même heure de démarrage)
 #   echecs     image qui ne démarre pas sur les vraies données, contrôle en échec, délai dépassé : retour automatique ; ancienne qui
 #              échoue aussi : « intervention nécessaire », le reste de l'installation est fait, et relancer répare
+#   auto       passage automatique (SEC-AUTO-2) : arrêté par défaut ; essai sur une copie jetable ; refus, report ; arrêt
 #   coupures   script tué à chaque étape, conteneur disparu, terminal fermé : relancer répare
 # Simulés : la signature et le nom de l'image publiée (fichier ci-essai), Discord, l'heure, le site (il lit vraiment la base).
 # Remplace /etc/fidwastafid et /srv/fidwastafid : réservé à une machine jetable (variable CI exigée).
@@ -73,6 +74,7 @@ ENTRYPOINT [\"/essai.sh\"]"; }
 preparer_images() {
   local bin=/usr/lib/postgresql/17/bin/postgres i
   for i in "$ANCIENNE" "$NOUVELLE"; do docker image inspect "$i" >/dev/null 2>&1 || docker pull -q "$i" >/dev/null; done
+  case "$GROUPE" in auto|court) deriver sans-restauration "RUN printf '#!/bin/sh\\nexit 1\\n' > /usr/lib/postgresql/17/bin/pg_restore" ;; esac
   case "$GROUPE" in refus|court)
     docker pull -q postgres:16-alpine >/dev/null
     deriver sans-cron 'RUN rm -f /usr/lib/postgresql/17/lib/pg_cron.so /usr/share/postgresql/17/extension/pg_cron*'
@@ -192,6 +194,29 @@ groupe_passage() {
   avant="$(demarrage)"; demarrer || ko "passage suivant"
   verif "le passage suivant ne réinstalle pas l'image quittée" test "$(demarrage)" = "$avant"
   if base /usr/local/sbin/fws-appliquer --base image-precedente; then ko "second retour accepté sans image précédente"; else ok "sans image précédente : refus, rien n'est changé"; fi
+}
+
+# ── passage automatique (SEC-AUTO-2) ─────────────────────────────────────────────────────────────────────────────────────────
+passage_auto() { base /usr/local/sbin/fws-base auto-passage; }
+groupe_auto() {
+  echo "== passage automatique : livré arrêté, essai sur une copie jetable"
+  version_essayee; publier "$ANCIENNE"; appliquer || ko "installation de la version essayée"
+  verif "livré ARRÊTÉ : minuterie installée mais inactive" bash -c '[ -f /etc/systemd/system/fws-base-auto.timer ] && ! systemctl is-enabled -q fws-base-auto.timer 2>/dev/null && ! systemctl is-active -q fws-base-auto.timer'
+  refus "arrêté : une nouvelle image signée attend" "$NOUVELLE" "ARRÊTÉE" 0 non passage_auto
+  base /usr/local/sbin/fws-appliquer --base auto-activer || ko "activation"
+  verif "activé par une commande : minuterie en marche" systemctl is-active -q fws-base-auto.timer
+  refus "fenêtre interdite" "$NOUVELLE" "reportée : fenêtre interdite : vague(8h)" 0 non a_l_heure 2026-12-24T08:24:59Z passage_auto
+  refus "base trop grande pour une copie en mémoire" "$NOUVELLE" "trop grande" 1 non env FWS_IMG_COPIE_MAX=1000 bash -c '/usr/local/sbin/fws-base auto-passage > "$1" 2>&1' _ "$T/sortie"
+  refus "données non restaurables dans la nouvelle image" fws-pg-essai:sans-restauration "ne se restaure pas" 1 oui passage_auto
+  rm -f "$ETAT/base-image-refus"; publier "$NOUVELLE"
+  passage_auto || ko "passage automatique en erreur"
+  verif "copie jetable comptée et contrôlée avant l'installation" contient "copie jetable conforme"
+  verif "nouvelle image en service, données identiques, un message" test "$(en_service)" = "$NOUVELLE" -a "$(meme_donnees; echo $?)" = 0 -a "$(alertes)" = 1
+  verif "aucune copie laissée sur la machine" bash -c '! docker inspect fws-base-image-essai >/dev/null 2>&1'
+  local avant; avant="$(demarrage)"; passage_auto || ko "second passage"
+  verif "passage suivant : rien ne redémarre" test "$(demarrage)" = "$avant"
+  base /usr/local/sbin/fws-appliquer --base auto-arreter || ko "arrêt"
+  verif "arrêté par une commande : minuterie inactive" bash -c '! systemctl is-enabled -q fws-base-auto.timer 2>/dev/null && ! systemctl is-active -q fws-base-auto.timer'
 }
 
 # ── refus avant de toucher à la base ─────────────────────────────────────────────────────────────────────────────────────────
@@ -340,8 +365,8 @@ groupe_coupures() {
 preparer_images
 preparer_serveur
 case "$GROUPE" in
-  passage|refus|echecs|coupures) "groupe_$GROUPE" ;;
-  court) groupe_passage; remettre; groupe_refus; remettre; groupe_echecs; remettre; groupe_coupures ;;
+  passage|auto|refus|echecs|coupures) "groupe_$GROUPE" ;;
+  court) groupe_passage; remettre; groupe_auto; remettre; groupe_refus; remettre; groupe_echecs; remettre; groupe_coupures ;;
   *) echo "groupe inconnu : $GROUPE" >&2; exit 2 ;;
 esac
 echo "BASE|image $GROUPE|$([ "$KO" -eq 0 ] && echo "essai réussi" || echo "$KO écart(s)")"

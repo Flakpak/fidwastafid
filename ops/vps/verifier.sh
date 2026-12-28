@@ -161,6 +161,11 @@ verifier_maj_auto() {
 }
 
 verifier_correctifs_journaux() {
+  # SEC-AUTO-2 : majeures de Docker et Tailscale bloquées, versions en service dans la série permise
+  if cmp -s "$(dirname "${BASH_SOURCE[0]}")/etc/apt-preferences-fws" /etc/apt/preferences.d/fws-series \
+    && [ "$(apt-cache policy docker-ce tailscale 2>/dev/null | grep -cE '^ *(Candidate|Candidat) ?: *(5:29|1)\.')" -eq 2 ]; then
+    preuve majeures_docker_tailscale_bloquees OK "séries figées ; une majeure attend une décision"
+  else preuve majeures_docker_tailscale_bloquees KO ""; fi
   if simuler_maj_auto; then preuve unattended_upgrades_simulation OK "simulation réussie"; else preuve unattended_upgrades_simulation KO ""; fi
   systemctl is-enabled --quiet apt-daily-upgrade.timer && preuve unattended_upgrades_actif OK "minuterie apt-daily-upgrade active" || preuve unattended_upgrades_actif KO ""
   verifier_maj_auto
@@ -305,7 +310,12 @@ verifier_repertoire_cles() {
 verifier_site() {
   local s=/etc/fidwastafid/secrets web=fws-web-1 caddy=fws-caddy-1 ip4
   ip4="$(tailscale ip -4 2>/dev/null | head -n1)"
-  [ "$(/usr/local/bin/cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "v3.1.6" ] && preuve site_cosign OK "cosign v3.1.6" || preuve site_cosign KO ""
+  local COSIGN_VERSION="" COSIGN_SHA256=""
+  # shellcheck source=ops/vps/cosign-version.env
+  . "$(dirname "${BASH_SOURCE[0]}")/cosign-version.env"
+  if [ -n "$COSIGN_VERSION" ] && [ "$(/usr/local/bin/cosign version 2>/dev/null | awk '/GitVersion/ {print $2}')" = "$COSIGN_VERSION" ] \
+    && [ "$(sha256sum /usr/local/bin/cosign | cut -d' ' -f1)" = "$COSIGN_SHA256" ]; then preuve site_cosign OK "cosign $COSIGN_VERSION, somme de contrôle conforme"
+  else preuve site_cosign KO "attendu : ${COSIGN_VERSION:-définition absente}"; fi
   [ "$(stat -c '%a %U' "$s/app-env" 2>/dev/null)" = "600 root" ] && preuve site_app_env_0600 OK "app-env root 0600" || preuve site_app_env_0600 KO ""
   if grep -q '^VERCEL' "$s/app-env" 2>/dev/null; then preuve site_app_env_sans_vercel KO "variable VERCEL_* présente"; else preuve site_app_env_sans_vercel OK "aucune variable VERCEL_*"; fi
   grep -q '^APP_ENV=production$' "$s/app-env" 2>/dev/null && preuve site_app_env_production OK "APP_ENV=production" || preuve site_app_env_production KO ""

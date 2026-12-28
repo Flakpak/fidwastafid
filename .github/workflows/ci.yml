@@ -21,7 +21,7 @@
 #   PR prête         : tout ce que les fichiers modifiés exigent.
 #   main             : rien à rejouer si l'arbre est celui que la PR a prouvé, sinon passage complet. Jamais annulé.
 #   chaque nuit      : integration et migrations-check (services extérieurs) ; le dimanche, passage complet.
-#   à la demande     : passage complet (gh workflow run ci.yml --ref <branche>).
+#   à la demande     : passage complet (gh workflow run ci.yml --ref <branche>) ; après une fusion automatique, comme sur main.
 #
 # Avant d'envoyer : bash ops/essais/local.sh (mêmes essais, sur le poste).
 
@@ -38,7 +38,12 @@ on:
   # Sans danger : bases jetables, stockage simulé, migrations-check en lecture seule.
   schedule:
     - cron: "20 4 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      apres_fusion:
+        description: "SEC-AUTO-2 : lancé sur main par maj-auto.yml après une fusion faite avec le jeton interne (qui ne déclenche rien)"
+        type: boolean
+        default: false
 
 # Jeton en lecture seule (CI-1) : aucun job n'écrit sur le dépôt.
 permissions:
@@ -59,6 +64,7 @@ jobs:
     permissions:
       contents: read
       actions: read # dernière exécution de la PR et sa preuve
+      pull-requests: read # titre et description, pour les échéances dépassées
     outputs:
       arbre: ${{ steps.tri.outputs.arbre }}
       prouves: ${{ steps.tri.outputs.prouves }}
@@ -73,17 +79,34 @@ jobs:
       caddy: ${{ steps.tri.outputs.caddy }}
       coupure: ${{ steps.tri.outputs.coupure }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # différences avec le commit précédent
           filter: blob:none
       - name: Essais de la règle de choix
-        run: node --test .github/scripts/tests/ci-eco.test.mjs
+        run: node --test .github/scripts/tests/ci-eco.test.mjs .github/scripts/tests/actions-epinglees.test.mjs
       - name: Choix des essais
         id: tri
         env:
           GH_TOKEN: ${{ github.token }}
+          APRES_FUSION: ${{ inputs.apres_fusion }}
         run: node .github/scripts/tri.mjs
+      # Amendement 72. Après le choix : un échec ici fait échouer le verdict sans lancer tous les essais.
+      - name: Registre des versions complet (docs/VERSIONS.md)
+        run: node ops/securite/registre.mjs controler
+      - name: Aucune nouvelle fonction tant qu'une échéance est dépassée
+        if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # relus à chaque passage : corriger le titre puis relancer le job suffit. Jamais recopiés dans une commande.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          jq -r '.body // ""' "$RUNNER_TEMP/pr.json" > "$RUNNER_TEMP/corps"
+          git diff --name-only --no-renames --diff-filter=A HEAD^1 HEAD > "$RUNNER_TEMP/ajouts"
+          node ops/securite/registre.mjs bloquer --titre "$(jq -r .title "$RUNNER_TEMP/pr.json")" --auteur "$(jq -r .user.login "$RUNNER_TEMP/pr.json")" \
+            --corps "$RUNNER_TEMP/corps" --ajouts "$RUNNER_TEMP/ajouts" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Conditions en « != 'non' » : sans réponse du tri, l'essai tourne.
   quality:
@@ -92,11 +115,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -130,7 +153,7 @@ jobs:
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false # pas d'artefact .dockerbuild par passage
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Arguments de construction de la production (lus dans web-image.yml)
         id: arguments
@@ -147,10 +170,10 @@ jobs:
             echo "FIN"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build apps/web (validation uniquement, pas de push)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: apps/web/Dockerfile
@@ -164,7 +187,7 @@ jobs:
         run: bash ops/vps/ci/web-demarrage-test.sh fidwastafid-web:ci
 
       - name: Trivy — vulnérabilités CRITICAL/HIGH corrigeables (bloquant)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: fidwastafid-web:ci
           scanners: vuln
@@ -174,7 +197,7 @@ jobs:
           format: table
 
       - name: Trivy — secrets dans l'image (bloquant)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: fidwastafid-web:ci
           scanners: secret
@@ -237,23 +260,23 @@ jobs:
       TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA"
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Dependabot n'a aucun secret (docs/RUNBOOK-securite.md) : l'essai qui se connecte à Supabase y est sauté, avec un
-      # avertissement, et jamais compté comme prouvé (main le rejoue avant toute publication). Partout ailleurs, il échoue.
+      # Dependabot n'a aucun secret (docs/RUNBOOK-securite.md) : l'essai qui se connecte à Supabase y est joué EN ENTIER contre une
+      # authentification simulée (SEC-AUTO-2), et jamais compté comme prouvé (main rejoue le vrai avant toute publication).
       - name: Secrets de l'essai d'intégration
         id: secrets
         run: |
           if [ -z "$SUPABASE_URL" ] && { [ "$GITHUB_ACTOR" = "dependabot[bot]" ] || [ "${ESSAI_LOCAL:-}" = "oui" ]; }; then
-            echo "complet=non" >> "$GITHUB_OUTPUT"
-            echo "::warning::aucun secret ici (Dependabot ou poste) : test:integration sauté, joué sur main avant la publication"
+            echo "complet=simule" >> "$GITHUB_OUTPUT"
+            echo "::notice::aucun secret ici (Dependabot ou poste) : test:integration joué avec une authentification simulée ; le vrai est rejoué sur main avant la publication"
           else
             echo "complet=oui" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -263,6 +286,8 @@ jobs:
       - run: pnpm --filter @fidwastafid/db migrate
       - run: pnpm --filter @fidwastafid/web test:integration
         if: ${{ steps.secrets.outputs.complet == 'oui' }}
+      - run: pnpm --filter @fidwastafid/web test:integration:simule
+        if: ${{ steps.secrets.outputs.complet == 'simule' }}
       - run: pnpm --filter @fidwastafid/web test:recherche
       # Produits et relevés de prix (lot SEO-5a), couche analytique (lot DATA-1) : écritures, rétention, vues, droits.
       - run: pnpm --filter pipeline run test:db
@@ -308,16 +333,19 @@ jobs:
     if: ${{ !cancelled() && needs.tri.outputs.migrations != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # La nuit, un écart reste un échec visible. Ailleurs il est affiché sans faire échouer le passage : sinon la preuve de la PR était
+    # refusée par tri.mjs et main rejouait tout (PR 449, 27/12/2026).
+    continue-on-error: ${{ github.event_name != 'schedule' }}
 
     env:
       CI_MIGRATIONS_CHECK_URL: ${{ secrets.CI_MIGRATIONS_CHECK_URL }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -334,14 +362,14 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verdict
         env:
           BESOINS: ${{ toJSON(needs) }}
         run: node .github/scripts/verdict.mjs
       - name: Preuve (arbre testé, essais réussis), lue par tri.mjs
         if: ${{ github.event_name == 'pull_request' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preuve-${{ needs.tri.outputs.arbre }}
           path: preuve.json

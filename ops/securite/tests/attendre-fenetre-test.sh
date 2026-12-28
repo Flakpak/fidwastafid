@@ -11,13 +11,13 @@ sortie="$(lancer '2026-12-21 09:17:00')"
 grep -q 'après 0 s' <<<"$sortie" && ok "09:17 (heure normale) : départ immédiat" || ko "attente à 09:17 : $sortie"
 
 sortie="$(lancer '2026-12-21 05:30:00')"
-grep -q 'pipeline' <<<"$sortie" && grep -q 'après 5400 s' <<<"$sortie" && ok "05:30 (pipeline) : attente jusqu'à 07:00, fin de la fenêtre" || ko "05:30 : $sortie"
+grep -q 'pipeline' <<<"$sortie" && grep -q 'après 4501 s' <<<"$sortie" && ok "05:30 (pipeline) : attente jusqu'à 06:45 passées" || ko "05:30 : $sortie"
 
 sortie="$(lancer '2026-12-21 08:10:00')"
 grep -q 'vague(8h)' <<<"$sortie" && grep -q 'après 900 s' <<<"$sortie" && ok "08:10 (vague de 8 h) : attente de 15 minutes" || ko "08:10 : $sortie"
 
 sortie="$(lancer '2026-12-21 11:40:00')"
-grep -q 'après 4800 s' <<<"$sortie" && ok "11:40 (vague de 12 h puis sauvegarde de 12:35) : attente jusqu'à 13:00" || ko "11:40 : $sortie"
+grep -q 'après 2700 s' <<<"$sortie" && ok "11:40 (sauvegarde de 12:35 à Paris puis vague de 12 h) : attente jusqu'à 12:25" || ko "11:40 : $sortie"
 
 sortie="$(FWS_SIMULER=1 FWS_MAINTENANT="$(epoch '2026-12-21 09:17:00')" FWS_SIM_PIPELINE_JUSQUA=500 bash attendre-fenetre.sh)"
 grep -q 'run du pipeline en cours' <<<"$sortie" && grep -q 'après 600 s' <<<"$sortie" && ok "run du pipeline en cours : attente de sa fin (vérifications toutes les 120 s)" || ko "pipeline : $sortie"

@@ -77,6 +77,8 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 65 | 23/12/2026 | Nouvelles enseignes et revendeurs vérifiés | Collecte | en vigueur (PR #430, fusionnée le 27/12/2026, SRC-6) ; texte validé par Kamel mot pour mot | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 66 | 24/12/2026 | Pages prix par type de produit | SEO | en vigueur (PR #435, fusionnée le 25/12/2026, SEO-9) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 67 | 25/12/2026 | Photos AVIF | Pipeline | en vigueur à la fusion de la PR #438 (SOURCES-2) ; texte validé par Kamel mot pour mot | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 71 | 27/12/2026 | Mises à jour automatiques | Sécurité / Exploitation | en brouillon (lot SEC-AUTO-2 : en vigueur à la fusion de sa PR ; numéros 68 à 70 réservés à d'autres branches) ; texte validé par Kamel mot pour mot ; complète le 62 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 72 | 27/12/2026 | Aucune dette technique | Sécurité / Exploitation | en brouillon (lot SEC-AUTO-2 : en vigueur à la fusion de sa PR) ; texte validé par Kamel mot pour mot ; registre : [VERSIONS.md](../VERSIONS.md) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 

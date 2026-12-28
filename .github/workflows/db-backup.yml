@@ -70,7 +70,7 @@ jobs:
       executer: ${{ steps.verrou.outputs.executer }}
       secours: ${{ steps.verrou.outputs.secours }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Sauvegarde déjà réussie aujourd'hui ?
         id: verrou
         env:
@@ -115,7 +115,7 @@ jobs:
     steps:
       # Nécessaire pour `uses: ./.github/actions/alerte-issue` (action locale) :
       # sans checkout, le runner n'a pas le fichier d'action sur disque.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Éprouve le chemin d'alerte sans toucher à la base — « un filet non
       # testé n'existe pas », même règle que le test de restauration plus bas.
@@ -246,7 +246,7 @@ jobs:
 
       - name: Archiver le backup chiffré en artefact GitHub
         if: ${{ steps.chiffre.outputs.publie == 'oui' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: db-backup-${{ env.STAMP }}
           path: ${{ env.DUMP_FILE }}.gz.gpg
@@ -375,7 +375,7 @@ jobs:
       actions: read
       issues: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Fraîcheur du dernier succès du pipeline quotidien
         id: fraicheur

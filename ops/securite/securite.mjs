@@ -7,7 +7,7 @@
 //               --maintenant ISO --sortie analyse.json
 //   decider     --analyse analyse.json [--etat etat.json] --maintenant ISO --sortie decision.json
 //   envoyer     --decision decision.json            (webhook : variable DISCORD_ALERTE_WEBHOOK ; essais : SECURITE_DISCORD_SORTIE=fichier)
-//   muette      --derniere-reussite ISO --maintenant ISO --alerte-ouverte true|false      (surveillance-site.yml)
+//   muette      --derniere-reussite ISO --maintenant ISO --alerte-ouverte true|false [--seuil-h 192]   (surveillance-site.yml)
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -115,7 +115,8 @@ function tronquer(lignes, max = 1700) {
   return texte.trimEnd() + (n < lignes.length ? `\n… et ${lignes.length - n} autre(s) (voir le résumé de l'exécution)` : "");
 }
 
-export function decider({ analyse, etat: etatPrecedent, maintenant }) {
+/** `suspendu` : interrupteur sur ARRET (amendement 71) ; aucune reconstruction, et aucune tentative comptée pendant l'arrêt. */
+export function decider({ analyse, etat: etatPrecedent, maintenant, suspendu = false }) {
   const etat = JSON.parse(JSON.stringify(etatPrecedent || {}));
   etat.alertes ||= {};
   etat.tentatives ||= {};
@@ -152,6 +153,7 @@ export function decider({ analyse, etat: etatPrecedent, maintenant }) {
   for (const composant of ["site", "caddy"]) {
     const a = aCorriger[composant];
     if (!a.length) continue;
+    if (suspendu) { raisons.push(`${COMPOSANTS[composant].nom} : correctif disponible, reconstruction SUSPENDUE par l'interrupteur`); continue; }
     const eligibles = a.filter(({ cle }) => {
       const t = etat.tentatives[cle];
       if (!t) return true;
@@ -237,9 +239,9 @@ export function decider({ analyse, etat: etatPrecedent, maintenant }) {
 }
 
 // Surveillance de l'analyse : muette depuis plus de 48 h ?
-export function muette({ derniereReussite, maintenant, alerteOuverte }) {
+export function muette({ derniereReussite, maintenant, alerteOuverte, seuilH = SEUIL_MUETTE_H }) {
   const age = derniereReussite ? (new Date(maintenant) - new Date(derniereReussite)) / H : Infinity;
-  const muet = age > SEUIL_MUETTE_H;
+  const muet = age > seuilH;
   if (muet && !alerteOuverte) return { action: "alerte", age_h: age };
   if (!muet && alerteOuverte) return { action: "fin", age_h: age };
   return { action: "aucune", age_h: age };
@@ -279,13 +281,13 @@ async function principal(argv) {
     writeFileSync(o.sortie, JSON.stringify(analyse, null, 2));
   } else if (commande === "decider") {
     const etat = o.etat && existsSync(o.etat) ? lire(o.etat) : {};
-    const d = decider({ analyse: lire(o.analyse), etat, maintenant: o.maintenant });
+    const d = decider({ analyse: lire(o.analyse), etat, maintenant: o.maintenant, suspendu: o.suspendu === true });
     writeFileSync(o.sortie, JSON.stringify(d, null, 2));
     console.log(d.resume);
   } else if (commande === "envoyer") {
     await envoyerMessages(lire(o.decision).messages);
   } else if (commande === "muette") {
-    const r = muette({ derniereReussite: o["derniere-reussite"] === "aucune" ? null : o["derniere-reussite"], maintenant: o.maintenant, alerteOuverte: o["alerte-ouverte"] === "true" });
+    const r = muette({ derniereReussite: o["derniere-reussite"] === "aucune" ? null : o["derniere-reussite"], maintenant: o.maintenant, alerteOuverte: o["alerte-ouverte"] === "true", ...(o["seuil-h"] ? { seuilH: Number(o["seuil-h"]) } : {}) });
     console.log(JSON.stringify(r));
   } else {
     throw new Error("commandes : normaliser | decider | envoyer | muette");

@@ -32,7 +32,7 @@ utilise l'étiquette locale `fws-caddy:actuel` (`pull_policy: never`) que dépla
 cosign de `caddy-image.yml` sur `main`, configuration validée avant l'arrêt, santé 443, retour arrière `fws-caddy:precedent`, Discord).
 Fenêtres interdites : `ops/securite/fenetres.sh` (installé en `/usr/local/lib/fws-fenetres`). Analyse quotidienne : `securite-quotidienne.yml`,
 déclenchée par le serveur à 09:17 UTC (`fws-taches securite`), cron GitHub en secours
-(décisions testées : `ops/securite/tests/`). PostgreSQL : analyse et alerte seulement. Essais : `ci/caddy-deployer-test.sh`.
+(décisions testées : `ops/securite/tests/`). PostgreSQL : `fws-base-auto.timer` (SEC-AUTO-2), installée ARRÊTÉE ; `fws-appliquer --base auto-activer | auto-arreter`. Essais : `ci/caddy-deployer-test.sh`.
 
 ## Sonde du site (APRES-BASCULE-1)
 `bin/fws-sonde-site` (`fws-sonde-site.timer`, toutes les 5 minutes) ouvre `https://fidwastafid.com` et `/api/sante` par Cloudflare, puis envoie un
@@ -53,7 +53,7 @@ Healthchecks.io qui alerte. Preuves : `fws-verifier --site` (`site_sonde`) et `-
 - Script arrêté au milieu : relancer `fws-appliquer --base demarrer`, il termine ou annule (`base-image-changement` dans `/var/lib/fidwastafid`).
 - Retour manuel : `fws-appliquer --base image-precedente` ; l'image quittée n'est plus installée. Ancienne image jamais supprimée.
 - État : `fws-verifier --base` (image, précédente, condensat refusé). Pour réessayer un condensat refusé : publier une nouvelle image.
-- Essai : `ci/base-image-test.sh <ancienne> <nouvelle> passage|refus|echecs|coupures`, sur une machine jetable ; GitHub joue la version `court`.
+- Essai : `ci/base-image-test.sh <ancienne> <nouvelle> passage|auto|refus|echecs|coupures`, sur une machine jetable ; GitHub joue la version `court`.
 
 ## Redémarrage du serveur (REDEM-1)
 - Un seul mécanisme : la minuterie `fws-redemarrage.timer` (03:30 Europe/Paris, `Persistent=false`, donc jamais de rattrapage) lance `fws-redemarrer si-necessaire`. `Automatic-Reboot` d'unattended-upgrades est désactivé.

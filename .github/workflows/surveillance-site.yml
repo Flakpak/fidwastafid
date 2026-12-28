@@ -10,7 +10,7 @@ name: Surveillance du site
 
 on:
   schedule:
-    # secours seulement : le serveur déclenche à 03:30, 09:30, 15:30 et 21:30 UTC
+    # secours seulement : le serveur déclenche à 03:45, 09:45, 15:45 et 21:45 UTC
     - cron: "23 14 * * *"
   workflow_dispatch:
     inputs:
@@ -119,7 +119,7 @@ jobs:
       # facturée en plus) : si la dernière analyse réussie a plus de 48 h, alerte Discord ; message de fin à la reprise.
       - name: Analyse de sécurité — extraction du script de décision
         if: ${{ !cancelled() && !inputs.bascule }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: ops/securite
           sparse-checkout-cone-mode: true
@@ -163,5 +163,39 @@ jobs:
                 gh issue close "$n" --comment "Une analyse a réussi à nouveau : alerte terminée."
               done
               envoyer "✅ L'analyse de sécurité quotidienne a repris (dernière réussite : $derniere)."
+              ;;
+          esac
+
+      # SEC-AUTO-2 : le scan externe des ports est surveillé de la même façon. Une exécution ne réussit que si le scan est valable
+      # et sans port ouvert ; seules celles de main comptent.
+      - name: Scan externe des ports muet depuis plus de 8 jours ?
+        if: ${{ !cancelled() && !inputs.bascule }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          etiquette="scan-ports-muet"
+          derniere="$(gh run list --workflow ops-scan-externe.yml --branch main --status success --limit 1 --json updatedAt --jq '.[0].updatedAt // empty')"
+          [ -n "$derniere" ] || derniere=aucune
+          ouverte=false
+          if [ -n "$(gh issue list --label "$etiquette" --state open --json number --jq '.[0].number // empty')" ]; then ouverte=true; fi
+          decision="$(node ops/securite/securite.mjs muette --derniere-reussite "$derniere" --maintenant "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --alerte-ouverte "$ouverte" --seuil-h 192)"
+          echo "$decision"
+          envoyer() {
+            [ -n "$WEBHOOK" ] || { echo "webhook absent : message non envoyé"; return 1; }
+            printf 'url = "%s"\n' "$WEBHOOK" | curl -fsS -o /dev/null -K - -H 'Content-Type: application/json' \
+              --data "{\"content\":\"$1\",\"allowed_mentions\":{\"parse\":[]}}"
+          }
+          case "$(jq -r .action <<<"$decision")" in
+            alerte)
+              # Discord d'abord : si l'envoi échoue, l'alerte n'est pas marquée comme ouverte et repart au passage suivant
+              envoyer "🚨 Aucun scan externe des ports réussi depuis plus de 8 jours (dernier : $derniere). Voir ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/ops-scan-externe.yml"
+              gh label create "$etiquette" --color B60205 --description "Le scan externe des ports ne réussit plus" 2>/dev/null || true
+              gh issue create --title "Scan externe des ports muet depuis plus de 8 jours" --label "$etiquette" --body "Dernier scan réussi : $derniere. Cette demande se ferme seule à la reprise."
+              ;;
+            fin)
+              envoyer "✅ Le scan externe des ports a repris (dernier : $derniere)."
+              for n in $(gh issue list --label "$etiquette" --state open --json number --jq '.[].number'); do gh issue close "$n" --comment "Un scan a réussi à nouveau."; done
               ;;
           esac

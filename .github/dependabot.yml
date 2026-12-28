@@ -6,8 +6,11 @@ version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/"
+    # chaque jour (SEC-AUTO-2) : une corrective d'un élément exposé ne doit pas attendre une semaine
     schedule:
-      interval: "weekly"
+      interval: "daily"
+      time: "06:50"
+      timezone: "Europe/Paris"
     open-pull-requests-limit: 10
 
     # Délai de refroidissement — aligné sur la politique pnpm (28/07/2026).
@@ -20,41 +23,50 @@ updates:
     # proposait une montée que notre propre politique d'installation refuse :
     # cinq jobs rouges qui n'apprennent rien, et une PR à rouvrir plus tard.
     #
-    # 2 jours et non 1 : à un jour, la borne Dependabot coïnciderait avec le
-    # seuil pnpm de 24h, et une PR ouverte pile sur la borne repasserait
-    # rouge pour quelques minutes d'écart entre l'ouverture et le run CI.
+    # 3 jours : délai de l'amendement 71 (et plus que le seuil pnpm de 24h). Une
+    # semaine pour les mineures, qui attendent de toute façon une décision :
+    # moins de PR refaites, donc moins de minutes d'essais.
     #
     # NE RETARDE PAS LES CORRECTIFS DE SÉCURITÉ : comme les règles `ignore`
     # ci-dessous et comme open-pull-requests-limit, le cooldown ne s'applique
     # qu'aux montées de version. Les mises à jour de sécurité Dependabot en
     # sont exemptées — c'est la condition à laquelle ce délai est acceptable.
     cooldown:
-      default-days: 2
+      default-days: 3
+      semver-minor-days: 7
 
-    # DEP-1 (17/12/2026) : deux groupes, mineures et correctifs seulement.
-    # L'ordre compte : « pipeline » est évalué en premier et prend ses paquets ;
-    # « site-et-outillage » prend tout le reste. Une PR du groupe pipeline ne se
-    # fusionne jamais la veille d'un contrôle de run.
+    # SEC-AUTO-2 (amendement 71) : les éléments exposés arrivent SEULS, sans groupe, pour pouvoir être fusionnés seuls par maj-auto.yml
+    # (Next.js seul ; React et react-dom ensemble). Le reste est groupé et attend une décision : une PR groupée qui contient une mineure
+    # sans faille corrigée n'est jamais fusionnée automatiquement. Une PR qui touche la collecte ne se fusionne jamais la veille d'un
+    # contrôle de run (MAJ_GEL_COLLECTE).
     groups:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
       pipeline:
         patterns:
           - "cheerio"
           - "undici"
           - "css-what"
-          - "sharp"
-          - "pg"
           - "playwright"
           - "entities"
           - "robots-parser"
           - "web-bot-auth"
           - "tsx"
           - "esbuild"
-          - "nanoid"
           - "semver"
         update-types: ["minor", "patch"]
-      site-et-outillage:
+      outillage:
         patterns:
           - "*"
+        exclude-patterns:
+          - "next"
+          - "better-auth"
+          - "sharp"
+          - "pg"
+          - "nanoid"
+          - "qrcode"
         update-types: ["minor", "patch"]
 
     ignore:
@@ -64,8 +76,16 @@ updates:
       # sans migration explicite. La migration Next 16/Turbopack est un
       # chantier à planifier volontairement, pas une mise à jour automatique à
       # subir. Retirer cette règle (ou l'affiner) quand la migration sera prête.
+      # Mineures ignorées aussi pour les éléments exposés (amendement 71) : Dependabot proposerait la dernière mineure À LA PLACE de la
+      # corrective de la série en service. Un correctif de sécurité passe outre ; le contrôle quotidien signale le reste.
       - dependency-name: "next"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "better-auth"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
       # Tri du 27/07/2026 — quatre majeures parquées, constats dans
       # docs/IDEES.md (« Dépendances — montées majeures parquées »). Fermées et
@@ -114,7 +134,29 @@ updates:
       - dependency-name: "@asteasolutions/zod-to-openapi"
         update-types: ["version-update:semver-major"]
 
+  # Actions épinglées par empreinte (« @<sha> # vX.Y.Z ») : Dependabot met à jour l'empreinte ET le commentaire. Une seule PR par semaine,
+  # jamais fusionnée automatiquement : le jeton interne n'a pas le droit de modifier .github/workflows.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  # Base de l'image PostgreSQL (condensats épinglés) : une 17.x corrective arrive en PR, construite et essayée par ci.yml. Jamais fusionnée
+  # automatiquement ; l'installation sur le serveur passe par PG-RETOUR.
+  - package-ecosystem: "docker"
+    directory: "/ops/postgres"
+    schedule:
+      interval: "daily"
+      time: "06:50"
+      timezone: "Europe/Paris"
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]

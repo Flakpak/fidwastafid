@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # fws-sante-apt — surveillance des mises à jour automatiques (MAJ-AUTO). Bibliothèque lue par fws-sante et verifier.sh,
-# jamais lancée seule. Trois anomalies, qui suivent les règles de REDEM-1 (apparition, rappel à 24 h, fin) :
+# jamais lancée seule. Quatre anomalies, qui suivent les règles de REDEM-1 (apparition, rappel à 24 h, fin) :
 #   « maj-auto »     mises à jour automatiques sans succès depuis plus de 48 h, d'après la date du dernier passage réussi
 #                    (upgrade-stamp, écrit par apt-daily-upgrade.service seulement ; unattended-upgrades-stamp change aussi après
 #                    une simulation : MAJ-AUTO-2) ; fichier absent = anomalie, jamais un silence ;
 #   « maj-securite » mise à jour de sécurité en attente depuis plus de 48 h (première apparition retenue dans un fichier d'état,
 #                    effacé dès que plus rien n'est en attente) ;
+#   « maj-outils »   même règle pour Docker et Tailscale (SEC-AUTO-2) ; une majeure bloquée par apt-preferences-fws n'est pas en attente ;
 #   « taches-attente » apt-daily, apt-daily-upgrade ou une étape cloud-init dans la file de systemd depuis plus de 2 h (MAJ-AUTO-2 :
 #                    un délai d'exécution ne compte pas pour une tâche qui attend).
 APT_STAMP=/var/lib/apt/periodic/upgrade-stamp
@@ -13,6 +14,7 @@ TACHES_DEPUIS=/var/lib/fidwastafid/sante/taches-attente.depuis
 TACHES_SEUIL=7200
 BOOT_ID=/proc/sys/kernel/random/boot_id
 APT_DEPUIS=/var/lib/fidwastafid/sante/maj-securite.depuis
+APT_DEPUIS_OUTILS=/var/lib/fidwastafid/sante/maj-outils.depuis
 APT_SEUIL_SECONDES=172800
 # commande qui liste les installations simulées ; en essai CI, une fonction la remplace
 apt_simulation() { apt-get -s dist-upgrade 2>/dev/null; }
@@ -40,27 +42,31 @@ taches_bloquees() { awk -F'|' -v m="$1" -v s="$TACHES_SEUIL" 'NF && m - $1 > s {
 # date (secondes) du dernier passage réussi, vide si inconnue
 apt_dernier_passage() { [ -f "$APT_STAMP" ] && stat -c %Y "$APT_STAMP" || true; }
 
+# apt_attente <heure> <fichier d'état> <nom> <texte> <origine> <simulation> : anomalie si une installation de cette origine attend
+# depuis plus de 48 h
+# shellcheck disable=SC2034
+apt_attente() {
+  local depuis
+  if ! grep -qE "^Inst .*$5" <<<"$6"; then rm -f "$2"; return 0; fi
+  if [ ! -s "$2" ]; then install -d -m 0750 "$(dirname "$2")"; printf '%s\n' "$1" > "$2"; fi
+  depuis="$(head -n1 "$2")"
+  [[ "$depuis" =~ ^[0-9]+$ ]] || { depuis="$1"; printf '%s\n' "$1" > "$2"; }
+  if [ $(($1 - depuis)) -gt "$APT_SEUIL_SECONDES" ]; then ANOM["$3"]="$4"; fi
+}
+
 # apt_anomalies <heure en secondes> : remplit ANOM (déclaré par fws-sante-memoire, lu par memoire_anomalies)
 # shellcheck disable=SC2034
 apt_anomalies() {
-  local maintenant="$1" dernier depuis nb file bloquees
+  local maintenant="$1" dernier file bloquees
   dernier="$(apt_dernier_passage)"
   if [ -z "$dernier" ]; then
     ANOM["maj-auto"]="mises à jour automatiques : date du dernier passage réussi introuvable"
   elif [ $((maintenant - dernier)) -gt "$APT_SEUIL_SECONDES" ]; then
     ANOM["maj-auto"]="mises à jour automatiques sans succès depuis plus de 48 h"
   fi
-  nb="$(apt_simulation | grep -c '^Inst .*Debian-Security' || true)"
-  if [ "${nb:-0}" -gt 0 ]; then
-    if [ ! -s "$APT_DEPUIS" ]; then install -d -m 0750 "$(dirname "$APT_DEPUIS")"; printf '%s\n' "$maintenant" > "$APT_DEPUIS"; fi
-    depuis="$(head -n1 "$APT_DEPUIS")"
-    [[ "$depuis" =~ ^[0-9]+$ ]] || { depuis="$maintenant"; printf '%s\n' "$maintenant" > "$APT_DEPUIS"; }
-    if [ $((maintenant - depuis)) -gt "$APT_SEUIL_SECONDES" ]; then
-      ANOM["maj-securite"]="mise à jour de sécurité en attente depuis plus de 48 h"
-    fi
-  else
-    rm -f "$APT_DEPUIS"
-  fi
+  local liste; liste="$(apt_simulation || true)"
+  apt_attente "$maintenant" "$APT_DEPUIS" maj-securite "mise à jour de sécurité en attente depuis plus de 48 h" 'Debian-Security' "$liste"
+  apt_attente "$maintenant" "$APT_DEPUIS_OUTILS" maj-outils "mise à jour de Docker ou de Tailscale en attente depuis plus de 48 h" '(Docker CE|Tailscale)' "$liste"
   if ! file="$(taches_attente "$maintenant")"; then
     ANOM["taches-attente"]="tâches de démarrage : file de systemd illisible"
   elif [ -z "$file" ]; then rm -f "$TACHES_DEPUIS"

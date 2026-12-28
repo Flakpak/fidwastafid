@@ -181,12 +181,12 @@ test("démarrage dans une fenêtre interdite : attendre la fin de la fenêtre", 
   assert.equal(interdit("2026-12-21T09:17:00Z"), false, "09:17 : autorisé");
   assert.equal(attente("2026-12-21T09:17:00Z"), 0);
   assert.equal(interdit("2026-12-21T05:30:00Z"), true, "05:30 : pipeline");
-  assert.equal(attente("2026-12-21T05:30:00Z"), 5400, "jusqu'à 07:00 (fin de la fenêtre de la sauvegarde de 06:35)");
+  assert.equal(attente("2026-12-21T05:30:00Z"), 4501, "jusqu'à 06:45 passées (la sauvegarde de 06:35 à Paris est à 05:35 UTC l'hiver)");
   assert.equal(interdit("2026-12-21T08:10:00Z"), true, "08:10 : à moins de 25 min de la vague de 8 h");
   assert.equal(attente("2026-12-21T08:10:00Z"), 900);
   assert.equal(interdit("2026-12-21T08:25:00Z"), false, "à 25 min pile : autorisé");
-  assert.equal(interdit("2026-12-21T11:40:00Z"), true, "11:40 : vague de 12 h et sauvegarde de 12:35");
-  assert.equal(attente("2026-12-21T11:40:00Z"), 4800, "jusqu'à 13:00");
+  assert.equal(interdit("2026-12-21T11:40:00Z"), true, "11:40 : vague de 12 h et sauvegarde de 12:35 à Paris");
+  assert.equal(attente("2026-12-21T11:40:00Z"), 2700, "jusqu'à 12:25");
   assert.equal(interdit("2026-12-21T17:20:00Z"), true);
   assert.equal(interdit("2026-12-21T20:40:00Z"), true, "21 h - 25 min = 20:35 : 20:40 est interdit");
   assert.equal(interdit("2026-12-21T20:34:00Z"), false, "20:34 : encore autorisé");
@@ -202,4 +202,14 @@ test("Discord simulé : rien ne part vers le réseau, les messages sont écrits 
   assert.match(readFileSync(sortie, "utf8"), /CVE-2026-9/);
   // sans détournement ni webhook : échec explicite, jamais silencieux
   await assert.rejects(() => envoyerMessages(d.messages, {}, reseau), /DISCORD_ALERTE_WEBHOOK absent/);
+});
+
+test("SEC-AUTO-2 : interrupteur sur ARRET : aucune reconstruction, aucune tentative comptée, reprise ensuite ; état des versions gardé", () => {
+  const faille = rapport([vuln("CVE-2026-1", "busybox", "HIGH", "1.37.0-r20", "1.37.0-r24")]);
+  const a = decider({ analyse: analyser({ site: faille }), etat: { versions: { semaine: "x" } }, maintenant: jour(0), suspendu: true });
+  assert.equal(a.reconstruire.site, false);
+  assert.deepEqual(a.etat.tentatives, {});
+  assert.deepEqual(a.etat.versions, { semaine: "x" });
+  assert.match(a.resume, /SUSPENDUE/);
+  assert.equal(decider({ analyse: analyser({ site: faille, maintenant: jour(1) }), etat: a.etat, maintenant: jour(1) }).reconstruire.site, true);
 });

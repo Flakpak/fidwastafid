@@ -14,7 +14,7 @@ jobs:
   shellcheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Fonctions appelées et définies nulle part (ops/vps)
         run: bash ops/vps/ci/fonctions-definies.sh
       - name: fws-audience contre une fausse API (écriture, idempotence, alerte)
@@ -31,6 +31,12 @@ jobs:
         run: bash ops/vps/ci/unites-test.sh
       - name: "SEC-AUTO-1 : décisions de sécurité (failles, KEV, KEV injoignable, rebuild inutile, 24 h, rappels, fin, 47 h/49 h)"
         run: node --test ops/securite/tests/securite.test.mjs
+      - name: "SEC-AUTO-2 : scan externe des ports (témoin, scan incomplet, port ouvert, aucune adresse affichée, 8 jours)"
+        run: node --test ops/securite/tests/scan-ports.test.mjs
+      - name: Registre, détection des versions, fusion automatique (simulés)
+        run: node --test ops/securite/tests/registre.test.mjs ops/securite/tests/versions.test.mjs ops/securite/tests/fusion.test.mjs ops/securite/tests/majeures.test.mjs
+      - name: "SEC-AUTO-2 : fenêtres interdites à l'heure de Paris (hiver, été, changements d'heure)"
+        run: bash ops/securite/tests/fenetres-test.sh
       - name: "SEC-AUTO-1 : fenêtres interdites (démarrage en retard dans la fenêtre, run du pipeline)"
         run: bash ops/securite/tests/attendre-fenetre-test.sh
       - name: "SEC-AUTO-1 : fws-caddy-deployer (signature invalide, configuration invalide, santé en échec = retour arrière)"
@@ -87,12 +93,14 @@ jobs:
       # dans le même job (CI-ECO) : deux jobs de moins de 30 secondes étaient facturés une minute chacun
       - name: "Configuration sur Debian 13 : nftables, sudoers, sshd, démon Docker, unités, aucun secret dans ops/"
         run: docker run --rm --cap-add=NET_ADMIN -v "$PWD:/depot:ro" -w /depot debian:trixie bash ops/vps/ci/debian-13-test.sh
+      - name: "SEC-AUTO-2 : majeures de Docker et Tailscale jamais installées seules (vrai unattended-upgrades, dépôts factices)"
+        run: docker run --rm -v "$PWD:/depot:ro" -w /depot debian:trixie bash ops/vps/ci/majeures-bloquees-test.sh
 
   acces-github:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # l'essai part des scripts installés par la PR 422 (commit figé), puis installe ceux de cette version
       - name: "PRIVE-1 : lecture du dépôt et des images avec une clé (absente, refusée, expirée, valide), site en service inchangé"
