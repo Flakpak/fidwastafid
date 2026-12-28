@@ -70,7 +70,7 @@ export function suivante(html, url, interdit = null) {
 }
 
 async function lireShopify(site, o, cfg, r) {
-  for (let page = 1; page <= (cfg.maxCatalogue ?? 20) && site.reste() > 0; page++) {
+  for (let page = cfg.debutCatalogue ?? 1; page <= (cfg.maxCatalogue ?? 20) && site.reste() > 0; page++) {
     const j = enJson(await site.lire(`${o}/products.json?limit=250&page=${page}`, JSON_ACCEPT));
     if (!j?.products) return;
     r.lus += j.products.length;
@@ -126,6 +126,8 @@ export async function recueillir(cfg, { dossier, ...essai }) {
   const finir = (x) => ({ ...r, ...x, requetes: site.etat.requetes, arret: site.etat.arret, latenceMoyenneMs: Math.round(site.etat.latences.reduce((a, b) => a + b, 0) / (site.etat.latences.length || 1)) });
   if ((await site.robots()) === null) return finir({});
   if (cfg.pages) {
+    // Passage 2 : suite d'un catalogue déjà commencé, à la page indiquée.
+    if (cfg.debutCatalogue) await lireShopify(site, new URL(cfg.accueil).origin, cfg, r);
     for (const url of cfg.pages) if (site.reste() > 0) r.lus += (await site.lire(url)).statut === 200 ? 1 : 0;
     for (const url of cfg.photos ?? []) if (site.reste() > 0) await site.lire(url, { accept: "image/avif,image/webp,image/*;q=0.8", corps: false });
     return finir({});
