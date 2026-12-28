@@ -59,6 +59,12 @@ const URLS = {
   playstore: "https://playstore.ma/fr/accessoire-telephone/selfie-baton-xiaomi",
   lemobilier: "https://lemobilier.ma/buffets-rangements/5448-buffet-lumio-chene-creme-180-cm.html",
   mojaa: "https://ma.mojaa.com/products/386713-17",
+  delonghi: "https://www.delonghi.ma/products/delonghi-dedica-machine-a-expresso-rouge-ec685-r",
+  puma: "https://ma.puma.com/vetements/494-pantalon-de-survetement-taille-basse-t7-femme.html",
+  dolidol: "https://dolidol.ma/produit/matelas-kinedorsal-tonic/?attribute_pa_dimensions=190-x-140-cm",
+  "king-jouet": "https://king-jouet.ma/categories/univers-bebe/transport-et-securite/poussettes/poussette-compacte-premium-gris-mon-bebe/",
+  gobebe: "https://gobebe.ma/chaise-haute-bebe-avec-balancelle-u06-kidilo/",
+  skechers: "https://skechers.ma/produit/arch-fit-2-0-big-league/",
 };
 const c = (reponse, { source = "kiabi", url = URLS[source] } = {}) =>
   classerLien({ source, url, reponse: { urlFinale: url, ...reponse } });
@@ -181,6 +187,12 @@ const CATEGORIES = {
   playstore: "https://playstore.ma/fr/accessoire-telephone",
   lemobilier: "https://lemobilier.ma/399-promotions",
   mojaa: "https://ma.mojaa.com/collections/baskets",
+  delonghi: "https://www.delonghi.ma/collections/machines-a-cafe",
+  puma: "https://ma.puma.com/309-femme",
+  dolidol: "https://dolidol.ma/categorie-produit/matelas/",
+  "king-jouet": "https://king-jouet.ma/etiquette-produit/produits-en-promotion/",
+  gobebe: "https://gobebe.ma/categorie-produit/jouets/",
+  skechers: "https://skechers.ma/categorie/hommes/",
 };
 const AUTRES = {
   "bringo-casablanca": "https://www.bringo.ma/fr_MA/magasin/products/autre/99",
@@ -205,6 +217,12 @@ const AUTRES = {
   playstore: "https://playstore.ma/fr/accessoire-telephone/autre",
   lemobilier: "https://lemobilier.ma/buffets-rangements/5449-autre.html",
   mojaa: "https://ma.mojaa.com/products/autre",
+  delonghi: "https://www.delonghi.ma/products/autre",
+  puma: "https://ma.puma.com/vetements/495-autre.html",
+  dolidol: "https://dolidol.ma/produit/autre/",
+  "king-jouet": "https://king-jouet.ma/categories/univers-bebe/poussettes/autre/",
+  gobebe: "https://gobebe.ma/autre/",
+  skechers: "https://skechers.ma/produit/autre/",
 };
 for (const source of Object.keys(REGLES)) {
   const accueil = new URL("/", URLS[source]).toString();

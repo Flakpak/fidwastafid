@@ -51,6 +51,13 @@ export const SOURCES_CRON = [
   "playstore",
   "lemobilier",
   "mojaa",
+  // Lot SRC-8 (69ᵉ amendement)
+  "delonghi",
+  "puma",
+  "dolidol",
+  "king-jouet",
+  "gobebe",
+  "skechers",
 ];
 
 const HOTE = `lower(substring(d.lien from '^https?://([^/]+)'))`;

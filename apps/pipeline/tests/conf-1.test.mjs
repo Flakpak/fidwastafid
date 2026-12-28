@@ -2,6 +2,7 @@
 // unique de fin de run, isolement des sources dans le workflow, liste des sources attendues.
 // Aucun réseau, aucune base, aucune requête vers une enseigne.
 import { SLUGS_SRC6 } from "../_lib/sourcesSrc6.mjs";
+import { SLUGS_SRC8 } from "../_lib/sourcesSrc8.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -123,7 +124,7 @@ check(
 // ------------------------------------------------------------------
 console.log("message Discord de fin de run");
 const ATTENDUES = lireSourcesAttendues(WORKFLOW.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1]);
-check("SOURCES_ATTENDUES lue dans le workflow : 23 sources (8 historiques, 10 SRC-5, 5 SRC-6)", ATTENDUES.length === 23 && ATTENDUES[0] === "bringo-casablanca");
+check("SOURCES_ATTENDUES lue dans le workflow : 29 sources (8 historiques, 10 SRC-5, 5 SRC-6, 6 SRC-8)", ATTENDUES.length === 29 && ATTENDUES[0] === "bringo-casablanca");
 const ligne = (source, cause = "ok", extra = {}) => ({ source, cause, extraits: 10, retenus: 5, inseres: cause === "ok" ? 3 : 0, doublons: 0, interrompu: false, ...extra });
 const incidentsVides = analyserIncidents([]);
 const RUN = "https://github.com/exemple/depot/actions/runs/1";
@@ -132,7 +133,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
   const lignes = ATTENDUES.map((s) => ligne(s));
   const sources = evaluerSources({ attendues: ATTENDUES, lignes, incidents: incidentsVides });
   const m = messageFinRun({ jour: "13/12/2026", run: RUN, sources, incidents: incidentsVides });
-  check("complet : statut et bilan", statutRun(sources) === "complet" && m.startsWith("✅ fidwastafid — run COMPLET du 13/12/2026 : 23/23 sources collectées, 69 deal(s) inséré(s)"));
+  check("complet : statut et bilan", statutRun(sources) === "complet" && m.startsWith("✅ fidwastafid — run COMPLET du 13/12/2026 : 29/29 sources collectées, 87 deal(s) inséré(s)"));
   check("complet : lien du run, compteurs à zéro", m.includes(RUN) && m.includes("Domaines injoignables : 0") && m.includes("URL refusées par robots.txt : 0 · domaines suspendus : 0"));
 }
 {
@@ -144,7 +145,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
   const lignes = ATTENDUES.map((s) => (s === "bringo-casablanca" ? ligne(s, "injoignable") : s === "inwi" ? ligne(s, "deja_en_base") : ligne(s)));
   const sources = evaluerSources({ attendues: ATTENDUES, lignes, incidents });
   const m = messageFinRun({ jour: "13/12/2026", run: RUN, sources, incidents });
-  check("partiel : Bringo en échec, 22/23 collectées", statutRun(sources) === "partiel" && m.startsWith("⚠️ fidwastafid — run PARTIEL du 13/12/2026 : 22/23 sources collectées"));
+  check("partiel : Bringo en échec, 28/29 collectées", statutRun(sources) === "partiel" && m.startsWith("⚠️ fidwastafid — run PARTIEL du 13/12/2026 : 28/29 sources collectées"));
   check("partiel : Bringo ÉCHEC avec la cause du certificat", m.includes("• bringo-casablanca : ÉCHEC — injoignable — robots.txt de www.bringo.ma : CERT_HAS_EXPIRED"));
   check("partiel : domaine injoignable compté une fois (nombre exact)", m.includes("Domaines injoignables : 1 — www.bringo.ma (CERT_HAS_EXPIRED)"));
   check("partiel : sources sans insertion listées", m.includes("Sans insertion :\nbringo-casablanca, inwi"));
@@ -198,7 +199,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
 // ------------------------------------------------------------------
 console.log("workflow — isolement des sources et étapes aval");
 const debutJob = WORKFLOW.indexOf("\n  pipeline:\n");
-const finJob = WORKFLOW.indexOf("\n  verification-disparus:\n");
+const finJob = WORKFLOW.indexOf("\n  message-fin:\n"); // le message a son job (SRC-8) : tests/message-fin.test.mjs
 const corps = WORKFLOW.slice(debutJob, finJob);
 // Étapes : { nom, id, si, continuer, commande }, lues par blocs « - name: » / « - uses: » / « - run: ».
 const etapes = [];
@@ -219,20 +220,19 @@ const etapes = [];
 }
 const parId = (id) => etapes.find((e) => e.id === id);
 const principales = Object.entries(ETAPES_SOURCES);
-check("les 23 sources attendues ont leurs étapes dans le workflow", principales.length === 23 && principales.every(([, ids]) => ids.every((id) => parId(id))));
+check("les 29 sources attendues ont leurs étapes dans le workflow", principales.length === 29 && principales.every(([, ids]) => ids.every((id) => parId(id))));
 check("ETAPES_SOURCES couvre exactement SOURCES_ATTENDUES", principales.map(([s]) => s).sort().join() === [...ATTENDUES].sort().join());
 for (const [source, [scraping, insertion]] of principales) {
   check(`${source} : scraping et insertion en continue-on-error`, parId(scraping)?.continuer === true && parId(insertion)?.continuer === true);
   // SRC-6 : une source coupée par l'interrupteur réussit sans fichier, l'insertion doit alors être sautée.
-  const siFichier = SLUGS_SRC6.includes(source) ? ` && steps.${scraping}.outputs.fichier != ''` : "";
+  const siFichier = [...SLUGS_SRC6, ...SLUGS_SRC8].includes(source) ? ` && steps.${scraping}.outputs.fichier != ''` : "";
   check(`${source} : insertion seulement si le scraping a réussi`, parId(insertion)?.si === `steps.${scraping}.outcome == 'success'${siFichier}`);
 }
-for (const id of [...Object.keys(ETAPES_AVAL), "fin_run"]) {
+for (const id of Object.keys(ETAPES_AVAL)) {
   check(`étape ${id} : exécutée sauf annulation`, parId(id)?.si === "${{ !cancelled() }}");
 }
-check("ordre : étapes aval après toutes les sources", ["publication", "expiration_auto_draft", "revalidation", "fin_run"].every((id) => etapes.indexOf(parId(id)) > etapes.indexOf(parId("insertion_biougnach"))));
-check("anciennes alertes séparées retirées du job (un seul message)", !corps.includes("signaler-robots") && !corps.includes("signaler-run\n") && corps.includes("signaler-fin-run"));
-check("le message reçoit les résultats des étapes", /STEPS_JSON: \$\{\{ toJSON\(steps\) \}\}/.test(corps) && /RUN_ID: \$\{\{ github\.run_id \}\}/.test(corps));
+check("ordre : étapes aval après toutes les sources", ["publication", "expiration_auto_draft", "revalidation"].every((id) => etapes.indexOf(parId(id)) > etapes.indexOf(parId("insertion_biougnach"))));
+check("anciennes alertes séparées retirées du job (un seul message)", !corps.includes("signaler-robots") && !corps.includes("signaler-run\n") && !corps.includes("signaler-fin-run"));
 check("enregistrement d'échec Bringo sous le nom canonique", !/enregistrer-echec-scraping bringo (injoignable|rien_retenu)/.test(corps) && /enregistrer-echec-scraping bringo-casablanca injoignable/.test(corps));
 
 // Simulation des règles de GitHub Actions : l'échec forcé d'une étape ne doit empêcher ni les
@@ -264,7 +264,7 @@ function simuler(echouant) {
   return { resultats, jobEnEchec, journal };
 }
 const tous = principales.flatMap(([, ids]) => ids);
-const aval = [...Object.keys(ETAPES_AVAL), "fin_run"];
+const aval = Object.keys(ETAPES_AVAL);
 {
   const s = simuler(new Set());
   check("simulation sans échec : toutes les sources et étapes aval réussissent", [...tous, ...aval].every((id) => s.resultats[id] === "success") && !s.jobEnEchec);
@@ -273,16 +273,16 @@ for (const [source, [scraping, insertion]] of principales) {
   const s = simuler(new Set([scraping]));
   const autres = tous.filter((id) => ![scraping, insertion].includes(id));
   check(`échec forcé du scraping de ${source} : ${autres.length} autres étapes de sources exécutées`, autres.every((id) => s.resultats[id] === "success"));
-  check(`échec forcé du scraping de ${source} : insertion sautée, étapes aval et message exécutés`, s.resultats[insertion] === "skipped" && aval.every((id) => s.resultats[id] === "success"));
+  check(`échec forcé du scraping de ${source} : insertion sautée, étapes aval exécutées`, s.resultats[insertion] === "skipped" && aval.every((id) => s.resultats[id] === "success"));
   check(`échec forcé du scraping de ${source} : le job reste vert (échec porté par le message)`, !s.jobEnEchec);
   const t = simuler(new Set([insertion]));
   check(`échec forcé de l'insertion de ${source} : les autres sources et l'aval continuent`, tous.filter((id) => id !== insertion).every((id) => t.resultats[id] === "success") && aval.every((id) => t.resultats[id] === "success"));
 }
 {
   const s = simuler(new Set(tous.filter((id) => id.startsWith("scraping"))));
-  check("tous les scrapings en échec : étapes aval et message exécutés", aval.every((id) => s.resultats[id] === "success"));
+  check("tous les scrapings en échec : étapes aval exécutées", aval.every((id) => s.resultats[id] === "success"));
   const t = simuler(new Set(["publication"]));
-  check("publication en échec : les étapes suivantes et le message s'exécutent, job en échec signalé", ["expiration_auto_draft", "revalidation", "fin_run"].every((id) => t.resultats[id] === "success") && t.jobEnEchec);
+  check("publication en échec : les étapes suivantes s'exécutent, job en échec signalé", ["expiration_auto_draft", "revalidation"].every((id) => t.resultats[id] === "success") && t.jobEnEchec);
 }
 
 // ------------------------------------------------------------------
@@ -295,7 +295,7 @@ console.log("alertes de série — alerte-sources ne dépend plus du succès de 
   check("alerte-sources : exige le succès de verification-sources et des alertes non vides", si.includes("needs.verification-sources.result == 'success'") && si.includes("outputs.alertes != '[]'"));
   check("alerte-sources : dépend toujours de verification-sources", /needs: verification-sources/.test(bloc));
   const vs = WORKFLOW.slice(WORKFLOW.indexOf("\n  verification-sources:\n"), debut);
-  check("verification-sources : tourne même si pipeline a échoué", /if: \$\{\{ always\(\)/.test(vs) && /needs: \[verrou, pipeline\]/.test(vs));
+  check("verification-sources : tourne même si pipeline a échoué", /if: \$\{\{ always\(\)/.test(vs) && /needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]/.test(vs));
   // Cas d'août 2026 : 4 échecs « injoignable » consécutifs (seuil 2) → alerte.
   const serie = serieActuelle(["injoignable", "injoignable", "injoignable", "injoignable"]);
   check("Decathlon (4 échecs injoignable, seuil 2) : série détectée → ALERTE émise", serie?.cause === "injoignable" && serie.serie === 4 && serie.serie >= 2);
@@ -306,7 +306,7 @@ console.log("SRC-6 — vérification des offres en ligne dans son propre job");
 {
   const debut = WORKFLOW.indexOf("\n  verification-disparus:\n");
   const bloc = WORKFLOW.slice(debut, WORKFLOW.indexOf("# SUPERVISION DES SOURCES", debut));
-  check("job présent, après la collecte, même si elle a échoué, jamais après annulation", debut > 0 && /needs: \[verrou, pipeline\]/.test(bloc) && /if: \$\{\{ !cancelled\(\)/.test(bloc));
+  check("job présent, après la collecte, même si elle a échoué, jamais après annulation", debut > 0 && /needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]/.test(bloc) && /if: \$\{\{ !cancelled\(\)/.test(bloc));
   check("respecte le verrou du jour et le mode API", bloc.includes("needs.verrou.outputs.executer != 'non'") && bloc.includes("vars.INGESTION_MODE == 'api'"));
   check("sa propre limite de temps, au-dessus du budget de lecture", Number(bloc.match(/timeout-minutes: (\d+)/)?.[1]) * 0.8 > 12);
   check("limite de l'étape sous celle du job : un dépassement alerte", Number(bloc.match(/ {8}timeout-minutes: (\d+)/)?.[1]) < Number(bloc.match(/\n {4}timeout-minutes: (\d+)/)?.[1]));

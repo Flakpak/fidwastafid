@@ -12,9 +12,10 @@
 // ============================================================
 
 import * as cheerio from "cheerio";
+import { evaluerRemise } from "../remise.mjs";
 import { choisirVariante } from "../scraper-kiabi.mjs";
 import { prixDepuisCentimes } from "./wooStoreApi.mjs";
-import { dateFinPrestashop, rapprocherDates } from "./dateFinFiche.mjs";
+import { dateFinPrestashop, dateFinWoo, rapprocherDates } from "./dateFinFiche.mjs";
 
 /**
  * Sources SANS extraction fiable du prix d'UN produit : leurs deals expirent à
@@ -316,10 +317,125 @@ export function lireLeMobilier(html, aujourdhui = undefined) {
   };
 }
 
+// ---------- Sources du lot SRC-8 (69ᵉ amendement) ----------
+
+/**
+ * Puma : la fiche affiche un seul prix, commun aux tailles, et la liste des tailles ; celles qui manquent portent
+ * `out-of-stock`. En stock = au moins une taille disponible. Sans liste de tailles (accessoires) : bouton d'achat actif.
+ */
+export function lirePuma(html) {
+  const $ = cheerio.load(html);
+  const bloc = $(".js-product-prices").first();
+  const courant = bloc.find(".current-price-value").first();
+  const prix = nombre(courant.attr("content")) ?? prixTexte(courant.text());
+  if (prix === null) return null;
+  const barres = bloc.find(".regularPrice").not(".current-price-value");
+  const barre = prixTexte(barres.first().text());
+  const tailles = $(".pdpSizes label");
+  const bouton = $("button.add-to-cart").first();
+  if (tailles.length === 0 && bouton.length === 0) return null;
+  const disponible = tailles.length > 0 ? tailles.not(".out-of-stock").length > 0 : bouton.attr("disabled") === undefined;
+  return { disponible, prix, barre: barre !== null && barre > prix ? barre : null, photo: $("meta[property='og:image']").attr("content") || null };
+}
+
+/** Prix à point décimal des fiches WooCommerce en anglais ou en français : « 1,199.00 MAD », « 1350.00 dhs ». */
+const prixPoint = (t) => {
+  const m = /(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(?![\d,.])/.exec(String(t ?? "").replace(/\s+/g, " "));
+  return m ? nombre(`${m[1].replace(/,/g, "")}${m[2] ?? ""}`) : null;
+};
+
+/** Montant au centime : WooCommerce écrit parfois « 1394.9775 » dans ses variantes et affiche « 1 394,98 ». */
+const auCentime = (v) => (v === null ? null : Math.round(v * 100) / 100);
+
+/** Variantes d'une fiche WooCommerce : `data-product_variations`, ou null (produit simple, ou variantes trop nombreuses). */
+export function variantesWoo($) {
+  const v = json($("form.variations_form").first().attr("data-product_variations") ?? "null");
+  return Array.isArray(v) && v.length > 0
+    ? v.map((x) => ({ attributs: x.attributes ?? {}, prix: auCentime(nombre(x.display_price)), barre: auCentime(nombre(x.display_regular_price)), disponible: x.is_in_stock === true && x.is_purchasable !== false, photo: x.image?.url ?? null }))
+    : null;
+}
+
+/**
+ * Fiche WooCommerce sans Store API (Skechers, King Jouet). Variantes lisibles : celle en stock au prix de l'offre
+ * (`prixFiche`), sinon la moins chère en stock ; prix, prix barré et stock viennent de la même. Sinon prix affiché et classe
+ * `instock` / `outofstock` de la fiche, jamais celle des produits voisins.
+ */
+export function lirePageWoo(html, prixFiche) {
+  const $ = cheerio.load(html);
+  const fiche = $("div.product.type-product").first();
+  if (fiche.length === 0) return null;
+  const photo = $("meta[property='og:image']").attr("content") || null;
+  const variantes = variantesWoo($);
+  if (variantes) {
+    const enStock = variantes.filter((v) => v.disponible && v.prix !== null);
+    if (enStock.length === 0) return { disponible: false, prix: null, barre: undefined, photo };
+    const v = (typeof prixFiche === "number" ? enStock.find((x) => memePrix(x.prix, prixFiche)) : null) ?? enStock.reduce((a, b) => (a.prix <= b.prix ? a : b));
+    return { disponible: true, prix: v.prix, barre: v.barre !== null && v.barre > v.prix ? v.barre : null, photo: v.photo ?? photo };
+  }
+  const prixBloc = fiche.find(".summary .price, p.price").first();
+  const remise = prixPoint(prixBloc.find("ins").first().text());
+  const barre = prixPoint(prixBloc.find("del").first().text());
+  // Une fourchette (deux montants sans <ins>) ne dit pas le prix d'une variante.
+  const prix = remise ?? (prixBloc.find(".amount").length === 1 ? prixPoint(prixBloc.find(".amount").first().text()) : null);
+  if (prix === null) return null;
+  if (!fiche.hasClass("instock") && !fiche.hasClass("outofstock")) return null;
+  return { disponible: fiche.hasClass("instock"), prix, barre: barre !== null && barre > prix ? barre : null, photo };
+}
+
+/** Paramètres de variante d'un lien WooCommerce (« ?attribute_pa_dimensions=190-x-140-cm »), ou null. */
+export function varianteDuLien(lien) {
+  const p = [...new URL(lien).searchParams].filter(([k]) => k.startsWith("attribute_"));
+  return p.length > 0 ? p : null;
+}
+
+/** Dolidol : fin de promotion, absente du texte affiché mais écrite dans les données de la fiche. `{}` si elle manque. */
+export function dateFinDolidol(html, aujourdhui = undefined) {
+  const iso = cheerio.load(html)("meta[property='product:sale_price_dates:end']").attr("content");
+  const dateFin = dateFinWoo({ iso, jusquAu: offreJsonLd(html)?.priceValidUntil }, aujourdhui);
+  return dateFin === undefined ? {} : { dateFin };
+}
+
+/**
+ * Dolidol : chaque dimension a son prix, son prix barré et son stock ; ils sont lus ENSEMBLE (69ᵉ amendement).
+ *  - lien d'une offre en ligne (avec sa dimension) : cette dimension-là, jamais une voisine ; disparue = indisponible ;
+ *  - lien de la liste : la dimension en stock la moins chère que la règle de remise retient, à défaut la moins chère remisée.
+ *    `variante` donne le libellé à écrire dans le titre et le lien qui ouvre la fiche sur elle.
+ */
+export function lireDolidol(html, lien, categorie = null) {
+  const $ = cheerio.load(html);
+  const variantes = variantesWoo($);
+  if (!variantes) return null;
+  const voulue = varianteDuLien(lien);
+  if (voulue) {
+    const v = variantes.find((x) => voulue.every(([k, val]) => (x.attributs[k] ?? "") === val));
+    if (!v || !v.disponible) return { disponible: false, prix: v?.prix ?? null, barre: undefined };
+    return { disponible: true, prix: v.prix, barre: v.barre !== null && v.barre > v.prix ? v.barre : null, photo: v.photo, ...dateFinDolidol(html) };
+  }
+  const enStock = variantes.filter((v) => v.disponible && v.prix !== null);
+  if (enStock.length === 0) return { disponible: false, prix: null, barre: undefined };
+  // Une dimension « au choix » n'a pas de libellé : son offre ne dirait pas à quoi le prix correspond.
+  const precises = (v) => Object.entries(v.attributs).filter(([, val]) => val !== "");
+  const remisees = enStock.filter((v) => v.barre !== null && v.barre > v.prix && precises(v).length > 0).sort((a, b) => a.prix - b.prix);
+  const v = remisees.find((x) => evaluerRemise(x.prix, x.barre, categorie).retenu) ?? remisees[0];
+  if (!v) return { disponible: true, prix: Math.min(...enStock.map((x) => x.prix)), barre: null, variante: null };
+  const libelle = precises(v)
+    .map(([k, val]) => {
+      const option = $("form.variations_form select").filter((_, s) => $(s).attr("name") === k).find("option").filter((_, o) => $(o).attr("value") === val).first();
+      return (option.text() || val.replace(/-/g, " ")).replace(/\s+/g, " ").trim();
+    })
+    .join(", ");
+  const url = new URL(lien);
+  for (const [k, val] of precises(v)) url.searchParams.set(k, val);
+  return { disponible: true, prix: v.prix, barre: v.barre, photo: v.photo, variante: { libelle, lien: url.href }, ...dateFinDolidol(html) };
+}
+
 /** Lecteurs de fiche des sources dont le stock se lit avant l'insertion. */
-export function lireFicheSource(source, html, lien) {
+export function lireFicheSource(source, html, lien, categorie = null) {
   if (source === "decathlon") return lireDecathlon(html, lien);
   if (source === "lemobilier") return lireLeMobilier(html);
   if (source === "playstore") return lirePlaystore(html);
+  if (source === "puma") return lirePuma(html);
+  if (source === "king-jouet") return lirePageWoo(html);
+  if (source === "dolidol") return lireDolidol(html, lien, categorie);
   throw new Error(`aucun lecteur de fiche pour « ${source} »`);
 }

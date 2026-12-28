@@ -1,0 +1,873 @@
+[
+ {
+  "id": 45397,
+  "name": "Berceau électrique multifonction Orbit beige bluetooth &#8211; Mastela",
+  "slug": "berceau-electrique-multifonction-orbit-beige-bluetooth-mastela-2",
+  "parent": 0,
+  "type": "simple",
+  "variation": "",
+  "permalink": "https://gobebe.ma/berceau-electrique-multifonction-orbit-beige-bluetooth-mastela-2/",
+  "sku": "30911",
+  "short_description": " Offrez à votre bébé des moments de  relaxation et de confort incomparables  avec Berceau électrique multifonction Orbit beige bluetooth &#8211; Mastela. Conçue pour envelopper votre enfant de douceur, ce berceau allie style, confort et praticité. ",
+  "description": " Berceau électrique multifonction Orbit beige bluetooth &#8211; Mastela offre une solution de sommeil sûre, confortable et mains libres aux parents modernes. Doté d&#8217;une technologie intelligente, d&#8217;un doux mouvement en forme de 8, de berceuses intégrées et de positions d&#8217;inclinaison",
+  "on_sale": true,
+  "prices": {
+   "price": "129900",
+   "regular_price": "155000",
+   "sale_price": "129900",
+   "price_range": null,
+   "currency_code": "MAD",
+   "currency_symbol": "DH",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "DH ",
+   "currency_suffix": ""
+  },
+  "price_html": "<del aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;1.550,00</span></del> <span class=\"screen-reader-text\">Le prix initial était : DH&nbsp;1.550,00.</span><ins aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;1.299,00</span></ins><span class=\"screen-reader-text\">Le prix actuel est : DH&nbsp;1.299,00.</span>",
+  "average_rating": "0",
+  "review_count": 0,
+  "categories": [
+   {
+    "id": 466,
+    "name": "Éveil et jouet",
+    "slug": "eveil-et-jouet",
+    "link": "https://gobebe.ma/eveil-et-jouet/"
+   },
+   {
+    "id": 136,
+    "name": "Sommeil",
+    "slug": "sommeil-bebe",
+    "link": "https://gobebe.ma/sommeil-bebe/"
+   },
+   {
+    "id": 467,
+    "name": "Transat et balancelle",
+    "slug": "transat-et-balancelle",
+    "link": "https://gobebe.ma/transat-et-balancelle/"
+   }
+  ],
+  "tags": [
+   {
+    "id": 2546,
+    "name": "balancelle multifonction",
+    "slug": "balancelle-multifonction",
+    "link": "https://gobebe.ma/etiquette-produit/balancelle-multifonction/"
+   },
+   {
+    "id": 2637,
+    "name": "berceau électrique bébé",
+    "slug": "berceau-electrique-bebe",
+    "link": "https://gobebe.ma/etiquette-produit/berceau-electrique-bebe/"
+   },
+   {
+    "id": 2638,
+    "name": "bluetooth intégré",
+    "slug": "bluetooth-integre",
+    "link": "https://gobebe.ma/etiquette-produit/bluetooth-integre/"
+   },
+   {
+    "id": 2548,
+    "name": "mastela",
+    "slug": "mastela",
+    "link": "https://gobebe.ma/etiquette-produit/mastela/"
+   }
+  ],
+  "brands": [],
+  "attributes": [],
+  "variations": [],
+  "grouped_products": [],
+  "has_options": false,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "En stock",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Ajouter au panier",
+   "description": "Ajouter au panier : &ldquo;Berceau électrique multifonction Orbit beige bluetooth &#8211; Mastela&rdquo;",
+   "url": "/wp-json/wc/store/v1/products?on_sale=true&#038;per_page=100&#038;page=4&#038;add-to-cart=45397",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 19,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {
+   "gtm4wp": {
+    "item": {
+     "internal_id": 45397,
+     "item_id": "45397",
+     "item_name": "Berceau électrique multifonction Orbit beige bluetooth - Mastela",
+     "sku": "30911",
+     "price": 1299,
+     "stocklevel": 19,
+     "stockstatus": "instock",
+     "google_business_vertical": "retail",
+     "item_category": "Sommeil",
+     "id": "45397"
+    }
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products/45397",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products?related=45397&per_page=10"
+    }
+   ]
+  },
+  "images": [
+   {
+    "id": 45400,
+    "src": "https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2.webp",
+    "thumbnail": "https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-210x210.webp",
+    "srcset": "https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2.webp 425w, https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-360x240.webp 360w, https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-142x95.webp 142w, https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-375x250.webp 375w, https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-80x53.webp 80w",
+    "sizes": "(max-width: 425px) 100vw, 425px",
+    "thumbnail_srcset": "https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-210x210.webp 210w, https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-70x70.webp 70w, https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-140x140.webp 140w, https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-50x50.webp 50w, https://gobebe.ma/wp-content/uploads/2026/01/multifonction-bluetooth-mastela-2-100x100.webp 100w",
+    "thumbnail_sizes": "(max-width: 210px) 100vw, 210px",
+    "name": "multifonction-bluetooth-mastela (2)",
+    "alt": ""
+   }
+  ]
+ },
+ {
+  "id": 45122,
+  "name": "Berceau électrique multifonction Orbit gris bluetooth &#8211; Mastela",
+  "slug": "berceau-electrique-multifonction-orbit-beige-bluetooth-mastela",
+  "parent": 0,
+  "type": "simple",
+  "variation": "",
+  "permalink": "https://gobebe.ma/berceau-electrique-multifonction-orbit-beige-bluetooth-mastela/",
+  "sku": "30912",
+  "short_description": " Offrez à votre bébé des moments de  relaxation et de confort incomparables  avec Berceau électrique multifonction Orbit gris bluetooth &#8211; Mastela. Conçue pour envelopper votre enfant de douceur, ce berceau allie style, confort et praticité. ",
+  "description": " Berceau électrique multifonction Orbit gris bluetooth &#8211; Mastela offre une solution de sommeil sûre, confortable et mains libres aux parents modernes. Doté d&#8217;une technologie intelligente, d&#8217;un doux mouvement en forme de 8, de berceuses intégrées et de positions d&#8217;inclinaison ",
+  "on_sale": true,
+  "prices": {
+   "price": "129900",
+   "regular_price": "155000",
+   "sale_price": "129900",
+   "price_range": null,
+   "currency_code": "MAD",
+   "currency_symbol": "DH",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "DH ",
+   "currency_suffix": ""
+  },
+  "price_html": "<del aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;1.550,00</span></del> <span class=\"screen-reader-text\">Le prix initial était : DH&nbsp;1.550,00.</span><ins aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;1.299,00</span></ins><span class=\"screen-reader-text\">Le prix actuel est : DH&nbsp;1.299,00.</span>",
+  "average_rating": "0",
+  "review_count": 0,
+  "categories": [
+   {
+    "id": 466,
+    "name": "Éveil et jouet",
+    "slug": "eveil-et-jouet",
+    "link": "https://gobebe.ma/eveil-et-jouet/"
+   },
+   {
+    "id": 471,
+    "name": "Jouet d'éveil",
+    "slug": "jouet-deveil",
+    "link": "https://gobebe.ma/jouet-deveil/"
+   },
+   {
+    "id": 136,
+    "name": "Sommeil",
+    "slug": "sommeil-bebe",
+    "link": "https://gobebe.ma/sommeil-bebe/"
+   },
+   {
+    "id": 467,
+    "name": "Transat et balancelle",
+    "slug": "transat-et-balancelle",
+    "link": "https://gobebe.ma/transat-et-balancelle/"
+   }
+  ],
+  "tags": [
+   {
+    "id": 2546,
+    "name": "balancelle multifonction",
+    "slug": "balancelle-multifonction",
+    "link": "https://gobebe.ma/etiquette-produit/balancelle-multifonction/"
+   },
+   {
+    "id": 2637,
+    "name": "berceau électrique bébé",
+    "slug": "berceau-electrique-bebe",
+    "link": "https://gobebe.ma/etiquette-produit/berceau-electrique-bebe/"
+   },
+   {
+    "id": 2638,
+    "name": "bluetooth intégré",
+    "slug": "bluetooth-integre",
+    "link": "https://gobebe.ma/etiquette-produit/bluetooth-integre/"
+   },
+   {
+    "id": 2548,
+    "name": "mastela",
+    "slug": "mastela",
+    "link": "https://gobebe.ma/etiquette-produit/mastela/"
+   }
+  ],
+  "brands": [],
+  "attributes": [],
+  "variations": [],
+  "grouped_products": [],
+  "has_options": false,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "En stock",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Ajouter au panier",
+   "description": "Ajouter au panier : &ldquo;Berceau électrique multifonction Orbit gris bluetooth &#8211; Mastela&rdquo;",
+   "url": "/wp-json/wc/store/v1/products?on_sale=true&#038;per_page=100&#038;page=4&#038;add-to-cart=45122",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 47,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {
+   "gtm4wp": {
+    "item": {
+     "internal_id": 45122,
+     "item_id": "45122",
+     "item_name": "Berceau électrique multifonction Orbit gris bluetooth - Mastela",
+     "sku": "30912",
+     "price": 1299,
+     "stocklevel": 47,
+     "stockstatus": "instock",
+     "google_business_vertical": "retail",
+     "item_category": "Transat et balancelle",
+     "id": "45122"
+    }
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products/45122",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products?related=45122&per_page=10"
+    }
+   ]
+  },
+  "images": [
+   {
+    "id": 45416,
+    "src": "https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela.avif",
+    "thumbnail": "https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-210x210.avif",
+    "srcset": "https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela.avif 1200w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-360x360.avif 360w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-590x590.avif 590w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-70x70.avif 70w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-142x142.avif 142w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-250x250.avif 250w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-53x53.avif 53w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-420x420.avif 420w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-140x140.avif 140w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-1180x1180.avif 1180w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-210x210.avif 210w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-50x50.avif 50w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-100x100.avif 100w",
+    "sizes": "(max-width: 1200px) 100vw, 1200px",
+    "thumbnail_srcset": "https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-210x210.avif 210w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-360x360.avif 360w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-590x590.avif 590w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-70x70.avif 70w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-142x142.avif 142w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-250x250.avif 250w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-53x53.avif 53w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-420x420.avif 420w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-140x140.avif 140w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-1180x1180.avif 1180w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-50x50.avif 50w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela-100x100.avif 100w, https://gobebe.ma/wp-content/uploads/2026/01/profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela.avif 1200w",
+    "thumbnail_sizes": "(max-width: 210px) 100vw, 210px",
+    "name": "profil-berceau-electrique-multifonction-orbit-gris-bluetooth-mastela",
+    "alt": ""
+   }
+  ]
+ },
+ {
+  "id": 3995,
+  "name": "Coussin + plan à langer – Bebekevi",
+  "slug": "coussin-plan-a-langer-bebekevi",
+  "parent": 0,
+  "type": "variable",
+  "variation": "",
+  "permalink": "https://gobebe.ma/coussin-plan-a-langer-bebekevi/",
+  "sku": "355137",
+  "short_description": " Le coussin + plan à langer Bebekevi, proposé par   Gobébé Maroc  , offre à bébé un espace confortable, propre et pratique pour le change au quotidien. Doux, hygiénique et facile à utiliser, il est disponible à prix attractif avec livraison partout au Maroc. ",
+  "description": "   Gobébé Maroc   vous propose le coussin + plan à langer Bebekevi, un indispensable pour assurer à bébé un moment de change confortable et sécurisé. Il associe un coussin doux et moelleux à une surface pratique pour le change. \n Son revêtement est pensé pour offrir hygiène, confort et praticité, to",
+  "on_sale": true,
+  "prices": {
+   "price": "9800",
+   "regular_price": "9800",
+   "sale_price": "9800",
+   "price_range": null,
+   "currency_code": "MAD",
+   "currency_symbol": "DH",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "DH ",
+   "currency_suffix": ""
+  },
+  "price_html": "<span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;98,00</span>",
+  "average_rating": "0",
+  "review_count": 0,
+  "categories": [
+   {
+    "id": 138,
+    "name": "Matelas",
+    "slug": "matelas",
+    "link": "https://gobebe.ma/matelas/"
+   },
+   {
+    "id": 136,
+    "name": "Sommeil",
+    "slug": "sommeil-bebe",
+    "link": "https://gobebe.ma/sommeil-bebe/"
+   }
+  ],
+  "tags": [
+   {
+    "id": 3054,
+    "name": "accessoire toilette bébé",
+    "slug": "accessoire-toilette-bebe",
+    "link": "https://gobebe.ma/etiquette-produit/accessoire-toilette-bebe/"
+   },
+   {
+    "id": 3053,
+    "name": "coussin change bébé",
+    "slug": "coussin-change-bebe",
+    "link": "https://gobebe.ma/etiquette-produit/coussin-change-bebe/"
+   },
+   {
+    "id": 3052,
+    "name": "plan à langer bébé",
+    "slug": "plan-a-langer-bebe",
+    "link": "https://gobebe.ma/etiquette-produit/plan-a-langer-bebe/"
+   }
+  ],
+  "brands": [],
+  "attributes": [
+   {
+    "id": 9,
+    "name": "Choix de couleur",
+    "taxonomy": "pa_choix-de-couleur",
+    "has_variations": true,
+    "terms": [
+     {
+      "id": 322,
+      "name": "Blanc - Bleu",
+      "slug": "blanc-bleu"
+     },
+     {
+      "id": 323,
+      "name": "Blanc - Rose",
+      "slug": "blanc-rose"
+     },
+     {
+      "id": 281,
+      "name": "Bleu",
+      "slug": "bleu"
+     },
+     {
+      "id": 282,
+      "name": "Rose",
+      "slug": "rose"
+     }
+    ]
+   }
+  ],
+  "variations": [
+   {
+    "id": 11621,
+    "attributes": [
+     {
+      "name": "Choix de couleur",
+      "value": "blanc-rose"
+     }
+    ]
+   },
+   {
+    "id": 11622,
+    "attributes": [
+     {
+      "name": "Choix de couleur",
+      "value": "blanc-bleu"
+     }
+    ]
+   },
+   {
+    "id": 11627,
+    "attributes": [
+     {
+      "name": "Choix de couleur",
+      "value": "rose"
+     }
+    ]
+   }
+  ],
+  "grouped_products": [],
+  "has_options": true,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Choix des options",
+   "description": "Sélectionner les options pour &ldquo;Coussin + plan à langer – Bebekevi&rdquo;",
+   "url": "https://gobebe.ma/coussin-plan-a-langer-bebekevi/",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 9999,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {
+   "gtm4wp": {
+    "item": {
+     "internal_id": 3995,
+     "item_id": "3995",
+     "item_name": "Coussin + plan à langer – Bebekevi",
+     "sku": "355137",
+     "price": 98,
+     "stocklevel": null,
+     "stockstatus": "instock",
+     "google_business_vertical": "retail",
+     "item_category": "Matelas",
+     "id": "3995"
+    }
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products/3995",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products?related=3995&per_page=10"
+    }
+   ]
+  },
+  "images": [
+   {
+    "id": 4000,
+    "src": "https://gobebe.ma/wp-content/uploads/2024/01/48-min-2.jpg",
+    "thumbnail": "https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-210x210.jpg",
+    "srcset": "https://gobebe.ma/wp-content/uploads/2024/01/48-min-2.jpg 800w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-210x210.jpg 210w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-70x70.jpg 70w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-360x360.jpg 360w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-590x590.jpg 590w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-142x142.jpg 142w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-250x250.jpg 250w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-53x53.jpg 53w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-420x420.jpg 420w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-140x140.jpg 140w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-50x50.jpg 50w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-100x100.jpg 100w",
+    "sizes": "(max-width: 800px) 100vw, 800px",
+    "thumbnail_srcset": "https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-210x210.jpg 210w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-70x70.jpg 70w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-360x360.jpg 360w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-590x590.jpg 590w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-142x142.jpg 142w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-250x250.jpg 250w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-53x53.jpg 53w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-420x420.jpg 420w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-140x140.jpg 140w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-50x50.jpg 50w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2-100x100.jpg 100w, https://gobebe.ma/wp-content/uploads/2024/01/48-min-2.jpg 800w",
+    "thumbnail_sizes": "(max-width: 210px) 100vw, 210px",
+    "name": "Coussin + plan à langer – Bebekevi",
+    "alt": "coussin + plan à langer – bebekevi maroc"
+   }
+  ]
+ },
+ {
+  "id": 59277,
+  "name": "Véhicule tout-terrain radiocommandé rose de type Jeep",
+  "slug": "vehicule-tout-terrain-radiocommande-rose-de-type-jeep",
+  "parent": 0,
+  "type": "simple",
+  "variation": "",
+  "permalink": "https://gobebe.ma/vehicule-tout-terrain-radiocommande-rose-de-type-jeep/",
+  "sku": "DZ-927",
+  "short_description": " \n  Découvrez ce véhicule tout-terrain radiocommandé rose de type Jeep , conçu pour offrir aux enfants des moments de jeu amusants et dynamiques. Facile à contrôler avec sa télécommande, il permet de partir à l’aventure et de développer la coordination et l’imagination.  Disponible chez    Gobebe av",
+  "description": " \n \n \n Véhicule Tout-Terrain Radiocommandé Rose Type Jeep \n  Le Véhicule Tout-Terrain Radiocommandé Rose Type Jeep  offre aux enfants une expérience de jeu amusante autour de la conduite et de l&#8217;aventure. Avec son design inspiré d&#8217;une Jeep tout-terrain et sa jolie couleur rose, il est id",
+  "on_sale": true,
+  "prices": {
+   "price": "15900",
+   "regular_price": "18000",
+   "sale_price": "15900",
+   "price_range": null,
+   "currency_code": "MAD",
+   "currency_symbol": "DH",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "DH ",
+   "currency_suffix": ""
+  },
+  "price_html": "<del aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;180,00</span></del> <span class=\"screen-reader-text\">Le prix initial était : DH&nbsp;180,00.</span><ins aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;159,00</span></ins><span class=\"screen-reader-text\">Le prix actuel est : DH&nbsp;159,00.</span>",
+  "average_rating": "0",
+  "review_count": 0,
+  "categories": [
+   {
+    "id": 466,
+    "name": "Éveil et jouet",
+    "slug": "eveil-et-jouet",
+    "link": "https://gobebe.ma/eveil-et-jouet/"
+   },
+   {
+    "id": 491,
+    "name": "Jouet fille",
+    "slug": "jouet-fille",
+    "link": "https://gobebe.ma/jouet-fille/"
+   },
+   {
+    "id": 176,
+    "name": "Jouets",
+    "slug": "jouets-enfants",
+    "link": "https://gobebe.ma/jouets-enfants/"
+   }
+  ],
+  "tags": [
+   {
+    "id": 3891,
+    "name": "Jeep enfant",
+    "slug": "jeep-enfant",
+    "link": "https://gobebe.ma/etiquette-produit/jeep-enfant/"
+   },
+   {
+    "id": 3892,
+    "name": "Véhicule tout-terrain",
+    "slug": "vehicule-tout-terrain",
+    "link": "https://gobebe.ma/etiquette-produit/vehicule-tout-terrain/"
+   },
+   {
+    "id": 3893,
+    "name": "Voiture radiocommandée",
+    "slug": "voiture-radiocommandee",
+    "link": "https://gobebe.ma/etiquette-produit/voiture-radiocommandee/"
+   }
+  ],
+  "brands": [],
+  "attributes": [],
+  "variations": [],
+  "grouped_products": [],
+  "has_options": false,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "En stock",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Ajouter au panier",
+   "description": "Ajouter au panier : &ldquo;Véhicule tout-terrain radiocommandé rose de type Jeep&rdquo;",
+   "url": "/wp-json/wc/store/v1/products?on_sale=true&#038;per_page=100&#038;page=2&#038;add-to-cart=59277",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 17,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {
+   "gtm4wp": {
+    "item": {
+     "internal_id": 59277,
+     "item_id": "59277",
+     "item_name": "Véhicule tout-terrain radiocommandé rose de type Jeep",
+     "sku": "DZ-927",
+     "price": 159,
+     "stocklevel": 17,
+     "stockstatus": "instock",
+     "google_business_vertical": "retail",
+     "item_category": "Éveil et jouet",
+     "id": "59277"
+    }
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products/59277",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products?related=59277&per_page=10"
+    }
+   ]
+  },
+  "images": [
+   {
+    "id": 59279,
+    "src": "https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe.webp",
+    "thumbnail": "https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-210x210.webp",
+    "srcset": "https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe.webp 800w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-360x360.webp 360w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-590x590.webp 590w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-70x70.webp 70w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-142x142.webp 142w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-250x250.webp 250w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-53x53.webp 53w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-420x420.webp 420w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-140x140.webp 140w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-210x210.webp 210w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-50x50.webp 50w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-100x100.webp 100w",
+    "sizes": "(max-width: 800px) 100vw, 800px",
+    "thumbnail_srcset": "https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-210x210.webp 210w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-360x360.webp 360w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-590x590.webp 590w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-70x70.webp 70w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-142x142.webp 142w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-250x250.webp 250w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-53x53.webp 53w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-420x420.webp 420w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-140x140.webp 140w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-50x50.webp 50w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe-100x100.webp 100w, https://gobebe.ma/wp-content/uploads/2026/09/vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe.webp 800w",
+    "thumbnail_sizes": "(max-width: 210px) 100vw, 210px",
+    "name": "vehicule-tout-terrain-radiocommande-rose-de-type-jeep-gobebe",
+    "alt": "Jouet voiture bébé gobebe temara"
+   }
+  ]
+ },
+ {
+  "id": 46278,
+  "name": "Coussin protecteur antichoc bébé motif éléphant – Bebekevi",
+  "slug": "coussin-protecteur-antichoc-bebe-motif-elephant-bebekevi",
+  "parent": 0,
+  "type": "variable",
+  "variation": "",
+  "permalink": "https://gobebe.ma/coussin-protecteur-antichoc-bebe-motif-elephant-bebekevi/",
+  "sku": "419301/C5",
+  "short_description": "  Coussin antichoc  bébé  Bebekevi  motif éléphant, doux et protecteur, idéal pour assurer confort et sécurité à bébé. Polyvalent, il peut être utilisé dans le lit, le berceau, le parc ou sur un tapis de jeu.  Un accessoire pratique et décoratif,  disponible chez  Gobébé Maroc , pour accompagner béb",
+  "description": "  Le coussin antichoc protecteur  bébé motif éléphant –  Bebekevi  est conçu pour assurer la sécurité et le confort de votre bébé lors de ses moments de repos ou de jeu. \n Grâce à son rembourrage doux et protecteur, i l aide à amortir les petits chocs et à maintenir bébé  dans une position confortab",
+  "on_sale": true,
+  "prices": {
+   "price": "22900",
+   "regular_price": "30000",
+   "sale_price": "22900",
+   "price_range": null,
+   "currency_code": "MAD",
+   "currency_symbol": "DH",
+   "currency_minor_unit": 2,
+   "currency_decimal_separator": ",",
+   "currency_thousand_separator": ".",
+   "currency_prefix": "DH ",
+   "currency_suffix": ""
+  },
+  "price_html": "<del aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;300,00</span></del> <span class=\"screen-reader-text\">Le prix initial était : DH&nbsp;300,00.</span><ins aria-hidden=\"true\"><span class=\"woocommerce-Price-amount amount\"><span class=\"woocommerce-Price-currencySymbol\" dir=\"auto\">DH</span>&nbsp;229,00</span></ins><span class=\"screen-reader-text\">Le prix actuel est : DH&nbsp;229,00.</span>",
+  "average_rating": "0",
+  "review_count": 0,
+  "categories": [
+   {
+    "id": 143,
+    "name": "Babyphone et securite",
+    "slug": "babyphone-et-securite",
+    "link": "https://gobebe.ma/babyphone-et-securite/"
+   },
+   {
+    "id": 136,
+    "name": "Sommeil",
+    "slug": "sommeil-bebe",
+    "link": "https://gobebe.ma/sommeil-bebe/"
+   }
+  ],
+  "tags": [
+   {
+    "id": 2792,
+    "name": "accessoire sécurité bébé",
+    "slug": "accessoire-securite-bebe",
+    "link": "https://gobebe.ma/etiquette-produit/accessoire-securite-bebe/"
+   },
+   {
+    "id": 2259,
+    "name": "Bebekevi",
+    "slug": "bebekevi",
+    "link": "https://gobebe.ma/etiquette-produit/bebekevi/"
+   },
+   {
+    "id": 2791,
+    "name": "coussin antichoc bébé",
+    "slug": "coussin-antichoc-bebe",
+    "link": "https://gobebe.ma/etiquette-produit/coussin-antichoc-bebe/"
+   }
+  ],
+  "brands": [],
+  "attributes": [
+   {
+    "id": 9,
+    "name": "Choix de couleur",
+    "taxonomy": "pa_choix-de-couleur",
+    "has_variations": true,
+    "terms": [
+     {
+      "id": 290,
+      "name": "Beige",
+      "slug": "beige"
+     },
+     {
+      "id": 293,
+      "name": "Blanc",
+      "slug": "blanc"
+     },
+     {
+      "id": 285,
+      "name": "Gris",
+      "slug": "gris"
+     }
+    ]
+   }
+  ],
+  "variations": [
+   {
+    "id": 59589,
+    "attributes": [
+     {
+      "name": "Choix de couleur",
+      "value": "blanc"
+     }
+    ]
+   },
+   {
+    "id": 46280,
+    "attributes": [
+     {
+      "name": "Choix de couleur",
+      "value": "beige"
+     }
+    ]
+   }
+  ],
+  "grouped_products": [],
+  "has_options": true,
+  "is_purchasable": true,
+  "is_in_stock": true,
+  "is_on_backorder": false,
+  "low_stock_remaining": null,
+  "stock_availability": {
+   "text": "",
+   "class": "in-stock"
+  },
+  "sold_individually": false,
+  "weight": "",
+  "dimensions": {
+   "length": "",
+   "width": "",
+   "height": ""
+  },
+  "formatted_weight": "ND",
+  "formatted_dimensions": "ND",
+  "add_to_cart": {
+   "text": "Choix des options",
+   "description": "Sélectionner les options pour &ldquo;Coussin protecteur antichoc bébé motif éléphant – Bebekevi&rdquo;",
+   "url": "https://gobebe.ma/coussin-protecteur-antichoc-bebe-motif-elephant-bebekevi/",
+   "single_text": "Ajouter au panier",
+   "minimum": 1,
+   "maximum": 9999,
+   "multiple_of": 1
+  },
+  "is_password_protected": false,
+  "extensions": {
+   "gtm4wp": {
+    "item": {
+     "internal_id": 46278,
+     "item_id": "46278",
+     "item_name": "Coussin protecteur antichoc bébé motif éléphant – Bebekevi",
+     "sku": "419301/C5",
+     "price": 229,
+     "stocklevel": null,
+     "stockstatus": "instock",
+     "google_business_vertical": "retail",
+     "item_category": "Babyphone et securite",
+     "id": "46278"
+    }
+   }
+  },
+  "_links": {
+   "self": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products/46278",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products"
+    }
+   ],
+   "related": [
+    {
+     "embeddable": true,
+     "href": "https://gobebe.ma/wp-json/wc/store/v1/products?related=46278&per_page=10"
+    }
+   ]
+  },
+  "images": [
+   {
+    "id": 46283,
+    "src": "https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-png.webp",
+    "thumbnail": "https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-210x210.webp",
+    "srcset": "https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-png.webp 900w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-360x360.webp 360w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-590x590.webp 590w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-70x70.webp 70w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-142x142.webp 142w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-250x250.webp 250w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-53x53.webp 53w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-420x420.webp 420w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-140x140.webp 140w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-210x210.webp 210w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-50x50.webp 50w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-100x100.webp 100w",
+    "sizes": "(max-width: 900px) 100vw, 900px",
+    "thumbnail_srcset": "https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-210x210.webp 210w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-360x360.webp 360w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-590x590.webp 590w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-70x70.webp 70w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-142x142.webp 142w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-250x250.webp 250w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-53x53.webp 53w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-420x420.webp 420w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-140x140.webp 140w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-50x50.webp 50w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-100x100.webp 100w, https://gobebe.ma/wp-content/uploads/2026/01/coussin-protecteur-antichoc-bebe-rembourre-beige-–-bebekevi-gobebe.ma_-png.webp 900w",
+    "thumbnail_sizes": "(max-width: 210px) 100vw, 210px",
+    "name": "coussin protecteur antichoc bébé rembourré beige – bebekevi gobebe.ma",
+    "alt": "coussin protecteur antichoc bébé motif éléphant – bebekevi maroc"
+   }
+  ]
+ }
+]

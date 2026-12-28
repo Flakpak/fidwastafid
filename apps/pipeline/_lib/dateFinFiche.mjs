@@ -1,5 +1,5 @@
 // ============================================================
-// FIDWASTAFID — Date de fin d'une promotion, lue sur la fiche produit (SRC-6)
+// FIDWASTAFID — Date de fin d'une promotion, lue sur la fiche produit (SRC-6, SRC-8)
 //
 // Rend le DERNIER JOUR valable (AAAA-MM-JJ, heure du Maroc), comme `date_fin` partout ailleurs.
 //   - une date         : la promotion finit ce jour-là, compris ;
@@ -51,4 +51,16 @@ export function rapprocherDates(champ, texte, aujourdhui = jourMaroc()) {
   const affichee = dateAffichee(texte, aujourdhui);
   if (!affichee || affichee.slice(5) === champ.slice(5)) return { dateFin: champ };
   return { dateFin: affichee < champ ? affichee : champ, ecart: `champ ${champ}, texte ${affichee}` };
+}
+
+/**
+ * WooCommerce : fin de promotion d'un produit simple (`iso`, instant exact), sinon jour `priceValidUntil` des données
+ * structurées. Sans fin de promotion, WooCommerce y écrit le 31 décembre de l'année suivante : valeur automatique, ignorée.
+ */
+export function dateFinWoo({ iso, jusquAu }, aujourdhui = jourMaroc()) {
+  const instant = iso ? new Date(iso) : null;
+  if (instant && !Number.isNaN(instant.getTime())) return jourMaroc(instant);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(jusquAu ?? "");
+  if (!m || jusquAu === `${Number(aujourdhui.slice(0, 4)) + 1}-12-31`) return undefined;
+  return jourReel(Number(m[1]), Number(m[2]), Number(m[3])) ?? undefined;
 }
