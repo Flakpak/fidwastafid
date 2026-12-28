@@ -19,8 +19,9 @@ import { ouvrirChiffre } from "./chiffre.mjs";
 
 const robotsParser = createRequire(new URL("../../../packages/robot/package.json", import.meta.url))("robots-parser");
 export const PROGRAMME = readFileSync(new URL("./programme.cjs", import.meta.url), "utf8");
-export const ORIGINES = { fidwastafid: "https://fidwastafid.com", marjane: "https://www.marjane.ma", duga: "https://duga.ma" };
+export const ORIGINES = { fidwastafid: "https://fidwastafid.com", marjane: "https://www.marjane.ma", marjanemall: "https://www.marjanemall.ma", duga: "https://duga.ma" };
 export const MAX_PAR_SITE = 20;
+export const MAX_PROPRE = { marjanemall: 15 }; // MALL-1, toutes étapes comprises
 export const DELAI_MIN_S = 5;
 const PAR_LANCEMENT = 3; // 3 lectures de 25 s au plus et leurs pauses tiennent dans les 2 minutes de la tâche
 const PREFIXE = "scw-2/";
@@ -114,7 +115,8 @@ export async function etude({
         s.arret = "site déjà arrêté à une étape précédente";
         continue;
       }
-      const reste = () => MAX_PAR_SITE - s.avant - s.faites;
+      const max = MAX_PROPRE[nom] ?? MAX_PAR_SITE;
+      const reste = () => max - s.avant - s.faites;
       const faire = async (urls, delaiS) => {
         if (horaire(new Date(maintenant()))) throw new Error("hors des heures permises");
         if (s.faites) await dormir(delaiS * 1000);
@@ -148,7 +150,7 @@ export async function etude({
           else lot.push(url);
         }
         if (!lot.length) {
-          if (file.length) s.arret = `${MAX_PAR_SITE} demandes atteintes`;
+          if (file.length) s.arret = `${max} demandes atteintes`;
           break;
         }
         for (const p of await faire(lot, regles.delaiS)) {

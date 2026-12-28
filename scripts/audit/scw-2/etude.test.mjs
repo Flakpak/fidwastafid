@@ -164,6 +164,22 @@ ok("403, défi, 5xx et délai dépassé : arrêt du site, réponse gardée, éta
   ok("SCW-4 : fidwastafid puis marjane (robots.txt, /sitemap.xml) ; rien ne part après un refus, vers aucun site");
 }
 {
+  const etape = JSON.parse(readFileSync(new URL("./etapes/mall-1.json", import.meta.url), "utf8"));
+  assert.deepEqual([etape.avant, ORIGINES.marjanemall], [[], "https://www.marjanemall.ma"]);
+  const origines = { fidwastafid: ORIGINE, marjanemall: ORIGINE.replace("127.0.0.1", "localhost") };
+  const vus = () => recus.map((x) => (x.e.host.startsWith("localhost") ? "mall " : "témoin ") + x.url);
+  const tout = ["témoin /robots.txt", "témoin /robot", "mall /robots.txt", "mall /", "mall /telephone-objets-connectes", "mall /tv-son-photo"];
+  await lancer([], { etape, origines });
+  assert.deepEqual(vus(), tout);
+  refuser = "marjane /";
+  await lancer([], { etape, origines });
+  assert.deepEqual(vus(), tout.slice(0, 4), "refus de l'accueil : aucun rayon demandé");
+  refuser = null;
+  await lancer([], { etape: { sites: { marjanemall: [...Array.from({ length: 30 }, (_, i) => `/p${i}`)] } }, origines });
+  assert.equal(recus.length, 15);
+  ok("MALL-1 : témoin puis Marjane Mall dans l'ordre, arrêt au refus, 15 demandes au plus");
+}
+{
   const page = Buffer.from("<html>été 1 299,00 DH\u0000</html>".repeat(500));
   const [a, b] = [ouvrirChiffre(rsa.publicKey), ouvrirChiffre(rsa.publicKey)];
   const paquet = a.chiffrer(page);
