@@ -1,4 +1,4 @@
-# BRANCHE audit/src-7 SEULEMENT, à ne pas fusionner : lance l'audit SRC-7 (scripts/audit/src-7).
+# BRANCHE audit/src-9 SEULEMENT, à ne pas fusionner : lance le recueil SRC-9 (scripts/audit/src-9).
 #
 # Essai des sources high-tech depuis un runner GitHub (lot SRC-HT-1, phase 1).
 #
@@ -16,10 +16,9 @@ name: src-ht-essai
 on:
   workflow_dispatch:
     inputs:
-      partie:
-        description: "SRC-7 : fichier scripts/audit/src-7/<partie>.json à jouer"
+      etape:
+        description: "SRC-9 : étape scripts/audit/src-9/etapes/<etape>.json à jouer"
         required: true
-        default: "partie-1"
 
 permissions:
   contents: read
@@ -57,39 +56,24 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: pnpm --filter pipeline run controler-cle-robot
 
-      - name: Simulation par source
+      - name: Recueil par site
         env:
-          PARTIE: ${{ inputs.partie }}
+          ETAPE: ${{ inputs.etape }}
           AUDIT_ETAT: ${{ runner.temp }}/audit
+        run: apps/pipeline/node_modules/.bin/tsx scripts/audit/src-9/recueil.mjs "$ETAPE"
+
+      # Dépôt public : seules les pages chiffrées quittent le runner.
+      - name: Chiffrement
+        if: ${{ !cancelled() }}
         run: |
-          if [ "$PARTIE" = "marjane" ]; then
-            apps/pipeline/node_modules/.bin/tsx scripts/audit/src-7/marjane.mjs
-          else
-            apps/pipeline/node_modules/.bin/tsx scripts/audit/src-7/audit.mjs "$PARTIE"
+          if [ -d "$RUNNER_TEMP/audit" ]; then
+            apps/pipeline/node_modules/.bin/tsx scripts/audit/src-9/recueil.mjs chiffrer "$RUNNER_TEMP/audit" "$RUNNER_TEMP/chiffre"
           fi
 
-      - name: Statuts HTTP par site
-        if: always()
-        env:
-          AUDIT_ETAT: ${{ runner.temp }}/audit
-        run: |
-          node -e '
-            const fs = require("fs");
-            const f = process.env.AUDIT_ETAT + "/journal.jsonl";
-            if (!fs.existsSync(f)) { console.log("aucune requête"); process.exit(0); }
-            const t = {};
-            for (const l of fs.readFileSync(f, "utf8").trim().split("\n")) {
-              const j = JSON.parse(l);
-              const k = j.site + " " + (j.statut ?? j.erreur);
-              t[k] = (t[k] ?? 0) + 1;
-            }
-            console.log(JSON.stringify(t, null, 1));
-          '
-
-      - name: Résultats
-        if: always()
+      - name: Pages chiffrées
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: src-ht-essai
-          path: ${{ runner.temp }}/audit
+          name: src-9
+          path: ${{ runner.temp }}/chiffre
           retention-days: 14
