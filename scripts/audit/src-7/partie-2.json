@@ -1,0 +1,102 @@
+{
+ "mode": "audit",
+ "sites": [
+  {
+   "nom": "Allobébé",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://allobebe.ma/",
+   "budget": 33,
+   "listes": []
+  },
+  {
+   "nom": "Casa Kids",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://casakids.ma/",
+   "budget": 33,
+   "listes": []
+  },
+  {
+   "nom": "Gobébé",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://gobebe.ma/",
+   "budget": 33,
+   "listes": []
+  },
+  {
+   "nom": "Electrosalam",
+   "groupe": "téléphones",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://electrosalam.ma/",
+   "budget": 35,
+   "listes": []
+  },
+  {
+   "nom": "Elbarouki",
+   "groupe": "baskets",
+   "revendeur": true,
+   "categorieDefaut": "Mode",
+   "accueil": "https://elbarouki.com/",
+   "budget": 36,
+   "listes": []
+  },
+  {
+   "nom": "Parkman",
+   "groupe": "baskets",
+   "revendeur": true,
+   "categorieDefaut": "Mode",
+   "accueil": "https://parkman.ma/",
+   "budget": 34,
+   "listes": []
+  },
+  {
+   "nom": "StoreGSM",
+   "groupe": "téléphones",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://storegsm.ma/",
+   "budget": 34,
+   "listes": []
+  },
+  {
+   "nom": "Lhmiza",
+   "groupe": "parfums",
+   "revendeur": true,
+   "categorieDefaut": "Beauté",
+   "accueil": "https://lhmiza.ma/",
+   "budget": 33,
+   "listes": [
+    "https://lhmiza.ma/fr/meilleurs-deals/",
+    "https://lhmiza.ma/fr/parfums-maroc/coffrets/"
+   ]
+  },
+  {
+   "nom": "Gamer Store Maroc",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://gamerstoremaroc.com/",
+   "budget": 34,
+   "listes": [
+    "https://gamerstoremaroc.com/promotions"
+   ]
+  },
+  {
+   "nom": "King Jouet",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://king-jouet.ma/",
+   "budget": 33,
+   "listes": [
+    "https://king-jouet.ma/etiquette-produit/produits-en-promotion/"
+   ]
+  }
+ ]
+}
