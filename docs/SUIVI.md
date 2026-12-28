@@ -606,6 +606,12 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 - ~~**Avant la BASCULE**~~ (fait) : répétition du chargement des données avec la commande de restauration (DATA-4r) ; arrêter le site en maintenance avant de restaurer sur la base en service.
 - Contrôler le 17/12 après 07:00 (Paris) la première récupération planifiée du NAS (Healthchecks `fws-nas`) et, le 20/12, la première sauvegarde de base planifiée (`fws-base`).
 
+### À faire — OFFRES-1 (PR #444, non fusionnée)
+
+- Tête du code au 28/12 : `08446464b093f67a6e4299c7fc985bef81792946`, `main` intégrée à `a12e9bb` ; seul ce commit de documentation la suit. 61 migrations après la mise en ligne (59 aujourd’hui).
+- Mise en ligne seulement sur prompt de Kamel, après une bonne collecte du 29/12 à 06:07. La liste des rayons se refait le jour même.
+- Decathlon : page 16 sur 53 ignorée le 28/12 (run 52229036824), cause non prouvée. Le journal dira le signe trouvé à partir de la mise en ligne.
+
 ### À faire — suites de SRC-8 (PR #440, amendement 69, en service depuis le 28/12)
 
 - Contrôler la collecte du 29/12 à 06:07 (Paris) : un seul message de fin, 29 sources ; 100 nouvelles offres au plus par enseigne, 7 au plus pour Skechers ; jobs `pipeline` sous 60 min, `nouvelles-enseignes` sous 35, `skechers` sous 15, `message-fin` vert. Le contrôle de 07:00 peut signaler à tort une source pas encore déposée si la collecte dépasse 53 min.
