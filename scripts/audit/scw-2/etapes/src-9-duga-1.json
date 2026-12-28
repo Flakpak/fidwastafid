@@ -1,0 +1,21 @@
+{
+ "avant": [],
+ "sites": {
+  "duga": [
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=1&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=2&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=3&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=4&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=5&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=6&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=7&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=8&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=9&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=10&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=11&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=12&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=13&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to",
+   "/wp-json/wc/store/v1/products?on_sale=true&orderby=id&order=asc&per_page=100&page=14&_fields=id,name,type,sku,permalink,prices,is_in_stock,categories,brands,images,short_description,date_on_sale_to"
+  ]
+ }
+}
