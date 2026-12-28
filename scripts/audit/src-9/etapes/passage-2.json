@@ -1,0 +1,89 @@
+{
+ "sites": [
+  {
+   "nom": "connecto",
+   "accueil": "https://connecto.ma/",
+   "plafond": 25,
+   "dejaFaites": 12,
+   "pages": [
+    "https://connecto.ma/products/goui-gan-140-chargeur-bureau-140w-5-ports-usb-c",
+    "https://connecto.ma/products/samsung-galaxy-a17-5g-8go-256go-noir-sm-a176bzkgmwd",
+    "https://connecto.ma/products/moniteur-samsung-ecran-led-24-flat-lf24t350fhmxzn",
+    "https://connecto.ma/products/ordinateur-portable-msi-cyborg-15-b2rwekg-096xma-15-6-144hz-intel-core-7-240h-8gb2-ddr5-1tb-ssd-gen-4-rtx-5060-freedos-4711377370363",
+    "https://connecto.ma/products/imprimante-mutlifonction-laserjet-hp-pro-137fnw-4zb84a",
+    "https://connecto.ma/products/ecran-dell-s-series-se2225hm-21-5-full-hd-dl-se2225hm",
+    "https://connecto.ma/products/ampoule-connectee-yeelight-rgb-wi-fi-bluetooth",
+    "https://connecto.ma/products/ordinateur-de-bureau-lenovo-thinkcentre-neo-50t-gen-5-i7-14th-12ud009xfm",
+    "https://connecto.ma/products/hp-smart-tank-580-imprimante-multifonction-a-reservoirs-rechargeables-1f3y2a",
+    "https://connecto.ma/products/ordinateur-portable-asus-s413ep-eb324t-11th-i7-90nb0s3f-m04270",
+    "https://connecto.ma/products/samsung-s30gd-moniteur-27-full-hd-100-hz"
+   ]
+  },
+  {
+   "nom": "iboga",
+   "accueil": "https://iboga.ma/",
+   "dejaFaites": 16,
+   "pages": [
+    "https://iboga.ma/delivery-return-2/",
+    "https://iboga.ma/produit/tennis-trainer/",
+    "https://iboga.ma/produit/kieslect-ai-smartwatch-elite2/",
+    "https://iboga.ma/produit/chargeur-secteur-iboga-ga-65-65w-pd-2-ports-type-c-et-1-port-usb-a/",
+    "https://iboga.ma/produit/ecouteurs-sans-fil-tws-iboga-pro/",
+    "https://iboga.ma/produit/kieslect-kr-2/",
+    "https://iboga.ma/produit/galaxy-a17-4-128gb/",
+    "https://iboga.ma/produit/ecouteurs-sans-fil-tws-iboga-s-hi-fi-audio-copy/",
+    "https://iboga.ma/produit/camera-imou-3mp/",
+    "https://iboga.ma/produit/autocuiseur-en-inox-marmite-a-pression/?attribute_pa_capacite=6l",
+    "https://iboga.ma/produit/chaise-pliante/"
+   ],
+   "photos": [
+    "https://iboga.ma/wp-content/uploads/2026/03/Tennis-trainer-3.jpeg"
+   ]
+  },
+  {
+   "nom": "babyfive",
+   "accueil": "https://babyfive.ma/",
+   "dejaFaites": 19,
+   "pages": [
+    "https://babyfive.ma/wp-json/wc/store/v1/products?on_sale=true&type=variable&per_page=100&page=1",
+    "https://babyfive.ma/promotion/",
+    "https://babyfive.ma/politique-de-livraison/",
+    "https://babyfive.ma/produit/repas/chaise-haute-bebe/chaise-haute-en-bois-nordy-elegance-naturelle-pour-bebe/",
+    "https://babyfive.ma/produit/hygiene/serviette-requin-bleu-marine/",
+    "https://babyfive.ma/produit/sommeil-bebe/berceau-bebe-cododo/meyco-ciel-de-lit-pour-berceau-55x240-cm-uni-sable/",
+    "https://babyfive.ma/produit/sommeil-bebe/linge-de-lit/jeu-2-pcs-dessu-de-lit-60-be-lion-gris-60x120-cm/",
+    "https://babyfive.ma/produit/repas/biberon/biberon-anti-colique-180ml-bleu/",
+    "https://babyfive.ma/produit/sommeil-bebe/protege-matelas-en-bambou-kikkaboo-confort-et-protection-pour-bebe/",
+    "https://babyfive.ma/produit/siege-auto/siege-auto-groupe-0-1-0-18kg/siege-auto-odyssey-gris/",
+    "https://babyfive.ma/produit/sommeil-bebe/cododo-noah-gris-fonce/",
+    "https://babyfive.ma/produit/repas/vaisselle-bebe/gobelet-pp-avec-bec-verseur-en-silicone-200-ml-happy-face-mint/",
+    "https://babyfive.ma/produit/poussettes/poussette-fermeture-automatique-eden-army-petrol-gold/",
+    "https://babyfive.ma/produit/repas/chaise-haute-bebe/produit-inexistant-essai/"
+   ],
+   "photos": [
+    "https://babyfive.ma/wp-content/uploads/2026/10/babyfive_0000s_0011_3800171223935.jpg"
+   ]
+  },
+  {
+   "nom": "techspace",
+   "accueil": "https://techspace.ma/",
+   "dejaFaites": 27,
+   "reserve": 12,
+   "debutCatalogue": 21,
+   "maxCatalogue": 38,
+   "pages": [
+    "https://techspace.ma/pages/magasin-marrakech"
+   ]
+  },
+  {
+   "nom": "smartgsm",
+   "accueil": "https://smartgsm.ma/",
+   "dejaFaites": 1,
+   "reserve": 14,
+   "maxPreuves": 7,
+   "preuves": [
+    "https://smartgsm.ma/remboursements_retours/"
+   ]
+  }
+ ]
+}

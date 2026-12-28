@@ -1,0 +1,187 @@
+{
+ "mode": "tri",
+ "sites": [
+  {
+   "nom": "Electrosalam",
+   "groupe": "téléphones",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://electrosalam.ma/"
+  },
+  {
+   "nom": "StoreGSM",
+   "groupe": "téléphones",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://storegsm.ma/"
+  },
+  {
+   "nom": "Boutique Orange",
+   "groupe": "téléphones",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://boutique.orange.ma/"
+  },
+  {
+   "nom": "Lhmiza",
+   "groupe": "parfums",
+   "revendeur": true,
+   "categorieDefaut": "Beauté",
+   "accueil": "https://lhmiza.ma/"
+  },
+  {
+   "nom": "EDP",
+   "groupe": "parfums",
+   "revendeur": true,
+   "categorieDefaut": "Beauté",
+   "accueil": "https://edp.ma/"
+  },
+  {
+   "nom": "Flagances",
+   "groupe": "parfums",
+   "revendeur": true,
+   "categorieDefaut": "Beauté",
+   "accueil": "https://flagances.com/"
+  },
+  {
+   "nom": "Parfumerie El Hasnaoui",
+   "groupe": "parfums",
+   "revendeur": true,
+   "categorieDefaut": "Beauté",
+   "accueil": "https://parfumerieelhasnaoui.com/"
+  },
+  {
+   "nom": "Sportera",
+   "groupe": "baskets",
+   "revendeur": true,
+   "categorieDefaut": "Mode",
+   "accueil": "https://sportera.ma/"
+  },
+  {
+   "nom": "Elbarouki",
+   "groupe": "baskets",
+   "revendeur": true,
+   "categorieDefaut": "Mode",
+   "accueil": "https://elbarouki.com/"
+  },
+  {
+   "nom": "Parkman",
+   "groupe": "baskets",
+   "revendeur": true,
+   "categorieDefaut": "Mode",
+   "accueil": "https://parkman.ma/"
+  },
+  {
+   "nom": "Keyza",
+   "groupe": "baskets",
+   "revendeur": true,
+   "categorieDefaut": "Mode",
+   "accueil": "https://keyza.ma/"
+  },
+  {
+   "nom": "Planet Sport",
+   "groupe": "baskets",
+   "revendeur": true,
+   "categorieDefaut": "Mode",
+   "accueil": "https://planetsport.ma/"
+  },
+  {
+   "nom": "Link Solutions",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://linksolutions.ma/"
+  },
+  {
+   "nom": "Gamer Store Maroc",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://gamerstoremaroc.com/"
+  },
+  {
+   "nom": "Connecto",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://connecto.ma/"
+  },
+  {
+   "nom": "PC Gamer Casa",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://pcgamercasa.ma/"
+  },
+  {
+   "nom": "Next Level PC",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://nextlevelpc.ma/"
+  },
+  {
+   "nom": "Evo Trading",
+   "groupe": "informatique",
+   "revendeur": true,
+   "categorieDefaut": "High-Tech",
+   "accueil": "https://evotrading.ma/"
+  },
+  {
+   "nom": "La Maison du Bébé",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://lamaisondubebe.ma/"
+  },
+  {
+   "nom": "Casa Kids",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://casakids.ma/"
+  },
+  {
+   "nom": "Allobébé",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://allobebe.ma/"
+  },
+  {
+   "nom": "Gobébé",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://gobebe.ma/"
+  },
+  {
+   "nom": "Bébémaman",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://bebemaman.ma/"
+  },
+  {
+   "nom": "Bikstoys",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://bikstoys.ma/"
+  },
+  {
+   "nom": "King Jouet",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://king-jouet.ma/"
+  },
+  {
+   "nom": "Okaidi",
+   "groupe": "enfants",
+   "revendeur": true,
+   "categorieDefaut": "Enfants & Jouets",
+   "accueil": "https://okaidi.ma/"
+  }
+ ]
+}

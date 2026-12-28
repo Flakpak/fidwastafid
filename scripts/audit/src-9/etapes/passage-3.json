@@ -1,0 +1,44 @@
+{
+ "sites": [
+  {
+   "nom": "techspace",
+   "accueil": "https://techspace.ma/",
+   "dejaFaites": 39,
+   "pages": [
+    "https://techspace.ma/products/corsair-k55-core-rgb-noir",
+    "https://techspace.ma/products/amd-ryzen-5-7600-3-8-ghz-5-1-ghz-tray",
+    "https://techspace.ma/products/redragon-k708-pro-lcd-wireless-white-green",
+    "https://techspace.ma/products/logitech-g-g522-lightspeed-blanc",
+    "https://techspace.ma/products/logitech-desktop-mk470-sans-fil-azerty",
+    "https://techspace.ma/products/razer-deathadder-essential-noir",
+    "https://techspace.ma/products/nova-counter-strike-fire-xl",
+    "https://techspace.ma/products/setup-complet-techspace-ryzen-5-5600-512-gb-ssd-16gb-rtx-3051",
+    "https://techspace.ma/products/redragon-k724-pro-lcd-wireless-dark-jade",
+    "https://techspace.ma/products/lian-li-lancool-207-digital-black",
+    "https://techspace.ma/products/produit-inexistant-essai"
+   ]
+  },
+  {
+   "nom": "smartgsm",
+   "accueil": "https://smartgsm.ma/",
+   "dejaFaites": 9,
+   "pages": [
+    "https://smartgsm.ma/privacy-policy/",
+    "https://smartgsm.ma/boutique/oneplus/oneplus-nord-ce4-lite-5g/?attribute_ram-stockage=8GO%2F256GO&attribute_pa_couleur=gris",
+    "https://smartgsm.ma/boutique/poco/poco-f6-pro/?attribute_ram-stockage-couleur=12GO%2F256GO%2FNOIR",
+    "https://smartgsm.ma/boutique/xiaomi/xiaomi-15/?attribute_couleur-ram-stockage=Noir%2F12GO%2F512GO",
+    "https://smartgsm.ma/boutique/redmagic/redmagic-10-air/?attribute_pa_couleur=blanc&attribute_ram-stockage=12GO%2F256GO",
+    "https://smartgsm.ma/boutique/google-pixel/google-pixel-8-pro/?attribute_ram-stockage=12GO%2F512GO&attribute_pa_couleur=noir",
+    "https://smartgsm.ma/boutique/motorola/motorola-edge-50-neo/?attribute_pa_couleur=pantone-grisaille&attribute_ram-stockage=12GO%2F512GO",
+    "https://smartgsm.ma/boutique/poco/poco-f6-pro/?attribute_ram-stockage-couleur=12GO%2F512GO%2FNOIR",
+    "https://smartgsm.ma/boutique/xiaomi/xiaomi-mix-flip/",
+    "https://smartgsm.ma/boutique/motorola/motorola-razr-50-ultra/?attribute_ram-stockage-couleur=12GO%2F512GO%2FGold",
+    "https://smartgsm.ma/boutique/nothing-phone/nothing-phone-2a-plus/",
+    "https://smartgsm.ma/boutique/xiaomi/produit-inexistant-essai/"
+   ],
+   "photos": [
+    "https://smartgsm.ma/wp-content/uploads/2024/11/OnePlus-Nord-CE4-Lite-5G-Gris.jpg"
+   ]
+  }
+ ]
+}

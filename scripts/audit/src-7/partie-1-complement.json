@@ -1,0 +1,248 @@
+{
+ "mode": "complement",
+ "sites": [
+  {
+   "nom": "Skechers",
+   "budget": 25,
+   "legales": [
+    "https://skechers.ma/produit/produit-inexistant-essai/"
+   ],
+   "fiches": [
+    {
+     "lien": "https://skechers.ma/produit/arch-fit-2-0-big-league/",
+     "titre": "arch-fit-2-0-big-league",
+     "prix": 749.25,
+     "barre": 999
+    },
+    {
+     "lien": "https://skechers.ma/produit/skech-air-dynamight-2-0/",
+     "titre": "skech-air-dynamight-2-0",
+     "prix": 562.5,
+     "barre": 750
+    },
+    {
+     "lien": "https://skechers.ma/produit/skechers-slip-ins-rf-slade-macklin/",
+     "titre": "skechers-slip-ins-rf-slade-macklin",
+     "prix": 825,
+     "barre": 1100
+    },
+    {
+     "lien": "https://skechers.ma/produit/slip-ins-usa-street-wear-verloma-radical/",
+     "titre": "slip-ins-usa-street-wear-verloma-radical",
+     "prix": 825,
+     "barre": 1100
+    },
+    {
+     "lien": "https://skechers.ma/produit/skechers-slip-ins-ultra-flex-4-0/",
+     "titre": "skechers-slip-ins-ultra-flex-4-0",
+     "prix": 674.25,
+     "barre": 899
+    },
+    {
+     "lien": "https://skechers.ma/produit/skech-air-5-0-copie/",
+     "titre": "skech-air-5-0-copie",
+     "prix": 524.25,
+     "barre": 699
+    },
+    {
+     "lien": "https://skechers.ma/produit/skechers-slip-ins-go-walk-max-cushioning-flex-remi/",
+     "titre": "skechers-slip-ins-go-walk-max-cushioning-flex-remi",
+     "prix": 799.2,
+     "barre": 999
+    },
+    {
+     "lien": "https://skechers.ma/produit/go-run-consistent-3-core-track/",
+     "titre": "go-run-consistent-3-core-track",
+     "prix": 719.2,
+     "barre": 899
+    },
+    {
+     "lien": "https://skechers.ma/produit/skechers-slip-ins-relaxed-fit-pollard-colt/",
+     "titre": "skechers-slip-ins-relaxed-fit-pollard-colt",
+     "prix": 959.2,
+     "barre": 1199
+    },
+    {
+     "lien": "https://skechers.ma/produit/go-walk-flex-plus-trea/",
+     "titre": "go-walk-flex-plus-trea",
+     "prix": 680,
+     "barre": 850
+    },
+    {
+     "lien": "https://skechers.ma/produit/max-flex-maryn/",
+     "titre": "max-flex-maryn",
+     "prix": 712.5,
+     "barre": 950
+    },
+    {
+     "lien": "https://skechers.ma/produit/skechers-slip-ins-ultra-flex-3-0-elevated-motion/",
+     "titre": "skechers-slip-ins-ultra-flex-3-0-elevated-motion",
+     "prix": 749.25,
+     "barre": 999
+    }
+   ]
+  },
+  {
+   "nom": "Puma",
+   "budget": 11,
+   "fiches": [
+    {
+     "lien": "https://ma.puma.com/sneakers/253-51565-sneakers-mostro-metallisees-unisexe.html#/279-couleur-puma_silver_puma_black/362-taille-36",
+     "titre": "Sneakers Mostro métallisées Unisexe",
+     "prix": 560,
+     "barre": 1400
+    },
+    {
+     "lien": "https://ma.puma.com/vetements/308-56260-veste-de-survetement-courte-t7-always-on-femme.html#/13-couleur-poised_pink/357-taille-l",
+     "titre": "Veste de survêtement courte T7 ALWAYS ON Femme",
+     "prix": 308,
+     "barre": 770
+    },
+    {
+     "lien": "https://ma.puma.com/vetements/494-56361-pantalon-de-survetement-taille-basse-t7-femme.html#/308-couleur-for_all_time_red/396-taille-xs",
+     "titre": "Pantalon de survêtement taille basse T7 Femme",
+     "prix": 377,
+     "barre": 755
+    },
+    {
+     "lien": "https://ma.puma.com/vetements/1077-55721-veste-de-survetement-t7-always-on-homme.html#/77-couleur-mountain_blue/356-taille-m",
+     "titre": "Veste de survêtement T7 ALWAYS ON Homme",
+     "prix": 390,
+     "barre": 780
+    },
+    {
+     "lien": "https://ma.puma.com/sneakers/3223-69514-sneakers-softride-st-i-win-unisexe.html#/82-couleur-puma_black_puma_white_cool_dark_gray/385-taille-45",
+     "titre": "Sneakers SOFTRIDE ST I-WIN Unisexe",
+     "prix": 385,
+     "barre": 770
+    },
+    {
+     "lien": "https://ma.puma.com/vetements/1217-57311-veste-oversize-tissee-dare-to-femme.html#/314-couleur-lux_army/357-taille-l",
+     "titre": "Veste oversize tissée DARE TO Femme",
+     "prix": 485,
+     "barre": 970
+    },
+    {
+     "lien": "https://ma.puma.com/vetements/335-57659-jupe-midi-tissee-t7-femme.html#/1-couleur-puma_black/379-taille-s",
+     "titre": "Jupe midi tissée T7 Femme",
+     "prix": 387,
+     "barre": 645
+    },
+    {
+     "lien": "https://ma.puma.com/vetements/1602-62222-short-a-imprimes-5-essentials-animal-femme.html#/1-couleur-puma_black/356-taille-m",
+     "titre": "Short à imprimés 5 Essentials Animal Femme",
+     "prix": 219,
+     "barre": 365
+    },
+    {
+     "lien": "https://ma.puma.com/hyrox-/2580-63846-t-shirt-puma-x-hyrox-graphic-homme.html#/357-taille-l/949-couleur-pineapple_ice_dazzling_yellow",
+     "titre": "T-shirt PUMA x HYROX Graphic Homme",
+     "prix": 301,
+     "barre": 430
+    },
+    {
+     "lien": "https://ma.puma.com/hyrox-/2022-55258-crop-top-shapeluxe-puma-x-hyrox-femme.html#/356-taille-m/705-couleur-chocolate_brown",
+     "titre": "Crop top Shapeluxe PUMA x HYROX Femme",
+     "prix": 462,
+     "barre": 660
+    }
+   ]
+  },
+  {
+   "nom": "Richbond",
+   "budget": 24,
+   "legales": [
+    "https://www.richbond.ma/promotion.html"
+   ],
+   "fiches": [
+    {
+     "lien": "https://www.expertdusommeil.ma/t-te-de-lit-stella.html",
+     "titre": "TÊTE DE LIT STELLA",
+     "prix": 1740,
+     "barre": 3480
+    },
+    {
+     "lien": "https://www.expertdusommeil.ma/tete-de-lit-melania.html",
+     "titre": "Tête de lit MELANIA",
+     "prix": 1388.5,
+     "barre": 2777
+    },
+    {
+     "lien": "https://www.expertdusommeil.ma/t-te-de-lit-marianna.html",
+     "titre": "TÊTE DE LIT MARIANNA",
+     "prix": 1390,
+     "barre": 2780
+    },
+    {
+     "lien": "https://www.expertdusommeil.ma/t-te-de-lit-camilla.html",
+     "titre": "TÊTE DE LIT CAMILLA",
+     "prix": 2100,
+     "barre": 4200
+    },
+    {
+     "lien": "https://www.expertdusommeil.ma/t-te-de-lit-lisa.html",
+     "titre": "TÊTE DE LIT LISA",
+     "prix": 2250,
+     "barre": 4500
+    },
+    {
+     "lien": "https://www.expertdusommeil.ma/tete-lit-victoria.html",
+     "titre": "TÊTE DE LIT VICTORIA",
+     "prix": 2600,
+     "barre": 5200
+    }
+   ]
+  },
+  {
+   "nom": "Bosch Home",
+   "budget": 20,
+   "legales": [
+    "https://www.bosch-home.ma/fr/category/offer",
+    "https://www.bosch-home.ma/fr/category/offer/washing-machines",
+    "https://www.bosch-home.ma/fr/category/petit-electromenager1",
+    "https://www.bosch-home.ma/fr/product/BGS41SIL66",
+    "https://www.bosch-home.ma/fr/product/SMS6EMI62V",
+    "https://www.bosch-home.ma/fr/product/HJG852YS0",
+    "https://www.bosch-home.ma/fr/product/KFN96VPEA",
+    "https://www.bosch-home.ma/fr/product/BCS611P4A",
+    "https://www.bosch-home.ma/fr/product/PRODUITINEXISTANT"
+   ],
+   "fiches": [
+    {
+     "lien": "https://www.bosch-home.ma/fr/product/WGK264ZXME",
+     "titre": "Lave-linge WGK264ZXME",
+     "prix": 7499,
+     "barre": 7999
+    },
+    {
+     "lien": "https://www.bosch-home.ma/fr/product/WGA2441XME",
+     "titre": "Lave-linge WGA2441XME",
+     "prix": 5499,
+     "barre": 6499
+    }
+   ]
+  },
+  {
+   "nom": "Tecno",
+   "budget": 35,
+   "legales": [
+    "https://ma-store.tecno.com/api/mobile/shop/shop-product-base/lists"
+   ]
+  },
+  {
+   "nom": "Karcher",
+   "budget": 39,
+   "legales": [
+    "https://karcher.ma/"
+   ]
+  },
+  {
+   "nom": "Rowenta",
+   "budget": 39,
+   "legales": [
+    "https://www.rowenta.ma/",
+    "https://www.rowenta.ma/promotions"
+   ]
+  }
+ ]
+}

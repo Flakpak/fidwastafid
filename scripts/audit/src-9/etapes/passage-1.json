@@ -1,0 +1,9 @@
+{ "sites": [
+ { "nom": "connecto", "accueil": "https://connecto.ma/", "plafond": 25, "reserve": 10, "sansAccueil": true, "plateforme": "shopify", "maxCatalogue": 13 },
+ { "nom": "iboga", "accueil": "https://iboga.ma/", "reserve": 14 },
+ { "nom": "babyfive", "accueil": "https://babyfive.ma/", "reserve": 14, "maxPreuves": 5, "listes": ["https://babyfive.ma/promotion"], "rayons": "poussette|si[eè]ges?[- ]auto|cosy", "maxPages": 20, "maxPagesRayon": 3 },
+ { "nom": "coindesprix", "accueil": "https://coindesprix.ma/", "reserve": 14, "maxPreuves": 5, "doitVendre": true, "interdit": "/api/|[?&](product_id|view|density|mobileColumns)=", "listes": ["https://coindesprix.ma/pc-portable/"], "rayons": "promo|smartphone|t[eé]l[eé]phone|tablette|console|smartwatch|montre|[eé]couteur", "maxPages": 14, "maxPagesRayon": 3 },
+ { "nom": "techspace", "accueil": "https://techspace.ma/", "reserve": 14, "maxPreuves": 9, "preuves": ["https://techspace.ma/policies/refund-policy", "https://techspace.ma/policies/terms-of-service", "https://techspace.ma/policies/contact-information"], "listesToujours": true, "listes": ["https://techspace.ma/collections/pc-portable-gamer"], "rayons": "/collections/[^/]*(promo|solde|deal|offre)", "maxPages": 1, "maxPagesRayon": 1 },
+ { "nom": "smartgsm", "accueil": "https://smartgsm.ma/", "reserve": 14, "maxPreuves": 7, "preuves": ["https://smartgsm.ma/remboursements_retours/"] },
+ { "nom": "oraimo", "accueil": "https://ma.oraimo.com/fr/", "reserve": 14, "maxPreuves": 6, "interdit": "/api/|/search/|/user/|/cart|[?&](keyword|sort_by|attributes|min_price|max_price)=", "rayons": "/fr/collections/", "maxPagesRayon": 5 }
+] }
