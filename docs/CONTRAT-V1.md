@@ -743,6 +743,8 @@ Fait générateur : lot MESURE-1. Statut : en vigueur dès la fusion du lot ; te
 
 Amendement 53 — Mesure d'audience sans cookie (décembre 2026). Le site mesure sa fréquentation avec Cloudflare Web Analytics, sans cookie ni suivi d'un site à l'autre. Il n'affiche donc ni bandeau de consentement ni lien « Cookies » en pied de page. Seuls restent le cookie de session et le brouillon de soumission local, strictement nécessaires. La règle « Consentement » de la liste des comportements du site est remplacée par la présente. Tout autre outil de mesure exigera un nouvel amendement et un texte validé par Kamel. Aucun clic n'est mesuré.
 
+Complément (décembre 2026) : les cinq dernières listes parcourues sont gardées dans l'onglet du navigateur et utilisables 30 minutes au plus, pour y revenir au même endroit. Elles ne contiennent ni compte ni vote, et ne sont jamais transmises au serveur.
+
 **Amendement du 16/12/2026 — pages événements à deux blocs (cinquante-quatrième amendement conscient de la liste fermée).**
 Fait générateur : lot EV-PAGES (conception validée le 15/12/2026 ; décision du 16/12 : aucun événement n'est associé à des rayons). Statut : en vigueur à la fusion d'EV-PAGES. Modifie, pour les pages événement, l'indexation (vingt-deuxième amendement) et la borne de remise (vingt-septième) ; les titres de liste du quarante-et-unième sont remplacés par ceux des deux blocs, et les soldes d'hiver ont pour titre principal le titre validé le 16/12 au lieu du seul nom de l'événement.
 
