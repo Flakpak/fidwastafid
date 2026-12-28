@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { creerApi } from "../scw-1/essai.mjs";
 import { ouvrirBucket, signerAdresse } from "./bucket.mjs";
 import { dechiffrer, ouvrirChiffre } from "./chiffre.mjs";
-import { etude, MAX_PAR_SITE, net, pagesGardees, PROGRAMME } from "./etude.mjs";
+import { etude, MAX_PAR_SITE, ORIGINES, net, pagesGardees, PROGRAMME } from "./etude.mjs";
 
 const jwk = generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" });
 const cleRobot = JSON.stringify(jwk);
@@ -31,11 +31,15 @@ ok("signature des adresses conforme à l'exemple publié par AWS");
 const ecouter = (f) => new Promise((r) => { const s = createServer(f); s.listen(0, "127.0.0.1", () => r(s)); });
 // ---------- faux site ----------
 let recus = [];
+let versAccueil = false;
+let refuser = null; // « site chemin » refusé en 403
 let robots = "User-agent: *\nDisallow: /secret\n";
 const site = await ecouter((q, r) => {
   recus.push({ url: q.url, t: Date.now(), e: q.headers });
   if (q.url === "/lent") return;
-  const [s, h, c] = { "/robots.txt": [200, { "set-cookie": "session=abc" }, robots], "/refus": [403, { "cf-ray": "x" }, "Sorry"], "/defi": [200, { "cf-mitigated": "challenge" }, "x"], "/500": [500, {}, ""], "/404": [404, {}, "rien"],
+  if (versAccueil && q.url === "/sitemap.xml") return r.writeHead(302, { location: "/" }).end();
+  if (refuser === `${q.headers.host.startsWith("localhost") ? "marjane" : "fidwastafid"} ${q.url}`) return r.writeHead(403).end("Sorry");
+  const [s, h, c] = { "/robots.txt": [200, { "set-cookie": "session=abc" }, robots], "/refus": [403, { "cf-ray": "x", "x-propre-au-site": "oui", "set-cookie": "session=abc" }, "Sorry"], "/defi": [200, { "cf-mitigated": "challenge" }, "x"], "/500": [500, {}, ""], "/404": [404, {}, "rien"],
     "/gros": [200, {}, "é".repeat(4000)], "/vers": [302, { location: "/arrivee" }, ""], "/dehors": [302, { location: "http://127.0.0.1:1/x" }, ""], "/vers-secret": [301, { location: "/secret" }, ""], "/boucle": [302, { location: "/boucle2" }, ""], "/boucle2": [302, { location: "/boucle3" }, ""], "/boucle3": [302, { location: "/boucle4" }, ""] }[q.url] ?? [200, { "content-type": "text/html" }, `<p>page ${q.url} été</p>`];
   r.writeHead(s, h).end(c);
 });
@@ -129,6 +133,36 @@ for (const [chemin, statut] of [["/refus", 403], ["/defi", 200], ["/500", 500], 
   assert.deepEqual(suite.urls, [], "site arrêté : plus rien à l'étape suivante");
 }
 ok("403, défi, 5xx et délai dépassé : arrêt du site, réponse gardée, étape suivante sans envoi");
+{
+  const e = (await lancer(["/refus"])).pages.at(-1).entetes;
+  assert.ok(e["cf-ray"] === "x" && e["x-propre-au-site"] === "oui" && e.date && !("set-cookie" in e));
+  ok("SCW-4 : tous les en-têtes gardés, sauf set-cookie");
+}
+{
+  // Étape réelle, deux faux sites sur le même serveur : l'hôte distingue le témoin de Marjane.
+  const etape = JSON.parse(readFileSync(new URL("./etapes/temps-4.json", import.meta.url), "utf8"));
+  assert.deepEqual(etape, { avant: [], sites: { fidwastafid: ["/robot"], marjane: ["/sitemap.xml"] } });
+  assert.deepEqual([ORIGINES.fidwastafid, ORIGINES.marjane], ["https://fidwastafid.com", "https://www.marjane.ma"]);
+  const origines = { fidwastafid: ORIGINE, marjane: ORIGINE.replace("127.0.0.1", "localhost") };
+  const vus = () => recus.map((x) => `${x.e.host.startsWith("localhost") ? "marjane" : "fidwastafid"} ${x.url}`);
+  const tout = ["fidwastafid /robots.txt", "fidwastafid /robot", "marjane /robots.txt", "marjane /sitemap.xml"];
+  const r = await lancer([], { etape, origines });
+  assert.deepEqual(vus(), tout);
+  assert.ok(!r.b.refus && !r.b.arret);
+  for (let i = 0; i < tout.length; i++) {
+    refuser = tout[i];
+    const x = await lancer([], { etape, origines });
+    assert.deepEqual(vus(), tout.slice(0, i + 1), `rien après le refus de ${tout[i]}`);
+    assert.ok(x.b.refus.startsWith("403 sur "));
+  }
+  refuser = null;
+  versAccueil = true;
+  const v = await lancer([], { etape, origines });
+  assert.deepEqual(vus(), tout, "redirection de Marjane vers l'accueil : non suivie");
+  assert.equal(v.b.sites.marjane.ecartees[0].motif, "SCW-4 : ni accueil ni rayon");
+  versAccueil = false;
+  ok("SCW-4 : fidwastafid puis marjane (robots.txt, /sitemap.xml) ; rien ne part après un refus, vers aucun site");
+}
 {
   const page = Buffer.from("<html>été 1 299,00 DH\u0000</html>".repeat(500));
   const [a, b] = [ouvrirChiffre(rsa.publicKey), ouvrirChiffre(rsa.publicKey)];

@@ -4,7 +4,6 @@ const { DEMANDES, EXPIRE } = process.env;
 const DELAI_MS = Number(process.env.DELAI_MS || 5000);
 const LIMITE_MS = Number(process.env.LIMITE_MS || 25000);
 const TAILLE_MAX = Number(process.env.TAILLE_MAX || 3000000);
-const GARDES = ["content-type", "server", "cf-ray", "cf-mitigated", "cf-cache-status", "location", "date", "last-modified", "cache-control", "retry-after", "x-powered-by", "x-wp-total", "x-wp-totalpages"];
 
 /** Corps lu jusqu'à la limite ; au-delà, coupé. */
 async function corpsLimite(res) {
@@ -38,7 +37,7 @@ async function lire() {
     try {
       const res = await fetch(d.url, { headers: d.entetes, redirect: "manual", signal: AbortSignal.timeout(LIMITE_MS) });
       fiche.statut = res.status;
-      fiche.entetes = Object.fromEntries(GARDES.map((k) => [k, res.headers.get(k)]).filter(([, v]) => v !== null));
+      fiche.entetes = Object.fromEntries([...res.headers].filter(([k]) => k !== "set-cookie")); // SCW-4 : tous, sauf les cookies
       if ([401, 403, 429].includes(res.status) || /challenge/i.test(res.headers.get("cf-mitigated") || "")) arret = 40;
       else if (res.status >= 500) arret = 60;
       const { corps, coupe } = await corpsLimite(res);

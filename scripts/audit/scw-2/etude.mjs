@@ -3,7 +3,7 @@
 //
 // GitHub garde les clés, applique robots.txt, signe chaque demande et lit le bucket. La tâche à Paris ne reçoit que des
 // en-têtes signés (300 s) et une adresse de dépôt par fichier. 20 demandes au plus par site, 5 s au moins entre deux.
-// Premier 401, 403, 429, défi, 5xx ou erreur réseau : plus rien vers ce site. Redirection : jamais suivie par la tâche.
+// Premier 401, 403, 429, défi, 5xx ou erreur réseau : plus rien, vers aucun site (SCW-4). Redirection : jamais suivie par la tâche.
 // Usage (GitHub seulement) : tsx scripts/audit/scw-2/etude.mjs <etape>|nettoyer   (étapes : etapes/<etape>.json)
 // ============================================================
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,7 +19,7 @@ import { ouvrirChiffre } from "./chiffre.mjs";
 
 const robotsParser = createRequire(new URL("../../../packages/robot/package.json", import.meta.url))("robots-parser");
 export const PROGRAMME = readFileSync(new URL("./programme.cjs", import.meta.url), "utf8");
-export const ORIGINES = { marjane: "https://www.marjane.ma", duga: "https://duga.ma" };
+export const ORIGINES = { fidwastafid: "https://fidwastafid.com", marjane: "https://www.marjane.ma", duga: "https://duga.ma" };
 export const MAX_PAR_SITE = 20;
 export const DELAI_MIN_S = 5;
 const PAR_LANCEMENT = 3; // 3 lectures de 25 s au plus et leurs pauses tiennent dans les 2 minutes de la tâche
@@ -61,7 +61,7 @@ export async function etude({
   mkdirSync(dossier, { recursive: true });
   const chiffre = ouvrirChiffre(clePublique);
   writeFileSync(join(dossier, "cle-du-run.txt"), chiffre.enveloppe);
-  const bilan = { sites: {}, lancements: [], arret: null, tacheSupprimee: null, bucketVide: null };
+  const bilan = { sites: {}, lancements: [], refus: null, arret: null, tacheSupprimee: null, bucketVide: null };
   const connues = pagesGardees(avant);
   let n = 0;
 
@@ -106,6 +106,7 @@ export async function etude({
     if ((await taches(api, projet)).length) throw new Error("une tâche du même nom existe déjà");
     const tache = await creer(api, projet, { ...NEUTRES[0], startup_command: ["node"], args: ["-e", PROGRAMME] });
     for (const [nom, chemins] of Object.entries(etape.sites)) {
+      if (bilan.refus) break; // SCW-4 : premier refus, plus rien vers aucun site
       const origine = origines[nom];
       if (!origine) throw new Error(`site non prévu : ${nom}`);
       const s = (bilan.sites[nom] = { faites: 0, avant: connues.filter((p) => p.site === nom).length, ecartees: [], arret: null });
@@ -120,7 +121,7 @@ export async function etude({
         const pages = await lancer(tache, nom, urls, delaiS);
         s.faites += pages.length;
         const refus = pages.find(refusee);
-        if (refus) s.arret = `${refus.statut ?? refus.erreur} sur ${refus.url}`;
+        if (refus) s.arret = bilan.refus = `${refus.statut ?? refus.erreur} sur ${refus.url}`;
         return pages;
       };
       const urlRobots = `${origine}/robots.txt`;
@@ -155,6 +156,10 @@ export async function etude({
           const rang = (suivies.get(p.url) ?? 0) + 1;
           const vers = new URL(p.entetes.location, p.url).href;
           if (rang > 2) continue;
+          if (nom === "marjane" && !/\.xml$/.test(new URL(vers).pathname)) {
+            s.ecartees.push({ url: vers, motif: "SCW-4 : ni accueil ni rayon" });
+            continue;
+          }
           suivies.set(vers, rang);
           file.unshift(vers); // contrôlée comme les autres : même hôte, robots.txt, budget
         }
@@ -184,6 +189,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!/^[\w-]+$/.test(process.argv[2] ?? "")) throw new Error("étape attendue");
   const etape = JSON.parse(readFileSync(new URL(`./etapes/${process.argv[2]}.json`, import.meta.url), "utf8"));
   const b = await etude({ etape, api, bucket, projet, cleRobot, dossier, avant });
-  console.log(JSON.stringify({ sites: b.sites, arret: b.arret, tacheSupprimee: b.tacheSupprimee, bucketVide: b.bucketVide }, null, 1));
+  console.log(JSON.stringify({ sites: b.sites, refus: b.refus, arret: b.arret, tacheSupprimee: b.tacheSupprimee, bucketVide: b.bucketVide }, null, 1));
   process.exit(b.arret || !b.tacheSupprimee || !b.bucketVide ? 1 : 0);
 }
