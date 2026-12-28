@@ -57,7 +57,7 @@ que de les interpréter lui-même.
   délibéré : le catalogue promo fait ~66 pages, on n'en prend qu'une tranche
   par run pour ne pas noyer la file admin). Garde anti-pollution
   inter-tenant (`pageEstDecathlon`, surcoût #1 du spike) : une page servie
-  qui n'est pas du Decathlon est sautée, jamais parsée. Prix parsés depuis le
+  qui n'est pas du Decathlon est relue une fois, puis sautée, jamais parsée. Prix parsés depuis le
   texte affiché (le `data-value` est tronqué à l'entier). Écrit
   `extractions/AAAA-MM-JJ_HH-mm_decathlon.json`. Aucune variable
   d'environnement requise. Prérequis d'insertion : l'enseigne curée
