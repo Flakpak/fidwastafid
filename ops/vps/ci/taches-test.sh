@@ -93,11 +93,11 @@ echo "== pg_cron en processus de fond : un échec de tâche remonte au contrôle
 sql "select cron.schedule_in_database('fws-essai-echec', '* * * * *', 'select 1/0', 'fidwastafid', 'fws_taches')" >/dev/null
 vu=""
 for _ in $(seq 1 90); do
-  vu="$(sql "select status from cron.job_run_details d join cron.job j using (jobid) where j.jobname = 'fws-essai-echec' order by d.start_time desc limit 1")"
+  vu="$(sql "select status from cron.job_run_details d join cron.job j using (jobid) where j.jobname = 'fws-essai-echec' and d.status in ('succeeded', 'failed') order by d.start_time desc limit 1")"
   [ -n "$vu" ] && break
   sleep 2
 done
-[ "$vu" = "failed" ] || ko "pg_cron n'a pas exécuté la tâche d'essai (état : ${vu:-aucune exécution})"
+[ "$vu" = "failed" ] || ko "la tâche d'essai pg_cron n'a pas fini en échec comme attendu (état final : ${vu:-aucun à temps, tâche jamais lancée ou encore en cours})"
 ok "pg_cron a exécuté la tâche d'essai en tant que fws_taches (échec attendu relevé)"
 : > "$tmp/journal"
 /usr/local/sbin/fws-taches controle
