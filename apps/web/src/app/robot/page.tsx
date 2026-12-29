@@ -60,14 +60,14 @@ export default function RobotPage() {
             Il lit le fichier robots.txt avant toute autre requête, puis le garde en mémoire pour la durée de la collecte, un jour au plus. S&apos;il existe des règles pour « FidwastafidBot », il suit uniquement celles-ci ; sinon, il suit les règles « User-agent: * ». Entre une règle Allow et une règle Disallow, la plus précise l&apos;emporte ; à égalité, Allow l&apos;emporte. Les caractères * et $ sont pris en compte.
           </p>
           <p className="text-sm text-ink-muted leading-relaxed">
-            Si le fichier n&apos;existe pas, ou si le serveur répond que la demande n&apos;est pas valide (code 400), le site est considéré comme ouvert. S&apos;il est refusé, en erreur ou injoignable, rien n&apos;est lu sur le site lors de cette lecture. En cas de redirection, il suit dix redirections au plus et vérifie les règles robots.txt de chaque adresse avant de la lire.
+            Si le fichier n&apos;existe pas, ou si le serveur répond que la demande n&apos;est pas valide (code 400), le site est considéré comme ouvert. S&apos;il est refusé ou en erreur, rien n&apos;est lu sur le site lors de cette lecture. S&apos;il ne répond pas dans le délai prévu, une seule nouvelle tentative a lieu au moins deux minutes plus tard ; si elle échoue aussi, rien n&apos;est lu. En cas de redirection, il suit dix redirections au plus et vérifie les règles robots.txt de chaque adresse avant de la lire.
           </p>
           <h2 className="text-lg font-bold">Refus et pannes</h2>
           <p className="text-sm text-ink-muted leading-relaxed">
             Au premier refus (401, 403 ou vérification anti-robot), il arrête ses requêtes sur le site jusqu&apos;à la prochaine lecture programmée. Il ne contourne aucun blocage.
           </p>
           <p className="text-sm text-ink-muted leading-relaxed">
-            En cas d&apos;erreur temporaire (429 ou 503), il attend en entier le délai Retry-After demandé, ou 10 secondes si aucun délai n&apos;est indiqué, puis réessaie. Une requête est réessayée deux fois au plus. Si l&apos;erreur persiste, ou si l&apos;attente demandée dépasse le temps disponible, il laisse le site jusqu&apos;à la prochaine lecture programmée. Les autres erreurs ne sont pas réessayées.
+            En cas d&apos;erreur temporaire (429 ou 503), il attend en entier le délai Retry-After demandé, ou 10 secondes si aucun délai n&apos;est indiqué, puis réessaie. Une requête est réessayée deux fois au plus. Si l&apos;erreur persiste, ou si l&apos;attente demandée dépasse le temps disponible, il laisse le site jusqu&apos;à la prochaine lecture programmée. Les autres erreurs ne sont pas réessayées, sauf un fichier robots.txt sans réponse, comme indiqué plus haut.
           </p>
           <h2 className="text-lg font-bold">Limiter ou bloquer le robot</h2>
           <p className="text-sm text-ink-muted leading-relaxed">

@@ -32,7 +32,7 @@
 import sharp from "sharp";
 import { sniffImageMime } from "@fidwastafid/schemas";
 import { causeTelechargement } from "./_lib/photosNonLues.mjs";
-import { requeter } from "./robots.mjs";
+import { DISPARUE, requeter } from "./robots.mjs";
 
 const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 10 * 1024 * 1024; // 10 Mo
@@ -145,7 +145,7 @@ function enleverSegmentCache(url) {
  * premiers octets (examinerImage). Retourne un Buffer ou lève.
  */
 export async function telechargerImage(url, { envoyer = requeter } = {}) {
-  const res = await envoyer(url, { delaiMs: TIMEOUT_MS });
+  const res = await envoyer(url, { delaiMs: TIMEOUT_MS, attendus: DISPARUE });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
   const contentLength = Number(res.headers.get("content-length") || 0);

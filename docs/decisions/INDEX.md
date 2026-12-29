@@ -40,11 +40,11 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 28 | 30/11/2026 | Jour marocain à décalage fixe | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 29 | 01/12/2026 | Déclenchement à heure fixe (pg_cron) | Exploitation | modifié par 30 et 39 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 30 | 01/12/2026 | Appels HTTP sortants de la base | Exploitation | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 31 | 01/12/2026 | Expiration automatique des deals disparus | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 31 | 01/12/2026 | Expiration automatique des deals disparus | Pipeline | modifié par 76 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 32 | 01/12/2026 | Conformité de la collecte | Collecte | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 33 | 01/12/2026 | Plafond d'insertion et publication par vagues | Pipeline | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 34 | 01/12/2026 | Calendrier des promos | SEO | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 35 | 02/12/2026 | Contenu exclu à l'insertion, règle « champagne », carrefour.ma par l'API | Contenu | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 35 | 02/12/2026 | Contenu exclu à l'insertion, règle « champagne », carrefour.ma par l'API | Contenu | modifié par 76 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 36 | 02/12/2026 | Expression « à champagne » | Contenu | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 37 | 02/12/2026 | Produits et historique des prix | Données | en vigueur | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 38 | 02/12/2026 | Couche de consultation des données | Données | modifié par 40 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
@@ -59,7 +59,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 47 | 07/12/2026 | Sauvegarde externe et surveillance des tâches | Exploitation | en vigueur (PR #286, fusionnée le 08/12/2026, migration 0049) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 48 | 07/12/2026 | Historique du prix sur la fiche deal | Site | en vigueur (PR #287, fusionnée le 07/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 49 | 14/12/2026 | Hébergement sur serveur administré, accès privés par réseau privé | Exploitation | en vigueur depuis le 15/12/2026 (SITE-1, bascule à 10:50 heure de Paris) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 50 | 12/12/2026 | Isolement des sources et contrôle par source | Collecte | en vigueur (PR #293, fusionnée le 12/12/2026, migration 0050) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 50 | 12/12/2026 | Isolement des sources et contrôle par source | Collecte | modifié par 76 (PR #293, fusionnée le 12/12/2026, migration 0050) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 51 | 12/12/2026 | Sources retirées : contrôle quotidien, alerte au retour seulement | Collecte | en vigueur (PR #295, fusionnée le 12/12/2026, migration 0051) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 52 | 12/12/2026 | Crawl-delay et dix sources SRC-5 | Collecte | en vigueur (PR #299, migration 0052) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 53 | 15/12/2026 | Mesure d'audience sans cookie | Site | en vigueur (lot MESURE-1 ; texte validé par Kamel le 15/12/2026) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
@@ -78,6 +78,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 66 | 24/12/2026 | Pages prix par type de produit | SEO | en vigueur (PR #435, fusionnée le 25/12/2026, SEO-9) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 67 | 25/12/2026 | Photos AVIF | Pipeline | en vigueur à la fusion de la PR #438 (SOURCES-2) ; texte validé par Kamel mot pour mot | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 69 | 25/12/2026 | Boutiques de marques et nouvelles enseignes | Collecte | en brouillon (lot SRC-8, PR en brouillon empilée sur la PR 430 : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; 68 est réservé à RECH-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 76 | 29/12/2026 | Aucune source laissée sans cause connue | Collecte | en brouillon (lot REPRISE-1 : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; 73 à 75 sont réservés) ; modifie 31, 35 et 50 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 

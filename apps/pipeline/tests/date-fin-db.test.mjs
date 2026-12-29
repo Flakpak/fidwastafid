@@ -88,6 +88,16 @@ await essai("Lendemain, promotion terminée", { fin: hier }, async (id) => {
   check("la fiche porte encore l'ancienne date : écartée, jamais réactivée ni doublée", f.length === 1 && f[0].statut === "expire" && /date de fin passée : 1/.test(r.journal), { f, j: r.journal.slice(0, 200) });
 });
 
+await essai("Site injoignable depuis 30 jours, date de fin passée (REPRISE-1, 76ᵉ amendement)", { fin: hier, vuIlYA: 30 }, async (id) => {
+  check("la date de fin s'applique : jamais vérifiée, retirée au début du run", !(await chargerCandidats(client)).candidats.some((d) => d.public_id === id) && (await expirerPublies(client, instant, jour)).includes(id) && (await fiches())[0].motif === "date_fin_depassee", await fiches());
+});
+
+await essai("Site injoignable depuis 30 jours, sans date de fin (REPRISE-1, 76ᵉ amendement)", { fin: null, vuIlYA: 30 }, async (id) => {
+  const deal = (await chargerCandidats(client)).candidats.find((d) => d.public_id === id);
+  await appliquer(client, [await verifierDeal(deal, async () => ({ erreur: "délai dépassé", laisse: true }))]);
+  check("offre gardée en ligne, vérification tracée", (await fiches())[0].statut === "publie" && (await un("select decision from verifications_liens where url = $1 order by id desc limit 1", [LIEN]))?.decision === "inconclusif", await fiches());
+});
+
 await essai("Lendemain, prolongée au même prix, nouvelle date vue ce jour-là", { fin: hier }, async (id) => {
   const r = await run(avecFin(nouvelle));
   const f = await fiches();

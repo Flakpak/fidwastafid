@@ -7,11 +7,23 @@
 // RUNNER_TEMP, clé WEB_BOT_AUTH_PRIVATE_KEY) et produit l'alerte de fin de run.
 // ============================================================
 
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { creerClient } from "@fidwastafid/robot";
+import { creerBudgetTemps as budgetTemps, creerClient, PLAFOND_ATTENTES_ROBOTS_MS } from "@fidwastafid/robot";
 
-export { USER_AGENT, DELAI_ROBOTS_MS, DELAI_MIN_PAR_HOTE_MS, REESSAIS_MAX, RefusRobots, HoteSuspendu, SignatureImpossible, delaiRetryAfter, creerClient, analyserCrawlDelay, creerBudgetTemps, BUDGET_SOURCE_MS } from "@fidwastafid/robot";
+export { USER_AGENT, DELAI_ROBOTS_MS, DELAI_MIN_PAR_HOTE_MS, REESSAIS_MAX, RefusRobots, HoteSuspendu, SignatureImpossible, delaiRetryAfter, creerClient, analyserCrawlDelay, BUDGET_SOURCE_MS } from "@fidwastafid/robot";
+
+/** Une fiche ou une photo disparue n'est pas un refus : son code est normal, aucun constat (76ᵉ amendement). */
+export const DISPARUE = Object.freeze([404, 410]);
+
+/**
+ * Plafond des attentes avant une seconde tentative de robots.txt, pour ce job : 10 minutes, ou moins si le workflow le dit
+ * (ATTENTES_ROBOTS_MAX_MIN, jobs à limite courte). Une valeur illisible ou plus grande ne l'augmente jamais.
+ */
+export function plafondAttentesRobots(env = process.env) {
+  const minutes = Number(env.ATTENTES_ROBOTS_MAX_MIN || NaN);
+  return minutes >= 0 ? Math.min(minutes * 60_000, PLAFOND_ATTENTES_ROBOTS_MS) : PLAFOND_ATTENTES_ROBOTS_MS;
+}
 
 /** Résultat du contrôle de la clé en début de run (controler-cle-robot.mjs), dans RUNNER_TEMP. */
 export const fichierControleCle = (dossier) => join(dossier, "fidwastafid-robots", "controle-cle.json");
@@ -37,11 +49,23 @@ const client = creerClient({
   dossierHotes: process.env.RUNNER_TEMP || null,
   cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY,
   arret: arretCollecte,
+  plafondAttentesRobotsMs: plafondAttentesRobots(),
+  job: process.env.GITHUB_JOB || "run",
 });
 export const autorise = client.autorise;
 export const requeter = client.requeter;
 /** Crawl-delay déclaré et intervalle appliqué par hôte (journal du run, 52ᵉ amendement). */
 export const delais = client.delais;
+/** Budget de temps d'une source, sans l'attente avant la seconde tentative d'un robots.txt. */
+export const creerBudgetTemps = (options = {}) => budgetTemps({ horsBudget: client.attenteRobotsMs, ...options });
+
+/** Source arrêtée avant d'avoir lu une seule fiche : dégradée, jamais comptée comme réussie (REPRISE-1). */
+export function noterDegradee(source, detail, dossier = process.env.RUNNER_TEMP || null) {
+  console.log(`::warning::${source} — dégradée : ${detail}`);
+  if (!dossier) return;
+  mkdirSync(join(dossier, "fidwastafid-robots"), { recursive: true });
+  appendFileSync(join(dossier, "fidwastafid-robots", "incidents.jsonl"), JSON.stringify({ type: "degradee", source, detail }) + "\n");
+}
 
 /** Incidents de tous les processus du run. */
 export function lireIncidents(dossier) {
@@ -54,7 +78,8 @@ export function lireIncidents(dossier) {
 export function messageIncidents(incidents, run = "") {
   if (incidents.length === 0) return null;
   const nombre = (type) => incidents.filter((i) => i.type === type).length;
-  const uniques = [...new Set(incidents.map((i) => `• ${i.type} : ${i.detail}`))];
+  const LIBELLES = { cause: "cause du refus", seconde_tentative: "répondu à la seconde tentative", degradee: "source dégradée" };
+  const uniques = [...new Set(incidents.map((i) => `• ${LIBELLES[i.type] ?? i.type} : ${i.source ? `${i.source}, ` : ""}${i.detail}`))];
   return [
     `⚠️ fidwastafid — collecte : ${nombre("refus")} requête(s) refusée(s), ${nombre("injoignable")} robots.txt injoignable(s), ${nombre("blocage")} domaine(s) suspendu(s)` +
       (nombre("signature") ? `, signature impossible (Web Bot Auth), aucune requête envoyée dans ${nombre("signature")} étape(s)` : ""),

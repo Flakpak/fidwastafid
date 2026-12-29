@@ -23,9 +23,9 @@
 
 import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
-import { requeter, creerBudgetTemps } from "./robots.mjs";
+import { requeter, creerBudgetTemps, noterDegradee } from "./robots.mjs";
 import { idDecathlon, prixDecathlon } from "./_lib/lecteursProduit.mjs";
-import { chargerDejaEnLigne, garderUnParModele, lireStockSurFiche, resumeSimulation } from "./scraper-src5.mjs";
+import { arreteeSansFiche, chargerDejaEnLigne, garderUnParModele, lireStockSurFiche, motifSansFiche, resumeSimulation } from "./scraper-src5.mjs";
 import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
 import { pathToFileURL } from "node:url";
 import * as cheerio from "cheerio";
@@ -38,12 +38,13 @@ const VILLE = "National"; // catalogue national, pas de ville précise
 export const MAX_PAGES = 90;
 const THROTTLE_MS = 2000;
 
-async function fetchPage(url) {
+async function fetchPage(url, _accept, attendus) {
   const res = await requeter(url, {
     headers: {
       "Accept-Language": "fr-FR,fr;q=0.9",
     },
     delaiMs: 60_000,
+    attendus,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} sur ${url}`);
   return res.text();
@@ -218,6 +219,7 @@ async function main() {
     console.error(`❌ ${err.message}`);
     process.exit(1);
   }
+  if (arreteeSansFiche(etat)) noterDegradee("decathlon", motifSansFiche(etat));
   const now = new Date().toISOString();
   const deals = etat.deals.map((d) => ({ ...d, enseigne: ENSEIGNE, ville: VILLE, statut: "auto_draft", source_type: "scraper_decathlon", extrait_le: now }));
   console.log(`\n✅ ${deals.length} deal(s) Decathlon transmis sur ${etat.lus} carte(s) lue(s) en ${etat.pages} page(s) | ${etat.rejets} rejeté(s) | ${etat.pagesPolluees} page(s) polluée(s) ignorée(s)`);
