@@ -1,0 +1,221 @@
+// SOLDES-2 (amendement 75) — accueil des enseignes : textes relevés, page liée, refus, pages vides, parité hors fenêtre.
+// Pages réelles réduites (fixtures/accueil) ; Mobilia et Kiabi : accueil reconstitué, libellés réels de l'audit du 16/12.
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ACCUEILS, editionsPossibles, estApparu, evaluerEnseigne, suivreAccueil, validerEvenements } from "@fidwastafid/ingestion/lib/evenements.mjs";
+import { creerClient } from "@fidwastafid/robot";
+import { accueilPrevu, avecAccueil, completerTrace, creerPagesLues, libellesAccueil, lireAccueil } from "../_lib/accueil.mjs";
+import { ETAPES_SOURCES, LIMITE_DISCORD, separerEditions } from "../_lib/messageFinRun.mjs";
+import { cheminTrace, ecrireArchiveEtTrace, lireTrace } from "../_lib/traceScraper.mjs";
+
+let echecs = 0;
+function check(nom, condition, detail) {
+  console.log(`  ${condition ? "✓" : "✗"} ${nom}${condition || detail === undefined ? "" : ` — ${JSON.stringify(detail)}`}`);
+  if (!condition) echecs++;
+}
+const JOUR = "2027-01-05";
+const editions = editionsPossibles(JOUR);
+const muet = () => {};
+const fixture = (nom) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/accueil", `${nom}.html`), "utf8");
+const menu = Array.from({ length: 12 }, (_, i) => `<li><a href="/rayon-${i}">Rayon de la boutique numéro ${i}</a></li>`).join("");
+const page = (corps) => `<html><head><title>Soldes d'hiver 2027</title></head><body><ul>${menu}</ul>${corps}</body></html>`;
+const lus = (corps) => libellesAccueil(page(corps), "https://boutique.ma/", editions);
+/** Réseau simulé derrière le vrai client du robot : { chemin: corps | { statut, entetes } }. */
+function reseau(reponses) {
+  const urls = [];
+  const envoyer = async (url) => {
+    const u = new URL(url);
+    if (u.pathname === "/robots.txt") return new Response(reponses.robots ?? "", { status: 200 });
+    urls.push(url);
+    const r = reponses[u.pathname];
+    if (r === undefined) return new Response("", { status: 404 });
+    return typeof r === "string" ? new Response(r, { status: 200 }) : new Response(r.corps ?? "", { status: r.statut, headers: r.entetes });
+  };
+  const client = ({ observateur, horloge, budgetMs }) => creerClient({ envoyer, essaiSansSignature: true, observateur, budgetMs, horloge: { ...horloge, dormir: async () => {} } });
+  return { urls, client };
+}
+const produit = (hote, i, promo = true) => ({ titre: `Produit ${i}`, prix: 70, prixNormal: promo ? 100 : 70, lien: `https://${hote}/products/p${i}` });
+
+console.log("SOLDES-2 — table des accueils");
+check("29 sources, les mêmes que le pipeline", Object.keys(ACCUEILS).sort().join() === Object.keys(ETAPES_SOURCES).sort().join(), Object.keys(ACCUEILS).length);
+check("sans accueil : la raison est donnée", Object.values(ACCUEILS).every((a) => a.url || a.raison));
+
+console.log("SOLDES-2 — textes visibles");
+{
+  const s = libellesAccueil(fixture("skechers"), "https://skechers.ma/", editions);
+  check("Skechers (page réelle) : « SOLDE D'HIVER », saison, sans lien", JSON.stringify(s) === JSON.stringify([{ libelle: "SOLDE D'HIVER", url: null, nature: "saison" }]), s);
+  check("Gobébé (page réelle) : « super-soldes » n'est que dans une adresse, aucun libellé", libellesAccueil(fixture("gobebe"), "https://gobebe.ma/", editions).length === 0);
+  check("King Jouet (page réelle) : aucun libellé", libellesAccueil(fixture("king-jouet"), "https://king-jouet.ma/", editions).length === 0);
+  check("Le Mobilier : « Solde! » permanent, aucun libellé", lus("<span class='sale'>Solde!</span><a href='/399-promotions'>Promotions</a>").length === 0);
+  check("image, description, titre d'onglet, script, élément caché : jamais lus", lus(`<img alt="Soldes d'hiver"><a href="/x" title="Soldes d'hiver"><img src="/soldes-hiver.jpg"></a><script>"Soldes d'hiver"</script><p hidden>Soldes d'hiver</p><div style="display: none">Soldes d'hiver</div>`).length === 0);
+  check("texte long : ignoré", lus(`<p>Les Soldes d'hiver arrivent chez nous et nous vous proposons une sélection de produits pour toute la famille</p>`).length === 0);
+  const m = lus(`<div><a href="/collections/soldes?x=1#haut"><b>Soldes d'hiver</b></a></div><p>Soldes d’hiver !</p><a href="https://autre.ma/s">SOLDES</a><a href="/">Soldes 2027</a>`);
+  check("lien le plus proche ; doublon de casse et de ponctuation réuni ; autre site et accueil : sans lien ; édition d'abord", JSON.stringify(m.map((l) => [l.nature, l.url])) === JSON.stringify([["edition", null], ["saison", "https://boutique.ma/collections/soldes?x=1"], ["generique", null]]), m);
+  check("titre d'un produit : pas une annonce", lus(`<a href="/products/pull">Pull Soldes d'hiver</a><a href="/produit/sac/">Soldes : sac</a>`).length === 0);
+  check("page vide ou sans liens : null, pas « aucun libellé »", libellesAccueil("<html><body><div id=root></div></body></html>", "https://x.ma/", editions) === null && libellesAccueil(`<body>${"maintenance ".repeat(40)}</body>`, "https://x.ma/", editions) === null);
+}
+
+console.log("SOLDES-2 — lecture, page liée, refus");
+{
+  const releves = Array.from({ length: 30 }, (_, i) => produit("mobilia.ma", i, i < 5));
+  const accueil = page(`<a href="https://mobilia.ma/collections/soldes">PROFITEZ DE NOS SOLDES JUSQU’À -70 %</a>`);
+  let r = reseau({ "/": accueil, "/collections/soldes/products.json": JSON.stringify({ products: Array.from({ length: 12 }, (_, i) => ({ handle: `p${i}` })).concat({ handle: "inconnu" }) }) });
+  let a = await lireAccueil("mobilia", { releves, jour: JOUR, client: r.client, journal: muet });
+  check("Mobilia : page liée lue en une requête, seuls les produits de la collecte", a.lecture === "complete" && a.libelles.length === 1 && a.libelles[0].produits.length === 12 && r.urls.length === 2, [a, r.urls]);
+  check("champ accepté par le serveur", validerEvenements({ version: 1, lecture: "complete", pages: [], etiquettes: [], accueil: a }).accueil === a);
+
+  r = reseau({ "/": page(`<a href="/collections/soldes-1">SOLDES</a><a href="/collections/h">Soldes : Jusqu'à -50 % (homme)</a>`) });
+  const pages = ["soldes-1", "h"].map((h) => ({ url: `https://kiabi.ma/collections/${h}`, produits: ["https://kiabi.ma/products/p1"] }));
+  a = await lireAccueil("kiabi", { releves: [produit("kiabi.ma", 1)], pages, jour: JOUR, client: r.client, journal: muet });
+  check("Kiabi : pages déjà lues par la collecte, aucune requête de plus", a.lecture === "complete" && a.libelles.length === 2 && a.libelles.every((l) => l.produits.length === 1) && r.urls.length === 1, [a, r.urls]);
+
+  r = reseau({ "/": page(`<a href="/collections/a">Soldes d'hiver</a><a href="/collections/b">SOLDES</a>`) });
+  a = await lireAccueil("mobilia", { releves, jour: JOUR, client: r.client, journal: muet });
+  check("page liée en 404 : lecture partielle, une seule page liée demandée", a.lecture === "partielle" && a.libelles.length === 2 && r.urls.length === 2, [a, r.urls]);
+
+  r = reseau({ "/": page("<h2>Soldes d'hiver</h2>") });
+  a = await lireAccueil("gobebe", { releves: [produit("gobebe.ma", 1), produit("gobebe.ma", 2, false)], jour: JOUR, client: r.client, journal: muet });
+  check("sans lien : les offres de la page de promotions de l'enseigne", a.libelles[0].produits.join() === "https://gobebe.ma/products/p1" && a.libelles[0].page === "https://gobebe.ma/", a);
+
+  for (const [nom, reponse] of [["401", { statut: 401 }], ["403", { statut: 403 }], ["429 (Retry-After 0 compris)", { statut: 429, entetes: { "retry-after": "0" } }], ["429 sans délai", { statut: 429 }], ["503", { statut: 503 }], ["défi", { statut: 200, corps: "x", entetes: { "cf-mitigated": "challenge" } }]]) {
+    r = reseau({ "/": reponse });
+    a = await lireAccueil("gobebe", { releves: [], jour: JOUR, client: r.client, journal: muet });
+    check(`${nom} : une seule requête, lecture en échec, rien ne lève`, a.lecture === "echec" && r.urls.length === 1, [a, r.urls]);
+  }
+  r = reseau({ robots: "User-agent: *\nDisallow: /", "/": page("") });
+  a = await lireAccueil("gobebe", { releves: [], jour: JOUR, client: r.client, journal: muet });
+  check("robots.txt interdit : aucune requête", a.lecture === "echec" && r.urls.length === 0, a);
+  r = reseau({ "/": "<html><body></body></html>" });
+  a = await lireAccueil("gobebe", { releves: [], jour: JOUR, client: r.client, journal: muet });
+  check("accueil vide : échec, jamais « plus de soldes »", a.lecture === "echec" && a.motif === "accueil vide", a);
+  const attente = (o) => creerClient({ envoyer: async () => new Response("User-agent: *\nCrawl-delay: 60"), essaiSansSignature: true, horloge: o.horloge, budgetMs: 0 });
+  a = await lireAccueil("skechers", { releves: [], jour: JOUR, debut: Date.now() - 340_000, client: attente, journal: muet });
+  check("Skechers : plus le temps d'attendre 60 s, accueil laissé, sans dormir", a.lecture === "echec" && a.motif.includes("temps manquant"), a);
+}
+
+console.log("SOLDES-2 — accueil déjà lu par la collecte");
+{
+  const p = creerPagesLues("skechers");
+  p.noter("https://skechers.ma/promotions/", `<a href="https://skechers.ma/produit/a/">A</a>`);
+  p.noter("https://skechers.ma/promotions/page/2/", `<a href="https://skechers.ma/produit/b/">B</a>`);
+  p.noter("https://skechers.ma/hommes/", `<a href="https://skechers.ma/produit/c/">C</a>`);
+  p.noter("https://skechers.ma/", fixture("skechers"));
+  const r = reseau({});
+  const releves = ["a", "b", "c"].map((x) => ({ titre: x, prix: 1, prixNormal: 2, lien: `https://skechers.ma/produit/${x}/` }));
+  const a = await lireAccueil("skechers", { releves, lues: p.lues, jour: JOUR, client: r.client, journal: muet });
+  check("aucune requête ; libellé sans lien : produits de /promotions/ seulement", r.urls.length === 0 && a.libelles[0].produits.length === 2 && a.libelles[0].page === "https://skechers.ma/promotions/", [a, r.urls]);
+}
+
+console.log("SOLDES-2 — parité : rien à lire, trace inchangée");
+{
+  const env = { CONTROLE_CLE_EXIGE: "oui" };
+  const trace = { lus: 1, plafondAtteint: false, interrompu: false, enseigne: "gobebe", releves: [produit("gobebe.ma", 1)], partielCrawlDelay: false, crawlDelayS: null };
+  const interdit = () => { throw new Error("aucune lecture attendue"); };
+  const o = { env, jour: JOUR, lire: interdit, journal: muet };
+  check("interrupteur coupé", (await avecAccueil("gobebe", trace, { ...o, actif: false })) === trace && !accueilPrevu("gobebe", { jour: JOUR, actif: false }));
+  check("hors fenêtre (25/12, 01/03)", (await avecAccueil("gobebe", trace, { ...o, jour: "2026-12-25", actif: true })) === trace && (await avecAccueil("gobebe", trace, { ...o, jour: "2027-03-01", actif: true })) === trace);
+  check("hors d'un workflow de collecte", (await avecAccueil("gobebe", trace, { ...o, env: {}, actif: true })) === trace);
+  check("source sans accueil utile", (await avecAccueil("bringo-casablanca", trace, { ...o, actif: true })) === trace);
+  const dossier = mkdtempSync(join(tmpdir(), "accueil-"));
+  try {
+    const fichier = join(dossier, "2027-01-05_06-00_gobebe.json");
+    ecrireArchiveEtTrace(fichier, [], trace);
+    const avant = readFileSync(cheminTrace(fichier), "utf8");
+    await completerTrace("gobebe", fichier, lireTrace(fichier), { ...o, actif: false });
+    check("fichier de trace identique octet pour octet, marquage coupé", readFileSync(cheminTrace(fichier), "utf8") === avant);
+    let lectures = 0;
+    const lire = async () => (lectures++, page("<b>Soldes d'hiver</b>"));
+    const t = await completerTrace("gobebe", fichier, lireTrace(fichier), { ...o, lire, actif: true });
+    const encore = await completerTrace("gobebe", fichier, lireTrace(fichier), { ...o, lire, actif: true });
+    check("étape relancée : accueil gardé dans la trace, jamais relu", lectures === 1 && JSON.stringify(encore.evenements) === JSON.stringify(t.evenements) && t.evenements.accueil.libelles.length === 1 && existsSync(fichier));
+    check("le reste de la trace ne change pas", JSON.stringify({ ...t, evenements: undefined }) === JSON.stringify({ ...lireTrace(fichier), evenements: undefined }));
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+}
+
+console.log("SOLDES-2 — suivi d'un jour à l'autre");
+{
+  const lu = (jour, libelles, lecture = "complete") => ({ source: "skechers", jour, lecture, libelles: libelles.map((libelle) => ({ libelle, url: null, nature: "saison" })) });
+  let s = suivreAccueil(null, lu("2027-01-02", ["SOLDE D'HIVER"]));
+  check("premier jour : nouveau, pas « apparu »", s.nouveaux.length === 1 && !estApparu(s.etat, "SOLDE D'HIVER"));
+  s = suivreAccueil(s.etat, lu("2027-01-02", ["SOLDE D'HIVER"]));
+  check("même jour rejoué : aucune alerte", s.nouveaux.length === 0 && !s.termine);
+  s = suivreAccueil(s.etat, lu("2027-01-03", ["Solde d’hiver !"]));
+  check("même libellé, autre casse : aucune répétition, dates tenues", s.nouveaux.length === 0 && s.etat.libelles[0].premier === "2027-01-02" && s.etat.libelles[0].dernier === "2027-01-03");
+  s = suivreAccueil(s.etat, lu("2027-01-04", []));
+  check("disparu : terminé, une fois", s.termine && !suivreAccueil(s.etat, lu("2027-01-05", [])).termine);
+  s = suivreAccueil(s.etat, lu("2027-01-06", ["SOLDE D'HIVER"]));
+  check("revenu : toujours pas « apparu » (il était là à la première lecture)", !estApparu(s.etat, "SOLDE D'HIVER") && s.nouveaux.length === 0);
+
+  s = suivreAccueil(null, lu("2027-01-02", []));
+  s = suivreAccueil(s.etat, lu("2027-01-03", [], "echec"));
+  check("échec : pas une disparition, pas une lecture", !s.termine && s.etat.luLe === "2027-01-02");
+  s = suivreAccueil(s.etat, lu("2027-01-04", ["SOLDE D'HIVER"]));
+  check("absent d'une lecture antérieure : « apparu »", s.nouveaux.length === 1 && estApparu(s.etat, "SOLDE D'HIVER"));
+  const cites = [];
+  for (const j of ["05", "06", "07", "08", "09"]) {
+    s = suivreAccueil(s.etat, lu(`2027-01-${j}`, [], "echec"));
+    if (s.citer) cites.push(j);
+  }
+  check("non lu 3 jours de suite : cité une fois, le 3e jour", cites.join() === "07", cites);
+  let jamais = null;
+  const c2 = [];
+  for (const j of ["01", "02", "03", "04"]) {
+    const x = suivreAccueil(jamais, lu(`2027-01-${j}`, [], "echec"));
+    jamais = x.etat;
+    if (x.citer) c2.push(j);
+  }
+  check("jamais lu : cité une fois, le 3e jour ; et le premier libellé lu ensuite n'est pas « apparu »", c2.join() === "03" && !estApparu(suivreAccueil(jamais, lu("2027-01-05", ["Soldes d'hiver"])).etat, "Soldes d'hiver"), c2);
+}
+
+console.log("SOLDES-2 — Skechers de bout en bout : bandeau absent la veille, puis apparu");
+{
+  const releves = Array.from({ length: 12 }, (_, i) => ({ titre: `P${i}`, prix: 75, prixNormal: 100, lien: `https://skechers.ma/produit/p${i}/` }));
+  const liens = releves.map((r) => `<a href="${r.lien}">x</a>`).join("");
+  const jourLu = async (nom, jour) => {
+    const p = creerPagesLues("skechers");
+    p.noter("https://skechers.ma/promotions/", liens);
+    const a = await lireAccueil("skechers", { releves, lues: p.lues, jour, client: reseau({ "/": fixture(nom) }).client, journal: muet });
+    return { a, lu: { source: "skechers", jour, lecture: a.lecture, libelles: a.libelles.map((l) => ({ ...l, nature: "saison" })) } };
+  };
+  const juger = (a, etat) => evaluerEnseigne({ edition: editions[0], pages: [], etiquettes: [], accueil: a.libelles.map((l) => ({ ...l, apparu: estApparu(etat, l.libelle) })), prix: new Map(), offres: new Map(a.libelles.flatMap((l) => l.produits).map((l, i) => [l, [String(i)]])) });
+  const un = await jourLu("skechers", "2027-01-02");
+  const s1 = suivreAccueil(null, un.lu);
+  check("premier jour, bandeau déjà là : rien n'est marqué", un.a.libelles.length === 1 && !juger(un.a, s1.etat).enSoldes);
+  const v = await jourLu("skechers-sans-bandeau", "2027-01-02");
+  const s2 = suivreAccueil(suivreAccueil(null, v.lu).etat, (await jourLu("skechers", "2027-01-03")).lu);
+  const r = juger(un.a, s2.etat);
+  check("bandeau absent puis apparu : 12 offres de /promotions/ marquées, cas 1", v.a.libelles.length === 0 && r.enSoldes && r.cas === 1 && r.marques.size === 12, r);
+}
+
+console.log("SOLDES-2 — jugement (seuils inchangés)");
+{
+  const produits = Array.from({ length: 30 }, (_, i) => `p${i}`);
+  const offres = new Map(produits.slice(0, 12).map((p, i) => [p, [String(i)]]));
+  const prix = (baisses) => new Map(produits.map((p, i) => [p, { reference: 100, jour: i < baisses ? 70 : 100 }]));
+  const juger = (libelle, apparu, baisses, o = offres) => evaluerEnseigne({ edition: editions[0], pages: [], etiquettes: [], accueil: [{ libelle, page: "https://skechers.ma/promotions/", apparu, produits }], prix: prix(baisses), offres: o });
+  let r = juger("SOLDE D'HIVER", false, 0);
+  check("Skechers, premier jour, prix inchangés : rien n'est marqué", !r.enSoldes && r.marques.size === 0, r);
+  r = juger("SOLDE D'HIVER", true, 0);
+  check("libellé apparu pendant la fenêtre : marqué, cas 1", r.enSoldes && r.cas === 1 && r.marques.size === 12, r);
+  r = juger("SOLDE D'HIVER", false, 9);
+  check("pas apparu mais 30 % de baisse : marqué, cas 2", r.enSoldes && r.cas === 2, r);
+  check("générique, même apparu : baisse obligatoire", !juger("Super soldes", true, 0).enSoldes && juger("Super soldes", true, 9).cas === 2);
+  check("moins de 10 offres : jamais en soldes", !juger("SOLDE D'HIVER", true, 0, new Map([...offres].slice(0, 9))).enSoldes);
+}
+
+console.log("SOLDES-2 — message Discord");
+{
+  const ligne = (i) => `🏷️ Soldes repérées : Enseigne ${i}, « ${"x".repeat(80)} ». Marquées sur la page des soldes : non. https://e${i}.ma/`;
+  const { editions: m, reste } = separerEditions({ "edition-soldes-hiver-2027": "OUVERTE", ...Object.fromEntries(Array.from({ length: 28 }, (_, i) => [`edition-accueil-s${i}`, `${ligne(i)}\n${ligne(`${i}b`)}`])), autre: "z" });
+  check("alertes regroupées, sous la limite, aucune ligne perdue ni coupée", m[0] === "OUVERTE" && m.length < 8 && m.every((t) => t.length <= LIMITE_DISCORD) && m.slice(1).flatMap((t) => t.split("\n")).length === 56 && m.slice(1).every((t) => t.split("\n").every((l) => l.endsWith(".ma/"))) && reste.join() === "z", m.map((t) => t.length));
+}
+
+if (echecs) {
+  console.error(`\n${echecs} échec(s)`);
+  process.exit(1);
+}
+console.log("\nTous les essais SOLDES-2 (accueil) passent.");

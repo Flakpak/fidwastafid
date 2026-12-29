@@ -5,6 +5,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { creerBudget, creerClientIngestion, creerEffetsApi, empreinteJeton, traiterDepot } from "@fidwastafid/ingestion";
+import { ACCUEILS } from "@fidwastafid/ingestion/lib/evenements.mjs";
 import { marquerEvenements } from "@fidwastafid/ingestion/lib/evenementsBase.mjs";
 import { closePool, getPool } from "@fidwastafid/db";
 import { fermerPoolIngestion } from "../src/app/api/v1/_lib/ingestion/config.js";
@@ -182,6 +183,68 @@ try {
   await marquer("evt-a", "2027-03-01", undefined); // même sans champ (marquage coupé)
   e = await edition();
   check("01/03 : fermée à la fin de la fenêtre, même sans signal reçu", e.etat === "fermee" && e.fin === "2027-02-28" && e.motif === "fin_fenetre", e);
+
+  console.log("\naccueil des enseignes (amendement 75) — suivi, marquage, alertes");
+  const accueilDe = (libelles: { libelle: string; url?: string | null; n?: number }[], lecture = "complete") => ({
+    version: 1, lecture: "complete", pages: [], etiquettes: [],
+    accueil: { lecture, libelles: libelles.map((l) => ({ libelle: l.libelle, url: l.url ?? null, page: "https://gobebe.ma/", produits: Array.from({ length: l.n ?? 40 }, (_, i) => lien("evt-a", i)) })) },
+  });
+  const deposerAccueil = async (jour: string, evenements: unknown, source = "gobebe") => {
+    notes = {};
+    await client.query("begin");
+    await marquerEvenements(client, { source, enseigneId: enseignes.get("evt-a")!, evenements, jour, noter: (l: Record<string, string>) => Object.assign(notes, l) });
+    await client.query("commit");
+    return notes[`edition-accueil-${source}`] ?? "";
+  };
+  const HIVERNAL = [{ libelle: "SOLDE D'HIVER" }];
+  await vider();
+  await semer("evt-a");
+  let refuse = false;
+  await marquerEvenements(client, { source: "gobebe", enseigneId: enseignes.get("evt-a")!, evenements: { version: 1, lecture: "complete", pages: [], etiquettes: [] }, jour: "2027-01-02", noter: () => {} }).catch(() => (refuse = true));
+  check("source hors des cinq, sans accueil : toujours refusée", refuse);
+  let alerte = await deposerAccueil("2027-01-02", accueilDe(HIVERNAL));
+  check("premier jour : alerte mot pour mot, « à confirmer », rien de marqué", alerte === "🏷️ Soldes repérées : Enseigne A, « SOLDE D'HIVER ». Marquées sur la page des soldes : à confirmer. https://gobebe.ma/" && (await rattaches()) === 0 && (await edition()).etat === "surveillee", alerte);
+  check("pas de ligne quotidienne au résumé", !("evenement-gobebe" in notes), notes);
+  const suivi = async (jour: string) => (await constat("evt-a", jour)).detail.find((x: { signal: string }) => x.signal === "accueil");
+  check("gardé : libellé, lien, nature, première et dernière date", (({ libelle, url, nature, premier, dernier }) => JSON.stringify([libelle, url, nature, premier, dernier]))((await suivi("2027-01-02")).libelles[0]) === JSON.stringify(["SOLDE D'HIVER", null, "saison", "2027-01-02", "2027-01-02"]));
+  check("lendemain, prix inchangés : ni alerte, ni marquage", (await deposerAccueil("2027-01-03", accueilDe(HIVERNAL))) === "" && (await rattaches()) === 0);
+  await prixDuJour("evt-a", "2027-01-04", 12);
+  await deposerAccueil("2027-01-04", accueilDe(HIVERNAL));
+  c = await constat("evt-a", "2027-01-04");
+  check("30 % de baisse : en soldes, cas 2 (une seule enseigne n'ouvre pas)", c.en_soldes && c.cas === 2 && (await edition()).etat === "surveillee", c);
+  check("accueil en échec : ni fin annoncée, ni lecture complète", (await deposerAccueil("2027-01-05", accueilDe([], "echec"))) === "" && !(await constat("evt-a", "2027-01-05")).lecture_complete);
+  check("disparition : « Soldes terminées », une fois", (await deposerAccueil("2027-01-06", accueilDe([]))) === "🏷️ Soldes terminées : Enseigne A." && (await deposerAccueil("2027-01-07", accueilDe([]))) === "");
+
+  await vider();
+  await semer("evt-a");
+  await deposerAccueil("2027-01-02", accueilDe([]));
+  alerte = await deposerAccueil("2027-01-03", accueilDe([{ libelle: "Soldes d'hiver", url: "https://gobebe.ma/soldes/" }]));
+  e = await edition();
+  check("libellé apparu pendant la fenêtre : 12 offres, cas 1, édition ouverte, alerte « oui » avec son lien", (await rattaches()) === 12 && e.etat === "ouverte" && alerte === "🏷️ Soldes repérées : Enseigne A, « Soldes d'hiver ». Marquées sur la page des soldes : oui. https://gobebe.ma/soldes/", [alerte, e]);
+  check("rejoué le même jour : ni alerte ni ligne de plus", (await deposerAccueil("2027-01-03", accueilDe([{ libelle: "Soldes d'hiver" }]))) === "" && (await rattaches()) === 12);
+  await vider();
+  await semer("evt-a");
+  await deposerAccueil("2027-01-02", accueilDe([]));
+  alerte = await deposerAccueil("2027-01-03", accueilDe([{ libelle: "Super soldes" }]));
+  check("générique apparu, sans baisse : « non », rien de marqué", alerte.includes("Marquées sur la page des soldes : non.") && (await rattaches()) === 0, alerte);
+
+  // Sources jamais déposées, ou dont la collecte ne passe plus : citées une fois, au passage d'une autre.
+  const muettes: string[] = [];
+  for (const j of ["04", "05", "06", "07", "08"]) {
+    const t = await deposerAccueil(`2027-01-${j}`, accueilDe([]));
+    muettes.push(...t.split("\n").filter((l) => l.startsWith("🏷️ Accueil non lu")).map((l) => `${j} ${l}`));
+  }
+  const connues = Number((await un("select count(*) as n from enseignes where slug = any($1)", [Object.entries(ACCUEILS).filter(([s, a]) => a.url && s !== "gobebe").map(([s]) => s)])).n);
+  check("accueil non lu 3 jours de suite : chaque source citée une seule fois, le lendemain du 3e jour", muettes.length === connues && new Set(muettes).size === connues && muettes.every((l) => l.startsWith("05 ")), [connues, muettes.length, muettes[0]]);
+  await vider();
+  await semer("evt-a");
+  await marquer("evt-a", "2027-01-02", champ("evt-a"));
+  const sansAccueil = await constat("evt-a", "2027-01-02");
+  await vider();
+  await semer("evt-a");
+  await marquer("evt-a", "2027-01-02", { ...champ("evt-a"), accueil: { lecture: "echec", motif: "HTTP 403", libelles: [] } });
+  const enEchec = await constat("evt-a", "2027-01-02");
+  check("une des cinq sources, accueil refusé : même constat qu'avant ce lot", ["en_soldes", "cas", "offres", "compares", "en_baisse", "lecture_complete"].every((k) => sansAccueil[k] === enEchec[k]), [sansAccueil, enEchec]);
 
   console.log("\ntraitement complet d'un dépôt : publication inchangée, échec du marquage sans effet");
   await vider();

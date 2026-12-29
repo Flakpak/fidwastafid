@@ -606,6 +606,11 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 - ~~**Avant la BASCULE**~~ (fait) : répétition du chargement des données avec la commande de restauration (DATA-4r) ; arrêter le site en maintenance avant de restaurer sur la base en service.
 - Contrôler le 17/12 après 07:00 (Paris) la première récupération planifiée du NAS (Healthchecks `fws-nas`) et, le 20/12, la première sauvegarde de base planifiée (`fws-base`).
 
+### À faire — SOLDES-2 (amendement 75, PR en brouillon, non fusionnée)
+
+- Code prêt le 29/12, empilé sur `feat/offres-1` (PR #444) : à fusionner après elle. Mise en ligne visée le 31/12, seulement sur prompt de Kamel ; aucune migration. Détail et preuves : `docs/audits/SOLDES-2.md`.
+- Une enseigne dont le libellé est déjà là à la première lecture reste « à confirmer » : elle n’est marquée que si ses prix baissent.
+
 ### À faire — OFFRES-1 (PR #444, non fusionnée)
 
 - Tête du code au 28/12 : `08446464b093f67a6e4299c7fc985bef81792946`, `main` intégrée à `a12e9bb` ; seul ce commit de documentation la suit. 61 migrations après la mise en ligne (59 aujourd’hui).

@@ -792,6 +792,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 69 — Boutiques de marques et nouvelles enseignes.** Sources ajoutées à la collecte : De'Longhi, Skechers, Puma, Dolidol, King Jouet et Gobébé. Une source n'est ajoutée que si sa société est identifiée et si rien n'indique que ses promotions sont permanentes. Une source dont les prix barrés se révèlent permanents est suspendue. Pour un produit vendu en plusieurs tailles, coloris ou dimensions, le prix, le prix barré et le stock affichés sont ceux d'une même variante.
 
+**Amendement 75 — Soldes annoncées sur l'accueil.** Il complète le soixante-troisième. Un libellé écrit en texte sur l'accueil d'une enseigne, qui nomme la saison ou l'édition de l'événement, peut compter comme une annonce de l'enseigne. Il ne suffit pas seul : il faut aussi que ce libellé soit apparu pendant la fenêtre de l'événement, ou qu'une baisse de prix soit constatée selon la règle existante. Les offres rattachées sont celles de la page liée au libellé, ou à défaut celles de la page de promotions de l'enseigne. Un libellé vu hors de la fenêtre ne compte pas.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
