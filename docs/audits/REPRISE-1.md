@@ -28,7 +28,7 @@ Région de la machine GitHub contre échecs, job `pipeline`, 30 journaux du 01/1
 
 **Lien avec la région : probable, non prouvé.** us-west-2 et us-east-1 : 3 collectes en échec sur 4. Les huit autres régions : 1 sur 26. Mais 4 collectes seulement dans ces deux régions, une collecte réussie en us-west-2 (09/12, AB Maroc) et un échec ailleurs (eastus2, 10/12). Manque : une mesure depuis la même machine au même moment.
 
-**ETIMEDOUT en moins d'une seconde : mécanisme prouvé en laboratoire.** Node ne laissait que 250 ms à chaque adresse d'un site. Essai en conteneur, sans aucun site (`scripts/audit/reprise-1/adresses.mjs`), avec `fetch`, Node 22.24 et 24.24 :
+**ETIMEDOUT en moins d'une seconde : mécanisme prouvé en laboratoire.** Node ne laissait que 250 ms à chaque adresse d'un site. Essai en conteneur, sans aucun site (`apps/pipeline/tests/adresses-lentes.essai.mjs`), avec `fetch`, Node 22.24 et 24.24 :
 
 | Cas | 250 ms (avant) | 2 500 ms (maintenant) |
 |---|---|---|

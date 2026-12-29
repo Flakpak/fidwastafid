@@ -2,7 +2,7 @@
 // 3849) et boucle locale. À jouer dans un conteneur sans IPv6 :
 //   docker run --rm --cap-add NET_ADMIN -v <dépôt>/packages/robot:/src:ro -v <ce dossier>:/e:ro node:22-alpine sh -c \
 //     "apk add -q iproute2-tc; mkdir /robot; cp /src/*.mjs /src/package.json /robot/; cd /robot; npm i robots-parser@3.1.2;
-//      tc qdisc add dev lo root netem delay 300ms; node /e/adresses.mjs"
+//      tc qdisc add dev lo root netem delay 300ms; node /e/adresses-lentes.essai.mjs"
 // 300 ms par paquet sur la boucle locale : la connexion répond après 600 ms.
 import dns from "node:dns";
 import http from "node:http";

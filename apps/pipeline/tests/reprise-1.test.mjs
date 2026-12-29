@@ -55,7 +55,7 @@ function reseau(suite, options = {}) {
 const R = `${H}/robots.txt`;
 
 console.log("Délai par adresse");
-// Effet réel sur fetch, adresses lentes ou muettes : scripts/audit/reprise-1/adresses.mjs (conteneur, aucun site).
+// Effet réel sur fetch, adresses lentes ou muettes : apps/pipeline/tests/adresses-lentes.essai.mjs (conteneur, aucun site).
 check("2 500 ms par adresse, posés au chargement du client du robot", DELAI_PAR_ADRESSE_MS === 2500 && getDefaultAutoSelectFamilyAttemptTimeout() === 2500);
 
 console.log("C — seconde tentative");
