@@ -42,7 +42,7 @@ const RACINE = join(ICI, "..", "..", "..");
 const WORKFLOW = readFileSync(join(RACINE, ".github", "workflows", "pipeline-quotidien.yml"), "utf8");
 
 // ------------------------------------------------------------------
-console.log("robot — robots.txt injoignable : domaine abandonné après une seule tentative");
+console.log("robot — robots.txt injoignable : domaine abandonné, une seconde tentative seulement sans réponse (76ᵉ amendement)");
 const H = "https://exemple.ma";
 const panne = (code) => Object.assign(new TypeError("fetch failed"), { cause: { code } });
 const cas = [
@@ -54,9 +54,11 @@ const cas = [
 ];
 for (const [nom, reponse, cause] of cas) {
   const envois = [];
+  let t = 0;
   const client = creerClient({
     essaiSansSignature: true,
     delaiMinMs: 0,
+    horloge: { maintenant: () => t, dormir: async (ms) => void (t += ms) },
     envoyer: async (url) => {
       envois.push(url);
       if (url === `${H}/robots.txt`) {
@@ -68,12 +70,13 @@ for (const [nom, reponse, cause] of cas) {
   });
   const erreurs = [];
   for (let i = 0; i < 60; i++) erreurs.push(await leve(() => client.requeter(`${H}/rayon-${i}`)));
-  // 503 : deux réessais au plus (64ᵉ amendement) ; toute autre panne : une seule tentative.
-  const tentatives = cause === "HTTP 503" ? 3 : 1;
+  // 503 : deux réessais au plus (64ᵉ amendement) ; sans réponse : une seconde tentative (76ᵉ) ; toute autre panne : une seule.
+  const tentatives = cause === "HTTP 503" ? 3 : cause === "délai dépassé" ? 2 : 1;
+  const suite = { 1: "", 2: ", injoignable deux fois, cause inconnue", 3: " après 2 réessais" }[tentatives];
   check(`${nom} : ${tentatives} requête(s) vers robots.txt, aucune page demandée`, envois.length === tentatives && envois.every((u) => u === `${H}/robots.txt`));
   check(`${nom} : 60 URL refusées par RefusRobots.abandon`, erreurs.every((e) => e instanceof RefusRobots && e.abandon === true));
   const inj = client.incidents.filter((i) => i.type === "injoignable");
-  check(`${nom} : domaine compté une fois avec sa cause`, inj.length === 1 && inj[0].detail === `${H}/robots.txt (${cause}${tentatives === 3 ? " après 2 réessais" : ""})`);
+  check(`${nom} : domaine compté une fois avec sa cause`, inj.length === 1 && inj[0].detail === `${H}/robots.txt (${cause}${suite})`);
   check(`${nom} : aucun « refus » par URL`, client.incidents.filter((i) => i.type === "refus").length === 0);
 }
 {

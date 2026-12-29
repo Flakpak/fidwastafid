@@ -11,9 +11,12 @@ export const PLAFOND_ATTENTES_MS: number;
 export const RAISON_ABANDON: string;
 export const JETON_ROBOT: string;
 export const BUDGET_SOURCE_MS: number;
+/** Attente avant la seconde tentative d'un robots.txt sans réponse, et son plafond par job (76ᵉ amendement). */
+export const ATTENTE_ROBOTS_MS: number;
+export const PLAFOND_ATTENTES_ROBOTS_MS: number;
 /** Crawl-delay (s) du groupe qui s'applique au robot, ou null (absent, invalide, négatif, nul). */
 export function analyserCrawlDelay(contenu: string): number | null;
-export function creerBudgetTemps(options?: { budgetMs?: number; maintenant?: () => number }): { epuise: () => boolean; ecoule: () => number; budgetMs: number };
+export function creerBudgetTemps(options?: { budgetMs?: number; maintenant?: () => number; horsBudget?: () => number }): { epuise: () => boolean; ecoule: () => number; budgetMs: number };
 
 export class RefusRobots extends Error {
   constructor(url: string, raison: string);
@@ -41,7 +44,26 @@ export class HoteSuspendu extends RefusRobots {
 export function delaiRetryAfter(valeur: string | null | undefined, maintenant: number): number | null;
 
 /** `delaiMs` : délai de chaque tentative ; remplace `signal`, qui couperait l'attente d'un Retry-After. */
-export type OptionsRequete = RequestInit & { delaiMs?: number };
+export type OptionsRequete = RequestInit & {
+  delaiMs?: number;
+  /** Codes d'erreur normaux pour l'appelant : corps laissé intact, aucun constat de refus. */
+  attendus?: number[];
+};
+
+/** Ce qui permet de comprendre un refus (76ᵉ amendement) : adresses IP masquées, jamais de cookie. */
+export type Constat = {
+  adresse: string;
+  nature: "robots.txt" | "page";
+  heure: string;
+  statut: number;
+  entetes: Record<string, string>;
+  titre: string;
+  texte: string;
+  cause: string;
+  resume: string;
+  /** Le site est laissé jusqu'à la collecte suivante. */
+  arret: boolean;
+};
 
 export type Envoyer = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -67,6 +89,11 @@ export type OptionsClient = {
   budgetMs?: number;
   /** Total des mêmes attentes, tous hôtes et tous processus du run confondus. */
   plafondAttentesMs?: number;
+  /** Total des attentes avant une seconde tentative de robots.txt, pour le job `job`. */
+  plafondAttentesRobotsMs?: number;
+  job?: string;
+  /** Lecture d'une page de refus (tests). */
+  limitesRefus?: { octetsMax?: number; delaiMs?: number };
   maintenant?: () => number;
   delaiMinMs?: number;
   horloge?: { maintenant: () => number; dormir: (ms: number) => Promise<void> };
@@ -80,6 +107,9 @@ export type Client = {
   /** Crawl-delay déclaré (s) et intervalle appliqué (ms) par hôte, pour les hôtes dont robots.txt a été lu. */
   delais: () => Record<string, { crawlDelayS: number | null; intervalleMs: number }>;
   incidents: Incident[];
+  constats: Constat[];
+  /** Temps passé par ce client à attendre une seconde tentative de robots.txt. */
+  attenteRobotsMs: () => number;
   signe: () => boolean;
 };
 

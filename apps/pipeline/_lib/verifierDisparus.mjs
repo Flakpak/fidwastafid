@@ -12,7 +12,7 @@
 // sont jamais candidats : leur vu_le n'a pas de sens, ou rien n'est vérifiable.
 // ============================================================
 
-import { HoteSuspendu, requeter, SignatureImpossible } from "../robots.mjs";
+import { DISPARUE, RefusRobots, requeter, SignatureImpossible } from "../robots.mjs";
 import { apiCarrefour, slugCarrefour } from "./lienCarrefour.mjs";
 import { evaluerRemise } from "../remise.mjs";
 import { codeDepuisLien } from "../scraper-biougnach.mjs";
@@ -395,13 +395,14 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
 
 /**
  * Un GET par le client unique (robots.txt, signature, Retry-After), redirections suivies. Toute panne
- * devient `erreur`, avec `laisse` si le site est laissé pour ce run ; seule SignatureImpossible est levée.
+ * devient `erreur`, avec `laisse` si le site est laissé pour ce run (refus, ou robots.txt injoignable) ; seule SignatureImpossible est levée.
  */
 export async function ouvrir(url, envoyer = requeter) {
   try {
     const res = await envoyer(url, {
       method: "GET",
       delaiMs: DELAI_MS,
+      attendus: DISPARUE,
     });
     if (res.status !== 200) {
       await res.body?.cancel();
@@ -410,7 +411,8 @@ export async function ouvrir(url, envoyer = requeter) {
     return { code: 200, urlFinale: res.url || url, texte: await res.text() };
   } catch (err) {
     if (err instanceof SignatureImpossible) throw err;
-    if (err instanceof HoteSuspendu) return { erreur: err.raison, laisse: true };
+    // Site qui refuse, ou robots.txt injoignable : le robot s'arrête, il ne sait rien de l'offre (64ᵉ et 76ᵉ amendements).
+    if (err instanceof RefusRobots && err.abandon) return { erreur: err.raison, laisse: true };
     return { erreur: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message ?? "erreur réseau") };
   }
 }

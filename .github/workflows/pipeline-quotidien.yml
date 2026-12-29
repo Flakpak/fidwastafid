@@ -1736,8 +1736,10 @@ jobs:
 
   # ----------------------------------------------------------------------
   # NOUVELLES ENSEIGNES (lot SRC-8, 69ᵉ amendement) : De'Longhi, Puma, Dolidol, King Jouet et Gobébé, en même temps que le job
-  # « pipeline », pour que celui-ci reste sous ses 70 minutes. 18 minutes de lecture au plus (budgets de sourcesSrc8.mjs),
-  # puis les photos. Même modèle que les sources du job « pipeline » : chaque enseigne isolée, même interrupteur
+  # « pipeline », pour que celui-ci reste sous ses 70 minutes. 25 minutes de lecture au plus (budgets de sourcesSrc8.mjs),
+  # puis les photos. Un robots.txt sans réponse est redemandé une fois, deux minutes plus tard (76ᵉ amendement) : les limites
+  # des étapes de lecture comptent ces deux minutes. 4 minutes d'attente au plus dans ce job, au lieu de 10, pour rester
+  # sous 35. Même modèle que les sources du job « pipeline » : chaque enseigne isolée, même interrupteur
   # SOURCES_COUPEES. Limites par étape : une enseigne bloquée ne prend pas le temps des autres.
   # Les offres déposées après l'étape de publication du job « pipeline » sont publiées par la collecte suivante.
   # ----------------------------------------------------------------------
@@ -1746,6 +1748,8 @@ jobs:
     if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' && !inputs.simuler_echec }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      ATTENTES_ROBOTS_MAX_MIN: "4"
     permissions:
       contents: read
       issues: write
@@ -1768,7 +1772,7 @@ jobs:
 
       - name: Scraping De'Longhi (Shopify products.json)
         id: scraping_delonghi
-        timeout-minutes: 2
+        timeout-minutes: 5
         continue-on-error: true
         run: |
           set -o pipefail
@@ -1831,7 +1835,7 @@ jobs:
 
       - name: Scraping Puma (PrestaShop, HTML puis taille sur la fiche)
         id: scraping_puma
-        timeout-minutes: 6
+        timeout-minutes: 9
         continue-on-error: true
         run: |
           set -o pipefail
@@ -1894,7 +1898,7 @@ jobs:
 
       - name: Scraping Dolidol (Store API WooCommerce puis dimension sur la fiche)
         id: scraping_dolidol
-        timeout-minutes: 3
+        timeout-minutes: 6
         continue-on-error: true
         run: |
           set -o pipefail
@@ -1957,7 +1961,7 @@ jobs:
 
       - name: Scraping King Jouet (WooCommerce, HTML puis stock sur la fiche)
         id: scraping_king_jouet
-        timeout-minutes: 9
+        timeout-minutes: 19
         continue-on-error: true
         run: |
           set -o pipefail
@@ -2020,7 +2024,7 @@ jobs:
 
       - name: Scraping Gobébé (Store API WooCommerce)
         id: scraping_gobebe
-        timeout-minutes: 3
+        timeout-minutes: 6
         continue-on-error: true
         run: |
           set -o pipefail
@@ -2131,7 +2135,8 @@ jobs:
   # ----------------------------------------------------------------------
   # SKECHERS (lot SRC-8, 69ᵉ amendement) : le site demande 60 s entre deux requêtes, photos comprises. Dans le job
   # « pipeline », ses minutes d'attente s'ajouteraient aux 70 disponibles. Ici elles passent en même temps que les autres
-  # sources : 7 minutes au plus de lecture, 8 au plus d'insertion. Les offres déposées avant l'étape de publication du job
+  # sources : 9 minutes au plus de lecture (dont 2 si le robots.txt est redemandé), 8 au plus d'insertion.
+  # Les offres déposées avant l'étape de publication du job
   # « pipeline » partent le jour même, les autres le lendemain.
   # ----------------------------------------------------------------------
   skechers:
@@ -2139,6 +2144,8 @@ jobs:
     if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' && !inputs.simuler_echec }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      ATTENTES_ROBOTS_MAX_MIN: "2"
     permissions:
       contents: read
     steps:
@@ -2160,7 +2167,7 @@ jobs:
 
       - name: Scraping Skechers (WooCommerce, HTML, Crawl-delay 60 s)
         id: scraping_skechers
-        timeout-minutes: 7
+        timeout-minutes: 9
         continue-on-error: true
         run: |
           set -o pipefail

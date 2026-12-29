@@ -8,7 +8,7 @@
 // (Shopify /products.json, WooCommerce Store API, PrestaShop, Yves Rocher). Toute requête passe par le
 // client signé du robot (robots.txt lu avant tout, User-Agent déclaré, intervalle = max(1 s, Crawl-delay)).
 //
-// Budget de temps : 15 minutes par source. Épuisé, le collecteur s'arrête et garde ce qu'il a lu ; la
+// Budget de temps : 15 minutes par source, ou `budgetMs` de son registre. Épuisé, le collecteur s'arrête et garde ce qu'il a lu ; la
 // trace porte `partielCrawlDelay` (pipeline_runs.cause = « partiel_crawl_delay », ni échec ni alerte).
 // Le délai n'est jamais réduit. Page 1 en échec (robots.txt injoignable, 403, défi, réseau) : sortie en
 // erreur, la source est suspendue pour le run et l'alerte part (étape du workflow). Jamais de contournement.
@@ -20,10 +20,10 @@
 import { mkdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
-import { requeter, delais, creerBudgetTemps } from "./robots.mjs";
+import { DISPARUE, requeter, delais, creerBudgetTemps, noterDegradee } from "./robots.mjs";
 import { SOURCES_SRC5 } from "./_lib/sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
-import { SOURCES_SRC8, entreesDuJour, modeleDuLien } from "./_lib/sourcesSrc8.mjs";
+import { SOURCES_SRC8, dernierePageAnnoncee, entreesDuJour, modeleDuLien, pagesDuJour } from "./_lib/sourcesSrc8.mjs";
 import { parsePresta16, parsePuma, parseWooHtml } from "./_lib/collecteSrc5.mjs";
 import { termeNonNeuf } from "./_lib/produitNeuf.mjs";
 import { termePirate } from "./_lib/produitPirate.mjs";
@@ -46,11 +46,11 @@ const LECTEURS_HTML = { yvesrocher: parseYvesRocher, prestashop: parsePrestashop
 const LIMITE_SHOPIFY = 250;
 const PAR_PAGE_WOO = 100;
 
-async function obtenir(url, accept) {
-  const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: 60_000 });
+async function obtenir(url, accept, attendus) {
+  const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: 60_000, attendus });
   if (!res.ok) {
     await res.body?.cancel();
-    throw new Error(`HTTP ${res.status} sur ${url}`);
+    throw Object.assign(new Error(`HTTP ${res.status} sur ${url}`), { statut: res.status });
   }
   return res;
 }
@@ -106,6 +106,8 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
       signaux?.produitsShopify(payload.products, cfg.domaine);
       if (page === max) etat.plafond = true;
     }
+  } else if (cfg.pagesParJour) {
+    await lireListeParTranches(source, cfg, etat, { lire, budget, jour, ajouter, journaliser });
   } else if (cfg.methode === "woo") {
     let totalPages = 1;
     for (let page = 1; page <= max; page++) {
@@ -156,6 +158,68 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
 }
 
 /**
+ * Liste trop longue pour une journée (King Jouet, REPRISE-1) : la page 1, qui annonce le nombre de pages, puis la tranche du
+ * jour. La liste s'arrête à `budgetListeMs`, jamais les fiches. Une page au-delà de la fin (404, ou vide) : la liste a
+ * raccourci depuis la page 1, ce n'est ni un échec ni une alerte. Aucune expiration par absence.
+ */
+async function lireListeParTranches(source, cfg, etat, { lire, budget, jour, ajouter, journaliser }) {
+  const [entree] = cfg.entrees;
+  etat.plafond = true;
+  /** HTML de la page, ou null si la lecture de la liste s'arrête là. */
+  const lirePage = async (url) => {
+    journaliser(`📄 Page : ${url}`);
+    etat.requetes++;
+    let html;
+    try {
+      html = await lire(url, "text/html,application/xhtml+xml", url === entree ? undefined : DISPARUE);
+    } catch (err) {
+      if (url === entree) throw err; // page 1 : source inexploitable
+      if (DISPARUE.includes(err.statut)) journaliser("   (page absente — fin de la liste)");
+      else {
+        journaliser(`   ::warning::page en échec (${err.message}) — arrêt de la pagination.`);
+        etat.interrompu = true;
+      }
+      return null;
+    }
+    const lu = LECTEURS_HTML[cfg.methode](html, source, cfg, url);
+    ajouter(lu, lu.lus);
+    if (lu.lus > 0) return html;
+    journaliser("   (page vide — fin de la liste)");
+    return null;
+  };
+  const premiere = await lirePage(entree);
+  if (premiere === null) return;
+  const total = dernierePageAnnoncee(premiere, entree);
+  if (total === null) {
+    // Jamais un nombre de pages supposé : la page 1 est lue, le reste est signalé (parcours interrompu).
+    journaliser("   ::warning::pagination de la page 1 illisible : nombre de pages inconnu, seule la page 1 est lue.");
+    etat.interrompu = true;
+    return;
+  }
+  const { tranches, rang, pages } = pagesDuJour({ total, parJour: cfg.pagesParJour, jour });
+  // Tranche de fiches décalée une fois la liste entière parcourue : sinon la même tranche de liste retrouverait toujours la même.
+  etat.jourFiches = Math.floor(jour / tranches);
+  journaliser(`📚 Liste de ${total} page(s) : tranche ${rang + 1} sur ${tranches}${pages.length ? `, pages ${pages[0]} à ${pages.at(-1)}` : ""}.`);
+  for (const [i, n] of pages.entries()) {
+    if ((budget.ecoule?.() ?? 0) >= cfg.budgetListeMs || budget.epuise()) {
+      etat.partiel = true;
+      etat.motifPartiel = `${cfg.budgetListeMs / 60_000} minutes prévues pour la liste épuisées, ${pages.length - i} page(s) non lue(s)`;
+      journaliser(`   ⏱️ ${etat.motifPartiel} : les fiches sont lues maintenant.`);
+      return;
+    }
+    if ((await lirePage(`${entree}page/${n}/`)) === null) return;
+  }
+}
+
+/** Arrêtée (temps ou panne) avant d'avoir lu une seule fiche alors qu'elle devait en lire : rien n'a pu être publié. */
+export function arreteeSansFiche({ fiches: f, partiel, interrompu }) {
+  if (!f || !(partiel || interrompu)) return false;
+  const lues = f.enStock + f.epuisees + f.disparues + f.prixDifferent + f.illisibles + f.sansRemise;
+  return lues === 0 && f.lues + f.nonLues > 0;
+}
+export const motifSansFiche = ({ fiches }) => `arrêtée avant d'avoir lu une seule fiche, ${fiches.lues + fiches.nonLues} candidate(s) non lue(s)`;
+
+/**
  * Un modèle déjà en ligne garde son coloris : les autres ne sont pas proposés (65ᵉ et 69ᵉ amendements). L'offre en ligne
  * elle-même reste dans l'archive, marquée, et c'est elle qu'`unParModele` garde.
  */
@@ -192,11 +256,11 @@ export function garderUnParModele(etat, cle, journaliser = console.log) {
  * stock est connu restent « revues » ; la lecture n'est donc jamais complète et n'autorise aucune expiration par absence.
  */
 export async function lireStockSurFiche(source, etat, { lire, budget, enLigne = null, modele, journaliser = console.log }) {
-  const lireTexte = async (url, accept) => {
-    const r = await lire(url, accept);
+  const lireTexte = async (url, accept, attendus) => {
+    const r = await lire(url, accept, attendus);
     return typeof r === "string" ? r : r.corps; // WooCommerce : { corps, totalPages }
   };
-  const lus = await confirmerStock(etat.deals, { lire: lireTexte, budget, enLigne, modele, journaliser, lireFiche: (html, lien, categorie) => lireFicheSource(source, html, lien, categorie) });
+  const lus = await confirmerStock(etat.deals, { lire: lireTexte, budget, enLigne, modele, journaliser, ...(etat.jourFiches === undefined ? {} : { maintenant: etat.jourFiches * 86_400_000 }), lireFiche: (html, lien, categorie) => lireFicheSource(source, html, lien, categorie) });
   const { bilan } = lus;
   // Prix par variante : le relevé est celui de la variante retenue, avec son titre et son lien ; jamais celui de la liste.
   for (const d of lus.deals.filter((x) => x.a_variantes === true && x.disponible === true)) {
@@ -247,8 +311,8 @@ export async function chargerDejaEnLigne(source, { acces = null } = {}) {
 
 /** Lecteur réseau : texte du corps ; Woo : { corps, totalPages }. */
 function lecteurReseau(cfg) {
-  return async (url, accept) => {
-    const res = await obtenir(url, accept);
+  return async (url, accept, attendus) => {
+    const res = await obtenir(url, accept, attendus);
     const corps = await res.text();
     return cfg.methode === "woo" ? { corps, totalPages: res.headers.get("x-wp-totalpages") } : corps;
   };
@@ -327,8 +391,9 @@ async function main() {
   const crawlDelayS = d?.crawlDelayS ?? null;
   console.log(
     `⏱️ Crawl-delay ${source} : ${crawlDelayS === null ? "non déclaré" : `${crawlDelayS} s`}, intervalle appliqué ${(d?.intervalleMs ?? 1000) / 1000} s, ` +
-      `${etat.requetes} requête(s) de collecte en ${Math.round((Date.now() - debut) / 1000)} s${etat.partiel ? " — PARTIEL (budget de 15 minutes épuisé)" : ""}`
+      `${etat.requetes} requête(s) de collecte en ${Math.round((Date.now() - debut) / 1000)} s${etat.partiel ? ` — PARTIEL (${budget.epuise() || !etat.motifPartiel ? `budget de ${budget.budgetMs / 60_000} minutes épuisé` : etat.motifPartiel})` : ""}`
   );
+  if (arreteeSansFiche(etat)) noterDegradee(source, motifSansFiche(etat));
 
   const now = new Date().toISOString();
   const deals = etat.deals.map((x) => ({
