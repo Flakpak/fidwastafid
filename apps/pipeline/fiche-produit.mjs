@@ -13,7 +13,7 @@
 // ============================================================
 
 import * as cheerio from "cheerio";
-import { requeter } from "./robots.mjs";
+import { DISPARUE, requeter } from "./robots.mjs";
 
 const TIMEOUT_MS = 10_000;
 const MAX_LONGUEUR = 1000;
@@ -83,7 +83,7 @@ function tronquer(texte, max = MAX_LONGUEUR) {
 export async function extraireDescription(lienFiche) {
   let res;
   try {
-    res = await requeter(lienFiche, { headers: { "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: TIMEOUT_MS });
+    res = await requeter(lienFiche, { headers: { "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: TIMEOUT_MS, attendus: DISPARUE });
   } catch (err) {
     console.error(`  ⚠️  fiche-produit [fetch] ${lienFiche} — ${err.message}`);
     return null;

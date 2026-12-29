@@ -21,8 +21,10 @@ const leve = async (f) => {
 /** Faux réseau : `pages` = { url: [statut, corps, en-têtes] }, 200 par défaut. */
 function reseau(pages, dossier = null) {
   const envois = [];
+  let t = Date.now(); // les attentes (Retry-After, seconde tentative) sont simulées
   const client = creerClient({
     essaiSansSignature: true,
+    horloge: { maintenant: () => t, dormir: async (ms) => void (t += ms) },
     delaiMinMs: 0, // délai par hôte éprouvé à part (web-bot-auth.test.mjs)
     dossier,
     envoyer: async (url, options) => {
