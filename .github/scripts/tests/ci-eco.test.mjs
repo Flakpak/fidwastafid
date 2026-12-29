@@ -22,7 +22,7 @@ test("migrations : base et serveur complets", () => {
   for (const d of ["migrations", "migrations-auth", "migrations-serveur"]) assert.deepEqual(essais(`packages/db/${d}/0099_x.sql`), ["qualite", "integration", "migrations", "image", "ops", "base"]);
 });
 test("coupure : seulement si Caddy change réellement", () => {
-  for (const f of ["ops/vps/provision.sh", "ops/vps/verifier.sh", "ops/vps/ci/caddy-essai.sh", "ops/caddy/tests/derniere-version-test.sh"]) {
+  for (const f of ["ops/vps/provision.sh", "ops/vps/verifier.sh", "ops/vps/bin/fws-caddy-deployer", "ops/vps/bin/fws-caddy-commun", "ops/vps/ci/caddy-essai.sh", "ops/caddy/tests/derniere-version-test.sh"]) {
     assert.ok(!essais(f).includes("coupure"), f);
     assert.ok(essais(f).includes("caddy"), f);
   }

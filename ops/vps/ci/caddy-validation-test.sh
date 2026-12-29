@@ -3,7 +3,7 @@
 # Sur un runner GitHub (Linux, root, Docker) : provision.sh est lancé pour de vrai (site_fichiers puis site_demarrer),
 # avec un faux « tailscale » (127.0.0.1) et un faux « systemctl », des certificats fabriqués et le vrai Caddyfile.
 #   1. configuration valide : installée, Caddy démarre ;
-#   2. configuration valide, même image : Caddy redémarré (la configuration n'est lue qu'au démarrage) ;
+#   2. rien de changé : Caddy n'est PAS redémarré (CADDY-4 ; chaque changement est essayé par caddy-empreinte-test.sh) ;
 #   3. configuration INVALIDE : provision.sh échoue avec un message clair, rien n'est installé dans /etc/fidwastafid
 #      (Caddyfile et Compose inchangés) et le Caddy en service n'est ni recréé ni redémarré, il répond toujours.
 # Détruit /etc/fidwastafid : réservé au runner (variable CI exigée).
@@ -79,16 +79,16 @@ ID1="$(caddy_id)"; D1="$(demarre "$ID1")"
 [ -n "$ID1" ] && v=0 || v=1
 verifier "conteneur Caddy en service" "$v"
 
-# --- 2. configuration valide, même image : redémarrage -------------------------------------------
-echo "== 2. configuration valide, même image : Caddy redémarré pour relire la configuration"
+# --- 2. rien de changé : aucun redémarrage -------------------------------------------------------
+echo "== 2. rien de changé : Caddy non redémarré"
 sleep 1
 rc=0; provisionner "$RACINE/ops/vps" || rc=$?
 verifier "provision.sh réussit" "$rc"
 repond && v=0 || v=1
 verifier "Caddy répond" "$v"
 ID2="$(caddy_id)"; D2="$(demarre "$ID2")"
-[ "$ID2" = "$ID1" ] && [ "$D2" != "$D1" ] && v=0 || v=1
-verifier "même conteneur, redémarré une fois" "$v"
+[ "$ID2" = "$ID1" ] && [ "$D2" = "$D1" ] && v=0 || v=1
+verifier "même conteneur, même heure de démarrage" "$v"
 
 # --- 3. configuration invalide -----------------------------------------------------------------
 echo "== 3. configuration invalide : provision.sh échoue, Caddy en service intact"

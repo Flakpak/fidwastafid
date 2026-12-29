@@ -3,6 +3,7 @@
 # - essai de l'image de compose-fws.yml (une seule définition, lue par ops/vps/ci/caddy-image.sh) : tout écart échoue ;
 # - CADDY-3 : fws-verifier lit l'image, le condensat et la version de Caddy en service ;
 # - CADDY-2 : provision.sh valide la configuration avec l'image prévue avant toute installation ;
+# - CADDY-4 : fws-appliquer ne redémarre Caddy que si ce qu'il a lu à son démarrage a changé ;
 # et seulement si Caddy change réellement (image, Caddyfile, Compose) :
 # - durée de coupure mesurée lors du changement d'image (installation et retour arrière) ;
 # - comparaison avec l'ancienne image caddy:2.10 (écarts affichés, jamais bloquants) ;
@@ -38,6 +39,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # l'essai CADDY-4 part des scripts de main d'avant ce lot (commit figé)
 
       - name: Référence de l'image prévue
         id: ref
@@ -51,6 +54,9 @@ jobs:
 
       - name: provision.sh avec une configuration valide, puis invalide (le Caddy en service reste intact) (CADDY-2)
         run: sudo env CI=true bash ops/vps/ci/caddy-validation-test.sh
+
+      - name: "Caddy redémarré seulement si ce qu'il a lu a changé ; refus et retour automatique du déployeur, vrais conteneurs (CADDY-4)"
+        run: sudo env CI=true bash ops/vps/ci/caddy-empreinte-test.sh
 
       # après la validation : la coupure laisse l'étiquette fws-caddy:actuel sur l'ancienne image
       - name: Coupure mesurée (installation puis retour arrière)

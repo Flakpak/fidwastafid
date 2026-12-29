@@ -34,6 +34,17 @@ Fenêtres interdites : `ops/securite/fenetres.sh` (installé en `/usr/local/lib/
 déclenchée par le serveur à 09:17 UTC (`fws-taches securite`), cron GitHub en secours
 (décisions testées : `ops/securite/tests/`). PostgreSQL : analyse et alerte seulement. Essais : `ci/caddy-deployer-test.sh`.
 
+### Redémarrage de Caddy et raison d'un refus (CADDY-4)
+- `provision.sh` ne redémarre Caddy que si ce qu'il a lu à son dernier démarrage a changé : image, Compose, Caddyfile, certificat, clé,
+  autorité Cloudflare. Empreintes dans `/var/lib/fidwastafid/caddy-empreinte` (root, 0600), notées par celui qui démarre Caddy
+  (`provision.sh` ou `fws-caddy-deployer`, fonctions de `bin/fws-caddy-commun`). Empreinte absente ou douteuse, conteneur arrêté ou démarré
+  par autre chose (redémarrage du serveur, mise à jour de Docker) : Caddy redémarre une fois.
+- Refus d'une image : le message Discord dit si c'est l'image ou la configuration ; la raison donnée par Caddy est dans
+  `fws-verifier --logs-site`, sans secret. Le refus est réessayé quand le déployeur, la configuration ou les certificats ont changé.
+- Pas de rechargement à chaud : `caddy reload` demande l'interface d'administration, désactivée. Le signal USR1 marche sans elle, mais le
+  conteneur garde l'ancien fichier (`install` crée un nouveau fichier, le montage suit l'ancien) et annonce pourtant un succès.
+- Essai : `ci/caddy-empreinte-test.sh [image]` (vrais `fws-appliquer`, `provision.sh`, déployeur et conteneurs, machine jetable).
+
 ## Sonde du site (APRES-BASCULE-1)
 `bin/fws-sonde-site` (`fws-sonde-site.timer`, toutes les 5 minutes) ouvre `https://fidwastafid.com` et `/api/sante` par Cloudflare, puis envoie un
 signal à Healthchecks.io (secret `hc-site`). Site en échec deux fois de suite, ou maintenance de plus de 2 heures : aucun signal, c'est
