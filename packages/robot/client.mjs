@@ -59,8 +59,8 @@ export const REESSAIS_MAX = 2;
 /** Attente après un 429 ou un 503 sans Retry-After lisible. */
 export const ATTENTE_SANS_RETRY_AFTER_MS = 10_000;
 /**
- * Plafond des attentes demandées par les sites (429, 503), au total pour toute la collecte : le job
- * GitHub s'arrête à 45 minutes. L'attente normale (une seconde, Crawl-delay) n'y compte pas.
+ * Plafond des attentes demandées par les sites (429, 503), au total pour toute la collecte : les jobs
+ * GitHub ont une limite (pipeline-quotidien.yml). L'attente normale (une seconde, Crawl-delay) n'y compte pas.
  */
 export const PLAFOND_ATTENTES_MS = 8 * 60 * 1000;
 /** Durée de vie maximale d'un robots.txt lu. */

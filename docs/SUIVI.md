@@ -611,6 +611,9 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 
 - Code prêt le 29/12, empilé sur `feat/offres-1` (PR #444) : à fusionner après elle. Mise en ligne visée le 31/12, seulement sur prompt de Kamel ; aucune migration. REPRISE-1 et `feat/offres-1` (`1fddf42`) intégrées le 29/12. Détail et preuves : `docs/audits/SOLDES-2.md`.
 - Une enseigne dont le libellé est déjà là à la première lecture reste « à confirmer » : elle n’est marquée que si ses prix baissent.
+- Limites des jobs relevées sur accord de Kamel : `pipeline` 85 min (70 avant), `nouvelles-enseignes` 45 (35 avant), `skechers` 20 inchangé. Pires cas : 69 min, 35 min 46 et 15 min 57.
+- Second essai des accueils depuis GitHub, 29/12 : 26 lus sur 27 demandés. Inwi et Biougnach n’ont pas d’accueil lisible.
+- À décider, dans un lot à part (`fws-appliquer`) : le contrôle de 07:00 part avant la fin d’une collecte longue et signale à tort des sources ; proposition, 07:45.
 
 ### À faire — OFFRES-1 (PR #444, non fusionnée)
 

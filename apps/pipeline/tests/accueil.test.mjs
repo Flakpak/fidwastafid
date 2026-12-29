@@ -148,6 +148,7 @@ console.log("SOLDES-2 — temps des accueils, plafonné par job");
 {
   const dossier = mkdtempSync(join(tmpdir(), "accueil-temps-"));
   try {
+    check("nouvelles-enseignes (60 s) : King Jouet a ses 15 s", creerTempsAccueils({ ACCUEILS_MAX_S: "60" }).delai() === 15_000);
     const env = { ACCUEILS_MAX_S: "12", RUNNER_TEMP: dossier };
     const t = creerTempsAccueils(env);
     check("une page : la moitié du temps au plus, 15 s au plus", t.delai() === 6000 && creerTempsAccueils({ ACCUEILS_MAX_S: "180" }).delai() === 15_000 && creerTempsAccueils({}).delai() === 15_000);
@@ -185,7 +186,7 @@ console.log("SOLDES-2 — parité : rien à lire, trace inchangée");
   check("interrupteur coupé", (await avecAccueil("gobebe", trace, { ...o, actif: false })) === trace && !accueilPrevu("gobebe", { jour: JOUR, actif: false }));
   check("hors fenêtre (25/12, 01/03)", (await avecAccueil("gobebe", trace, { ...o, jour: "2026-12-25", actif: true })) === trace && (await avecAccueil("gobebe", trace, { ...o, jour: "2027-03-01", actif: true })) === trace);
   check("hors d'un workflow de collecte", (await avecAccueil("gobebe", trace, { ...o, env: {}, actif: true })) === trace);
-  check("source sans accueil utile", (await avecAccueil("bringo-casablanca", trace, { ...o, actif: true })) === trace);
+  for (const s of ["bringo-casablanca", "biougnach", "inwi"]) check(`${s}, sans accueil utile : aucune lecture, collecte inchangée`, (await avecAccueil(s, trace, { ...o, actif: true })) === trace);
   const dossier = mkdtempSync(join(tmpdir(), "accueil-"));
   try {
     const fichier = join(dossier, "2027-01-05_06-00_gobebe.json");

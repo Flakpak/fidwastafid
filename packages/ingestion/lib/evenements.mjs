@@ -41,7 +41,7 @@ export const SOURCES_MARQUABLES = {
  */
 export const ACCUEILS = {
   "bringo-casablanca": { url: null, raison: "place de marché : l'accueil est celui de Bringo, pas celui de Carrefour (lu par la source carrefour)" },
-  inwi: { url: "https://inwi.ma/particuliers", promotions: "catalogue" },
+  inwi: { url: null, raison: "accueil rempli par script, sans texte lisible sans navigateur" },
   universparadiscount: { url: "https://universparadiscount.ma/", promotions: "catalogue" },
   kiabi: { url: "https://kiabi.ma/", promotions: null },
   carrefour: { url: "https://carrefour.ma/", promotions: "catalogue" },

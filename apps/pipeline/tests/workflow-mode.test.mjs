@@ -51,10 +51,12 @@ for (const nom of ["pipeline", "nouvelles-enseignes", "skechers", "message-fin",
 }
 check("alerte-sources : dépend de verification-sources réussi", /needs: verification-sources/.test(jobs["alerte-sources"]) && /verification-sources\.result == 'success'/.test(jobs["alerte-sources"]));
 
-// SOLDES-2 : le temps des accueils est plafonné dans chaque job de collecte ; les limites des jobs ne bougent pas.
-for (const [nom, limite, secondes] of [["pipeline", 70, 180], ["nouvelles-enseignes", 35, 12], ["skechers", 20, 90]]) {
+// SOLDES-2 : le temps des accueils est plafonné dans chaque job de collecte, dont la limite est dite ici.
+for (const [nom, limite, secondes] of [["pipeline", 85, 180], ["nouvelles-enseignes", 45, 60], ["skechers", 20, 90]]) {
   check(`${nom} : ${secondes} s d'accueils au plus, limite de ${limite} min`, new RegExp(`^ {4}timeout-minutes: ${limite}$`, "m").test(jobs[nom]) && (jobs[nom].match(/^ {6}ACCUEILS_MAX_S: "(\d+)"$/m) ?? [])[1] === String(secondes) && jobs[nom].match(/^ {4}env:$/gm).length === 1);
 }
+
+check("l'alerte « coupée avant la fin » donne la vraie limite des nouvelles enseignes", texte.includes("(limite : 45 minutes)"));
 
 // ───── 3. le script lui-même (curl simulé : rien ne sort de la machine)
 {
@@ -83,7 +85,7 @@ for (const [nom, limite, secondes] of [["pipeline", 70, 180], ["nouvelles-enseig
 
 // ───── 4. inchangé
 check("aucune étape ne redonne les secrets Supabase ou d'ingestion", !/^[ \t]{6,}(DATABASE_URL|SUPABASE_URL|SUPABASE_SECRET_KEY|INGESTION_[A-Z_]+):/m.test(sansCommentaires));
-check("délai du job pipeline : 70 minutes", /^ {4}timeout-minutes: 70$/m.test(jobs.pipeline));
+check("délai du job pipeline : 85 minutes", /^ {4}timeout-minutes: 85$/m.test(jobs.pipeline));
 check("version de Node inchangée : 22", (sansCommentaires.match(/node-version: 22/g) ?? []).length >= 3 && !/node-version: 24/.test(sansCommentaires));
 check("les secrets de la collecte (clé du robot, webhook Discord) restent donnés", /WEB_BOT_AUTH_PRIVATE_KEY: \$\{\{ secrets\.WEB_BOT_AUTH_PRIVATE_KEY \}\}/.test(env) && /DISCORD_ALERTE_WEBHOOK/.test(sansCommentaires));
 
