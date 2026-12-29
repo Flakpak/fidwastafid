@@ -65,6 +65,8 @@ export function libellesAccueil(html, base, editions) {
   if (texteDe("body").length < TEXTE_MIN_PAGE || liensDe($, base).length < LIENS_MIN_PAGE) return null;
   const natures = new Map();
   for (const e of $("body *").toArray()) {
+    // Menu ou suite de liens : des textes distincts mis bout à bout, « Essentiels d'Hiver … Soldes » n'est écrit nulle part.
+    if ($(e).find("a[href]").length > 1 || $(e).find("li").length > 1) continue;
     const texte = texteDe(e);
     const nature = texte && texte.length <= TEXTE_MAX ? natureLibelle(texte, editions) : null;
     if (nature) natures.set(e, { texte, nature });

@@ -53,6 +53,8 @@ console.log("SOLDES-2 — textes visibles");
   check("texte long : ignoré", lus(`<p>Les Soldes d'hiver arrivent chez nous et nous vous proposons une sélection de produits pour toute la famille</p>`).length === 0);
   const m = lus(`<div><a href="/collections/soldes?x=1#haut"><b>Soldes d'hiver</b></a></div><p>Soldes d’hiver !</p><a href="https://autre.ma/s">SOLDES</a><a href="/">Soldes 2027</a>`);
   check("lien le plus proche ; doublon de casse et de ponctuation réuni ; autre site et accueil : sans lien ; édition d'abord", JSON.stringify(m.map((l) => [l.nature, l.url])) === JSON.stringify([["edition", null], ["saison", "https://boutique.ma/collections/soldes?x=1"], ["generique", null]]), m);
+  const mojaa = lus(`<nav><ul><li><a href="/collections/essentiels-d-hiver">Essentiels d’Hiver</a></li><li><a href="/collections/sports">Sports</a></li><li><a href="/collections/outlet">Soldes</a></li></ul></nav><div><span><a href="/h">Hiver</a> <a href="/s">Soldes</a></span></div><ul><li>Hiver</li><li>Soldes</li></ul>`);
+  check("Mojaa (menu réel, essai du 29/12) : les entrées d'un menu ne forment jamais un libellé", mojaa.length === 1 && mojaa[0].nature === "generique" && mojaa[0].url === "https://boutique.ma/collections/outlet", mojaa);
   check("titre d'un produit : pas une annonce", lus(`<a href="/products/pull">Pull Soldes d'hiver</a><a href="/produit/sac/">Soldes : sac</a>`).length === 0);
   check("page vide ou sans liens : null, pas « aucun libellé »", libellesAccueil("<html><body><div id=root></div></body></html>", "https://x.ma/", editions) === null && libellesAccueil(`<body>${"maintenance ".repeat(40)}</body>`, "https://x.ma/", editions) === null);
 }
