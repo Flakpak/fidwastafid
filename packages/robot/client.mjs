@@ -273,7 +273,7 @@ export function creerClient({
     noterConstat({ ...c, resume: resumeRefus(c), arret });
     console.log(`::warning::robots — refus ${c.nature} ${c.adresse} : ${resumeRefus(c)} | en-têtes ${JSON.stringify(c.entetes)} | titre « ${c.titre} » | texte « ${c.texte} »`);
   };
-  /** Dernière réponse 429 ou 503 de chaque hôte, lue avant l'attente : elle explique l'arrêt si l'attente est trop longue. */
+  /** Dernière réponse 429 ou 503 de chaque hôte, lue pendant l'attente : elle explique l'arrêt si l'attente est trop longue. */
   const refusEnAttente = new Map();
 
   // Signature : préparée au premier envoi (un processus qui n'envoie rien ne signale rien) ; un échec
@@ -357,8 +357,9 @@ export function creerClient({
     if (!premierEnvoi.has(hote)) premierEnvoi.set(hote, present);
     const { dernier = -Infinity, pasAvant = -Infinity, statut = null } = lireEtat("creneau", hote) ?? {};
     if (pasAvant > present && pasAvant - premierEnvoi.get(hote) > budgetMs) {
-      garder(refusEnAttente.get(hote), true);
-      throw suspendre(url, `HTTP ${statut}, attente demandée de ${Math.ceil((pasAvant - present) / 1000)} s`, statut);
+      const arret = suspendre(url, `HTTP ${statut}, attente demandée de ${Math.ceil((pasAvant - present) / 1000)} s`, statut);
+      garder(await refusEnAttente.get(hote), true);
+      throw arret;
     }
     const normal = Math.max(present, dernier + (intervalles.get(hote)?.ms ?? delaiMinMs));
     if (pasAvant > normal) {
@@ -367,8 +368,9 @@ export function creerClient({
       const attente = pasAvant - normal;
       if (totalMs + attente > plafondAttentesMs) {
         const s = (ms) => Math.ceil(ms / 1000);
-        garder(refusEnAttente.get(hote), true);
-        throw suspendre(url, `HTTP ${statut}, attente demandée de ${s(pasAvant - present)} s, plafond commun de ${s(plafondAttentesMs)} s (déjà ${s(totalMs)} s)`, statut);
+        const arret = suspendre(url, `HTTP ${statut}, attente demandée de ${s(pasAvant - present)} s, plafond commun de ${s(plafondAttentesMs)} s (déjà ${s(totalMs)} s)`, statut);
+        garder(await refusEnAttente.get(hote), true);
+        throw arret;
       }
       ecrireEtat("attentes", "run", { totalMs: totalMs + attente });
     }
@@ -430,7 +432,7 @@ export function creerClient({
         const present = horloge.maintenant();
         const attente = delaiRetryAfter(res.headers.get("retry-after"), present) ?? ATTENTE_SANS_RETRY_AFTER_MS;
         ecrireEtat("creneau", hoteDe(url), { ...lireEtat("creneau", hoteDe(url)), pasAvant: present + attente, statut: res.status });
-        refusEnAttente.set(hoteDe(url), await lireRefus(res, url));
+        refusEnAttente.set(hoteDe(url), lireRefus(res, url)); // lue pendant l'attente, sans la retarder
       }
     });
 

@@ -245,8 +245,9 @@ console.log("C4 — offres en ligne d'un site injoignable");
 console.log("F — King Jouet");
 const KJ = SOURCES_SRC8["king-jouet"];
 const [LISTE] = KJ.entrees;
+const FICHE_EPUISEE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "src8", "king-jouet-fiche.html"), "utf8").replace(" instock", " outofstock");
 const carte = (n) =>
-  `<li class="product instock product_cat-jeux"><a href="https://king-jouet.ma/categories/categorie/jeux-de-societe/jeu-numero-${n}/" class="product-images"><img src="https://king-jouet.ma/wp-content/uploads/${n}.png"></a><h3 class="product-title">Jeu numero ${n}</h3><span class="price"><del><span class="amount"><bdi>200,00&nbsp;MAD</bdi></span></del> <ins><span class="amount"><bdi>100,00&nbsp;MAD</bdi></span></ins></span></li>`;
+  `<li class="product instock product_cat-jeux"><a href="https://king-jouet.ma/categories/categorie/jeux-de-societe/jeu-numero-${n}/" class="product-images"><img src="https://king-jouet.ma/wp-content/uploads/${n}.png"></a><h3 class="product-title">Jeu numero ${n}</h3><span class="price"><del><span class="amount"><bdi>200.00&nbsp;MAD</bdi></span></del> <ins><span class="amount"><bdi>100.00&nbsp;MAD</bdi></span></ins></span></li>`;
 const pagination = (total) => `<ul class="page-numbers"><li><span class="page-numbers current">1</span></li><li><a class="page-numbers" href="${LISTE}page/2/">2</a></li><li><a class="page-numbers" href="${LISTE}page/${total}/">${total}</a></li><li><a class="next page-numbers" href="${LISTE}page/2/">→</a></li></ul>`;
 /** Site simulé : `total` pages annoncées, `reelles` servies, `ms` par page. */
 async function lireKJ({ total = 71, reelles = total, jour = 0, ms = 0, panneFiche = false, sansNumeros = false }) {
@@ -268,7 +269,7 @@ async function lireKJ({ total = 71, reelles = total, jour = 0, ms = 0, panneFich
       }
       fiches++;
       if (panneFiche) throw new Error("HTTP 500");
-      return "<html></html>";
+      return FICHE_EPUISEE;
     },
   });
   return { etat, pages, fiches: fiches, journal, t };
