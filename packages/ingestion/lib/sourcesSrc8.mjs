@@ -11,6 +11,8 @@
 //   dimension est écrite dans le titre et dans le lien. « uniformes » : la liste ne vaut que si toutes les variantes ont le
 //   même prix et le même prix barré (le site n'affiche un prix barré unique que dans ce cas) ; les autres sont laissées.
 // `entreesTournantes` : pages lues par tranche de `entreesParJour`, une tranche différente chaque jour.
+// `pagesParJour` : liste trop longue pour une journée : la page 1, puis une tranche de pages qui change chaque jour (REPRISE-1).
+// `budgetListeMs` : part du budget que la liste ne dépasse jamais, pour qu'il reste du temps aux fiches.
 // `nouvellesParPassage` : nouvelles offres transmises par passage, quand chaque photo coûte un Crawl-delay entier.
 // ============================================================
 
@@ -103,7 +105,10 @@ export const SOURCES_SRC8 = {
     nom: "King Jouet",
     methode: "woohtml",
     domaine: "king-jouet.ma",
-    budgetMs: 8 * MINUTE_MS,
+    // Site lent : 12,6 s par page le 29/12/2026, 71 pages. 18 pages prennent 4 minutes, le reste va aux fiches (REPRISE-1).
+    budgetMs: 15 * MINUTE_MS,
+    budgetListeMs: 6 * MINUTE_MS,
+    pagesParJour: 17,
     entrees: ["https://king-jouet.ma/etiquette-produit/produits-en-promotion/"],
     stockSurFiche: true,
     unParModele: true,
@@ -159,6 +164,27 @@ export const SOURCES_SRC8 = {
 };
 
 export const SLUGS_SRC8 = Object.keys(SOURCES_SRC8);
+
+/**
+ * Dernière page annoncée par la pagination de la page 1 : le plus grand numéro de ses liens « <entrée>page/N/ », hors
+ * « suivant ». 1 si elle n'a aucun de ces liens ; null si elle n'a que « suivant » : le nombre de pages est alors inconnu.
+ */
+export function dernierePageAnnoncee(html, entree) {
+  const debut = new URL(entree).pathname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const lien = new RegExp(`href=["'][^"']*${debut}page/(\\d+)/?["'?#]`);
+  const liens = [...String(html).matchAll(/<(?:a|link)\b[^>]*>/gi)].map(([balise]) => ({ n: Number(lien.exec(balise)?.[1] ?? 0), suivant: /class=["'][^"']*\bnext\b|rel=["']next/i.test(balise) })).filter((l) => l.n > 0);
+  if (liens.length === 0) return 1;
+  const numeros = liens.filter((l) => !l.suivant).map((l) => l.n);
+  return numeros.length ? Math.max(...numeros) : null;
+}
+
+/** Pages 2 à `total` à lire aujourd'hui : une tranche de `parJour`, décalée chaque jour ; toutes passent en `tranches` jours. */
+export function pagesDuJour({ total, parJour, jour }) {
+  const tranches = Math.max(1, Math.ceil((total - 1) / parJour));
+  const rang = jour % tranches;
+  const debut = 2 + rang * parJour;
+  return { tranches, rang, pages: Array.from({ length: Math.max(0, Math.min(parJour, total - debut + 1)) }, (_, i) => debut + i) };
+}
 
 /** Pages à lire aujourd'hui : les fixes, puis une tranche des tournantes, décalée chaque jour. */
 export function entreesDuJour(cfg, jour) {

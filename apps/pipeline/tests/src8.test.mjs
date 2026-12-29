@@ -113,9 +113,7 @@ console.log("SRC-8 — King Jouet");
   const o = lirePageWoo(f("king-jouet-fiche.html"));
   check("fiche : 899 / 1 250 DH, en stock malgré un produit voisin épuisé", o.disponible === true && o.prix === 899 && o.barre === 1250);
   check("fiche épuisée → indisponible", lirePageWoo(f("king-jouet-fiche.html").replace(" instock", " outofstock")).disponible === false);
-  let pages = 0;
-  const e = await collecter("king-jouet", { ...C["king-jouet"], stockSurFiche: false }, { lire: async (u) => ((pages = Number(/page\/(\d+)/.exec(u)?.[1] ?? 1)), `<a class="next" href="${url}page/${pages + 1}/"></a>`).replace(/.*/s, (h) => (pages < 71 ? h : "")), budget, journaliser: muet });
-  check("71 pages de promotions : toutes lues, aucune limite atteinte", pages === 71 && e.requetes === 71 && e.plafond !== true);
+  // Lecture de la liste par tranches : tests/reprise-1.test.mjs.
 }
 
 console.log("SRC-8 — Gobébé");
@@ -168,7 +166,7 @@ console.log("SRC-8 — registre, workflow, migration");
   check("les six sont attendues, en dernier", attendues.slice(23).join() === SLUGS_SRC8.join());
   check("migration idempotente : enseignes et liste", SLUGS_SRC8.every((s) => sql.includes(`('${s}', '${C[s].nom.replace("'", "''")}')`)) && /on conflict \(slug\) do nothing/.test(sql) && !/\b(drop|delete|update)\b/i.test(sql.replace(/^--.*$/gm, "")));
   const skechers = yml.slice(yml.indexOf("\n  skechers:\n"), yml.indexOf("\n  message-fin:\n"));
-  check("Skechers : son propre job, 15 minutes au plus de collecte et d'insertion", [...skechers.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].reduce((t, m) => t + Number(m[1]), 0) === 15);
+  check("Skechers : son propre job, 17 minutes au plus (dont 2 si le robots.txt est redemandé) de collecte et d'insertion", [...skechers.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].reduce((t, m) => t + Number(m[1]), 0) === 17);
   check("la vérification attend la fin de Skechers, avec un budget réduit", /verification-disparus:\n(?: +#.*\n)* +needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]/.test(yml) && BUDGETS_PAR_SOURCE_MS.skechers + 5 * 60_000 < 17 * 60_000);
   check("contrôle de la clé avant la collecte de Skechers", skechers.indexOf("controler-cle-robot") > 0 && skechers.indexOf("controler-cle-robot") < skechers.indexOf("scraper-skechers"));
 
@@ -184,8 +182,8 @@ console.log("SRC-8 — registre, workflow, migration");
   check("lancé en même temps que « pipeline », mêmes conditions que « skechers »", /^ {4}needs: verrou$/m.test(cinq) && ligneSi(cinq) === ligneSi(skechers));
   check("limites : 35 minutes, « pipeline » reste à 70", /^ {4}timeout-minutes: 35$/m.test(cinq) && /^ {4}timeout-minutes: 70$/m.test(pipeline));
   const limite = (id) => Number(cinq.match(new RegExp(`id: ${id}\n {8}timeout-minutes: (\\d+)\n`))?.[1]);
-  check("une enseigne bloquée s'arrête avant la limite du job : budget de lecture plus une minute, 7 minutes d'insertion", CINQ.every((s) => { const u = s.replace("-", "_"); return limite(`scraping_${u}`) === C[s].budgetMs / 60_000 + 1 && limite(`insertion_${u}`) === 7; }));
-  check("lecture des cinq : 18 minutes au plus", CINQ.reduce((t, s) => t + C[s].budgetMs, 0) === 18 * 60_000);
+  check("une enseigne bloquée s'arrête avant la limite du job : budget de lecture, 2 minutes si le robots.txt est redemandé, 2 de marge, 7 minutes d'insertion", CINQ.every((s) => { const u = s.replace("-", "_"); return limite(`scraping_${u}`) === C[s].budgetMs / 60_000 + 4 && limite(`insertion_${u}`) === 7; }));
+  check("lecture des cinq : 25 minutes au plus", CINQ.reduce((t, s) => t + C[s].budgetMs, 0) === 25 * 60_000);
   check("contrôle de la clé avant la première enseigne", cinq.indexOf("run controler-cle-robot") > 0 && cinq.indexOf("run controler-cle-robot") < cinq.indexOf("scraper-delonghi"));
   check("la vérification des offres, celle des sources et le message attendent les trois jobs", (yml.match(/^ {4}needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]$/gm) ?? []).length === 3);
   const recus = [...verification.matchAll(/name: (etat-robot-\S+ \S+ \S+)/g)].map((m) => m[1]);

@@ -29,6 +29,12 @@
 //  - une seule requête à la fois par hôte, une par seconde au plus, Crawl-delay
 //    respecté.
 //
+// Aucune source laissée sans cause connue (76ᵉ amendement, lot REPRISE-1) :
+//  - robots.txt sans réponse (délai dépassé, ETIMEDOUT, UND_ERR_CONNECT_TIMEOUT) : UNE seconde tentative, signée de
+//    nouveau, deux minutes plus tard au moins ; ces attentes sont plafonnées par job. Rien d'autre n'est réessayé ainsi ;
+//  - réponse 4xx ou 5xx définitive, ou défi : la réponse déjà reçue est lue (refus.mjs), jamais redemandée, et son
+//    constat part dans les incidents (type « cause »). `attendus` : codes normaux pour l'appelant, non constatés.
+//
 // Les étapes du run sont des processus distincts : robots.txt (un jour au plus),
 // sites laissés, derniers envois et incidents sont des fichiers de RUNNER_TEMP,
 // propre à chaque job GitHub. Hors GitHub : mémoire du processus.
@@ -37,7 +43,9 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import robotsParser from "robots-parser";
+import { CAUSE_INCONNUE, constaterRefus, resumeRefus } from "./refus.mjs";
 import { creerSignataire } from "./webBotAuth.mjs";
 
 export const USER_AGENT = "FidwastafidBot/1.0 (+https://fidwastafid.com/robot)";
@@ -57,6 +65,22 @@ export const ATTENTE_SANS_RETRY_AFTER_MS = 10_000;
 export const PLAFOND_ATTENTES_MS = 8 * 60 * 1000;
 /** Durée de vie maximale d'un robots.txt lu. */
 export const ROBOTS_VALABLE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Délai laissé à CHAQUE adresse d'un site pour accepter la connexion. Node n'en laisse que 250 ms : un site lent à joindre
+ * échouait en une demi-seconde (ETIMEDOUT), bien avant nos propres délais, qui ne changent pas. Réglé ici seulement, pour tout
+ * le processus : `fetch` l'applique donc à robots.txt, aux pages, aux fiches et aux photos.
+ */
+export const DELAI_PAR_ADRESSE_MS = 2_500;
+setDefaultAutoSelectFamilyAttemptTimeout(DELAI_PAR_ADRESSE_MS);
+
+/** Attente avant la seconde et dernière tentative d'un robots.txt sans réponse (76ᵉ amendement). */
+export const ATTENTE_ROBOTS_MS = 2 * 60 * 1000;
+/** Plafond de ces attentes pour un job, tous sites confondus. */
+export const PLAFOND_ATTENTES_ROBOTS_MS = 10 * 60 * 1000;
+const DELAI_DEPASSE = "délai dépassé";
+/** Seules pannes qui valent « ne répond pas » : jamais un refus, un certificat, une connexion refusée ou coupée. */
+const SANS_REPONSE = new Set([DELAI_DEPASSE, "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT"]);
 
 /** Jeton de produit du robot, tel qu'un groupe User-agent de robots.txt le nomme. */
 export const JETON_ROBOT = "fidwastafidbot";
@@ -103,11 +127,14 @@ export function analyserCrawlDelay(contenu) {
 /**
  * Budget de temps d'une source. `epuise()` devient vrai une fois `budgetMs` écoulé depuis la
  * création : le collecteur s'arrête alors et garde ce qu'il a lu (statut « partiel_crawl_delay »).
- * Le délai entre requêtes n'est jamais réduit pour tenir le budget.
+ * Le délai entre requêtes n'est jamais réduit pour tenir le budget. `horsBudget` : temps à ne pas compter (attente avant
+ * la seconde tentative d'un robots.txt), sans quoi une source au budget court n'aurait plus rien à lire après elle.
  */
-export function creerBudgetTemps({ budgetMs = BUDGET_SOURCE_MS, maintenant = () => Date.now() } = {}) {
+export function creerBudgetTemps({ budgetMs = BUDGET_SOURCE_MS, maintenant = () => Date.now(), horsBudget = () => 0 } = {}) {
   const debut = maintenant();
-  return { epuise: () => maintenant() - debut >= budgetMs, ecoule: () => maintenant() - debut, budgetMs };
+  const dejaAttendu = horsBudget();
+  const ecoule = () => maintenant() - debut - (horsBudget() - dejaAttendu);
+  return { epuise: () => ecoule() >= budgetMs, ecoule, budgetMs };
 }
 
 /** Début de la raison d'un refus dû à un robots.txt injoignable : le domaine est abandonné pour le run. */
@@ -193,6 +220,9 @@ async function suivre(url, envoyer, options, avant) {
  * `budgetMs` : temps disponible par hôte pour respecter un Retry-After.
  * `plafondAttentesMs` : total des attentes de ce genre, tous hôtes et tous
  * processus du run confondus (partagé par `dossierHotes`).
+ * `plafondAttentesRobotsMs` : total des attentes avant une seconde tentative de robots.txt, pour le job `job`.
+ * `fichierIncidents` : nom du fichier des incidents dans `dossier` ; un autre nom les garde hors du message de fin de collecte.
+ * `limitesRefus` : { octetsMax, delaiMs } de la lecture d'une page de refus (tests).
  * `delaiMinMs` : délai minimal entre deux envois vers un même hôte (un délai
  * plus long s'ajoute en amont, ou dans `observateur.avant`).
  * `horloge` : { maintenant, dormir } (tests).
@@ -209,7 +239,11 @@ export function creerClient({
   arret = () => null,
   essaiSansSignature = false,
   budgetMs = BUDGET_SOURCE_MS,
+  limitesRefus = {},
+  fichierIncidents = "incidents.jsonl",
   plafondAttentesMs = PLAFOND_ATTENTES_MS,
+  plafondAttentesRobotsMs = PLAFOND_ATTENTES_ROBOTS_MS,
+  job = "run",
   maintenant,
   delaiMinMs = DELAI_MIN_PAR_HOTE_MS,
   horloge = HORLOGE_REELLE,
@@ -226,8 +260,32 @@ export function creerClient({
   const signaler = (incident) => {
     incidents.push(incident);
     console.error(`::error::robots — ${incident.type} : ${incident.detail}`);
-    if (base) appendFileSync(join(base, "incidents.jsonl"), JSON.stringify(incident) + "\n");
+    if (base) appendFileSync(join(base, fichierIncidents), JSON.stringify(incident) + "\n");
   };
+
+  /** Constats des refus, à part des incidents : ils les expliquent, ils n'en ajoutent pas. */
+  const constats = [];
+  const noterConstat = (constat) => {
+    constats.push(constat);
+    if (base) appendFileSync(join(base, fichierIncidents), JSON.stringify({ type: "cause", detail: `${constat.adresse} (${constat.resume})`, constat }) + "\n");
+  };
+  /** Lit la réponse d'un refus. Ne lève jamais : l'arrêt du site ne dépend pas de cette lecture. */
+  const lireRefus = async (res, url) => {
+    try {
+      return await constaterRefus(res, { url, maintenant: horloge.maintenant(), ...limitesRefus });
+    } catch (err) {
+      console.log(`::warning::robots — refus de ${new URL(url).host}, réponse illisible (${err?.name ?? "erreur"}), ${CAUSE_INCONNUE}`);
+      return { constat: null, copie: new Response(null, { status: res.status, headers: res.headers }) };
+    }
+  };
+  /** `arret` : le site est laissé pour ce run. */
+  const garder = ({ constat: c } = {}, arret) => {
+    if (!c) return;
+    noterConstat({ ...c, resume: resumeRefus(c), arret });
+    console.log(`::warning::robots — refus ${c.nature} ${c.adresse} : ${resumeRefus(c)} | en-têtes ${JSON.stringify(c.entetes)} | titre « ${c.titre} » | texte « ${c.texte} »`);
+  };
+  /** Dernière réponse 429 ou 503 de chaque hôte, lue pendant l'attente : elle explique l'arrêt si l'attente est trop longue. */
+  const refusEnAttente = new Map();
 
   // Signature : préparée au premier envoi (un processus qui n'envoie rien ne signale rien) ; un échec
   // est définitif et signalé une seule fois par processus.
@@ -310,7 +368,9 @@ export function creerClient({
     if (!premierEnvoi.has(hote)) premierEnvoi.set(hote, present);
     const { dernier = -Infinity, pasAvant = -Infinity, statut = null } = lireEtat("creneau", hote) ?? {};
     if (pasAvant > present && pasAvant - premierEnvoi.get(hote) > budgetMs) {
-      throw suspendre(url, `HTTP ${statut}, attente demandée de ${Math.ceil((pasAvant - present) / 1000)} s`, statut);
+      const arret = suspendre(url, `HTTP ${statut}, attente demandée de ${Math.ceil((pasAvant - present) / 1000)} s`, statut);
+      garder(await refusEnAttente.get(hote), true);
+      throw arret;
     }
     const normal = Math.max(present, dernier + (intervalles.get(hote)?.ms ?? delaiMinMs));
     if (pasAvant > normal) {
@@ -319,7 +379,9 @@ export function creerClient({
       const attente = pasAvant - normal;
       if (totalMs + attente > plafondAttentesMs) {
         const s = (ms) => Math.ceil(ms / 1000);
-        throw suspendre(url, `HTTP ${statut}, attente demandée de ${s(pasAvant - present)} s, plafond commun de ${s(plafondAttentesMs)} s (déjà ${s(totalMs)} s)`, statut);
+        const arret = suspendre(url, `HTTP ${statut}, attente demandée de ${s(pasAvant - present)} s, plafond commun de ${s(plafondAttentesMs)} s (déjà ${s(totalMs)} s)`, statut);
+        garder(await refusEnAttente.get(hote), true);
+        throw arret;
       }
       ecrireEtat("attentes", "run", { totalMs: totalMs + attente });
     }
@@ -367,37 +429,74 @@ export function creerClient({
         observateur?.apres?.(url, { statut: res.status });
         const refuse = motifRefus(res);
         if (refuse) {
-          await res.body?.cancel();
-          throw suspendre(url, refuse, res.status);
+          const arret = suspendre(url, refuse, res.status); // l'arrêt d'abord, la lecture de la page ensuite
+          garder(await lireRefus(res, url), true);
+          throw arret;
         }
         if (res.status !== 429 && res.status !== 503) return res;
-        await res.body?.cancel();
-        if (essais.faits >= REESSAIS_MAX) throw suspendre(url, `HTTP ${res.status} après ${REESSAIS_MAX} réessais`, res.status);
+        if (essais.faits >= REESSAIS_MAX) {
+          const arret = suspendre(url, `HTTP ${res.status} après ${REESSAIS_MAX} réessais`, res.status);
+          garder(await lireRefus(res, url), true);
+          throw arret;
+        }
         essais.faits++;
         const present = horloge.maintenant();
         const attente = delaiRetryAfter(res.headers.get("retry-after"), present) ?? ATTENTE_SANS_RETRY_AFTER_MS;
         ecrireEtat("creneau", hoteDe(url), { ...lireEtat("creneau", hoteDe(url)), pasAvant: present + attente, statut: res.status });
+        refusEnAttente.set(hoteDe(url), lireRefus(res, url)); // lue pendant l'attente, sans la retarder
       }
     });
 
-  /** { contenu } (règles), ou { injoignable } (rien d'autorisé). */
+  /** Temps passé par ce processus à attendre une seconde tentative : à ne pas compter dans le budget d'une source. */
+  let attenteRobots = 0;
+  /** Réserve l'attente avant une seconde tentative ; faux si le plafond du job serait dépassé. */
+  const reserverAttenteRobots = () => {
+    const { totalMs = 0 } = lireEtat("attentes-robots", job) ?? {};
+    if (totalMs + ATTENTE_ROBOTS_MS > plafondAttentesRobotsMs) return false;
+    ecrireEtat("attentes-robots", job, { totalMs: totalMs + ATTENTE_ROBOTS_MS });
+    return true;
+  };
+
+  /**
+   * robots.txt d'une origine, avec une seconde et dernière tentative s'il n'a pas répondu (76ᵉ amendement). L'envoi repasse
+   * par `envoyer` : nouvelle signature, rythme et suspension contrôlés comme pour toute requête.
+   */
   async function telecharger(origine) {
+    const premiere = await tenter(origine);
+    if (!SANS_REPONSE.has(premiere.injoignable)) return premiere;
+    if (!reserverAttenteRobots()) return { injoignable: `${premiere.injoignable}, pas de seconde tentative : attentes du job épuisées, ${CAUSE_INCONNUE}` };
+    console.log(`⏳ robots — ${origine}/robots.txt sans réponse (${premiere.injoignable}) : seconde et dernière tentative dans ${ATTENTE_ROBOTS_MS / 1000} s.`);
+    await horloge.dormir(ATTENTE_ROBOTS_MS);
+    attenteRobots += ATTENTE_ROBOTS_MS;
+    const seconde = await tenter(origine);
+    if (SANS_REPONSE.has(seconde.injoignable)) return { injoignable: `${seconde.injoignable}, injoignable deux fois, ${CAUSE_INCONNUE}` };
+    if (seconde.injoignable) return { injoignable: `${seconde.injoignable}, après une première tentative sans réponse` };
+    console.log(`ℹ️ robots — ${origine}/robots.txt : répondu à la seconde tentative (première : ${premiere.injoignable}).`);
+    return { ...seconde, secondeTentative: premiere.injoignable };
+  }
+
+  /** Une tentative : { contenu } (règles), ou { injoignable } (rien d'autorisé). */
+  async function tenter(origine) {
     try {
       const { res } = await suivre(`${origine}/robots.txt`, envoyer, {
         headers: { "User-Agent": USER_AGENT },
         delaiMs: DELAI_ROBOTS_MS,
       });
       if (res.status === 200) return { contenu: await res.text() };
-      await res.body?.cancel();
       // Absent : site ouvert. Tout autre code est une erreur : rien n'est lu.
       // 400 compris (BIOU-2, 25/12/2026) : la RFC 9309 (2.3.1.3) range les 4xx dans « indisponible », et le stockage Azure
       // des photos de Biougnach répond 400 à /robots.txt (run 51765909138). 401, 403, 429 et 451 restent des refus.
-      if ([400, 404, 410].includes(res.status)) return { contenu: "" };
+      if ([400, 404, 410].includes(res.status)) {
+        await res.body?.cancel();
+        return { contenu: "" };
+      }
+      if (res.status >= 400) garder(await lireRefus(res, `${origine}/robots.txt`), true);
+      else await res.body?.cancel();
       return { injoignable: `HTTP ${res.status}` };
     } catch (err) {
       if (err instanceof SignatureImpossible) throw err;
       if (err instanceof HoteSuspendu) return { injoignable: err.motif };
-      return { injoignable: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message ?? "erreur réseau") };
+      return { injoignable: err?.name === "TimeoutError" ? DELAI_DEPASSE : (err?.cause?.code ?? err?.message ?? "erreur réseau") };
     }
   }
 
@@ -412,6 +511,10 @@ export function creerClient({
     const regles = { ...(await telecharger(origine)), lu: horloge.maintenant() };
     if (fichier) writeFileSync(fichier, JSON.stringify(regles));
     if (regles.injoignable) signaler({ type: "injoignable", detail: `${origine}/robots.txt (${regles.injoignable})` });
+    // Rien n'est perdu, mais une source qui faiblit doit se voir : dite au message de fin de collecte.
+    if (regles.secondeTentative && base) {
+      appendFileSync(join(base, fichierIncidents), JSON.stringify({ type: "seconde_tentative", detail: `${origine}/robots.txt (${regles.secondeTentative})` }) + "\n");
+    }
     return regles;
   }
 
@@ -452,11 +555,13 @@ export function creerClient({
   /**
    * fetch, avec robots.txt contrôlé à chaque saut, User-Agent imposé et signature. `delaiMs` : délai
    * de chaque tentative, à utiliser à la place de `signal`, qui couperait l'attente d'un Retry-After.
+   * Réponse 4xx ou 5xx : son corps est lu ici pour en garder la cause (76ᵉ amendement), 64 Ko au plus, sauf pour les
+   * codes de `attendus` (404 d'une fiche ou d'une photo disparue), rendus tels quels.
    */
-  async function requeter(url, options = {}) {
+  async function requeter(url, { attendus = [], ...options } = {}) {
     const headers = new Headers(options.headers);
     headers.set("User-Agent", USER_AGENT);
-    const { res } = await suivre(String(url), envoyer, { ...options, headers }, async (u) => {
+    const { res, url: finale } = await suivre(String(url), envoyer, { ...options, headers }, async (u) => {
       const raison = await refus(u);
       if (!raison) return;
       const erreur = new RefusRobots(u, raison);
@@ -466,7 +571,10 @@ export function creerClient({
       if (!erreur.abandon) signaler({ type: "refus", detail: `${u} (${raison})` });
       throw erreur;
     });
-    return res;
+    if (res.status < 400 || attendus.includes(res.status)) return res;
+    const lu = await lireRefus(res, finale);
+    garder(lu, false);
+    return lu.copie;
   }
 
   /** Règles robots.txt d'une origine, lues par le client lui-même : { contenu } ou { injoignable }. */
@@ -479,5 +587,5 @@ export function creerClient({
   /** Crawl-delay déclaré et intervalle appliqué par hôte (journal du run, simulations). */
   const delais = () => Object.fromEntries([...intervalles].map(([h, v]) => [h, { crawlDelayS: v.declare, intervalleMs: v.ms }]));
 
-  return { autorise, requeter, regles, delais, incidents, signe: () => signataire !== null && !echecSignature };
+  return { autorise, requeter, regles, delais, incidents, constats, attenteRobotsMs: () => attenteRobots, signe: () => signataire !== null && !echecSignature };
 }

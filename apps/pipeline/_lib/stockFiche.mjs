@@ -12,6 +12,7 @@
 import { evaluerRemise } from "../remise.mjs";
 import { FICHES_PAR_RUN } from "./sourcesSrc6.mjs";
 import { memePrix } from "./lecteursProduit.mjs";
+import { DISPARUE } from "../robots.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
 import { termeNonNeuf } from "./produitNeuf.mjs";
 import { termePirate } from "./produitPirate.mjs";
@@ -90,7 +91,7 @@ export async function confirmerStock(deals, { lire, lireFiche, budget, enLigne =
     }
     let html;
     try {
-      html = await lire(d.lien, "text/html,application/xhtml+xml");
+      html = await lire(d.lien, "text/html,application/xhtml+xml", DISPARUE);
       bilan.lues++;
     } catch (err) {
       bilan.lues++;

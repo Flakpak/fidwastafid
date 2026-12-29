@@ -125,11 +125,13 @@ const LIBELLES_CAUSE = {
 };
 
 /** Incidents du robot en une ligne, ou null (vérification des disparus : job séparé, après le message de fin de run). */
-export function ligneIncidents({ domaines, urlsRefusees, suspendus, sansSignature }) {
+export function ligneIncidents({ domaines, urlsRefusees, suspendus, sansSignature, refus = new Map(), secondes = new Map() }) {
   const parties = [
     domaines.size ? `domaines injoignables : ${[...domaines].map(([h, c]) => `${h} (${c})`).join(", ")}` : null,
     urlsRefusees.length ? `URL refusées par robots.txt : ${urlsRefusees.length}` : null,
     suspendus ? `domaines suspendus : ${suspendus}` : null,
+    refus.size ? `cause des refus : ${[...refus].map(([h, r]) => `${h} (${r.resume})`).join(", ")}` : null,
+    secondes.size ? `répondu à la seconde tentative : ${[...secondes.keys()].join(", ")}` : null,
     sansSignature ? `signature impossible (Web Bot Auth), aucune requête envoyée : ${sansSignature} étape(s)` : null,
   ].filter(Boolean);
   return parties.length ? `🤖 ${parties.join(" · ")}` : null;
@@ -157,6 +159,9 @@ export function analyserIncidents(incidents = []) {
   const refus = [];
   let suspendus = 0;
   let sansSignature = 0;
+  const causes = new Map(); // hôte → { resume, arret, nature } (76ᵉ amendement) : un arrêt l'emporte sur une page isolée
+  const secondes = new Map(); // hôte → cause de la première tentative
+  const degradees = new Map(); // source → motif
   for (const i of incidents) {
     if (i.type === "injoignable") {
       const hote = hoteDe(i.detail) ?? i.detail;
@@ -168,10 +173,30 @@ export function analyserIncidents(incidents = []) {
       suspendus++;
     } else if (i.type === "signature") {
       sansSignature++;
+    } else if (i.type === "cause") {
+      const hote = hoteDe(i.constat.adresse) ?? i.constat.adresse;
+      if (!causes.has(hote) || (i.constat.arret && !causes.get(hote).arret)) causes.set(hote, i.constat);
+    } else if (i.type === "seconde_tentative") {
+      secondes.set(hoteDe(i.detail) ?? i.detail, i.detail);
+    } else if (i.type === "degradee") {
+      degradees.set(i.source, i.detail);
     }
   }
   const urlsRefusees = [...new Set(refus)];
-  return { domaines, urlsRefusees, suspendus, sansSignature };
+  return { domaines, urlsRefusees, suspendus, sansSignature, refus: causes, secondes, degradees };
+}
+
+/** Refus à dire pour une source : celui qui l'arrête s'il existe, sinon le premier d'une page. */
+const refusDe = (refus, fragment) => {
+  const siens = fragment ? [...refus].filter(([h]) => h.endsWith(fragment)).map(([hote, r]) => ({ hote, ...r })) : [];
+  return siens.find((r) => r.arret) ?? siens[0] ?? null;
+};
+
+/** Sites arrêtés qui ne sont l'hôte d'aucune source (photos) : leur cause est dite à part. */
+export function lignesAutresRefus({ refus = new Map() }) {
+  const connus = Object.values(HOTES_SOURCES);
+  const autres = [...refus].filter(([h, r]) => r.arret && !connus.some((f) => h.endsWith(f)));
+  return autres.length ? [`Autres sites arrêtés : ${autres.map(([h, r]) => `${h} (${r.resume})`).join(", ")}`] : [];
 }
 
 /** Pourquoi une source n'a laissé aucune ligne, vu de son job ; null si le job ne l'explique pas. */
@@ -188,7 +213,7 @@ function raisonJob(bilan) {
  * @param {{ attendues: string[], lignes: Array<{ source: string, cause: string, extraits?: number, retenus?: number, inseres?: number, interrompu?: boolean | null }>,
  *   etapes?: Record<string, { outcome?: string }>, incidents?: ReturnType<typeof analyserIncidents>,
  *   bilans?: ReturnType<typeof import("./bilansJobs.mjs").lireBilans> }} entree `bilans` : pour dire pourquoi une source n'a pas de ligne.
- * @returns {Array<{ source: string, statut: "ok" | "degrade" | "echec", cause: string | null, inseres: number, refus: number, detail: string }>}
+ * @returns {Array<{ source: string, statut: "ok" | "degrade" | "echec", cause: string | null, inseres: number, refus: number, detail: string, sansFiche?: boolean }>}
  */
 export function evaluerSources({ attendues, lignes, etapes = {}, incidents = analyserIncidents([]), bilans = [] }) {
   return attendues.map((source) => {
@@ -197,7 +222,15 @@ export function evaluerSources({ attendues, lignes, etapes = {}, incidents = ana
     const fragment = HOTES_SOURCES[source];
     const refus = fragment ? incidents.urlsRefusees.filter((u) => (hoteDe(u) ?? "").endsWith(fragment)).length : 0;
     const hote = fragment ? [...incidents.domaines.keys()].find((h) => h.endsWith(fragment)) : undefined;
-    const causeDomaine = hote ? `robots.txt de ${hote} : ${incidents.domaines.get(hote)}` : null;
+    // La cause lue dans la réponse (76ᵉ amendement) remplace le simple code du robots.txt.
+    const constat = refusDe(incidents.refus ?? new Map(), fragment);
+    const causeDomaine = constat
+      ? `${constat.nature} de ${constat.hote} : ${constat.resume}`
+      : hote
+        ? `robots.txt de ${hote} : ${incidents.domaines.get(hote)}`
+        : null;
+    const seconde = fragment && [...(incidents.secondes ?? new Map()).keys()].some((h) => h.endsWith(fragment)) ? "répondu à la seconde tentative" : null;
+    const sansFiche = incidents.degradees?.get(source) ?? null;
 
     if (!ligne) {
       const [scraping, insertion] = ETAPES_SOURCES[source] ?? [];
@@ -219,16 +252,23 @@ export function evaluerSources({ attendues, lignes, etapes = {}, incidents = ana
     if (cause === "injoignable") {
       return { source, statut: "echec", cause, inseres, refus, detail: ["injoignable", causeDomaine].filter(Boolean).join(" — ") };
     }
-    if (ligne.interrompu === true) {
-      return { source, statut: "degrade", cause, inseres, refus, detail: `${LIBELLES_CAUSE[cause] ?? cause}, parcours interrompu` };
+    const libelle = LIBELLES_CAUSE[cause] ?? cause;
+    if (sansFiche) {
+      return { source, statut: "degrade", cause, inseres, refus, sansFiche: true, detail: [sansFiche, causeDomaine, seconde].filter(Boolean).join(" — ") };
     }
-    return { source, statut: "ok", cause, inseres, refus, detail: LIBELLES_CAUSE[cause] ?? cause };
+    if (ligne.interrompu === true || constat?.arret) {
+      return { source, statut: "degrade", cause, inseres, refus, detail: [`${libelle}, parcours interrompu`, causeDomaine, seconde].filter(Boolean).join(" — ") };
+    }
+    return { source, statut: "ok", cause, inseres, refus, detail: seconde ? `${libelle}, ${seconde}` : libelle };
   });
 }
 
+/** Collectée : ni en échec, ni arrêtée avant d'avoir lu une seule fiche. */
+const collectee = (s) => s.statut !== "echec" && !s.sansFiche;
+
 /** « complet » : tout est passé ; « échoué » : aucune source n'a collecté ; « partiel » : le reste. */
 export function statutRun(sources, etapesAvalEnEchec = []) {
-  const reussies = sources.filter((s) => s.statut !== "echec").length;
+  const reussies = sources.filter(collectee).length;
   if (sources.length === 0 || reussies === 0) return "échoué";
   if (sources.every((s) => s.statut === "ok") && etapesAvalEnEchec.length === 0) return "complet";
   return "partiel";
@@ -254,7 +294,7 @@ const ENTETES = {
  */
 export function messageFinRun({ jour = "", run = "", sources, incidents, aval = [], jobs = [], alertes = [], photos = [], resume = [], limite = LIMITE_DISCORD, mode = null }) {
   const statut = statutRun(sources, [...aval, ...jobs]);
-  const collectees = sources.filter((s) => s.statut !== "echec").length;
+  const collectees = sources.filter(collectee).length;
   const inseresTotal = sources.reduce((n, s) => n + s.inseres, 0);
   const sansInsertion = sources.filter((s) => s.inseres === 0).map((s) => s.source);
 
@@ -301,6 +341,7 @@ export function messageFinRun({ jour = "", run = "", sources, incidents, aval = 
       { titre: null, lignes: jobs.length ? [`Collecte incomplète : ${jobs.join(", ")}`] : [] },
       { titre: null, lignes: alertes },
       { titre: "Sources en échec ou dégradées :", lignes: lignesSources(["echec", "degrade"]), sources: true },
+      { titre: null, lignes: lignesAutresRefus(incidents) },
       ...(groupe ? photosEtSources.reverse() : photosEtSources),
       { titre: "Résumé du run :", lignes: resume },
     ].filter((b) => b.lignes.length > 0);

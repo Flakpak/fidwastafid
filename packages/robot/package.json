@@ -8,6 +8,9 @@
       "types": "./client.d.ts",
       "default": "./client.mjs"
     },
+    "./refus": {
+      "default": "./refus.mjs"
+    },
     "./web-bot-auth": {
       "types": "./webBotAuth.d.ts",
       "default": "./webBotAuth.mjs"

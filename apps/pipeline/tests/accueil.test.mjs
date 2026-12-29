@@ -6,8 +6,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ACCUEILS, editionsPossibles, estApparu, evaluerEnseigne, suivreAccueil, validerEvenements } from "@fidwastafid/ingestion/lib/evenements.mjs";
 import { creerClient } from "@fidwastafid/robot";
-import { accueilPrevu, avecAccueil, completerTrace, creerPagesLues, libellesAccueil, lireAccueil } from "../_lib/accueil.mjs";
-import { ETAPES_SOURCES, LIMITE_DISCORD, separerEditions } from "../_lib/messageFinRun.mjs";
+import { accueilPrevu, avecAccueil, completerTrace, creerPagesLues, creerTempsAccueils, INCIDENTS_ACCUEIL, libellesAccueil, lireAccueil } from "../_lib/accueil.mjs";
+import { analyserIncidents, ETAPES_SOURCES, evaluerSources, LIMITE_DISCORD, separerEditions } from "../_lib/messageFinRun.mjs";
+import { DISPARUE, lireIncidents } from "../robots.mjs";
+import { noterPages } from "../scraper-src5.mjs";
 import { cheminTrace, ecrireArchiveEtTrace, lireTrace } from "../_lib/traceScraper.mjs";
 
 let echecs = 0;
@@ -95,6 +97,70 @@ console.log("SOLDES-2 — lecture, page liée, refus");
   const attente = (o) => creerClient({ envoyer: async () => new Response("User-agent: *\nCrawl-delay: 60"), essaiSansSignature: true, horloge: o.horloge, budgetMs: 0 });
   a = await lireAccueil("skechers", { releves: [], jour: JOUR, debut: Date.now() - 340_000, client: attente, journal: muet });
   check("Skechers : plus le temps d'attendre 60 s, accueil laissé, sans dormir", a.lecture === "echec" && a.motif.includes("temps manquant"), a);
+}
+
+console.log("SOLDES-2 — avec REPRISE-1 (amendement 76)");
+{
+  // Client réel, dossier de run réel, horloge et réseau simulés.
+  const dossier = mkdtempSync(join(tmpdir(), "accueil-76-"));
+  const avant = process.env.RUNNER_TEMP;
+  const sans = () => Object.assign(new Error("délai"), { name: "TimeoutError" });
+  const monter = (reponse) => {
+    process.env.RUNNER_TEMP = mkdtempSync(join(dossier, "run-"));
+    const urls = [];
+    const attentes = [];
+    const client = ({ horloge, ...o }) => creerClient({ ...o, essaiSansSignature: true, delaiMinMs: 0, horloge: { maintenant: horloge.maintenant, dormir: async (ms) => void attentes.push(ms) }, envoyer: async (url) => (urls.push(url), reponse(url)) });
+    return { client, urls, attentes, dossier: process.env.RUNNER_TEMP };
+  };
+  try {
+    const muetRobots = (url) => { if (url.endsWith("/robots.txt")) throw sans(); return new Response(page("")); };
+    let m = monter(muetRobots);
+    let a = await lireAccueil("gobebe", { releves: [], jour: JOUR, client: m.client, journal: muet });
+    check("robots.txt sans réponse : une seule tentative, aucune attente", a.lecture === "echec" && a.motif.includes("robots.txt injoignable") && m.urls.length === 1 && m.attentes.length === 0, [a, m.urls, m.attentes]);
+    m = monter(muetRobots);
+    await lireAccueil("gobebe", { releves: [], jour: JOUR, client: m.client, journal: muet, plafondAttentesRobotsMs: 600_000 });
+    check("essai GitHub seulement : seconde tentative deux minutes plus tard", m.urls.length === 2 && m.attentes.some((ms) => ms === 120_000), [m.urls, m.attentes]);
+
+    m = monter((url) => (url.endsWith("/robots.txt") ? new Response("") : new Response("<title>Access denied</title>error code: 1009", { status: 403 })));
+    a = await lireAccueil("gobebe", { releves: [], jour: JOUR, client: m.client, journal: muet });
+    check("accueil refusé : la cause est gardée dans le motif", a.lecture === "echec" && a.motif === "HTTP 403, pays", a);
+    const lignes = readFileSync(join(m.dossier, "fidwastafid-robots", INCIDENTS_ACCUEIL), "utf8");
+    check("cause écrite dans le fichier des accueils, rien dans celui de la collecte", lignes.includes('"type":"cause"') && lireIncidents(m.dossier).length === 0);
+    const jugee = (incidents) => evaluerSources({ attendues: ["gobebe"], lignes: [{ source: "gobebe", cause: "ok", inseres: 3, interrompu: false }], incidents: analyserIncidents(incidents) })[0];
+    check("message de fin : source ok, aucun refus ; les mêmes incidents dans la collecte l'auraient rendue dégradée", jugee(lireIncidents(m.dossier)).statut === "ok" && jugee(lireIncidents(m.dossier)).refus === 0 && jugee(lignes.trim().split("\n").map((l) => JSON.parse(l))).statut === "degrade");
+
+    // « attendus » traverse le lecteur qui note les pages : une fiche disparue n'est pas un refus.
+    const c = creerClient({ essaiSansSignature: true, delaiMinMs: 0, envoyer: async (url) => (url.endsWith("/robots.txt") ? new Response("") : new Response("disparue", { status: 404 })) });
+    const vus = [];
+    const lire = noterPages(async (url, accept, attendus) => (await c.requeter(url, { headers: { Accept: accept }, attendus })).text(), { noter: (url) => vus.push(url) });
+    await lire("https://ma.puma.com/sneakers/1.html", "text/html", DISPARUE);
+    check("fiche disparue (404 attendu) : aucune cause de refus, page notée", c.constats.length === 0 && vus.length === 1, c.constats);
+    await lire("https://ma.puma.com/290-promos", "text/html");
+    check("404 non attendu : cause gardée, comme avant", c.constats.length === 1);
+  } finally {
+    if (avant === undefined) delete process.env.RUNNER_TEMP;
+    else process.env.RUNNER_TEMP = avant;
+    rmSync(dossier, { recursive: true, force: true });
+  }
+}
+
+console.log("SOLDES-2 — temps des accueils, plafonné par job");
+{
+  const dossier = mkdtempSync(join(tmpdir(), "accueil-temps-"));
+  try {
+    const env = { ACCUEILS_MAX_S: "12", RUNNER_TEMP: dossier };
+    const t = creerTempsAccueils(env);
+    check("une page : la moitié du temps au plus, 15 s au plus", t.delai() === 6000 && creerTempsAccueils({ ACCUEILS_MAX_S: "180" }).delai() === 15_000 && creerTempsAccueils({}).delai() === 15_000);
+    t.prendre(6000);
+    check("partagé entre les étapes du job", creerTempsAccueils(env).reste() === 6000);
+    creerTempsAccueils(env).prendre(5500);
+    const r = reseau({ "/": page("<b>Soldes d'hiver</b>") });
+    const a = await lireAccueil("gobebe", { releves: [], jour: JOUR, client: r.client, journal: muet, temps: creerTempsAccueils(env) });
+    check("temps épuisé : aucune requête, accueil laissé pour ce jour", a.lecture === "echec" && a.motif === "temps des accueils épuisé pour ce job" && r.urls.length === 0, a);
+    check("valeur illisible : aucun accueil, jamais un temps illimité", creerTempsAccueils({ ACCUEILS_MAX_S: "x" }).reste() === 0);
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
 }
 
 console.log("SOLDES-2 — accueil déjà lu par la collecte");

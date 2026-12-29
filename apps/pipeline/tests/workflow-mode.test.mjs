@@ -51,6 +51,11 @@ for (const nom of ["pipeline", "nouvelles-enseignes", "skechers", "message-fin",
 }
 check("alerte-sources : dépend de verification-sources réussi", /needs: verification-sources/.test(jobs["alerte-sources"]) && /verification-sources\.result == 'success'/.test(jobs["alerte-sources"]));
 
+// SOLDES-2 : le temps des accueils est plafonné dans chaque job de collecte ; les limites des jobs ne bougent pas.
+for (const [nom, limite, secondes] of [["pipeline", 70, 180], ["nouvelles-enseignes", 35, 12], ["skechers", 20, 90]]) {
+  check(`${nom} : ${secondes} s d'accueils au plus, limite de ${limite} min`, new RegExp(`^ {4}timeout-minutes: ${limite}$`, "m").test(jobs[nom]) && (jobs[nom].match(/^ {6}ACCUEILS_MAX_S: "(\d+)"$/m) ?? [])[1] === String(secondes) && jobs[nom].match(/^ {4}env:$/gm).length === 1);
+}
+
 // ───── 3. le script lui-même (curl simulé : rien ne sort de la machine)
 {
   const dossier = mkdtempSync(join(tmpdir(), "mode-api-"));

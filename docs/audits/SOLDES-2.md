@@ -38,15 +38,25 @@ L'état est une entrée `{ "signal": "accueil" }` du champ `detail` de `evenemen
 
 Limites connues : une page liée est lue sur sa première page seulement (250 produits pour Shopify) ; seuls les produits lus par la collecte comptent ; inwi n'a pas de lien par offre, rien ne peut y être marqué.
 
-## Requêtes et durée (estimées sur la collecte du 29/12, run 52453888354)
+## Requêtes et durée, avec REPRISE-1 et OFFRES-1
 
-| Job | Durée le 29/12 | Ajout attendu | Ajout au pire | Limite |
-|---|---|---|---|---|
-| pipeline (23 sources) | 28,2 min | 17 accueils, environ 1 min | environ 14 min (tous les sites muets) | 70 min |
-| nouvelles-enseignes (5) | 16,8 min | 5 accueils, moins de 1 min | environ 4 min | 35 min |
-| skechers | 12,5 min | 1 accueil, 60 s d'attente | 1 min 20 s | 20 min |
+| Job | Pire cas sans les accueils | Accueils, attendu | Accueils, au plus (`ACCUEILS_MAX_S`) | Pire cas avec | Limite |
+|---|---|---|---|---|---|
+| pipeline (23 sources) | 66 min, un jour chargé | 17 accueils, environ 1 min | 180 s | **69 min** | 70 min |
+| nouvelles-enseignes (5) | 34 min 46 | 5 accueils, environ 8 s | 12 s | **34 min 58** | 35 min |
+| skechers | 14 min 27 | 1 accueil, 60 s d'attente | 90 s | **15 min 57** | 20 min |
+
+Pire cas sans les accueils : `docs/audits/REPRISE-1.md` et `docs/audits/OFFRES-1.md`. Sans plafond, cinq accueils muets auraient mené nouvelles-enseignes au-delà de 35 minutes. Le temps est commun à toutes les étapes d'un job ; une page n'en prend jamais plus de la moitié. Épuisé, les accueils suivants ne sont pas lus ce jour-là : le catalogue n'y perd rien.
 
 Au total : 23 accueils demandés et un `robots.txt` de plus (carrefour.ma), puis une page liée au plus par source qui affiche un libellé.
+
+## Avec REPRISE-1 (amendement 76)
+
+| Point | Règle |
+|---|---|
+| robots.txt sans réponse | jamais redemandé pour un accueil ; l'essai depuis GitHub, seul, le fait |
+| Accueil refusé | cause gardée dans le motif et dans `incidents-accueil.jsonl`, que le message de fin de collecte ne lit pas : la source n'est ni dégradée, ni comptée comme refusée |
+| Fiche disparue | le lecteur qui note l'accueil transmet `attendus` : un 404 attendu n'est pas un refus |
 
 ## Essai depuis GitHub, le 29/12 à 13:42 (run 52520510575)
 
@@ -65,4 +75,13 @@ Corrigé après cet essai, à revoir par un second :
 - mojaa : un menu entier, « Essentiels d’Hiver … Soldes », était pris pour un libellé de saison. Un bloc de plusieurs liens ou entrées n'est plus jamais un libellé.
 - inwi : `/particuliers` remplace la racine du site (HTTP 200, 283 Ko à l'audit EV-AUDIT).
 - biougnach : retiré, sans accueil utile.
-- puma : cause inconnue, laissé ; cité une fois après 3 jours s'il reste vide.
+- puma : cause inconnue. Le 25/12 (run 51818432729), le même accueil était complet : 307 Ko, 297 liens, aucun libellé. Il n'est donc pas rempli par script. La source est suivie par ses prix ; son accueil reste demandé chaque jour, et le motif donne maintenant la taille reçue.
+
+Sites sans réponse, machine en `us-east-1`, client d'avant REPRISE-1 :
+
+| Site | Page | Erreur | Durée |
+|---|---|---|---|
+| ab-maroc | robots.txt | ETIMEDOUT | 0,5 s |
+| ambiance-design | robots.txt | ETIMEDOUT | 0,6 s |
+| yves-rocher | robots.txt | délai dépassé | 10,0 s |
+| skechers | robots.txt | délai dépassé | 10,0 s |

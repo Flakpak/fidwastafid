@@ -17,6 +17,9 @@ on:
       sites:
         description: "Sites à essayer (séparés par des espaces), ou « accueils » : l'accueil des sources en service (SOLDES-2)"
         default: "duga.ma ultrapc.ma marjanemall.ma biougnach.ma"
+      source:
+        description: "Ou une source de la collecte (ex. king-jouet) : sa lecture réelle en simulation, rien n'est déposé"
+        default: ""
 
 permissions:
   contents: read
@@ -54,7 +57,16 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: pnpm --filter pipeline run controler-cle-robot
 
+      # REPRISE-1 : le collecteur de production, avec son budget et ses règles, sans archive ni dépôt (--simulation).
+      # Aucun accès aux données ici : les offres déjà en ligne sont inconnues, les fiches sont toutes candidates.
+      - name: Simulation d'une source de la collecte
+        if: ${{ inputs.source != '' }}
+        env:
+          SOURCE: ${{ inputs.source }}
+        run: pnpm --filter pipeline exec tsx scraper-src5.mjs "$SOURCE" --simulation
+
       - name: Simulation par source
+        if: ${{ inputs.source == '' }}
         env:
           SITES: ${{ inputs.sites }}
           AUDIT_ETAT: ${{ runner.temp }}/audit
