@@ -79,9 +79,10 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
   const appel = async (url, accept) => {
     etat.requetes++;
     try {
-      return await lire(url, accept);
+      // Page de campagne disparue : attendue, elle n'est pas un refus du site (76ᵉ amendement) ; signalée à part (OFFRES-1).
+      return await lire(url, accept, cfg.entreesFacultatives ? DISPARUE : undefined);
     } catch (err) {
-      if (cfg.entreesFacultatives && [404, 410].includes(err.statut)) {
+      if (cfg.entreesFacultatives && DISPARUE.includes(err.statut)) {
         journaliser(`   ::warning::page disparue (${err.message}) — sautée, les autres pages sont lues.`);
         etat.disparues.push(url);
         return null;
