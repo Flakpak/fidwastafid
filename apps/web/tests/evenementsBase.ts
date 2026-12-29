@@ -212,7 +212,10 @@ try {
   await deposerAccueil("2027-01-04", accueilDe(HIVERNAL));
   c = await constat("evt-a", "2027-01-04");
   check("30 % de baisse : en soldes, cas 2 (une seule enseigne n'ouvre pas)", c.en_soldes && c.cas === 2 && (await edition()).etat === "surveillee", c);
-  check("accueil en échec : ni fin annoncée, ni lecture complète", (await deposerAccueil("2027-01-05", accueilDe([], "echec"))) === "" && !(await constat("evt-a", "2027-01-05")).lecture_complete);
+  // Le même jour, les autres sources, jamais lues, sont citées « non lu » : seules les lignes de soldes comptent ici.
+  alerte = await deposerAccueil("2027-01-05", accueilDe([], "echec"));
+  c = await constat("evt-a", "2027-01-05");
+  check("accueil en échec : ni fin annoncée, ni lecture complète", !alerte.includes("🏷️ Soldes") && !alerte.includes("Enseigne A") && !c.lecture_complete, [alerte, c]);
   check("disparition : « Soldes terminées », une fois", (await deposerAccueil("2027-01-06", accueilDe([]))) === "🏷️ Soldes terminées : Enseigne A." && (await deposerAccueil("2027-01-07", accueilDe([]))) === "");
 
   await vider();
