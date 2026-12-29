@@ -646,7 +646,7 @@ Preuves du 25/12 (requêtes signées, run 51802812335, puis pages publiques ouve
 Un robots.txt sans réponse est redemandé une fois, deux minutes plus tard. Chaque refus garde sa cause, dite sur Discord. King Jouet lit la page 1 puis 17 pages par jour. Détail et mesures : `docs/audits/REPRISE-1.md`.
 
 - Première collecte après la fusion : lire dans le message la ligne de King Jouet et les mentions « répondu à la seconde tentative » ou « injoignable deux fois ».
-- Décider si le délai de connexion de Node (250 ms par adresse) doit être allongé : c'est la cause probable des ETIMEDOUT en moins d'une seconde.
+- Vérifier que les ETIMEDOUT en moins d'une seconde ont disparu : chaque adresse d'un site a maintenant 2,5 s pour répondre, au lieu de 250 ms.
 - Bestmark, retirée le 13/08, répond de nouveau (contrôle du 29/12) : à décider.
 
 ### À faire — suites de BIOU-2

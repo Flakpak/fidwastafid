@@ -1,10 +1,11 @@
 // REPRISE-1 (76ᵉ amendement) : seconde tentative d'un robots.txt sans réponse, cause de chaque refus, King Jouet par
 // tranches, source arrêtée sans fiche. Aucun réseau : réponses simulées, horloge simulée (sauf la lecture lente).
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { getDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ATTENTE_ROBOTS_MS, creerBudgetTemps, creerClient } from "@fidwastafid/robot";
+import { ATTENTE_ROBOTS_MS, creerBudgetTemps, creerClient, DELAI_PAR_ADRESSE_MS } from "@fidwastafid/robot";
 import { classerCause, lireCorps, masquerIp, OCTETS_MAX, texteVisible } from "@fidwastafid/robot/refus";
 import { dernierePageAnnoncee, pagesDuJour, SOURCES_SRC8 } from "@fidwastafid/ingestion/lib/sourcesSrc8.mjs";
 import { analyserIncidents, evaluerSources, messageFinRun } from "../_lib/messageFinRun.mjs";
@@ -52,6 +53,10 @@ function reseau(suite, options = {}) {
   return { client, envois, h };
 }
 const R = `${H}/robots.txt`;
+
+console.log("Délai par adresse");
+// Effet réel sur fetch, adresses lentes ou muettes : scripts/audit/reprise-1/adresses.mjs (conteneur, aucun site).
+check("2 500 ms par adresse, posés au chargement du client du robot", DELAI_PAR_ADRESSE_MS === 2500 && getDefaultAutoSelectFamilyAttemptTimeout() === 2500);
 
 console.log("C — seconde tentative");
 for (const [nom, erreur, cause] of [["délai dépassé", timeout, "délai dépassé"], ["ETIMEDOUT", () => panne("ETIMEDOUT"), "ETIMEDOUT"], ["connexion trop longue", () => panne("UND_ERR_CONNECT_TIMEOUT"), "UND_ERR_CONNECT_TIMEOUT"]]) {

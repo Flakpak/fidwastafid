@@ -10,17 +10,34 @@ Amendement 76. Sources : journaux des 30 collectes du 01/12 au 29/12/2026. Aucun
 | Ambiance Design | 05:19:43 | ETIMEDOUT | 0,7 s | Mobilia et Lematelas lus |
 | Yves Rocher | 05:20:11 | délai dépassé | 10 s | Diamantine et Excellence lus |
 
-| Collecte | Machine GitHub (région) | Sites sans réponse |
+Région de la machine GitHub contre échecs, job `pipeline`, 30 journaux du 01/12 au 29/12. AB Maroc n'a pas été lu le 12/12 ; les deux autres sites sont lus depuis le 14/12.
+
+| Région de la machine | Collectes | Avec échec | AB Maroc | Ambiance Design | Yves Rocher |
+|---|---|---|---|---|---|
+| us-west-2 | 3 | **2** | 2 sur 3 | 2 sur 2 | 2 sur 2 |
+| us-east-1 | 1 | **1** | 1 sur 1 | 1 sur 1 | 0 sur 1 |
+| eastus2 | 5 | **1** | 1 sur 5 | 0 sur 2 | 0 sur 2 |
+| westus2 | 5 | 0 | 0 sur 5 | 0 sur 3 | 0 sur 3 |
+| southcentralus | 4 | 0 | 0 sur 4 | 0 sur 4 | 0 sur 4 |
+| eastus | 4 | 0 | 0 sur 3 | 0 sur 1 | 0 sur 1 |
+| westus3 | 3 | 0 | 0 sur 3 | 0 sur 1 | 0 sur 1 |
+| centralus | 2 | 0 | 0 sur 2 | 0 sur 1 | 0 sur 1 |
+| northcentralus | 2 | 0 | 0 sur 2 | 0 sur 1 | 0 sur 1 |
+| westus | 1 | 0 | 0 sur 1 | – | – |
+| **Total** | **30** | **4** | **4 sur 29** | **3 sur 16** | **2 sur 16** |
+
+**Lien avec la région : probable, non prouvé.** us-west-2 et us-east-1 : 3 collectes en échec sur 4. Les huit autres régions : 1 sur 26. Mais 4 collectes seulement dans ces deux régions, une collecte réussie en us-west-2 (09/12, AB Maroc) et un échec ailleurs (eastus2, 10/12). Manque : une mesure depuis la même machine au même moment.
+
+**ETIMEDOUT en moins d'une seconde : mécanisme prouvé en laboratoire.** Node ne laissait que 250 ms à chaque adresse d'un site. Essai en conteneur, sans aucun site (`scripts/audit/reprise-1/adresses.mjs`), avec `fetch`, Node 22.24 et 24.24 :
+
+| Cas | 250 ms (avant) | 2 500 ms (maintenant) |
 |---|---|---|
-| 10/12 | eastus2 | AB Maroc |
-| 16/12 | us-east-1 | AB Maroc, Ambiance Design |
-| 18/12 | us-west-2 | les trois |
-| 29/12 | us-west-2 | les trois |
-| 14/12 au 28/12, autres régions | eastus et autres | aucun des trois |
+| Adresse qui répond après 600 ms | ETIMEDOUT à 0,27 s | HTTP 200 |
+| Deux adresses muettes, sans IPv6 | ETIMEDOUT à 0,5 s | ETIMEDOUT à 5,0 s |
 
-**Origine : probable, non prouvée.** Le chemin réseau entre certaines machines de GitHub et ces trois sites. Pour : mêmes sites, mêmes régions, autres sites lus à la même minute, sites joignables d'ailleurs à 07:20. Manque : une mesure depuis la même machine au même moment.
+Le réglage est posé une seule fois, dans `packages/robot/client.mjs`, pour toutes les requêtes du robot. Il ne dit pas si AB Maroc et Ambiance Design étaient lents ou muets ce matin-là.
 
-**Limite connue de la seconde tentative.** Un ETIMEDOUT en moins d'une seconde vient de Node : quand un nom a plusieurs adresses, il abandonne chacune après 250 ms (reproduit en local, sans aucun site). La seconde tentative part de la même machine et peut donc échouer de la même façon. Allonger ces 250 ms n'est pas dans ce lot.
+**Yves Rocher est un autre cas.** Les 18/12 et 29/12, 10,0 s exactement entre le départ et l'échec : c'est notre délai total pour robots.txt, pas l'abandon par adresse de Node. Le journal ne dit pas si la connexion n'a jamais abouti ou si le site a accepté sans répondre. Seule la seconde tentative peut l'aider.
 
 ## Sources coupées ou retirées
 

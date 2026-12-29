@@ -43,6 +43,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import robotsParser from "robots-parser";
 import { CAUSE_INCONNUE, constaterRefus, resumeRefus } from "./refus.mjs";
 import { creerSignataire } from "./webBotAuth.mjs";
@@ -64,6 +65,14 @@ export const ATTENTE_SANS_RETRY_AFTER_MS = 10_000;
 export const PLAFOND_ATTENTES_MS = 8 * 60 * 1000;
 /** Durée de vie maximale d'un robots.txt lu. */
 export const ROBOTS_VALABLE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Délai laissé à CHAQUE adresse d'un site pour accepter la connexion. Node n'en laisse que 250 ms : un site lent à joindre
+ * échouait en une demi-seconde (ETIMEDOUT), bien avant nos propres délais, qui ne changent pas. Réglé ici seulement, pour tout
+ * le processus : `fetch` l'applique donc à robots.txt, aux pages, aux fiches et aux photos.
+ */
+export const DELAI_PAR_ADRESSE_MS = 2_500;
+setDefaultAutoSelectFamilyAttemptTimeout(DELAI_PAR_ADRESSE_MS);
 
 /** Attente avant la seconde et dernière tentative d'un robots.txt sans réponse (76ᵉ amendement). */
 export const ATTENTE_ROBOTS_MS = 2 * 60 * 1000;

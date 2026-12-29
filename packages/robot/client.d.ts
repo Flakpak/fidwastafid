@@ -11,6 +11,8 @@ export const PLAFOND_ATTENTES_MS: number;
 export const RAISON_ABANDON: string;
 export const JETON_ROBOT: string;
 export const BUDGET_SOURCE_MS: number;
+/** Délai de connexion laissé à chaque adresse d'un site, posé pour tout le processus au chargement du client. */
+export const DELAI_PAR_ADRESSE_MS: number;
 /** Attente avant la seconde tentative d'un robots.txt sans réponse, et son plafond par job (76ᵉ amendement). */
 export const ATTENTE_ROBOTS_MS: number;
 export const PLAFOND_ATTENTES_ROBOTS_MS: number;
