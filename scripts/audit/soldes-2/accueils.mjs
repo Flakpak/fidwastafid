@@ -14,6 +14,9 @@ if (editions.length === 0) {
   console.error(`Aucune édition possible le ${jour}.`);
   process.exit(1);
 }
+// Essai seulement : un robots.txt sans réponse est redemandé une fois, deux minutes plus tard, 10 minutes d'attente au plus
+// pour tous les sites. Dans la collecte, un accueil ne le fait jamais.
+const PLAFOND_ESSAI_MS = 10 * 60 * 1000;
 const lignes = [];
 for (const [source, { url, raison }] of Object.entries(ACCUEILS)) {
   if (!url) {
@@ -21,7 +24,7 @@ for (const [source, { url, raison }] of Object.entries(ACCUEILS)) {
     continue;
   }
   const debut = Date.now();
-  const r = await lireAccueil(source, { releves: [], jour, accueilSeul: true });
+  const r = await lireAccueil(source, { releves: [], jour, accueilSeul: true, plafondAttentesRobotsMs: PLAFOND_ESSAI_MS });
   const libelles = r.libelles.map((l) => `« ${l.libelle} » (${natureLibelle(l.libelle, editions)}${l.url ? `, ${new URL(l.url).pathname}` : ", sans lien"})`);
   lignes.push([source, r.lecture === "echec" ? "NON" : "oui", r.lecture === "echec" ? r.motif : "", libelles.join(" ; ") || "aucun", `${((Date.now() - debut) / 1000).toFixed(1)} s`]);
 }

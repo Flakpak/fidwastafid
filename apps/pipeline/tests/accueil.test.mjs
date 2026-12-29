@@ -91,7 +91,7 @@ console.log("SOLDES-2 — lecture, page liée, refus");
   check("robots.txt interdit : aucune requête", a.lecture === "echec" && r.urls.length === 0, a);
   r = reseau({ "/": "<html><body></body></html>" });
   a = await lireAccueil("gobebe", { releves: [], jour: JOUR, client: r.client, journal: muet });
-  check("accueil vide : échec, jamais « plus de soldes »", a.lecture === "echec" && a.motif === "accueil vide", a);
+  check("accueil vide : échec, jamais « plus de soldes »", a.lecture === "echec" && a.motif.startsWith("accueil vide (26 caractères reçus"), a);
   const attente = (o) => creerClient({ envoyer: async () => new Response("User-agent: *\nCrawl-delay: 60"), essaiSansSignature: true, horloge: o.horloge, budgetMs: 0 });
   a = await lireAccueil("skechers", { releves: [], jour: JOUR, debut: Date.now() - 340_000, client: attente, journal: muet });
   check("Skechers : plus le temps d'attendre 60 s, accueil laissé, sans dormir", a.lecture === "echec" && a.motif.includes("temps manquant"), a);

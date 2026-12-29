@@ -8,11 +8,16 @@
 //  - Accueil déjà lu par la collecte (Diamantine, Yves Rocher, Playstore, Univers Para Discount) : jamais relu.
 //  - Au plus une requête de plus, pour la page liée au libellé le plus précis, quand elle n'a pas déjà été lue.
 //  - Client signé du robot, arrêt au PREMIER 401, 403, 429, 503 ou défi : aucun réessai, le site est laissé pour le run.
+//    Un robots.txt sans réponse n'est pas redemandé pour un accueil : jamais deux minutes d'attente ici.
+//  - La cause d'un refus (amendement 76) est au journal, dans le motif et dans un fichier d'incidents à part : l'accueil ne
+//    rend jamais une source « dégradée » et ne compte pas dans le message de fin de collecte.
+//  - Temps total des accueils plafonné par job (ACCUEILS_MAX_S, pipeline-quotidien.yml) : épuisé, les suivants attendent demain.
 //  - Aucune lecture hors des workflows de collecte (CONTROLE_CLE_EXIGE=oui) : ni depuis un poste, ni pendant les essais.
 // EVENEMENTS_MARQUAGE=off coupe tout ; hors fenêtre, rien n'est lu : la trace et le dépôt sont ceux d'avant ce lot.
 // ============================================================
 
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import * as cheerio from "cheerio";
 import { jourMaroc } from "@fidwastafid/schemas";
 import { ACCUEILS, cleLibelle, editionsPossibles, LIMITES_EVENEMENTS, natureLibelle } from "@fidwastafid/ingestion/lib/evenements.mjs";
@@ -104,15 +109,43 @@ export function creerPagesLues(source) {
   };
 }
 
+/** Incidents de la lecture des accueils : jamais lus par le message de fin de collecte. */
+export const INCIDENTS_ACCUEIL = "incidents-accueil.jsonl";
+const TEMPS_MANQUANT = "temps manquant après le catalogue";
+
+/**
+ * Temps des accueils, commun à toutes les étapes d'un job (fichier de RUNNER_TEMP, propre au job). `reste()` : ms encore
+ * disponibles ; sans ACCUEILS_MAX_S, pas de plafond. Une page n'en prend jamais plus de la moitié : un site muet n'empêche
+ * pas les suivants d'être lus.
+ */
+export function creerTempsAccueils(env = process.env) {
+  const max = env.ACCUEILS_MAX_S === undefined || env.ACCUEILS_MAX_S === "" ? Infinity : (Number(env.ACCUEILS_MAX_S) || 0) * 1000;
+  const fichier = env.RUNNER_TEMP ? join(env.RUNNER_TEMP, "fidwastafid-accueils-temps.json") : null;
+  let pris = 0;
+  const lirePris = () => (fichier && existsSync(fichier) ? JSON.parse(readFileSync(fichier, "utf8")).ms : pris);
+  return {
+    reste: () => Math.max(0, max - lirePris()),
+    delai: () => Math.min(DELAI_MS, max / 2, Math.max(0, max - lirePris())),
+    prendre(ms) {
+      pris = lirePris() + ms;
+      if (fichier) writeFileSync(fichier, JSON.stringify({ ms: pris }));
+    },
+  };
+}
+
 /** Client de cette lecture : aucun réessai après un refus, aucune attente au-delà de `limite` (heure de fin, ms). */
-function creerLecteur({ limite, client }) {
+function creerLecteur({ limite, client, plafondAttentesRobotsMs, temps }) {
   let refuse = null;
+  let fin = limite;
   const c = (client ?? creerClient)({
     dossier: process.env.ROBOTS_DOSSIER || process.env.RUNNER_TEMP || null,
     dossierHotes: process.env.RUNNER_TEMP || null,
     cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY,
     arret: arretCollecte,
     budgetMs: 0,
+    fichierIncidents: INCIDENTS_ACCUEIL,
+    plafondAttentesRobotsMs,
+    job: "accueils",
     observateur: {
       avant: () => {
         if (refuse) throw new Error(`HTTP ${refuse}`);
@@ -124,13 +157,13 @@ function creerLecteur({ limite, client }) {
     horloge: {
       maintenant: () => Date.now(),
       dormir: (ms) => {
-        if (limite !== null && Date.now() + ms > limite) throw new Error("temps manquant après le catalogue");
+        if (fin !== null && Date.now() + ms > fin) throw new Error(TEMPS_MANQUANT);
         return new Promise((r) => setTimeout(r, ms));
       },
     },
   });
-  return async (url, accept) => {
-    const res = await c.requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: DELAI_MS });
+  const demander = async (url, accept) => {
+    const res = await c.requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: Math.round(temps.delai()) });
     if (!res.ok) {
       await res.body?.cancel();
       throw new Error(`HTTP ${res.status}`);
@@ -139,21 +172,38 @@ function creerLecteur({ limite, client }) {
       await res.body?.cancel();
       throw new Error(`redirigé vers ${siteDe(res.url)}`);
     }
-    return res.text();
+    return await res.text();
+  };
+  return async (url, accept) => {
+    const debut = Date.now();
+    const reste = temps.reste();
+    if (reste < 1000) throw new Error("temps des accueils épuisé pour ce job");
+    if (reste !== Infinity) fin = Math.min(limite ?? Infinity, debut + reste);
+    const dejaConstates = c.constats?.length ?? 0;
+    try {
+      return await demander(url, accept);
+    } catch (err) {
+      // Cause lue dans la réponse déjà reçue (amendement 76) : « HTTP 403, pays, cf-ray … ».
+      const constat = c.constats?.slice(dejaConstates).at(-1);
+      throw constat ? new Error(constat.resume) : err;
+    } finally {
+      temps.prendre(Date.now() - debut);
+    }
   };
 }
 
 /**
  * Lit l'accueil d'une source et rend le champ `evenements.accueil`. Ne lève jamais.
  * `releves` : produits lus par la collecte ; `pages` : pages d'événement déjà lues (amendement 63) ; `lues` : creerPagesLues ;
- * `debut` : départ de la collecte, pour les sources à temps compté ; `accueilSeul` : aucune page liée demandée (essai).
+ * `debut` : départ de la collecte, pour les sources à temps compté ; `accueilSeul` : aucune page liée demandée (essai) ;
+ * `plafondAttentesRobotsMs` : 0, aucune seconde tentative de robots.txt, sauf dans l'essai depuis GitHub.
  */
-export async function lireAccueil(source, { releves, pages = [], lues = null, debut = Date.now(), jour = jourMaroc(), accueilSeul = false, lire = null, client = null, journal = console.log }) {
+export async function lireAccueil(source, { releves, pages = [], lues = null, debut = Date.now(), jour = jourMaroc(), accueilSeul = false, lire = null, client = null, plafondAttentesRobotsMs = 0, temps = creerTempsAccueils(), journal = console.log }) {
   const { url: accueil, promotions, pageLiee = true, finAuPlusTardMs = null } = ACCUEILS[source];
   const editions = editionsPossibles(jour);
   let requetes = 0;
   const obtenir = (url, accept) => {
-    lire ??= creerLecteur({ limite: finAuPlusTardMs === null ? null : debut + finAuPlusTardMs, client });
+    lire ??= creerLecteur({ limite: finAuPlusTardMs === null ? null : debut + finAuPlusTardMs, client, plafondAttentesRobotsMs, temps });
     requetes++;
     journal(`🏷️  Accueil : ${url}`);
     return lire(url, accept);
@@ -162,8 +212,10 @@ export async function lireAccueil(source, { releves, pages = [], lues = null, de
 
   let trouves;
   try {
-    trouves = libellesAccueil(lues?.accueil ?? (await obtenir(accueil, HTML)), accueil, editions);
-    if (trouves === null) throw new Error("accueil vide");
+    const html = lues?.accueil ?? (await obtenir(accueil, HTML));
+    trouves = libellesAccueil(html, accueil, editions);
+    // La taille dit si la page est vraiment vide ou remplie par script.
+    if (trouves === null) throw new Error(`accueil vide (${html.length} caractères reçus, titre « ${(/<title[^>]*>([^<]*)/i.exec(html)?.[1] ?? "").replace(/\s+/g, " ").trim().slice(0, 60)} »)`);
   } catch (err) {
     const motif = String(err?.name === "TimeoutError" ? "délai dépassé" : err?.message).slice(0, 200);
     journal(`::warning::${source} : accueil non lu (${motif}). La source continue.`);
