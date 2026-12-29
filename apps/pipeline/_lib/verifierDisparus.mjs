@@ -344,15 +344,15 @@ export function classerApi(regle, reponse) {
   return regle.absenceParApi(corps) ? "absent" : "trouve";
 }
 
-/** Un inconclusif n'est conservé que 21 jours. */
+/** Un inconclusif n'est conservé que 21 jours, sauf site injoignable ou qui refuse (`laisse`, 76ᵉ amendement). */
 export const plafonner = (decision, age) =>
   decision === "inconclusif" && age > JOURS_NON_REVU ? "non_revu_21j" : decision;
 
 
 /**
  * Vérifie un deal : lien, puis offre. Ne lève que SignatureImpossible (la vérification s'arrête).
- * Site laissé pour ce run (`reponse.laisse`) : toujours inconclusif, sans plafond de 21 jours — un
- * arrêt du robot n'expire jamais un deal (64ᵉ amendement).
+ * Site injoignable ou qui refuse (`reponse.laisse`), pour la page comme pour l'API : toujours inconclusif, sans plafond de
+ * 21 jours — l'offre reste en ligne (64ᵉ et 76ᵉ amendements). `laisse` est rendu, pour l'alerte des 21 jours.
  */
 export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SANS_EXTRACTION) {
   const regle = REGLES[deal.source];
@@ -365,6 +365,7 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
     verifieLe,
     reponse: { ...reponse, erreur },
     offre,
+    laisse,
     decision: laisse ? "inconclusif" : plafonner(decision, deal.age),
   });
   if (lien !== "page") return rendre(lien);
@@ -393,27 +394,35 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
   }
 }
 
+/** robots.txt qui répond par une erreur (500, 418, redirections sans fin) : le site a répondu, sans refuser. */
+const ROBOTS_EN_ERREUR = /: HTTP (?!401|403|429|451|503)[45]\d\d\b|redirections/;
+
 /**
  * Un GET par le client unique (robots.txt, signature, Retry-After), redirections suivies. Toute panne
- * devient `erreur`, avec `laisse` si le site est laissé pour ce run (refus, ou robots.txt injoignable) ; seule SignatureImpossible est levée.
+ * devient `erreur`, avec `laisse` si le site refuse ou n'a donné AUCUNE réponse (robots.txt, page ou API ; 76ᵉ amendement).
+ * Une réponse illisible, coupée en route ou en erreur 500 n'a pas `laisse`. Seule SignatureImpossible est levée.
  */
 export async function ouvrir(url, envoyer = requeter) {
+  let res = null;
   try {
-    const res = await envoyer(url, {
+    res = await envoyer(url, {
       method: "GET",
       delaiMs: DELAI_MS,
       attendus: DISPARUE,
     });
     if (res.status !== 200) {
       await res.body?.cancel();
-      return { code: res.status, urlFinale: res.url || url };
+      // 451 : refus, comme 401 et 403, que le client arrête lui-même.
+      return { code: res.status, urlFinale: res.url || url, ...(res.status === 451 ? { laisse: true } : {}) };
     }
     return { code: 200, urlFinale: res.url || url, texte: await res.text() };
   } catch (err) {
     if (err instanceof SignatureImpossible) throw err;
-    // Site qui refuse, ou robots.txt injoignable : le robot s'arrête, il ne sait rien de l'offre (64ᵉ et 76ᵉ amendements).
-    if (err instanceof RefusRobots && err.abandon) return { erreur: err.raison, laisse: true };
-    return { erreur: err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message ?? "erreur réseau") };
+    // Site qui refuse, ou robots.txt sans réponse : le robot s'arrête, il ne sait rien de l'offre (64ᵉ et 76ᵉ amendements).
+    if (err instanceof RefusRobots && err.abandon) return ROBOTS_EN_ERREUR.test(err.raison) ? { erreur: err.raison } : { erreur: err.raison, laisse: true };
+    const erreur = err?.name === "TimeoutError" ? "délai dépassé" : (err?.cause?.code ?? err?.message ?? "erreur réseau");
+    const sansReponse = res === null && (err?.name === "TimeoutError" || err?.cause?.code !== undefined || err?.message === "fetch failed");
+    return sansReponse ? { erreur, laisse: true } : { erreur };
   }
 }
 
@@ -449,6 +458,28 @@ export function messageReportees({ auDela = {}, horsBudget = {} }) {
   if (parSource.size === 0) return null;
   const total = [...parSource.values()].reduce((a, b) => a + b, 0);
   return `⏸️ Vérification des disparus : ${total} offre(s) reportée(s) au prochain run (${[...parSource].map(([s, n]) => `${s} ${n}`).join(", ")}).`;
+}
+
+/** Alerte d'un site qu'aucune lecture n'atteint : au 21ᵉ jour, puis une fois par semaine (76ᵉ amendement). */
+export const jourDAlerte = (jours) => jours >= JOURS_NON_REVU && (jours - JOURS_NON_REVU) % 7 === 0;
+
+/**
+ * Une ligne par enseigne dont TOUTES les offres vérifiées ce jour sont restées sans lecture (site injoignable ou qui refuse),
+ * les jours d'alerte. Aucun compteur à tenir : les jours se comptent depuis l'offre revue le plus récemment, en dates, donc
+ * une lecture réussie remet à zéro et une collecte plus matinale que la veille ne répète rien.
+ */
+export function lignesNonLues({ verifications, actifs, temoins = new Map() }, maintenant = Date.now()) {
+  const jour = (ms) => Math.floor(ms / 86_400_000);
+  const lignes = [];
+  for (const source of new Set(verifications.map((v) => v.deal.source))) {
+    const lot = verifications.filter((v) => v.deal.source === source);
+    if (temoins.get(source)?.length > 0 || !lot.every((v) => v.laisse)) continue;
+    const jours = jour(maintenant) - jour(maintenant - Math.min(...lot.map((v) => v.deal.age)) * 86_400_000);
+    if (!jourDAlerte(jours)) continue;
+    const n = Math.max(actifs.get(source) ?? 0, lot.length);
+    lignes.push(`⏳ ${source} : site non lu depuis ${jours} jours, ${n} ${n > 1 ? "offres gardées" : "offre gardée"} en ligne. Garder ou retirer ?`);
+  }
+  return lignes;
 }
 
 /** Tire `n` éléments au hasard, sans remise. */
@@ -490,6 +521,7 @@ export async function trancherAbsentsApi(source, lot, temoins, { ouvrirUrl, hasa
     if (apiFiable) v.decision = "disparu_enseigne";
     else {
       v.decision = laisse ? "inconclusif" : plafonner("inconclusif", v.deal.age);
+      v.laisse = laisse;
       v.reponse = { ...v.reponse, erreur: "API produit : témoins non trouvés" };
     }
   }

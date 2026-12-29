@@ -9,7 +9,7 @@ import { ATTENTE_ROBOTS_MS, creerBudgetTemps, creerClient, DELAI_PAR_ADRESSE_MS 
 import { classerCause, lireCorps, masquerIp, OCTETS_MAX, texteVisible } from "@fidwastafid/robot/refus";
 import { dernierePageAnnoncee, pagesDuJour, SOURCES_SRC8 } from "@fidwastafid/ingestion/lib/sourcesSrc8.mjs";
 import { analyserIncidents, evaluerSources, messageFinRun } from "../_lib/messageFinRun.mjs";
-import { ouvrir, verifierDeal } from "../_lib/verifierDisparus.mjs";
+import { creerOuvreur, evaluer, lignesNonLues, ouvrir, verifierDeal } from "../_lib/verifierDisparus.mjs";
 import { lireIncidents, plafondAttentesRobots } from "../robots.mjs";
 import { arreteeSansFiche, collecter, motifSansFiche } from "../scraper-src5.mjs";
 
@@ -240,11 +240,62 @@ console.log("D — Discord");
 console.log("C4 — offres en ligne d'un site injoignable");
 {
   const deal = { id: 1, source: "kiabi", lien: `${H}/products/x`, titre: "x", prix_promo: 100, categorie: null, age: 30 };
-  for (const [nom, suite] of [["robots.txt sans réponse deux fois", [timeout()]], ["certificat expiré", [panne("CERT_HAS_EXPIRED")]], ["robots.txt en 500", [[500]]], ["refus 403", [[403, "Error 1009"]]]]) {
+  for (const [nom, suite] of [["robots.txt sans réponse deux fois", [timeout()]], ["certificat expiré", [panne("CERT_HAS_EXPIRED")]], ["refus 403", [[403, "Error 1009"]]], ["refus 451", [[451]]], ["défi", [[200, "", { "cf-mitigated": "challenge" }]]], ["défi en 500", [[500, "", { "cf-mitigated": "challenge" }]]], ["429 répété", [[429]]], ["503 répété", [[503]]]]) {
     const r = reseau({ [R]: suite });
     const v = await verifierDeal(deal, (u) => ouvrir(u, r.client.requeter));
     check(`${nom} : rien n'est retiré, même après 30 jours`, v.decision === "inconclusif", JSON.stringify(v));
   }
+  // Vrai domaine de la source, sinon la page est jugée « hors du site » avant l'API. Aucun réseau : réponses simulées.
+  const LIEN = "https://kiabi.ma/products/x";
+  const vues = [];
+  const decider = async (suite, age) => {
+    const r = reseau({ "https://kiabi.ma/robots.txt": [404], [LIEN]: [[200, "<html></html>"]], ...suite });
+    const v = await verifierDeal({ ...deal, lien: LIEN, age }, (u) => ouvrir(u, r.client.requeter));
+    vues.push(...r.envois.map((e) => e.url));
+    return v;
+  };
+  const API = `${LIEN}.js`;
+  for (const [nom, rep] of [["délai dépassé", timeout()], ["ETIMEDOUT", panne("ETIMEDOUT")], ["DNS", panne("ENOTFOUND")], ["refus 451", [451, "x"]], ["refus 403", [403, "x"]]]) {
+    check(`page, ${nom} à 30 jours : gardée`, (await decider({ [LIEN]: [rep] }, 30)).decision === "inconclusif");
+    check(`API, ${nom} à 30 jours : gardée`, (await decider({ [API]: [rep] }, 30)).decision === "inconclusif");
+  }
+  check("page en 500 à 22 jours : retirée comme aujourd'hui", (await decider({ [LIEN]: [[500, "x"]] }, 22)).decision === "non_revu_21j");
+  check("robots.txt en 500 à 22 jours : retirée comme aujourd'hui", (await decider({ "https://kiabi.ma/robots.txt": [[500, "x"]] }, 22)).decision === "non_revu_21j");
+  check("API en 500 à 22 jours : retirée comme aujourd'hui", (await decider({ [API]: [[500, "x"]] }, 22)).decision === "non_revu_21j");
+  check("page en 500 à 20 jours : gardée comme aujourd'hui", (await decider({ [LIEN]: [[500, "x"]] }, 20)).decision === "inconclusif");
+  const coupee = () => new Response(new ReadableStream({ start: (c) => c.error(timeout()) }), { status: 200 });
+  check("page qui répond puis se coupe : pas « injoignable », limite de 21 jours", (await decider({ [LIEN]: [coupee] }, 22)).decision === "non_revu_21j");
+  check("l'API a vraiment été demandée", vues.filter((u) => u === API).length === 6, String(vues.filter((u) => u === API).length));
+  check("404 : toujours retirée", (await decider({ [LIEN]: [[404]] }, 22)).decision === "disparu_enseigne");
+
+  console.log("Alerte des 21 jours");
+  const JOUR = 86_400_000;
+  const vu = Date.parse("2026-12-01T05:40:00Z"); // dernière lecture
+  /** Message du jour `n`, à l'heure donnée ; `rep` : ce que répond le site ; `relu` : date de l'offre revue la plus récente. */
+  const alerteJour = async (n, { rep = timeout(), relu = vu, heure = 0, actifs = 40 } = {}) => {
+    const maintenant = vu + n * JOUR + heure;
+    const candidats = [0, 1, 2].map((i) => ({ ...deal, id: i, lien: `${H}/products/p${i}`, age: (maintenant - relu) / JOUR + i }));
+    const r = reseau({ [R]: [404], ...Object.fromEntries(candidats.map((d) => [d.lien, [rep]])) });
+    const sel = { candidats, actifs: new Map([["kiabi", actifs]]), temoins: new Map() };
+    const { verifications } = await evaluer(sel, { ouvrirUrl: creerOuvreur({ envoyer: r.client.requeter, pause: async () => {} }) });
+    return { lignes: lignesNonLues({ ...sel, verifications }, maintenant), verifications };
+  };
+  const j21 = await alerteJour(21);
+  check("21ᵉ jour : une seule ligne pour l'enseigne, texte exact", j21.lignes.length === 1 && j21.lignes[0] === "⏳ kiabi : site non lu depuis 21 jours, 40 offres gardées en ligne. Garder ou retirer ?", j21.lignes.join());
+  const muets = [];
+  for (const n of [4, 20, 22, 23, 27, 29]) muets.push(...(await alerteJour(n)).lignes);
+  check("ni avant, ni le lendemain, ni entre deux rappels", muets.length === 0, muets.join());
+  check("lendemain, collecte dix minutes plus tôt : pas de répétition", (await alerteJour(22, { heure: -10 * MINUTE })).lignes.length === 0);
+  check("rappel à 28 jours, puis à 35", (await alerteJour(28)).lignes[0]?.includes("28 jours") && (await alerteJour(35)).lignes[0]?.includes("35 jours"));
+  check("offres gardées ces jours-là", j21.verifications.every((v) => v.decision === "inconclusif"));
+  check("site relu entre-temps : compteur remis à zéro", (await alerteJour(21, { relu: vu + 10 * JOUR })).lignes.length === 0 && (await alerteJour(31, { relu: vu + 10 * JOUR })).lignes[0]?.includes("21 jours"));
+  check("site qui refuse : signalé aussi", (await alerteJour(21, { rep: [403, "x"] })).lignes.length === 1);
+  check("site qui répond (500) : pas d'alerte, règle des 21 jours", (await alerteJour(21, { rep: [500, "x"] })).lignes.length === 0);
+  check("une seule offre : accord au singulier", (await alerteJour(21, { actifs: 1 })).lignes[0]?.includes("offre") === true);
+  // Date de fin : une offre passée n'est jamais candidate, et son expiration ne dépend d'aucune lecture du site.
+  const racine = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+  const lireSource = (f) => readFileSync(join(racine, f), "utf8");
+  check("date de fin passée : hors de la vérification, donc hors de la protection", /d\.date_fin is null or d\.date_fin >= public\.jour_maroc\(\)/.test(lireSource("packages/ingestion/lib/verificationsBase.mjs")));
 }
 
 console.log("F — King Jouet");

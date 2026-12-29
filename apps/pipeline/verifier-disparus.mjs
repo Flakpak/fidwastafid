@@ -25,6 +25,7 @@ import {
   creerOuvreur,
   envoyerAlerte,
   evaluer,
+  lignesNonLues,
   messageAlerte,
   messageReportees,
   relevesVerification,
@@ -49,13 +50,16 @@ const LOT_API = 300;
 /** Envois refusés ou sans réponse d'affilée au-delà desquels on n'insiste plus : l'API est en panne, pas une source. */
 const ECHECS_API_MAX = 3;
 
+/** Enseignes qu'aucune lecture n'atteint depuis 21 jours : en tête du message, jamais coupées par sa limite. */
+let nonLues = [];
+
 /** Un seul message : expirations anormales, reports, incidents du robot. Rien à dire : rien d'envoyé. */
 async function alerter(sources) {
   const incidents = process.env.RUNNER_TEMP ? lireIncidents(process.env.RUNNER_TEMP).slice(incidentsAvant) : [];
   const lignes = [...notes, ligneIncidents(analyserIncidents(incidents))].filter(Boolean);
   const alerte = messageAlerte(sources);
-  if (!alerte && lignes.length === 0) return;
-  const message = [alerte ?? "⚠️ fidwastafid — vérification des deals disparus", ...lignes].join("\n").slice(0, 2000);
+  if (!alerte && lignes.length === 0 && nonLues.length === 0) return;
+  const message = [...nonLues, alerte ?? "⚠️ fidwastafid — vérification des deals disparus", ...lignes].join("\n").slice(0, 2000);
   await envoyerAlerte(message, process.env.DISCORD_ALERTE_WEBHOOK);
 }
 
@@ -86,6 +90,8 @@ try {
     if (aBlanc) console.log(reportees);
     else noter("verifications", reportees);
   }
+  nonLues = lignesNonLues({ ...selection, verifications });
+  for (const ligne of nonLues) console.log(ligne);
   for (const [nom, s] of Object.entries(sources)) console.log(`   ${nom} : ${JSON.stringify(s)}`);
 
   if (aBlanc) {

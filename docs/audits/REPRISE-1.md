@@ -75,4 +75,11 @@ Rien n'est corrigé pour elles. La règle « aucune fiche lue = dégradée » s'
 
 ## Offres en ligne
 
-Un robots.txt injoignable ou un refus ne retire plus aucune offre, même après 21 jours : avant ce lot, un site injoignable 21 jours de suite faisait expirer ses offres (`non_revu_21j`). Reste la règle du 31ᵉ amendement pour les erreurs d'une fiche seule (500, 451, délai), inchangée.
+| Ce que donne le site (robots.txt, page ou API) | Offre |
+|---|---|
+| Aucune réponse (délai, réseau, certificat, DNS) | gardée, sans limite |
+| Refus (401, 403, 451, défi, 429 ou 503 répété) | gardée, sans limite |
+| Erreur 500, contenu illisible, réponse coupée en route | retirée après 21 jours, comme avant |
+| Date de fin passée | retirée le lendemain, comme avant |
+
+Alerte : au 21ᵉ jour, puis chaque semaine, une ligne par enseigne dont aucune offre n'a pu être lue. Les jours se comptent depuis l'offre revue le plus récemment : aucun compteur en base, aucune migration. Limites : si la collecte n'a pas lieu le 21ᵉ jour, l'alerte part au 28ᵉ ; une page seule sans réponse, sur un site lu par ailleurs, est gardée sans alerte ; au-delà de 600 offres à vérifier pour une enseigne, le nombre de jours part des 600 plus anciennes.
