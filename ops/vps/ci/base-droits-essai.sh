@@ -66,6 +66,9 @@ for ligne in "${RELATIONS[@]}"; do
     droits="${DROITS["$role $rel"]:-}"
     case "$role:$rel" in
       fws_web:auth_app.*) droits=SIUD ;;
+      # RAPPORTS-1 : rapports sur les prix, administrateur seul (le site passe par trois fonctions)
+      fws_web:analytique.couvertures | fws_web:analytique.rapports_periodes | fws_web:analytique.pression_promo | \
+        fws_web:analytique.controle_prix_barres | fws_web:analytique.barometre_mensuel) droits="" ;;
       fws_web:analytique.*) droits=S ;;
       fws_lecture:public.* | fws_lecture:analytique.*) droits=S ;;
     esac
@@ -113,6 +116,20 @@ permis fws_planif "select public.purger_ecartes()"
 permis fws_planif "select public.purger_ingestion_nonces()"
 permis fws_planif "select * from public.purge_images_rapport(90)"
 permis fws_planif "select * from public.purge_lignes_rapport(60)"
+# RAPPORTS-1 : calcul par la tâche de nuit ; lecture par le site avec l'identifiant d'un administrateur seulement
+permis fws_planif "select analytique.calculer_rapports()"
+for r in fws_web fws_ingestion fws_taches fws_lecture; do interdit "$r" "select analytique.calculer_rapports()"; done
+psqlb -c "$COMPTE; insert into admins (id) values ('$U')" >/dev/null
+for f in rapport_barometre rapport_pression_promo rapport_prix_barres; do
+  permis fws_web "select * from analytique.$f('$U')"
+  for qui in "null" "'00000000-0000-4000-8000-0000000000ff'"; do
+    NB=$((NB + 1))
+    sortie="$(executer fws_web "select * from analytique.$f($qui)" </dev/null || true)"
+    grep -q "administrateur seulement" <<<"$sortie" || { echo "KO $f($qui) : non refusée → $(head -c 200 <<<"$sortie")"; ECHECS=$((ECHECS + 1)); }
+  done
+  for r in fws_ingestion fws_taches fws_planif fws_lecture; do interdit "$r" "select * from analytique.$f('$U')"; done
+done
+psqlb -c "delete from admins where id = '$U'; delete from users where id = '$U'; delete from auth_app.\"user\" where id = '$U'" >/dev/null
 interdit fws_web "select * from public.purge_images_rapport(90)"
 interdit fws_ingestion "select * from public.purge_lignes_rapport(60)"
 interdit fws_planif "select public.publier_vague()"

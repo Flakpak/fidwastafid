@@ -80,6 +80,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 69 | 25/12/2026 | Boutiques de marques et nouvelles enseignes | Collecte | en vigueur (PR #440, fusionnée le 28/12/2026, SRC-8) ; texte validé par Kamel mot pour mot ; 68 est réservé à RECH-2 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 76 | 29/12/2026 | Aucune source laissée sans cause connue | Collecte | en vigueur (PR #456, fusionnée le 29/12/2026, aucune migration) ; modifie 31, 35 et 50 ; complété par 77 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 77 | 30/12/2026 | Rattrapage d'une source muette | Collecte | en brouillon (lot RATTRAPAGE-1 : en vigueur à la fusion de sa PR, aucune migration) ; texte validé par Kamel mot pour mot ; complète 76 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 80 | 30/12/2026 | Rapports sur les prix | Données | en brouillon (lot RAPPORTS-1 : en vigueur à la fusion de sa PR et à l'installation de la migration serveur 0007) ; texte validé par Kamel mot pour mot ; 78 et 79 réservés à d'autres lots | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
 

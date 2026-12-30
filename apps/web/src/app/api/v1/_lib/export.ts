@@ -11,12 +11,14 @@ import { logAudit } from "./audit.js";
  * réservé à l'administrateur, tracé dans journal_audit, en flux (curseur
  * Postgres), plafonné. Les définitions des indicateurs vivent dans
  * docs/DONNEES.md ; ce module ne fait que lire les vues du schéma analytique.
+ * Rapports sur les prix (lot RAPPORTS-1, amendement 80) : lus par trois fonctions
+ * de la base, qui refusent tout identifiant autre que celui d'un administrateur.
  */
 
 export const PLAFOND_EXPORT = 100_000;
 const LOT_CURSEUR = 1000;
 
-export const VUES_EXPORT = ["produits", "evolution", "baisses", "fausses_promos", "indicateurs", "qualite", "recherche"] as const;
+export const VUES_EXPORT = ["produits", "evolution", "baisses", "fausses_promos", "indicateurs", "qualite", "recherche", "barometre", "pression_promo", "prix_barres"] as const;
 export type VueExport = (typeof VUES_EXPORT)[number];
 
 const texteCourt = z.string().trim().min(1).max(200);
@@ -48,8 +50,8 @@ const jjHeure = (expr: string) => `to_char(${expr} at time zone 'UTC', 'DD/MM/YY
 
 interface DefinitionVue {
   colonnes: ColonneExport[];
-  /** SQL complet (sans limite) et ses paramètres. */
-  sql: (f: FiltresExport, limite: number) => { text: string; values: unknown[] };
+  /** SQL complet (sans limite) et ses paramètres ; `adminId` : compte qui exporte, exigé par les rapports sur les prix. */
+  sql: (f: FiltresExport, limite: number, adminId: string) => { text: string; values: unknown[] };
 }
 
 const COLONNES_PRODUIT: ColonneExport[] = [
@@ -106,6 +108,21 @@ function conditionsCommunes(f: FiltresExport, alias: string, values: unknown[]):
   if (f.marque) c.push(`lower(${alias}.marque) = lower($${values.push(f.marque)})`);
   return c;
 }
+/** Période et méthode, sur chaque ligne d'un rapport (amendement 80). */
+const COLONNES_PERIODE: ColonneExport[] = [
+  { cle: "debut", entete: "Début de la période", type: "date" },
+  { cle: "fin", entete: "Fin de la période", type: "date" },
+  { cle: "calcule_jusquau", entete: "Relevés jusqu'au", type: "date" },
+  { cle: "incomplet", entete: "Période incomplète", type: "booleen" },
+  { cle: "raison_incomplet", entete: "Raison (période)", type: "texte" },
+];
+const COLONNE_METHODE: ColonneExport = { cle: "methode", entete: "Méthode", type: "texte" };
+const selectPeriode = `${jj("r.debut")} as debut, ${jj("r.fin")} as fin, ${jj("r.calcule_jusquau")} as calcule_jusquau, r.incomplet, r.raison_incomplet`;
+const TRANCHES = Array.from({ length: 10 }, (_, i) => ({ cle: `t${i}`, entete: `Remises de ${i * 10} à ${i * 10 + 10} % (produits)`, rang: i + 1 }));
+/** `periode` (jours) : périodes finies depuis moins de n jours, ou en cours. */
+const conditionPeriode = (f: FiltresExport, values: unknown[]) =>
+  f.periode ? [`r.fin > public.jour_maroc() - $${values.push(f.periode)}::integer`] : [];
+
 const where = (c: string[]) => (c.length ? `where ${c.join(" and ")}` : "");
 
 export const DEFINITIONS: Record<VueExport, DefinitionVue> = {
@@ -256,6 +273,95 @@ export const DEFINITIONS: Record<VueExport, DefinitionVue> = {
       values: [limite],
     }),
   },
+  barometre: {
+    colonnes: [
+      ...COLONNES_PERIODE,
+      { cle: "mesure", entete: "Mesure", type: "texte" },
+      { cle: "valeur_enseignes", entete: "Médiane des enseignes", type: "nombre" },
+      { cle: "nb_enseignes", entete: "Enseignes retenues", type: "nombre" },
+      { cle: "raison_enseignes", entete: "Raison (médiane vide)", type: "texte" },
+      { cle: "valeur_produits", entete: "Total des produits", type: "nombre" },
+      { cle: "nb_produits", entete: "Nombre de produits", type: "nombre" },
+      { cle: "raison_produits", entete: "Raison (total vide)", type: "texte" },
+      COLONNE_METHODE,
+    ],
+    sql: (f, limite, adminId) => {
+      const values: unknown[] = [adminId];
+      const c = conditionPeriode(f, values);
+      return {
+        text: `select ${selectPeriode}, r.mesure, r.valeur_enseignes::text, r.nb_enseignes::text, r.raison_enseignes,
+                      r.valeur_produits::text, r.nb_produits::text, r.raison_produits, r.methode
+                 from analytique.rapport_barometre($1) r ${where(c)}
+                order by r.debut desc, r.ordre
+                limit $${values.push(limite)}`,
+        values,
+      };
+    },
+  },
+  pression_promo: {
+    colonnes: [
+      ...COLONNES_PERIODE,
+      { cle: "enseigne", entete: "Enseigne", type: "texte" },
+      { cle: "rayon", entete: "Rayon", type: "texte" },
+      { cle: "lecture", entete: "Lecture de l'enseigne", type: "texte" },
+      { cle: "produits_suivis", entete: "Produits suivis", type: "nombre" },
+      { cle: "part_promo", entete: "Part en promo (%)", type: "nombre" },
+      { cle: "raison_part_promo", entete: "Raison (part vide)", type: "texte" },
+      { cle: "produits_en_promo", entete: "Produits en promo (base de la remise)", type: "nombre" },
+      { cle: "remise_mediane", entete: "Remise médiane (%)", type: "nombre" },
+      ...TRANCHES.map(({ cle, entete }) => ({ cle, entete, type: "nombre" as const })),
+      { cle: "raison_remise", entete: "Raison (remise vide)", type: "texte" },
+      { cle: "produits_episode_termine", entete: "Produits à promo terminée", type: "nombre" },
+      { cle: "duree_mediane", entete: "Durée médiane (jours)", type: "nombre" },
+      { cle: "raison_duree", entete: "Raison (durée vide)", type: "texte" },
+      COLONNE_METHODE,
+    ],
+    sql: (f, limite, adminId) => {
+      const values: unknown[] = [adminId];
+      const c = conditionPeriode(f, values);
+      if (f.enseigne) c.push(`r.enseigne = $${values.push(f.enseigne)}`);
+      if (f.categorie) c.push(`r.rayon = $${values.push(f.categorie)}`);
+      return {
+        text: `select ${selectPeriode}, r.enseigne, r.rayon, r.lecture, r.produits_suivis::text, r.part_promo::text, r.raison_part_promo,
+                      r.produits_en_promo::text, r.remise_mediane::text, ${TRANCHES.map((t) => `r.tranches[${t.rang}]::text as ${t.cle}`).join(", ")},
+                      r.raison_remise, r.produits_episode_termine::text, r.duree_mediane::text, r.raison_duree, r.methode
+                 from analytique.rapport_pression_promo($1) r ${where(c)}
+                order by r.debut desc, r.enseigne, r.rayon
+                limit $${values.push(limite)}`,
+        values,
+      };
+    },
+  },
+  prix_barres: {
+    colonnes: [
+      ...COLONNES_PERIODE,
+      { cle: "enseigne", entete: "Enseigne", type: "texte" },
+      { cle: "produits_suivis", entete: "Produits suivis", type: "nombre" },
+      { cle: "produits_en_promo", entete: "Produits en promo", type: "nombre" },
+      { cle: "juste", entete: "Prix barré juste", type: "nombre" },
+      { cle: "au_dessus_du_plus_bas", entete: "Au-dessus du plus bas", type: "nombre" },
+      { cle: "jamais_vu", entete: "Jamais vu", type: "nombre" },
+      { cle: "non_verifiable_debut_inconnu", entete: "Non vérifiable : début inconnu", type: "nombre" },
+      { cle: "non_verifiable_releves_insuffisants", entete: "Non vérifiable : relevés insuffisants", type: "nombre" },
+      { cle: "part_verifiable", entete: "Part vérifiable (%)", type: "nombre" },
+      { cle: "raison", entete: "Raison (chiffres vides)", type: "texte" },
+      COLONNE_METHODE,
+    ],
+    sql: (f, limite, adminId) => {
+      const values: unknown[] = [adminId];
+      const c = conditionPeriode(f, values);
+      if (f.enseigne) c.push(`r.enseigne = $${values.push(f.enseigne)}`);
+      return {
+        text: `select ${selectPeriode}, r.enseigne, r.produits_suivis::text, r.produits_en_promo::text, r.juste::text,
+                      r.au_dessus_du_plus_bas::text, r.jamais_vu::text, r.non_verifiable_debut_inconnu::text,
+                      r.non_verifiable_releves_insuffisants::text, r.part_verifiable::text, r.raison, r.methode
+                 from analytique.rapport_prix_barres($1) r ${where(c)}
+                order by r.debut desc, r.enseigne
+                limit $${values.push(limite)}`,
+        values,
+      };
+    },
+  },
 };
 
 /** Paramètres d'URL → vue et filtres validés, ou réponse d'erreur. */
@@ -286,7 +392,7 @@ export async function exporterCsv(p: {
 }): Promise<NextResponse> {
   const plafond = p.plafond ?? PLAFOND_EXPORT;
   const def = DEFINITIONS[p.vue];
-  const { text, values } = def.sql(p.filtres, plafond + 1);
+  const { text, values } = def.sql(p.filtres, plafond + 1, p.adminId);
 
   const compte = await query<{ n: number }>(`select count(*)::int as n from (${text}) x`, values);
   const n = compte[0]?.n ?? 0;

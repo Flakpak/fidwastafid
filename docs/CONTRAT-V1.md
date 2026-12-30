@@ -796,6 +796,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 77 — Rattrapage d'une source muette.** Il complète le soixante-seizième. Quand le robots.txt d'une source n'a pas répondu aux deux tentatives d'une collecte, la source est relue une fois le même jour, après la collecte, depuis une autre machine du même service, par le même robot déclaré et signé. Un refus, un défi ou toute autre réponse du site ne donne jamais lieu à un rattrapage. Si la source reste muette, elle est signalée comme telle.
 
+**Amendement 80 — Rapports sur les prix.** La plateforme calcule, à partir de ses relevés quotidiens, un baromètre mensuel des promotions, la pression promotionnelle par enseigne et par rayon, et un contrôle des prix barrés sur 30 jours. Ces rapports sont visibles par l'administrateur seul ; aucun n'est publié ni transmis sans sa décision. Chaque chiffre porte sa période, sa méthode et le nombre de produits suivis ; sous le nombre minimal de produits, aucun chiffre n'est donné. Un prix barré non vérifiable est dit non vérifiable, jamais faux. Le catalogue d'une enseigne n'est jamais transmis à un tiers et aucune donnée personnelle n'entre dans ces rapports.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default

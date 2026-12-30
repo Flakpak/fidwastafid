@@ -74,6 +74,7 @@ Produit du deal, par son lien. Vide si le produit est `exclu` ou sans identité.
 | Résumés mensuels | tant que le produit existe |
 | Produit non revu depuis 18 mois | supprimé avec ses relevés et résumés |
 | `analytique.indicateurs_quotidiens` | sans limite |
+| Rapports sur les prix (§10) | sans limite : chiffres agrégés, aucun produit nommé |
 
 Job `fws-retention-releves`, le 1er du mois à 02:17 UTC (`public.retention_releves()`).
 
@@ -145,11 +146,12 @@ Tables du schéma sous RLS (convention 0008), avec une seule politique : lecture
 | `travaux_quotidiens()` | job `fws-indicateurs` à 06:30 UTC : pose du repère `premier_jour_fiable` s'il manque, `rafraichir_stats_prix()`, puis indicateurs de J−1 et J |
 | `recalculer_indicateurs(debut)` | calcul rétroactif depuis le premier relevé disponible |
 | `resume_hebdomadaire(jour)` | messages du résumé (≤ 1 900 caractères chacun), sans envoi |
+| `couvertures`, `rapports_periodes`, `pression_promo`, `controle_prix_barres`, `barometre_mensuel` | rapports sur les prix (§10) ; base du serveur seulement ; exception : illisibles par `lecture_analytique` et par le rôle du site |
 | `envoyer_resume_hebdomadaire()` | envoi sur le Discord privé ; job `fws-resume-hebdo` le lundi à 07:17 UTC ; un envoi en échec fait échouer le job |
 
 ## 7 — Export
 
-`GET /api/v1/admin/export?vue=produits|evolution|baisses|fausses_promos|indicateurs|qualite|recherche`
+`GET /api/v1/admin/export?vue=produits|evolution|baisses|fausses_promos|indicateurs|qualite|recherche|barometre|pression_promo|prix_barres`
 et les filtres de `rechercher_produits` (plus `texte` et `produit_id`). Administrateur seulement.
 CSV UTF-8 avec BOM, séparateur « ; », virgule décimale, dates JJ/MM/AAAA (horodatages
 JJ/MM/AAAA HH:MM, heure marocaine), en-têtes en français, en flux ; au-delà de 100 000 lignes,
@@ -171,3 +173,77 @@ dans `apps/web/src/lib/historiquePrix.ts`.
 | Prix actuel | prix du dernier relevé |
 | n | jours entre le dernier relevé strictement inférieur au prix actuel (sinon le premier relevé) et le dernier relevé ; jamais compté jusqu'à aujourd'hui |
 | Badge | n ≥ 30, fiche non expirée |
+
+## 10 — Rapports sur les prix (lot RAPPORTS-1, amendement 80)
+
+Trois rapports privés, calculés chaque nuit : baromètre mensuel, pression promo par semaine, contrôle des prix barrés.
+Administrateur seulement : export (§7), vues `barometre`, `pression_promo` et `prix_barres`. Le rôle du site ne lit aucune
+table ; il passe par trois fonctions qui refusent tout identifiant autre que celui d'un administrateur. Migration du serveur
+`0007_rapports_prix.sql`, retour arrière `scripts/audit/rapports-1/retour.sql`.
+
+Relevés retenus : non suspects, de jours fiables (§5), de produits non `exclu`. **Produit en promo**, **remise** : §5.
+
+### Couverture d'une enseigne (`analytique.couvertures`)
+
+| Lecture | Sens | Sources |
+|---|---|---|
+| `catalogue` | tous les produits, remisés ou non | kiabi, guzelhome, monjouet, vincicosmetique, mobilia, istyle, mojaa, delonghi |
+| `partiel` | une partie : accueil, certains rayons, lecture tournante | bringo-casablanca, universparadiscount, biougnach, diamantine, playstore, puma, skechers |
+| `promos` | produits en promotion seulement | inwi, carrefour, ab-maroc, aswakassalam, ambiance-design, lematelas, yves-rocher, excellence, electrobousfiha, decathlon, lemobilier, dolidol, king-jouet, gobebe |
+
+Une part en promo n'est donnée que pour `catalogue` (une enseigne lue sur ses promos afficherait 100 %). Le nombre de produits
+en promo d'une autre enseigne sert seulement de base à sa remise médiane : ne jamais le diviser par ses produits suivis.
+Carrefour est lue par deux sources : la lecture la plus étroite l'emporte. Une source qui change de lecture : une ligne de plus,
+avec sa date. **Toute nouvelle source ajoute sa ligne** dans une migration du serveur, sinon `apps/pipeline/tests/rapports-1.test.mjs`
+échoue. Inwi n'a ni lien ni référence, donc aucun relevé : aucun chiffre possible.
+
+### Épisode de promo
+
+| Élément | Définition |
+|---|---|
+| Épisode | jours de promo d'un produit ; 3 jours sans lecture au plus ne le coupent pas (un relevé suspect compte comme un jour sans lecture) ; un relevé sans promo ou un trou de 4 jours le termine |
+| Début connu | le relevé précédent du produit était sans promo ; sinon « début inconnu » (promo permanente, produit découvert en promo, reprise après un trou) |
+| Fin constatée | premier relevé sans promo, 4 jours au plus après le dernier jour de promo ; l'épisode est « terminé » ce jour-là |
+| Durée | du premier au dernier jour de promo compris ; début connu et fin constatée seulement |
+
+### Contrôle d'un prix barré
+
+Prix barré du **premier jour** de l'épisode, comparé aux prix relevés sur les **30 jours d'avant**, avec **20 relevés** au moins.
+Les prix en promo de ces 30 jours comptent. Un résultat par produit et par mois : celui de sa dernière promo du mois.
+
+| Résultat | Règle |
+|---|---|
+| juste | prix barré ≤ plus bas prix relevé |
+| au-dessus du plus bas | > plus bas, ≤ plus haut |
+| jamais vu | > plus haut |
+| non vérifiable | début inconnu, ou relevés insuffisants (raison donnée) |
+
+Différent de « fausse promo » (§5), inchangée : celle-ci part du dernier relevé, avec 5 relevés au moins.
+
+### Mesures
+
+| Mesure | Définition |
+|---|---|
+| Produits suivis | produits relevés au moins un jour de la période |
+| Part en promo | relevés en promo / relevés de la période |
+| Remise médiane, répartition | dernière remise de la période de chaque produit en promo ; tranches de 10 points, borne basse comprise |
+| Durée médiane | épisodes terminés pendant la période |
+| Part vérifiable | prix barrés vérifiables / produits en promo |
+| Baromètre, « médiane des enseignes » | médiane des valeurs des enseignes : chacune compte autant qu'une autre |
+| Baromètre, « total des produits » | tous les produits ensemble ; part en promo : enseignes `catalogue` seulement |
+| EAN chez deux enseignes | nombre de produits suivis du mois dont l'EAN existe chez au moins deux enseignes ; un compteur, aucun rapprochement |
+
+**Seuils** : 30 produits pour chaque chiffre (sur sa propre base : suivis, en promo, à promo terminée, vérifiables) et 5 enseignes
+pour un chiffre « marché ». En dessous, la valeur est vide et sa raison donnée ; la base elle-même refuse le contraire.
+
+**Périodes** : semaine du lundi au dimanche, mois civil. Une période est dite incomplète, avec la raison : en cours, suivi commencé
+après son début, jour sans relevé de collecte. Une période finie est calculée une dernière fois puis figée ;
+`calculer_rapports(jour, true)` recalcule tout. Un rayon est la catégorie actuelle du produit.
+
+**Calcul** : `analytique.calculer_rapports()`, jusqu'à la veille, par la tâche du serveur `purges` (HH:17 UTC), une fois par nuit, au
+premier passage entre 1 h et 4 h UTC hors fenêtre interdite. Limite de 240 secondes. Échec : rien n'est écrit, la tâche échoue et
+`fws-sante` l'envoie sur Discord ; le passage suivant recommence et la nuit suivante rattrape les périodes manquées. Une enseigne lue
+sans couverture déclarée est signalée sur Discord.
+
+**À savoir** : les relevés réels commencent le 03/12/2026. Aucun prix barré n'est vérifiable avant le 23/12/2026, et décembre 2026
+est incomplet. Un prix barré relevé en cours de promo n'est pas contrôlé à nouveau.

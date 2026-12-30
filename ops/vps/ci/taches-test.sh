@@ -18,7 +18,8 @@ ko() { echo "KO : $*" >&2; exit 1; }
 sql() { psqlb -At -c "$1"; }
 
 echo "== migrations propres au serveur"
-[ "$(sql "select count(*) from schema_migrations_serveur")" = "4" ] || ko "migrations serveur non appliquées (4 attendues)"
+attendues="$(find packages/db/migrations-serveur -name '*.sql' | wc -l)"
+[ "$(sql "select count(*) from schema_migrations_serveur")" = "$attendues" ] || ko "migrations serveur non appliquées ($attendues attendues)"
 [ "$(sql "select to_regnamespace('vault') is null")" = "t" ] || ko "schéma vault encore présent"
 [ "$(sql "select to_regprocedure('http_prive.poster(text,http_prive.http_header[],text)') is null")" = "t" ] || ko "http_prive.poster encore présente"
 [ "$(sql "select to_regprocedure('public.verifier_declenchements()') is null")" = "t" ] || ko "verifier_declenchements encore présente"
@@ -128,6 +129,32 @@ echo "== purges et espace"
 /usr/local/sbin/fws-taches purges
 /usr/local/sbin/fws-taches espace
 ok "purges et surveillance de l'espace exécutées"
+
+echo "== rapports sur les prix (RAPPORTS-1) : une fois par nuit, hors fenêtres interdites, échec visible"
+temoin=/var/lib/fidwastafid/taches/rapports-prix
+nuit() { FWS_MAINTENANT="$(date -u -d "2026-12-30 $1 UTC" +%s)" /usr/local/sbin/fws-taches purges > "$tmp/rapports" 2>&1; }
+sql "insert into public.enseignes (slug, nom) values ('essai-rapports', 'Essai') on conflict (slug) do nothing;
+     insert into public.produits (enseigne_id, lien_canonique, titre) select id, 'https://essai.invalid/rapports', 'Essai' from public.enseignes where slug = 'essai-rapports';
+     insert into public.releves_prix (produit_id, jour, prix, source_releve) select id, public.jour_maroc() - 1, 10, 'scraping' from public.produits where lien_canonique = 'https://essai.invalid/rapports'" >/dev/null
+rm -f "$temoin"
+for h in 00:17 05:17 12:17; do nuit "$h" || ko "purges en échec à $h"; [ ! -e "$temoin" ] || ko "rapports calculés à $h"; done
+nuit 02:17 || ko "une fenêtre interdite ne doit pas mettre l'unité en échec"
+[ ! -e "$temoin" ] && grep -q "reportés : fenêtre interdite" "$tmp/rapports" || ko "rapports calculés pendant la sauvegarde des images"
+if FWS_RAPPORTS_LIMITE=1ms nuit 01:17; then ko "limite de temps dépassée : la tâche devait échouer"; fi
+[ ! -e "$temoin" ] && grep -q "statement timeout" "$tmp/rapports" || { cat "$tmp/rapports"; ko "limite de temps : témoin écrit ou cause absente"; }
+[ "$(sql "select count(*) from analytique.rapports_periodes")" = "0" ] || ko "un calcul coupé a laissé des lignes"
+# essai : l'alerte est notée au lieu d'être envoyée
+mv /usr/local/sbin/fws-alerte "$tmp/fws-alerte"; printf '#!/bin/sh\necho "$1" > %s\n' "$tmp/alerte" > /usr/local/sbin/fws-alerte; chmod 0755 /usr/local/sbin/fws-alerte
+nuit 03:17 || { cat "$tmp/rapports"; ko "calcul de rattrapage en échec"; }
+mv "$tmp/fws-alerte" /usr/local/sbin/fws-alerte
+[ "$(cat "$temoin")" = "2026-12-30" ] && [ "$(sql "select count(*) >= 2 from analytique.rapports_periodes")" = "t" ] || ko "rapports non calculés"
+grep -q "essai-rapports" "$tmp/alerte" || ko "enseigne sans couverture non signalée"
+nuit 04:17 || ko "second passage en échec"
+! grep -q "rapports" "$tmp/rapports" || ko "rapports calculés deux fois dans la nuit"
+if FWS_MAINTENANT=illisible /usr/local/sbin/fws-taches purges >/dev/null 2>&1; then ko "heure illisible acceptée"; fi
+sql "delete from public.produits where lien_canonique = 'https://essai.invalid/rapports'; delete from public.enseignes where slug = 'essai-rapports';
+     delete from analytique.rapports_periodes; delete from analytique.pression_promo; delete from analytique.controle_prix_barres; delete from analytique.barometre_mensuel" >/dev/null
+ok "calcul de 1 h à 4 h UTC seulement, une fois ; reporté pendant une fenêtre interdite ; coupé à la limite : rien d'écrit, tâche en échec, reprise au passage suivant"
 
 echo "== le jeton n'apparaît pas dans le journal du système"
 [ "$(journalctl --no-pager -q 2>/dev/null | grep -c 'ghp_essai_ci_0000' || true)" = "0" ] || ko "le jeton apparaît dans le journal"

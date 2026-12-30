@@ -44,6 +44,19 @@ grant select on all tables in schema analytique to fws_web;
 grant select on public.releves_prix_mensuels, public.runs_qualite, public.pipeline_ecartes to fws_web;
 -- EV-MARQUAGE (amendement 63) : éditions d'événement et offres rattachées, lecture seule pour le site
 grant select on public.evenement_editions, public.evenement_constats, public.deal_evenements to fws_web;
+-- RAPPORTS-1 (amendement 80) : rapports sur les prix, administrateur seul. Le rôle du site ne lit AUCUNE de ces tables : il passe
+-- par trois fonctions qui exigent l'identifiant d'un administrateur. Conditionnel : tables absentes de la recette.
+do $$
+begin
+  if to_regclass('analytique.barometre_mensuel') is not null then
+    revoke all on analytique.couvertures, analytique.rapports_periodes, analytique.pression_promo, analytique.controle_prix_barres,
+      analytique.barometre_mensuel from fws_web, fws_ingestion, lecture_analytique;
+    grant execute on function analytique.rapport_barometre(uuid), analytique.rapport_pression_promo(uuid),
+      analytique.rapport_prix_barres(uuid) to fws_web;
+    grant usage on schema analytique to fws_planif;
+    grant execute on function analytique.calculer_rapports(date, boolean) to fws_planif;
+  end if;
+end $$;
 grant execute on function analytique.rechercher_produits to fws_web;
 grant execute on function analytique.premier_jour_fiable() to fws_web, fws_lecture;
 grant execute on function public.jour_maroc to fws_web, fws_ingestion, fws_lecture;
