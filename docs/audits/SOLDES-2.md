@@ -38,13 +38,14 @@ L'état est une entrée `{ "signal": "accueil" }` du champ `detail` de `evenemen
 
 Limites connues : une page liée est lue sur sa première page seulement (250 produits pour Shopify) ; seuls les produits lus par la collecte comptent ; inwi n'a pas de lien par offre, rien ne peut y être marqué.
 
-## Requêtes et durée, avec REPRISE-1 et OFFRES-1
+## Requêtes et durée, avec REPRISE-1, OFFRES-1 et RATTRAPAGE-1
 
 | Job | Pire cas sans les accueils | Accueils, attendu | Accueils, au plus (`ACCUEILS_MAX_S`) | Pire cas avec | Limite |
 |---|---|---|---|---|---|
 | pipeline (23 sources) | 66 min, un jour chargé | 16 accueils, environ 1 min | 180 s | **69 min** | **85 min** (70 avant) |
-| nouvelles-enseignes (5) | 34 min 46 | 5 accueils, 8 à 21 s | 60 s | **35 min 46** | **45 min** (35 avant) |
+| nouvelles-enseignes (5) | 35 min 46, dont 1 min de plus pour gobebe.ma (2 s entre deux requêtes) | 5 accueils, 8 à 21 s | 60 s | **36 min 46** | **45 min** (35 avant) |
 | skechers | 14 min 27 | 1 accueil, 60 s d'attente | 90 s | **15 min 57** | 20 min |
+| rattrapage, second-rattrapage | 18 min de lectures et 2 min d'insertion, **pour les deux ensemble** | accueils des sources rattrapées, quelques secondes | 60 s chacun | 21 min 15, installation et publication en plus | 25 min chacun |
 
 Pire cas sans les accueils : `docs/audits/REPRISE-1.md` et `docs/audits/OFFRES-1.md`. Limites relevées sur accord de Kamel du 29/12/2026 : les pires cas frôlaient 70 et 35 minutes, et une collecte coupée perdrait des enseignes. Les budgets de lecture des sources ne changent pas. Le temps des accueils est commun à toutes les étapes d'un job ; une page n'en prend jamais plus de la moitié. Épuisé, les accueils suivants ne sont pas lus ce jour-là : le catalogue n'y perd rien.
 
@@ -56,14 +57,32 @@ Départ de la collecte à 06:07, heures de Paris.
 
 | Élément | Effet d'une collecte longue mais normale | Suite |
 |---|---|---|
-| Fin de la collecte | vers 07:35 au pire, vérification des disparues comprise ; 07:54 si `pipeline` et la vérification vont tous deux au bout de leur limite | avant la vague de 09:00 |
-| **Contrôle de 07:00** | **signale à tort les sources pas encore déposées** : il part 53 min après le départ. Déjà vrai avant ce lot | proposition ci-dessous, rien n'est changé |
+| Fin de la collecte | **08:29 au pire**, chaque job au bout de sa limite et les deux rattrapages compris (tableau ci-dessous) | avant 08:30 et la vague de 09:00 |
+| Contrôle du jour, 07:45 depuis OFFRES-1 | peut signaler à tort une source encore en rattrapage | 08:15 proposé dans `RATTRAPAGE-1.md` (minuterie du serveur, autre lot) ; rien n'est changé ici |
 | Indicateurs de 07:30 | calculés sur une collecte incomplète, puis recalculés le lendemain | aucune |
 | Fenêtre interdite aux mises à jour | fermée jusqu'à 08:00 (collecte, puis sauvegarde de 07:35) | aucune |
 | Mise à jour de l'image de la base | attend 10 min après le dernier dépôt, un lot en cours est protégé 2 h | aucune |
-| Message de fin, vérifications, alerte « coupée avant la fin » | attendent la fin des trois jobs | texte de l'alerte : 45 minutes |
+| Message de fin, vérifications, alerte « coupée avant la fin » | attendent la fin des trois jobs et du rattrapage | texte de l'alerte : 45 minutes |
 
-Proposition, dans un lot à part car elle demande `fws-appliquer` : contrôle à 07:45 (06:45 UTC) au lieu de 07:00, dans `fws-taches-controle.timer` et `ops/vps/ci/unites-test.sh`. Toutes les sources ont alors déposé, même à la limite de 85 minutes. Le titre du message, « contrôle de 06:00 », vient d'une fonction de la base et demande une migration.
+| Étape, au pire | Fin (Paris) |
+|---|---|
+| `verrou` à sa limite de 10 min | 06:17 |
+| `pipeline` à sa limite de 85 min | 07:42 |
+| `rattrapage` et `second-rattrapage` : 08:08 dans `RATTRAPAGE-1.md`, plus 1 min 15 pour un accueil lu juste avant la fin | 08:09 |
+| `verification-disparus` à sa limite de 20 min | **08:29** |
+
+Avec les pires durées calculées au lieu des limites (`verrou` 30 s, `pipeline` 69 min) : 07:17, 07:44 après rattrapage, 08:04 après vérification.
+
+### Accueil d'une source rattrapée (amendement 77)
+
+| Point | Règle |
+|---|---|
+| Combien de lectures | une seule : une source muette n'a rien déposé pendant la collecte, donc aucun accueil lu ; rattrapée, il est lu sur la machine du rattrapage |
+| Toujours muette | aucun accueil demandé ; le jour compte dans « accueil non lu 3 jours de suite » |
+| Rattrapée sans aucune offre retenue | pas de dépôt, donc pas d'accueil, comme dans la collecte |
+| Accueil en échec | la source reste « rattrapée ». Aucune lecture d'accueil dans les 30 dernières secondes avant l'échéance (`ACCUEILS_FIN`), et l'insertion garde ses 2 minutes, le temps de l'accueil en plus (75 s) |
+| Skechers | 60 s d'attente demandées par le site, 60 s d'accueils par job : si une autre source a été rattrapée avant, son accueil attend le lendemain |
+| Délais par site | les mêmes que la collecte (`DELAIS_PAR_SITE`) : 2 s pour gobebe.ma |
 
 ## Avec REPRISE-1 (amendement 76)
 

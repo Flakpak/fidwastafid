@@ -12,6 +12,7 @@
 //  - La cause d'un refus (amendement 76) est au journal, dans le motif et dans un fichier d'incidents à part : l'accueil ne
 //    rend jamais une source « dégradée » et ne compte pas dans le message de fin de collecte.
 //  - Temps total des accueils plafonné par job (ACCUEILS_MAX_S, pipeline-quotidien.yml) : épuisé, les suivants attendent demain.
+//    Pendant un rattrapage (amendement 77), aucune lecture d'accueil après l'heure ACCUEILS_FIN, donnée par rattraper.mjs.
 //  - Aucune lecture hors des workflows de collecte (CONTROLE_CLE_EXIGE=oui) : ni depuis un poste, ni pendant les essais.
 // EVENEMENTS_MARQUAGE=off coupe tout ; hors fenêtre, rien n'est lu : la trace et le dépôt sont ceux d'avant ce lot.
 // ============================================================
@@ -22,7 +23,7 @@ import * as cheerio from "cheerio";
 import { jourMaroc } from "@fidwastafid/schemas";
 import { ACCUEILS, cleLibelle, editionsPossibles, LIMITES_EVENEMENTS, natureLibelle } from "@fidwastafid/ingestion/lib/evenements.mjs";
 import { lienCanonique } from "@fidwastafid/ingestion/lib/produits.mjs";
-import { arretCollecte, creerClient } from "../robots.mjs";
+import { arretCollecte, creerClient, DELAIS_PAR_SITE } from "../robots.mjs";
 import { marquageActif } from "./evenementsCollecte.mjs";
 import { cheminTrace } from "./traceScraper.mjs";
 
@@ -115,17 +116,19 @@ const TEMPS_MANQUANT = "temps manquant après le catalogue";
 
 /**
  * Temps des accueils, commun à toutes les étapes d'un job (fichier de RUNNER_TEMP, propre au job). `reste()` : ms encore
- * disponibles ; sans ACCUEILS_MAX_S, pas de plafond. Une page n'en prend jamais plus de la moitié : un site muet n'empêche
+ * disponibles ; sans ACCUEILS_MAX_S ni ACCUEILS_FIN (heure, ms), pas de plafond. Une page n'en prend jamais plus de la moitié : un site muet n'empêche
  * pas les suivants d'être lus.
  */
 export function creerTempsAccueils(env = process.env) {
   const max = env.ACCUEILS_MAX_S === undefined || env.ACCUEILS_MAX_S === "" ? Infinity : (Number(env.ACCUEILS_MAX_S) || 0) * 1000;
   const fichier = env.RUNNER_TEMP ? join(env.RUNNER_TEMP, "fidwastafid-accueils-temps.json") : null;
+  const fin = env.ACCUEILS_FIN === undefined || env.ACCUEILS_FIN === "" ? Infinity : Number(env.ACCUEILS_FIN) || 0;
   let pris = 0;
   const lirePris = () => (fichier && existsSync(fichier) ? JSON.parse(readFileSync(fichier, "utf8")).ms : pris);
+  const reste = () => Math.max(0, Math.min(max - lirePris(), fin - Date.now()));
   return {
-    reste: () => Math.max(0, max - lirePris()),
-    delai: () => Math.min(DELAI_MS, max / 2, Math.max(0, max - lirePris())),
+    reste,
+    delai: () => Math.min(DELAI_MS, max / 2, reste()),
     prendre(ms) {
       pris = lirePris() + ms;
       if (fichier) writeFileSync(fichier, JSON.stringify({ ms: pris }));
@@ -142,6 +145,7 @@ function creerLecteur({ limite, client, plafondAttentesRobotsMs, temps }) {
     dossierHotes: process.env.RUNNER_TEMP || null,
     cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY,
     arret: arretCollecte,
+    delaisParSite: DELAIS_PAR_SITE,
     budgetMs: 0,
     fichierIncidents: INCIDENTS_ACCUEIL,
     plafondAttentesRobotsMs,

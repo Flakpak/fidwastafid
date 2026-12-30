@@ -51,8 +51,8 @@ for (const nom of ["pipeline", "nouvelles-enseignes", "skechers", "rattrapage", 
 }
 check("alerte-sources : dépend de verification-sources réussi", /needs: verification-sources/.test(jobs["alerte-sources"]) && /verification-sources\.result == 'success'/.test(jobs["alerte-sources"]));
 
-// SOLDES-2 : le temps des accueils est plafonné dans chaque job de collecte, dont la limite est dite ici.
-for (const [nom, limite, secondes] of [["pipeline", 85, 180], ["nouvelles-enseignes", 45, 60], ["skechers", 20, 90]]) {
+// SOLDES-2 : le temps des accueils est plafonné dans chaque job qui lit des sources, rattrapage compris, dont la limite est dite ici.
+for (const [nom, limite, secondes] of [["pipeline", 85, 180], ["nouvelles-enseignes", 45, 60], ["skechers", 20, 90], ["rattrapage", 25, 60], ["second-rattrapage", 25, 60]]) {
   check(`${nom} : ${secondes} s d'accueils au plus, limite de ${limite} min`, new RegExp(`^ {4}timeout-minutes: ${limite}$`, "m").test(jobs[nom]) && (jobs[nom].match(/^ {6}ACCUEILS_MAX_S: "(\d+)"$/m) ?? [])[1] === String(secondes) && jobs[nom].match(/^ {4}env:$/gm).length === 1);
 }
 

@@ -1,14 +1,15 @@
 // SOLDES-2 (amendement 75) — accueil des enseignes : textes relevés, page liée, refus, pages vides, parité hors fenêtre.
 // Pages réelles réduites (fixtures/accueil) ; Mobilia et Kiabi : accueil reconstitué, libellés réels de l'audit du 16/12.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ACCUEILS, editionsPossibles, estApparu, evaluerEnseigne, suivreAccueil, validerEvenements } from "@fidwastafid/ingestion/lib/evenements.mjs";
+import { ACCUEILS, accueilNonLu, editionsPossibles, estApparu, evaluerEnseigne, suivreAccueil, validerEvenements } from "@fidwastafid/ingestion/lib/evenements.mjs";
 import { creerClient } from "@fidwastafid/robot";
 import { accueilPrevu, avecAccueil, completerTrace, creerPagesLues, creerTempsAccueils, INCIDENTS_ACCUEIL, libellesAccueil, lireAccueil } from "../_lib/accueil.mjs";
 import { analyserIncidents, ETAPES_SOURCES, evaluerSources, LIMITE_DISCORD, separerEditions } from "../_lib/messageFinRun.mjs";
-import { DISPARUE, lireIncidents } from "../robots.mjs";
+import { rattraper, tempsAccueilMs } from "../rattraper.mjs";
+import { DELAIS_PAR_SITE, DISPARUE, lireIncidents } from "../robots.mjs";
 import { noterPages } from "../scraper-src5.mjs";
 import { cheminTrace, ecrireArchiveEtTrace, lireTrace } from "../_lib/traceScraper.mjs";
 
@@ -175,6 +176,76 @@ console.log("SOLDES-2 — accueil déjà lu par la collecte");
   const releves = ["a", "b", "c"].map((x) => ({ titre: x, prix: 1, prixNormal: 2, lien: `https://skechers.ma/produit/${x}/` }));
   const a = await lireAccueil("skechers", { releves, lues: p.lues, jour: JOUR, client: r.client, journal: muet });
   check("aucune requête ; libellé sans lien : produits de /promotions/ seulement", r.urls.length === 0 && a.libelles[0].produits.length === 2 && a.libelles[0].page === "https://skechers.ma/promotions/", [a, r.urls]);
+}
+
+console.log("SOLDES-2 — avec RATTRAPAGE-1 (amendement 77)");
+{
+  const dossier = mkdtempSync(join(tmpdir(), "rattrapage-accueil-"));
+  const avant = process.env.RUNNER_TEMP;
+  const maxAvant = process.env.ACCUEILS_MAX_S;
+  process.env.RUNNER_TEMP = dossier;
+  process.env.ACCUEILS_MAX_S = "60";
+  const env = { CONTROLE_CLE_EXIGE: "oui" };
+  const page60 = page("<b>Soldes d'hiver</b>");
+  try {
+    // a. Plafond du job et heure de fin.
+    const t = (o) => creerTempsAccueils({ ACCUEILS_MAX_S: "60", ...o });
+    check("a. heure de fin passée : plus aucun accueil", t({ ACCUEILS_FIN: String(Date.now() - 1) }).reste() === 0);
+    check("a. heure de fin proche : le temps restant, jamais plus", t({ ACCUEILS_FIN: String(Date.now() + 5000) }).reste() <= 5000 && t({ ACCUEILS_FIN: String(Date.now() + 5000) }).delai() <= 5000);
+    check("a. sans heure de fin, ou loin d'elle : le plafond du job seul", t({}).reste() === 60_000 && t({ ACCUEILS_FIN: String(Date.now() + 600_000) }).reste() === 60_000);
+    check("a. heure illisible : aucun accueil, jamais un temps illimité", t({ ACCUEILS_FIN: "x" }).reste() === 0);
+
+    // b. Délais par site transmis au client des accueils, mesurés sur le client réel.
+    let options = null;
+    const attentes = [];
+    const client = (o) => {
+      options = o;
+      let heure = 1e6;
+      return creerClient({ ...o, cleSignature: undefined, essaiSansSignature: true, envoyer: async (u) => new Response(String(u).endsWith("/robots.txt") ? "" : page60), horloge: { maintenant: () => heure, dormir: async (ms) => { attentes.push(ms); heure += ms; } } });
+    };
+    await lireAccueil("gobebe", { releves: [], jour: JOUR, client, journal: muet });
+    check("b. gobebe.ma : deux secondes entre deux requêtes, accueil compris", options?.delaisParSite === DELAIS_PAR_SITE && attentes.length > 0 && Math.min(...attentes) === 2000 && Math.max(...attentes) === 2000, attentes);
+
+    // c et d. Vraie boucle du rattrapage, vraie lecture de l'accueil, aucune requête.
+    const jouer = async (etatAccueil, { collecteMuette = false, limite = Date.now() + 600_000 } = {}) => {
+      const lectures = [];
+      const appels = [];
+      let trace = null;
+      const d = mkdtempSync(join(dossier, "job-"));
+      const executer = async (args, delai, plus) => {
+        appels.push({ script: args[0], delai, plus, args });
+        if (args[0].startsWith("scraper-")) return collecteMuette ? { code: 1, sortie: "" } : { code: 0, sortie: "→ Archive : extractions/x_gobebe.json\n" };
+        if (args[0] === "insert-deals.mjs") {
+          const lire = async (u) => {
+            lectures.push(u);
+            if (etatAccueil === "panne") throw new Error("HTTP 503");
+            return page60;
+          };
+          trace = await avecAccueil("gobebe", { releves: [] }, { env, jour: JOUR, actif: true, lire, journal: muet });
+        }
+        return { code: 0, sortie: "" };
+      };
+      if (collecteMuette) { mkdirSync(join(d, "fidwastafid-robots"), { recursive: true }); writeFileSync(join(d, "fidwastafid-robots", "incidents.jsonl"), JSON.stringify({ type: "injoignable", detail: "https://gobebe.ma/robots.txt (délai dépassé, injoignable deux fois)" }) + "\n"); }
+      const r = await rattraper({ aLire: [{ source: "gobebe" }], limite, machine: { fournisseur: "Azure", region: "westus2" }, dossier: d, executer, lireArchive: () => [{}] });
+      return { r, lectures, appels, trace };
+    };
+    let j = await jouer("lu");
+    check("c. source rattrapée : accueil lu une seule fois, à l'insertion", j.r.resultats.gobebe === "rattrapee" && j.lectures.join() === "https://gobebe.ma/" && j.trace.evenements.accueil.lecture === "complete", j);
+    const insertion = j.appels.find((a) => a.script === "insert-deals.mjs");
+    check("d. l'insertion garde ses deux minutes, le temps de l'accueil en plus", insertion.delai > 600_000 + 120_000 && insertion.delai <= 600_000 + 120_000 + 75_000 && tempsAccueilMs({}) === 0, insertion.delai);
+    check("a. la lecture et l'insertion reçoivent l'heure de fin des accueils, 30 s avant la limite", j.appels.filter((a) => /^(scraper|insert)/.test(a.script)).every((a) => Number(a.plus.ACCUEILS_FIN) > Date.now() + 560_000 && Number(a.plus.ACCUEILS_FIN) < Date.now() + 570_001));
+    j = await jouer("panne");
+    check("d. accueil en échec : la source reste « rattrapée », son dépôt part", j.r.ok && j.r.resultats.gobebe === "rattrapee" && j.trace.evenements.accueil.lecture === "echec" && j.lectures.length === 1, j);
+    j = await jouer("lu", { collecteMuette: true });
+    check("c. source toujours muette : aucun accueil demandé, échec « injoignable » enregistré", j.r.resultats.gobebe === "muette" && j.lectures.length === 0 && j.appels.at(-1).args.join().endsWith("gobebe,injoignable"), j);
+    // Muette le 1er et le 2 : lue le 0. Rien n'est cité au 3 avant la fin de la journée ; au 4, trois jours pleins sont passés.
+    const etat = { luLe: "2027-01-10", suiviDepuis: "2027-01-05" };
+    check("c. toujours muette : comptée « accueil non lu » dans la règle des 3 jours, jamais avant la fin du troisième", !accueilNonLu(etat, "2027-01-13", { jourCompte: false }) && accueilNonLu(etat, "2027-01-14", { jourCompte: false }));
+  } finally {
+    if (avant === undefined) delete process.env.RUNNER_TEMP; else process.env.RUNNER_TEMP = avant;
+    if (maxAvant === undefined) delete process.env.ACCUEILS_MAX_S; else process.env.ACCUEILS_MAX_S = maxAvant;
+    rmSync(dossier, { recursive: true, force: true });
+  }
 }
 
 console.log("SOLDES-2 — parité : rien à lire, trace inchangée");

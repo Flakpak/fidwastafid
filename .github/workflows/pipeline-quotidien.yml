@@ -185,15 +185,14 @@ jobs:
     if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 85
-    # SOLDES-2 : temps total des accueils dans ce job, pour rester sous sa limite ; épuisé, les suivants attendent demain.
-    env:
-      ACCUEILS_MAX_S: "180"
 
     # `issues: write` pour la seule étape d'alerte en fin de job (le réglage
     # par défaut du dépôt est en lecture seule).
     # `actions: read` : lire l'artefact de l'inventaire Bringo (SOURCES-2), avec le seul jeton du run.
     env:
       RATTRAPAGE_DIFFERE: "oui"
+      # SOLDES-2 : temps total des accueils dans ce job, pour rester sous sa limite ; épuisé, les suivants attendent demain.
+      ACCUEILS_MAX_S: "180"
     outputs:
       muettes: ${{ steps.muettes.outputs.liste }}
     permissions:
