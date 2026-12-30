@@ -255,7 +255,7 @@ export function DealCard({
               rel="noopener noreferrer"
               className={buttonClasses({ variant: "primary", size: "sm", arabic: true, className: "shrink-0 max-sm:px-2" })}
             >
-              شوف الدييل ↗
+              شوف العرض ↗
             </a>
           ) : (
             <Link href={dealHref} className={buttonClasses({ variant: "primary", size: "sm", className: "shrink-0 max-sm:px-2" })}>

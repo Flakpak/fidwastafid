@@ -367,7 +367,7 @@ check("bandeau : aria-hidden, défilement ev-defile (figé sous reduced-motion),
 check("hors édition : remises de décor = vraies remises des promos de la page", JSON.stringify(remisesBandeau(parRemise(DEALS))) === "[60,60,55,40,30,20]");
 
 // Accueil : la carte remplace le bloc en 3 étapes pendant la période de l'événement.
-const BLOC = "partagés par la communauté</span>";
+const BLOC = "du nouveau chaque jour</span>";
 const accueil = (j: string) => renderToStaticMarkup(<HeroAccueil carte={evenementEnVue(j) ? propsCarte(j) : null} />);
 for (const [j, cas] of [["2027-01-25", "J-14 (Ramadan)"], ["2026-11-27", "pendant l'édition Black Friday"]] as const) {
   const h = accueil(j);

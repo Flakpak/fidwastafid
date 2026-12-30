@@ -56,7 +56,7 @@ export function CartePrix({ offre }: { offre: OffrePrix }) {
             lang="ar-MA"
             className={buttonClasses({ variant: "primary", size: "sm", arabic: true, className: bouton })}
           >
-            شوف الدييل ↗
+            شوف العرض ↗
           </a>
         ) : (
           <Link href={fiche} prefetch={false} className={buttonClasses({ variant: "primary", size: "sm", className: bouton })}>

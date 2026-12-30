@@ -87,7 +87,7 @@ export function CarteOffreAr({ deal, chargement = "lazy" }: { deal: OffreAffiche
         {/* Même règle de lien et de libellé que DealCard : lien de l'enseigne s'il existe, sinon la fiche. */}
         {deal.lien ? (
           <a className="ar-btn" href={deal.lien} target="_blank" rel="noopener noreferrer">
-            شوف الدييل ↗
+            شوف العرض ↗
           </a>
         ) : (
           <Link className="ar-btn" href={href} lang="fr">

@@ -23,7 +23,7 @@ function formatRestant(diffMs: number): string {
  * Rien n'est rendu avant montage (diffMs reste null) : calculer `Date.now()`
  * dès le rendu initial produirait une valeur SSR figée à l'instant de la
  * requête puis une valeur client légèrement différente à l'hydratation —
- * un mismatch bénin mais évitable, même pattern que HeroArabicTypewriter.
+ * un mismatch bénin mais évitable.
  */
 export function UrgenceCountdown({ finUtc }: { finUtc: string }) {
   const [diffMs, setDiffMs] = useState<number | null>(null);
