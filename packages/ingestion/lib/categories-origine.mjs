@@ -11,7 +11,8 @@
 // null : origine connue, sans catégorie dans l'enum ; le deal reste « Autre »
 // et n'est pas signalé. Origine absente : signalée dans le log du run.
 // Un libellé qui mélange deux familles n'a rien à faire ici (« Petit déjeuner »
-// est à la fois de l'épicerie et du petit électroménager chez Bringo).
+// est à la fois de l'épicerie et du petit électroménager chez Bringo). De même « Monde bébé » (compotes et bains), « Piscine
+// et spa », « Librairie, jouets », « Sac à dos, trousses », « Soins hydratants » (bébé et adulte), « Préparation culinaire ».
 // ============================================================
 
 export function normaliserOrigine(libelle) {
@@ -81,12 +82,53 @@ export const CATEGORIES_ORIGINE = {
       "sacs-poubelles",
       "decoration",
       "accessoires-de-maison",
+      // Relevés dans toutes les archives du 27/11 au 27/12/2026 (OFFRES-1)
+      "sacs-de-courses", // sacs en tissu, cabas, sacs pliables
+      "sacs-de-congelation",
+      "kasa-by-carrefour",
+      "lingettes-plumeaux",
+      "pates-lavantes",
+      "soin-du-linge", // étendoirs, pinces
     ]),
-    ...vers("Beauté", ["deodorants-hommes", "deodorants-femmes", "cremes-gels-tout-usage", "masques-huiles", "mousse-gel-a-raser"]),
-    ...vers("Électroménager", ["appareils-de-coiffure", "seche-cheveux", "lisseurs-brosses-fers-a-boucler", "fer-a-repasser-defroisseurs"]),
-    ...vers("Alimentaire", ["gateaux-tartes", "eaux-gazeuses"]),
-    ...vers("Mode", ["bagagerie"]),
-    ...vers("Enfants & Jouets", ["pampers", "dodot"]), // couches
+    ...vers("Beauté", [
+      "deodorants-hommes",
+      "deodorants-femmes",
+      "cremes-gels-tout-usage",
+      "masques-huiles",
+      "mousse-gel-a-raser",
+      "soins-des-levres",
+      "soins-du-corps",
+      "soins-du-visage",
+      "visage-lumineux",
+      "soins-capillaires",
+      "soins-des-cheveux",
+      "coloration-des-cheveux",
+      "eaux-de-cologne-parfums",
+      "laits-corporels",
+      "laits-huiles-bains-moussants",
+      "savon-liquide",
+      "rasoirs", // jetables et à lames ; les électriques ont leur rayon
+      "serviettes-hygieniques", // hygiène, comme « HYGIÈNE & BEAUTÉ » d'Aswak
+      "proteges-slips",
+    ]),
+    ...vers("Électroménager", ["appareils-de-coiffure", "seche-cheveux", "lisseurs-brosses-fers-a-boucler", "fer-a-repasser-defroisseurs", "pese-personne", "tondeuses-rasoirs-electriques", "cafetieres-moulins-a-cafe", "presse-agrumes"]),
+    ...vers("Alimentaire", [
+      "gateaux-tartes", "eaux-gazeuses", "mexicain", "emmental-comte-gouda", "fromages-a-la-coupe", "poulet", "produits-festifs",
+      "coffrets-et-calendriers-de-lavent", "delices-glaces", "patisserie", "patisseries-surgeles", "viennoiseries-brioches", "pains-baguettes", "muesli-granola",
+      "dinde", "mortadelle-saucisson", "salami-chorizo-pastrami", "mon-marche", "poissonnerie", "poisson-emballe", "poisson-fruits-de-mer-au-kg", "poissons-fruits-de-mer-surgeles", "traiteur-de-la-mer",
+      "fromages", "fromage-fondu-en-portions", "raclette-fondue", "produits-laitiers-oeufs", "oeufs",
+      "legumes", "legumes-condimentaires", "legumes-prepares", "salades-herbes", "surgele",
+      "pates", "pates-riz-feculents", "pates-riz-feculents-en-vrac", "riz-risotto",
+      "olives-condiments", "pulpes-coulis-concentres-de-tomates", "sauces", "sauces-chaudes", "sauces-froides", "saveurs-du-monde", "sel", "sel-epices-bouillons", "vinaigres-condiments", "vinaigres-jus-de-citron",
+      "jus-dorange-agrumes", "pur-jus", "sodas-aux-fruits", "soif-de-fraicheur", "thes-glaces",
+    ]),
+    ...vers("Mode", ["bagagerie", "pulls", "pyjamas", "sous-vetement-chaussettes", "t-shirt", "vetements-enfants", "vetements-femme", "vetements-homme"]),
+    ...vers("Enfants & Jouets", [
+      "pampers", "dodot", "puericultures", "vetements-accessoires-bebe", // couches, puériculture
+      "jouets-filles", "jouets-garcons", "peluches",
+      "zoko-exclusive", // marque de jouets : les 20 titres lus en sont
+    ]),
+    ...vers("Fournitures scolaires", ["papeterie"]),
     ...vers("Bricolage & Jardin", ["piles-alcalines"]), // comme « AUTO, BRICO » / « PILES » d'Aswak
     // Pas de catégorie « Animaux » dans l'enum.
     ...vers(null, ["accessoires-pour-chiens", "accessoires-pour-chats", "chiens", "chats", "animaux"]),

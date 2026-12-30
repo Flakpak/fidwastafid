@@ -18,6 +18,44 @@ journal() { printf '[%s] %s\n' "$(date -Is)" "$*"; logger -t fws-provision -- "$
 echec() { journal "ECHEC : $*"; exit 1; }
 # installe un fichier du dépôt : installer <mode> <source relative à ops/vps> <destination>
 installer() { install -m "$1" -o root -g root "$OPS/$2" "$3"; }
+
+# Verrou des paquets (OFFRES-1). Le 27/12/2026, apt-daily.service l'a pris au milieu d'une installation : apt-get échoue aussitôt.
+# Attente avant toute étape, puis avant chaque apt-get : 10 minutes au plus POUR TOUTE L'INSTALLATION, puis échec clair.
+VERROUS_APT="/var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock"
+VERROUS_PROC=/proc/locks
+VERROU_MAX=600
+VERROU_PAS=5
+VERROU_ATTENDU=0
+# qui tient un verrou, ou quelle mise à jour automatique est en cours ; vide si rien
+paquets_occupes() {
+  local unite etat fichier inode pid
+  for unite in apt-daily.service apt-daily-upgrade.service; do
+    etat="$(systemctl show -p ActiveState --value "$unite" 2>/dev/null || true)"
+    case "$etat" in "active" | "activating" | "deactivating" | "reloading") echo "$unite"; return 0 ;; esac
+  done
+  for fichier in $VERROUS_APT; do
+    [ -e "$fichier" ] || continue
+    inode="$(stat -c %i "$fichier")"
+    # /proc/locks : « 1: POSIX ADVISORY WRITE <pid> <majeur:mineur:inode> … » ; « -> » = en attente du verrou, pas détenteur.
+    # Le même numéro d'inode peut exister sur un autre disque : le processus doit avoir CE fichier ouvert.
+    while read -r pid; do
+      if find "/proc/$pid/fd" -lname "$fichier" 2>/dev/null | grep -q .; then
+        echo "$(cat "/proc/$pid/comm" 2>/dev/null || echo processus) (processus $pid, $fichier)"
+        return 0
+      fi
+    done < <(awk -v i="$inode" '$2 != "->" { n = split($6, a, ":"); if (a[n] == i) print $5 }' "$VERROUS_PROC")
+  done
+}
+attendre_paquets() {
+  local qui
+  while qui="$(paquets_occupes)"; [ -n "$qui" ]; do
+    [ "$VERROU_ATTENDU" -lt "$VERROU_MAX" ] || echec "paquets : verrou toujours pris après $((VERROU_MAX / 60)) min par $qui. Rien n'est à réparer : relancer quand cette tâche est finie"
+    [ $((VERROU_ATTENDU % 60)) -ne 0 ] || journal "paquets : verrou pris par $qui, attente ($((VERROU_ATTENDU / 60)) min sur $((VERROU_MAX / 60)))"
+    sleep "$VERROU_PAS"
+    VERROU_ATTENDU=$((VERROU_ATTENDU + VERROU_PAS))
+  done
+}
+apt-get() { attendre_paquets; command apt-get "$@"; }
 apt_installer() { DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"; }
 
 [ "$(id -u)" -eq 0 ] || echec "à lancer en root"
@@ -519,6 +557,7 @@ base() {
 
 # --- Orchestration -----------------------------------------------------------------------
 tout() {
+  attendre_paquets   # avant toute autre étape : en cas d'échec ici, rien n'a été changé
   socle_paquets
   socle_fuseau
   socle_comptes

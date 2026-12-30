@@ -80,7 +80,7 @@ on:
   # permanent), migration 0036. pg_cron était à l'heure les 02/12 et 03/12 ;
   # le 03/12, le cron de secours GitHub est parti à 04:38, AVANT pg_cron, et le
   # pipeline a tourné deux fois. Un déclenchement manquant reste signalé par
-  # le contrôle du jour (06:00 UTC). Depuis la BASCULE du 22/12/2026, c'est le
+  # le contrôle du jour (06:45 UTC). Depuis la BASCULE du 22/12/2026, c'est le
   # serveur qui déclenche (fws-taches pipeline) et qui contrôle, plus pg_cron.
   workflow_dispatch:
     inputs:
@@ -181,7 +181,7 @@ jobs:
     # vars.INGESTION_MODE : seconde barrière, indépendante des sorties du job « verrou »
     if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 85
 
     # `issues: write` pour la seule étape d'alerte en fin de job (le réglage
     # par défaut du dépôt est en lecture seule).
@@ -1319,7 +1319,7 @@ jobs:
       # Lot SRC-6 (65ᵉ amendement) : cinq enseignes, isolées comme les autres.
       # INTERRUPTEUR : la variable de dépôt SOURCES_COUPEES (noms séparés par des virgules, ex. « mojaa »)
       # coupe une de ces cinq sources sans toucher aux autres : aucune requête, cause « coupee » dans
-      # pipeline_runs (le contrôle de 06:00 et le verrou la voient), aucune alerte. Absente ou vide : toutes actives.
+      # pipeline_runs (le contrôle de 06:45 UTC et le verrou la voient), aucune alerte. Absente ou vide : toutes actives.
       # ------------------------------------------------------------------
       - name: Scraping Decathlon (HTML, toutes les pages puis stock sur la fiche)
         id: scraping_decathlon
@@ -1736,10 +1736,10 @@ jobs:
 
   # ----------------------------------------------------------------------
   # NOUVELLES ENSEIGNES (lot SRC-8, 69ᵉ amendement) : De'Longhi, Puma, Dolidol, King Jouet et Gobébé, en même temps que le job
-  # « pipeline », pour que celui-ci reste sous ses 70 minutes. 25 minutes de lecture au plus (budgets de sourcesSrc8.mjs),
+  # « pipeline », pour que celui-ci reste sous ses 85 minutes. 25 minutes de lecture au plus (budgets de sourcesSrc8.mjs),
   # puis les photos. Un robots.txt sans réponse est redemandé une fois, deux minutes plus tard (76ᵉ amendement) : les limites
-  # des étapes de lecture comptent ces deux minutes. 4 minutes d'attente au plus dans ce job, au lieu de 10, pour rester
-  # sous 35. Même modèle que les sources du job « pipeline » : chaque enseigne isolée, même interrupteur
+  # des étapes de lecture comptent ces deux minutes. 4 minutes d'attente au plus dans ce job, au lieu de 10. Pire cas :
+  # 36 minutes sur 45, accueils compris (docs/audits/SOLDES-2.md). Même modèle que les sources du job « pipeline » : chaque enseigne isolée, même interrupteur
   # SOURCES_COUPEES. Limites par étape : une enseigne bloquée ne prend pas le temps des autres.
   # Les offres déposées après l'étape de publication du job « pipeline » sont publiées par la collecte suivante.
   # ----------------------------------------------------------------------
@@ -1747,7 +1747,7 @@ jobs:
     needs: verrou
     if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' && !inputs.simuler_echec }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       ATTENTES_ROBOTS_MAX_MIN: "4"
     permissions:
@@ -2425,7 +2425,7 @@ jobs:
           depot: ${{ github.repository }}
           titre: "Collecte des nouvelles enseignes coupée avant la fin"
           corps: |
-            Le job `nouvelles-enseignes` du workflow **Pipeline quotidien** a été **coupé avant la fin** (limite : 35 minutes) :
+            Le job `nouvelles-enseignes` du workflow **Pipeline quotidien** a été **coupé avant la fin** (limite : 45 minutes) :
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
             Les enseignes déjà déposées sont enregistrées, les autres attendent la collecte suivante.

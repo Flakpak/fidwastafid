@@ -54,7 +54,8 @@ check("coiffure → Électroménager", classer("bringo", "Rasoir 3 Side Shave Ta
 check("gâteaux → Alimentaire", classer("bringo", "Bûche Framboise 8 personnes", "gateaux-tartes-1") === "Alimentaire");
 check("PEM → Électroménager", classer("carrefour", "SOLAC X200", "PEM") === "Électroménager");
 check("libellé du fil d'Ariane = slug du rayon", classer("bringo", "Objet", "Boîtes alimentaires") === "Maison" && classer("bringo", "Objet", "boites-alimentaires-28") === "Maison");
-check("une table par source", classer("bringo", "Objet", "SURGELE") === "Autre");
+check("une table par source", classer("carrefour", "Objet", "PEM") === "Électroménager" && classer("bringo", "Objet", "PEM") === "Autre");
+check("surgelé : rayon de Carrefour et de Bringo", classer("carrefour", "Objet", "SURGELE") === "Alimentaire" && classer("bringo", "Objet", "surgele") === "Alimentaire");
 check("le titre prime sur l'origine", classer("carrefour", "Fer à repasser", "SURGELE") === "Électroménager");
 check("l'origine prime sur le motif du rayon", classer("bringo", "Objet", "glacieres-conteneurs-isothermes-5") === "Maison");
 check("petit déjeuner Bringo, ambigu : pas dans la table", !("petit dejeuner" in CATEGORIES_ORIGINE.bringo));
@@ -66,6 +67,21 @@ check("origines contradictoires : le motif du rayon tranche, comme avant",
 check("crèmes, rasage, couches, eaux, piles (Bringo)",
   classer("bringo", "X", "mousse-gel-a-raser-1") === "Beauté" && classer("bringo", "X", "pampers") === "Enfants & Jouets" &&
     classer("bringo", "X", "eaux-gazeuses-4") === "Alimentaire" && classer("bringo", "X", "piles-alcalines-12") === "Bricolage & Jardin");
+
+console.log("Rayons Bringo ajoutés le 27/12/2026 (OFFRES-1), titres du jour");
+for (const [titre, rayon, attendu] of [
+  ["Tote bag - Sac tissu ville Rabat 38x32cm", "sacs-de-courses-1", "Maison"],
+  ["Sacs de Congélation Use It 10L 10 unités", "sacs-de-congelation-8", "Maison"],
+  ["Tondeuse sans Fil Sencor.", "tondeuses-rasoirs-electriques-5", "Électroménager"],
+  ["Rasoir Jetable Blue 3 Gillette 3 Unités.", "rasoirs-5", "Beauté"],
+  ["Puzzle Dinos Safari Zoko-Puzzles 20x16 cm 60 pièces", "zoko-exclusive-3", "Enfants & Jouets"],
+  ["Ciboule Botte à la pièce.", "salades-herbes-1", "Alimentaire"],
+  ["Baume à Lèvres Care Labello 4,8g.", "soins-des-levres-5", "Beauté"],
+  ["Coffret Chocolat Ferrero Rocher 375g", "coffrets-et-calendriers-de-lavent-1", "Alimentaire"],
+  ["T-shirt Fille Manches Longues Blanc TEX 2 pièces", "t-shirt-11", "Mode"],
+  ["Navigator 500F/Laser A4 80g", "papeterie-11", "Fournitures scolaires"],
+]) check(`${rayon} → ${attendu}`, classer("bringo", titre, rayon) === attendu);
+check("rayons mélangés : pas dans la table", ["monde bebe", "piscine et spa", "librairie jouets", "sac a dos trousses", "soins hydratants", "preparation culinaire"].every((r) => !(r in CATEGORIES_ORIGINE.bringo)));
 
 console.log("Normalisation");
 for (const [brut, attendu] of [

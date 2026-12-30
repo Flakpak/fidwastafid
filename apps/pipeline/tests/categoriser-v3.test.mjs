@@ -69,5 +69,40 @@ console.log("mapCategorie — non-régression");
   check("repli « Autre » toujours possible", mapCategorie("", "PRODUIT SANS MOT-CLE", "") === "Autre");
 }
 
+console.log("mapCategorie — OFFRES-1 : mots entiers, meubles TV, laits de soin, rayons et titres (titres réels)");
+{
+  const cas = (titre, attendu, rayon = "", source = null) =>
+    check(`${titre}${rayon ? ` [${rayon}]` : ""} → ${attendu}`, mapCategorie("", titre, rayon, source ? { source, origines: rayon ? [rayon] : [] } : null) === attendu);
+  for (const t of ["Commode RÉTRO", "Chaise moderne BELIN - Beige clair", "PLAY-DOH - Pâte à modeler Cerf", "BAC MOBILY BLEU PETIT MODELE"]) check(`${t} : jamais « Mode »`, mapCategorie("", t, "") !== "Mode");
+  cas("Mode homme : chemise", "Mode");
+  cas("Console en bois 1 tiroir avec Miroir", "Maison");
+  cas("Table TV ZITANO 160cm", "Maison");
+  cas("Console de jeux PS5 Slim", "High-Tech");
+  cas("Console Nintendo Switch avec support en bois", "High-Tech");
+  cas("TV LED 55 pouces 4K", "High-Tech");
+  cas("Lait Corps Hydratant Douceur NIVEA 400ml.", "Beauté");
+  cas("Lait démaquillant Bleuet", "Beauté");
+  cas("Lait Protecteur Invisible SPF50+", "Beauté");
+  cas("Lait UHT demi-écrémé 1L", "Alimentaire");
+  cas("Salade Laitue Frisée à La Pièce.", "Alimentaire");
+  check("tire-lait : jamais « Alimentaire »", mapCategorie("", "NUBY - Tire-lait manuel Simple", "") !== "Alimentaire");
+  for (const [rayon, titre, attendu] of [
+    ["poulet", "Coquelets 2 pièces", "Alimentaire"],
+    ["mexicain", "Wraps de Maïs Deli Sun 360g 6 feuilles.", "Alimentaire"],
+    ["fromages-a-la-coupe", "Brie Président 100g", "Alimentaire"],
+    ["produits-festifs", "Confit de Canard Labeyrie 825g", "Alimentaire"],
+    ["emmental-comte-gouda", "Emmental Or Blanc 200g", "Alimentaire"],
+    ["pulls", "Sweat pour Homme Col Rond TEX", "Mode"],
+    ["puericultures", "Siège Auto Maxi-Cosi Rouge 42x31x65cm", "Enfants & Jouets"],
+    ["pese-personne", "Pèse Personne Kröhler.", "Électroménager"],
+    ["piscine-et-spa", "Bâche pour Piscine 4 Saisons 3,96m", "Bricolage & Jardin"],
+  ]) cas(titre, attendu, rayon, "bringo");
+  check("piscine-et-spa sans bâche : jamais « Bricolage & Jardin »", mapCategorie("", "Bouée Flamant Rose", "piscine-et-spa", { source: "bringo", origines: ["piscine-et-spa"] }) !== "Bricolage & Jardin");
+  cas("CUISINIERE 4 FEUX 60*60CM INOX DGLIDIN KROHLER", "Électroménager", "", "aswakassalam");
+  cas("Chauffage halogène Mini S tubes 2000WLxae20 M Q KUMTEL", "Électroménager", "", "carrefour");
+  cas("Smart Watch HSW-N' Black Hammer", "High-Tech", "", "carrefour");
+  cas("NUGGETS SEARA 300G", "Alimentaire", "", "carrefour");
+}
+
 console.log(`\n${pass} ok, ${fail} échec(s)`);
 if (fail > 0) process.exit(1);

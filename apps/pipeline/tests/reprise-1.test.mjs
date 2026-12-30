@@ -11,7 +11,9 @@ import { dernierePageAnnoncee, pagesDuJour, SOURCES_SRC8 } from "@fidwastafid/in
 import { analyserIncidents, evaluerSources, messageFinRun } from "../_lib/messageFinRun.mjs";
 import { creerOuvreur, evaluer, lignesNonLues, ouvrir, verifierDeal } from "../_lib/verifierDisparus.mjs";
 import { lireIncidents, plafondAttentesRobots } from "../robots.mjs";
-import { arreteeSansFiche, collecter, motifSansFiche } from "../scraper-src5.mjs";
+import { arreteeSansFiche, collecter, motifSansFiche, suitesDuJour } from "../scraper-src5.mjs";
+import { collecterDecathlon } from "../scraper-decathlon.mjs";
+import { SOURCES_SRC5 } from "@fidwastafid/ingestion/lib/sourcesSrc5.mjs";
 
 let echecs = 0;
 function check(nom, condition, detail = "") {
@@ -360,6 +362,81 @@ const suiteDe = (a, b) => [1, ...Array.from({ length: b - a + 1 }, (_, i) => a +
   check("rien à lire, ou lecture finie : jamais dégradée à tort", !arreteeSansFiche({ fiches: null, partiel: true }) && !arreteeSansFiche({ partiel: true, interrompu: false, fiches: { enStock: 0, epuisees: 0, disparues: 0, prixDifferent: 0, illisibles: 0, sansRemise: 0, lues: 0, nonLues: 0 } }));
   const memeTranche = await Promise.all([0, 5].map((jour) => lireKJ({ jour, ms: 12_600 })));
   check("même tranche de liste cinq jours plus tard : pages identiques", memeTranche[0].pages.join() === memeTranche[1].pages.join() && memeTranche[1].etat.jourFiches === 1);
+}
+
+console.log("Pages ajoutées par OFFRES-1 : mêmes règles");
+{
+  const cfg = SOURCES_SRC5["yves-rocher"];
+  const YR = "https://www.yves-rocher.ma";
+  const carte = (id) => `<div class="prod-tile"><meta itemprop="url" content="${YR}/p-${id}"><span itemprop="name">Produit ${id}</span></div>`;
+  const pages = `<div class="result-list-products-pagination">${[2, 3].map((n) => `<a href="/promotion_gd/page/${n}/x">${n}</a>`).join("")}</div>`;
+  /** Un jeudi (jour 0 : pas de plan du site). `suite` remplace la réponse de certaines adresses. */
+  const lireYR = async (suite, options) => {
+    const defaut = Object.fromEntries(cfg.entrees.map((u, i) => [u, [200, carte(i) + (u.endsWith("/promotion_gd") ? pages : "")]]));
+    const suivantes = Object.fromEntries([2, 3].map((n) => [`${YR}/promotion_gd/page/${n}/x`, [200, carte(100 + n)]]));
+    const r = reseau({ [`${YR}/robots.txt`]: [404], ...defaut, ...suivantes, ...suite }, options);
+    const lire = async (url, accept, attendus) => {
+      const res = await r.client.requeter(url, { headers: { Accept: accept }, attendus });
+      if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} sur ${url}`), { statut: res.status });
+      return res.text();
+    };
+    const journal = [];
+    const budget = creerBudgetTemps({ maintenant: () => r.h.t, horsBudget: r.client.attenteRobotsMs });
+    const etat = await collecter("yves-rocher", cfg, { lire, budget, jour: 0, journaliser: (l) => journal.push(l) });
+    return { ...r, etat, journal, budget, lues: r.envois.filter((e) => !e.url.endsWith("/robots.txt")).map((e) => e.url) };
+  };
+  const normal = await lireYR({});
+  check("Yves Rocher : pages de promotions et pages suivantes lues par le client commun", cfg.entrees.every((u) => normal.lues.includes(u)) && normal.lues.filter((u) => u.includes("/page/")).length === 2 && normal.client.constats.length === 0, normal.lues.join(" "));
+  const reprise = await lireYR({ [`${YR}/robots.txt`]: [timeout(), [404]] });
+  const robots = reprise.envois.filter((e) => e.url.endsWith("/robots.txt"));
+  check("Yves Rocher : robots.txt sans réponse, une seconde tentative deux minutes plus tard, puis tout est lu", robots.length === 2 && robots[1].t - robots[0].t >= ATTENTE_ROBOTS_MS && reprise.lues.join() === normal.lues.join());
+  check("Yves Rocher : cette attente ne mange pas le budget de la source", reprise.budget.ecoule() < ATTENTE_ROBOTS_MS, String(reprise.budget.ecoule()));
+  const refusee = `${YR}/promotion_gd/page/2/x`;
+  const refus = await lireYR({ [refusee]: [403, "Error 1009"] });
+  check("Yves Rocher : page suivante refusée, arrêt aussitôt, cause gardée", refus.lues.at(-1) === refusee && refus.etat.interrompu === true && refus.client.constats.length === 1 && refus.client.constats[0].arret === true && /pays/.test(refus.client.constats[0].resume), JSON.stringify(refus.client.constats));
+  const disparue = await lireYR({ [cfg.entrees[4]]: [404, "x"] });
+  check("Yves Rocher : page de campagne disparue, sautée et signalée, jamais donnée comme un refus", disparue.etat.disparues.join() === cfg.entrees[4] && disparue.client.constats.length === 0 && disparue.lues.length === normal.lues.length && !disparue.etat.interrompu);
+  const erreur = await lireYR({ [cfg.entrees[4]]: [500, "panne"] });
+  check("Yves Rocher : page en erreur 500, cause gardée", erreur.client.constats.length === 1 && /500/.test(erreur.client.constats[0].resume));
+  check("Yves Rocher : 47 demandes au plus un jour ordinaire", cfg.entrees.length === 16 && cfg.suitesParJour === 30 && [57, 60, 61].every((n) => suitesDuJour(Array.from({ length: n }, (_, i) => i), 30, 0).length <= 30));
+
+  const D = "https://www.decathlon.ma";
+  const P1 = `${D}/5080-promotions`;
+  const bonne = "<title>Promotions - Decathlon Maroc</title>";
+  const lireD = async (reponses, robotsD = [404]) => {
+    const envois = [];
+    const h = { t: 1_000_000 };
+    const client = creerClient({
+      essaiSansSignature: true, delaiMinMs: 0, horloge: { maintenant: () => h.t, dormir: async (ms) => void (h.t += ms) },
+      envoyer: async (url) => {
+        envois.push({ url, t: h.t });
+        const p = url.endsWith("/robots.txt") ? (Array.isArray(robotsD[0]) || robotsD[0] instanceof Error ? robotsD.shift() : robotsD) : reponses.shift();
+        if (p instanceof Error) throw p;
+        return new Response(p[1] ?? "", { status: p[0] });
+      },
+    });
+    const lire = async (url, _a, attendus) => {
+      const res = await client.requeter(url, { attendus });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    };
+    const journal = [];
+    let etat = null;
+    let erreurD = null;
+    try {
+      etat = await collecterDecathlon({ lire, budget: { epuise: () => false }, pause: async (ms) => void (h.t += ms), journaliser: (l) => journal.push(l) });
+    } catch (err) {
+      erreurD = err;
+    }
+    return { envois, client, journal, etat, erreurD, lues: envois.filter((e) => e.url.startsWith(P1)) };
+  };
+  const relue = await lireD([[200, "<title>Autre site</title>"], [200, bonne]]);
+  check("Decathlon : page rejetée relue une fois par le client commun, robots.txt lu une seule fois", relue.lues.length === 2 && relue.envois.filter((e) => e.url.endsWith("/robots.txt")).length === 1 && relue.journal.some((l) => l.includes("bonne à la seconde lecture")), JSON.stringify(relue.envois));
+  const relueRefusee = await lireD([[200, "<title>Autre site</title>"], [403, "Error 1009"], [200, bonne]]);
+  check("Decathlon : seconde lecture refusée, aucune autre requête, cause gardée", relueRefusee.lues.length === 2 && relueRefusee.erreurD !== null && relueRefusee.client.constats.length === 1 && /pays/.test(relueRefusee.client.constats[0].resume));
+  const robotsLent = await lireD([[200, "<title>Autre site</title>"], [200, bonne]], [timeout(), [404]]);
+  check("Decathlon : robots.txt sans réponse, seconde tentative, puis les deux lectures", robotsLent.envois.filter((e) => e.url.endsWith("/robots.txt")).length === 2 && robotsLent.lues.length === 2);
+  check("2 500 ms par adresse : réglage du processus, donc pour ces pages aussi", getDefaultAutoSelectFamilyAttemptTimeout() === DELAI_PAR_ADRESSE_MS && DELAI_PAR_ADRESSE_MS === 2_500);
 }
 
 console.log(echecs === 0 ? "\n✅ REPRISE-1 : tous les essais passent" : `\n❌ ${echecs} échec(s)`);

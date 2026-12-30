@@ -15,7 +15,7 @@ import { REGLES } from "../_lib/verifierDisparus.mjs";
 import { SOURCES_CRON } from "@fidwastafid/ingestion/lib/publicationAuto.mjs";
 import { termePirate, creerFiltrePirate } from "../_lib/produitPirate.mjs";
 import { MOTIFS_ECARTES, motifAccepte } from "@fidwastafid/ingestion/lib/journalEcartes.mjs";
-import { collecterDecathlon, dernierePage, MAX_PAGES, parseListing } from "../scraper-decathlon.mjs";
+import { collecterDecathlon, dernierePage, MAX_PAGES, motifRejet, parseListing } from "../scraper-decathlon.mjs";
 import { collecter, SOURCES_COLLECTEUR } from "../scraper-src5.mjs";
 
 let echecs = 0;
@@ -177,8 +177,42 @@ console.log("SRC-6 — Decathlon : parcours complet");
   const enStock = etat.deals.filter((d) => d.disponible === true).map((d) => idDecathlon(d.lien));
   check("une fiche par modèle, le coloris épuisé ou disparu laisse la place à l'autre", new Set(etat.deals.map((d) => idDecathlon(d.lien).split("-")[0])).size === etat.deals.length && enStock.includes("500-2") && enStock.includes("700-1"));
   check("lecture jamais déclarée complète : aucune expiration par absence", etat.plafond === true);
+  const adressesPages = appels.filter((u) => u.includes("5080-promotions"));
+  check("page rejetée deux fois : relue une seule fois, puis ignorée", adressesPages.filter((u) => u.endsWith("page=3")).length === 2 && adressesPages.length === 8);
+  check("nombre de requêtes juste, relecture et fiches comprises", etat.requetes === appels.length);
   const coupe = await collecterDecathlon({ lire, budget: { epuise: () => true }, pause: async () => {}, journaliser: muet });
   check("budget de temps épuisé : arrêt net, aucune offre non vérifiée transmise", coupe.partiel === true && coupe.pages === 1 && coupe.deals.length === 0);
+}
+
+console.log("OFFRES-1 — Decathlon : page rejetée, relue une fois, signe au journal");
+{
+  const bonne = '<title>Promotions - Decathlon</title><article class="product-card"><a href="https://www.decathlon.ma/p/100-1-a.html"></a><h2>A</h2><span data-testid="current-price">100 MAD</span><span data-testid="price-before-reduction">200 MAD</span></article><span data-testid="pagination-info">1 of 2</span>';
+  const mauvaise = `<title>Promotions - Decathlon</title>${"a".repeat(200)}\n<b>parapharmacie</b>\n${"z".repeat(200)}`;
+  const jouer = async (reponses, b = budget) => {
+    const appels = [], pauses = [], journal = [];
+    const lire = async (url) => {
+      appels.push(url);
+      if (url.includes("/p/")) return "<html></html>";
+      const r = (reponses[/page=(\d+)/.exec(url)?.[1] ?? 1] ?? [bonne]);
+      const v = r.length > 1 ? r.shift() : r[0];
+      if (v instanceof Error) throw v;
+      return v;
+    };
+    const etat = await collecterDecathlon({ lire, budget: b, pause: async (ms) => void pauses.push(ms), journaliser: (l) => journal.push(l) });
+    return { etat, pages: appels.filter((u) => !u.includes("/p/")), appels, pauses, journal };
+  };
+  const autre = bonne.replace("100-1", "200-1");
+  const relue = await jouer({ 2: [mauvaise, autre] });
+  check("bonne à la seconde lecture : page gardée, source non dégradée", relue.etat.pages === 2 && relue.etat.pagesPolluees === 0 && relue.etat.interrompu === false && relue.etat.lus === 2);
+  check("relecture après la pause habituelle, requêtes comptées juste", relue.pages.length === 3 && relue.pauses.length === 2 && relue.pauses.every((ms) => ms === 2000) && relue.etat.requetes === relue.appels.length);
+  const ko = await jouer({ 2: [mauvaise] });
+  check("rejetée deux fois : ignorée, source dégradée, jamais une troisième lecture", ko.etat.pages === 1 && ko.etat.pagesPolluees === 1 && ko.etat.interrompu === true && ko.pages.length === 3 && ko.etat.requetes === ko.appels.length);
+  const rejets = ko.journal.filter((l) => l.includes("rejetée"));
+  check("les deux lectures au journal : marqueur et 80 caractères de chaque côté, sur une ligne", rejets.length === 2 && rejets.every((l) => l.includes("page 2") && l.includes("marqueur « parapharmacie »") && !l.includes("\n") && l.includes(`${"a".repeat(76)} <b>parapharmacie</b> ${"z".repeat(75)} »`)));
+  check("titre absent, titre étranger, page bonne", motifRejet("<html></html>") === "titre absent" && motifRejet("<title>Autre site</title>") === "titre sans « Decathlon » : « Autre site »" && motifRejet(bonne) === null);
+  check("cookie d'un tiers : signe montré, valeur masquée", (() => { const m = motifRejet("<title>x - Decathlon</title>PrestaShop-9f2cb8=secret123; path=/"); return m.includes("PrestaShop-9f2cb8=***; path=/") && !m.includes("secret123"); })());
+  const erreur = await jouer({ 2: [mauvaise, new Error("HTTP 403")] });
+  check("relecture refusée par le site : arrêt de la pagination, comme avant", erreur.etat.interrompu === true && erreur.pages.length === 3 && erreur.etat.requetes === erreur.appels.length);
 }
 
 console.log("SRC-6 — stock lu sur la fiche");

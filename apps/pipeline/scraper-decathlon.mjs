@@ -10,7 +10,8 @@
 // offre par modèle, la plus remisée en stock : jamais une par coloris ni par taille.
 //
 // GARDE ANTI-POLLUTION : le site a servi un jour le contenu d'un AUTRE site sous une URL Decathlon valide (spike de
-// juillet 2026). pageEstDecathlon() vérifie chaque page AVANT lecture ; une page polluée est sautée et signalée.
+// juillet 2026). pageEstDecathlon() vérifie chaque page AVANT lecture ; une page polluée est relue une fois, puis sautée et
+// signalée avec le signe trouvé.
 //
 // Sortie : extractions/AAAA-MM-JJ_HH-mm_decathlon.json — MÊME format que les
 // autres scrapers, consommé tel quel par insert-deals.mjs (résolution
@@ -57,10 +58,25 @@ async function fetchPage(url, _accept, attendus) {
  * on ne veut pas insérer sous l'enseigne "decathlon" le contenu d'un tiers.
  */
 export function pageEstDecathlon(html) {
+  return motifRejet(html) === null;
+}
+
+const MARQUEUR_ETRANGER = /universparadiscount|parapharmacie|doppelherz|PrestaShop-[0-9a-f]{6}=/i;
+const AUTOUR = 80;
+
+/** Signe qui fait rejeter la page (titre sans Decathlon, marqueur avec 80 caractères de chaque côté), sur une ligne ; null si elle est bonne. */
+export function motifRejet(html) {
+  const uneLigne = (t) => t.replace(/\s+/g, " ").trim();
+  const motifs = [];
   const titre = (html.match(/<title>([^<]*)<\/title>/i) || ["", ""])[1];
-  const titreOk = /decathlon/i.test(titre);
-  const marqueurEtranger = /universparadiscount|parapharmacie|doppelherz|PrestaShop-[0-9a-f]{6}=/i.test(html);
-  return titreOk && !marqueurEtranger;
+  if (!/decathlon/i.test(titre)) motifs.push(uneLigne(titre) ? `titre sans « Decathlon » : « ${uneLigne(titre).slice(0, AUTOUR)} »` : "titre absent");
+  const m = MARQUEUR_ETRANGER.exec(html);
+  if (m) {
+    const extrait = html.slice(Math.max(0, m.index - AUTOUR), m.index + m[0].length + AUTOUR);
+    // Valeur d'un cookie PrestaShop (session d'un tiers) : jamais au journal.
+    motifs.push(`marqueur « ${m[0]} » dans « ${uneLigne(extrait.replace(/(PrestaShop-[0-9a-f]+=)[^\s;"'<]*/gi, "$1***"))} »`);
+  }
+  return motifs.length ? motifs.join(" ; ") : null;
 }
 
 /**
@@ -168,20 +184,33 @@ export async function collecterDecathlon({ lire, budget, enLigne = null, pause =
     const url = urlPage(n);
     journaliser(`📄 Page ${n}${derniere ? `/${derniere}` : ""} : ${url}`);
     let html;
-    etat.requetes++;
+    let motif;
     try {
-      html = await lire(url);
+      // Garde anti-pollution : ne jamais lire une page qui n'est pas du Decathlon (cache partagé entre sites, SPIKE-SOURCES).
+      // Une page rejetée est relue UNE fois, après la pause habituelle.
+      for (let lecture = 1; lecture <= 2; lecture++) {
+        if (lecture === 2) await pause(THROTTLE_MS);
+        etat.requetes++;
+        html = await lire(url);
+        motif = motifRejet(html);
+        if (motif === null) {
+          if (lecture === 2) journaliser(`   ℹ️ page ${n} bonne à la seconde lecture.`);
+          break;
+        }
+        const relue = lecture === 1 && !budget.epuise();
+        journaliser(`   ::warning::page ${n} rejetée (lecture ${lecture}) — ${motif}${relue ? " — relue une fois" : ""}`);
+        if (!relue) break;
+      }
     } catch (err) {
       if (n === 1) throw err; // page 1 : source inexploitable
       journaliser(`   ::warning::page en échec (${err.message}) — arrêt de la pagination.`);
       etat.interrompu = true;
       break;
     }
-    // Garde anti-pollution : ne jamais lire une page qui n'est pas du Decathlon (cache partagé entre sites, SPIKE-SOURCES).
-    if (!pageEstDecathlon(html)) {
+    if (motif !== null) {
       etat.pagesPolluees++;
       etat.interrompu = true;
-      journaliser("   ::warning::page ignorée — contenu non-Decathlon détecté (cache inter-tenant ?)");
+      journaliser(`   ::warning::page ${n} ignorée — contenu non-Decathlon détecté (cache inter-tenant ?)`);
       if (derniere !== null && n >= derniere) break;
       continue;
     }
