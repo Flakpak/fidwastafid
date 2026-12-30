@@ -158,7 +158,7 @@ tache_purges() {
 # fws-sante l'envoie sur Discord. Limite de 240 s, sous les 300 s de l'unité. Pas de minuterie ni de tâche pg_cron de plus.
 RAPPORTS_LIMITE="${FWS_RAPPORTS_LIMITE:-240s}"
 rapports_prix() {
-  local maintenant="${FWS_MAINTENANT:-$(date -u +%s)}" temoin="$ETAT_TACHES/rapports-prix" jour heure etat_fenetre=0 raison r sans debut
+  local maintenant="${FWS_MAINTENANT:-$(date -u +%s)}" temoin="$ETAT_TACHES/rapports-prix" jour heure etat_fenetre=0 raison r n fin sans debut
   jour="$(date -u -d "@$maintenant" +%Y-%m-%d)"; heure="$(date -u -d "@$maintenant" +%-H)"
   [ "$heure" -ge 1 ] && [ "$heure" -le 4 ] || return 0
   [ "$(cat "$temoin" 2>/dev/null || true)" != "$jour" ] || return 0
@@ -172,7 +172,9 @@ rapports_prix() {
   r="$(psqlp -c "set statement_timeout = '$RAPPORTS_LIMITE'" -c "select analytique.calculer_rapports()")" || echec "rapports sur les prix : calcul en échec"
   jq -e '.periodes | numbers' <<<"$r" >/dev/null 2>&1 || echec "rapports sur les prix : réponse inattendue"
   echo "$jour" > "$temoin"
-  journal "rapports sur les prix : $(jq -r '"\(.periodes) période(s) calculée(s) jusqu’au \(.jusquau)"' <<<"$r") en $((SECONDS - debut)) s"
+  n="$(jq -r .periodes <<<"$r")"
+  fin="$(jq -r .jusquau <<<"$r")"
+  journal "rapports sur les prix : $n période(s) calculée(s) jusqu'au $fin, durée $((SECONDS - debut)) s"
   sans="$(jq -r '.sans_couverture | join(", ")' <<<"$r")"
   [ -z "$sans" ] || /usr/local/sbin/fws-alerte "⚠️ Rapports sur les prix : enseigne(s) sans couverture déclarée, part en promo laissée vide : $sans"
 }
