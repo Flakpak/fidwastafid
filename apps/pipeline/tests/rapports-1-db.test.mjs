@@ -40,7 +40,7 @@ const controle = (mois, enseigne) => un("select *, part_verifiable::float8 from 
 const mesure = (mois, m) => un("select *, valeur_enseignes::float8 as ve, valeur_produits::float8 as vp from analytique.barometre_mensuel where mois = $1 and mesure = $2", [mois, m]);
 const periode = (type, debut) => un("select *, debut::text, calcule_jusquau::text from analytique.rapports_periodes where type = $1 and debut = $2", [type, debut]);
 
-/** n produits d'une enseigne, puis leurs relevés : [du, au, prix, prix barré]. */
+/** n produits d'une enseigne, puis leurs relevés : [du, au, prix, prix barré, disponible (vrai par défaut)]. */
 async function fabriquer(enseigne, n, series, { categorie = "Maison", suspect = false } = {}) {
   await client.query("insert into enseignes (slug, nom) values ($1, $1) on conflict (slug) do nothing", [enseigne]);
   const ids = (await tous(
@@ -52,11 +52,11 @@ async function fabriquer(enseigne, n, series, { categorie = "Maison", suspect = 
   return ids;
 }
 async function relever(ids, series, suspect = false) {
-  for (const [du, au, prix, barre] of series) {
+  for (const [du, au, prix, barre, disponible = true] of series) {
     await client.query(
-      `insert into releves_prix (produit_id, jour, prix, prix_barre, source_releve, suspect)
-       select p, d::date, $4, $5, 'scraping', $6 from unnest($1::bigint[]) p, generate_series($2::timestamp, $3::timestamp, '1 day') d`,
-      [ids, du, au, prix, barre ?? null, suspect]
+      `insert into releves_prix (produit_id, jour, prix, prix_barre, source_releve, suspect, disponible)
+       select p, d::date, $4, $5, 'scraping', $6, $7 from unnest($1::bigint[]) p, generate_series($2::timestamp, $3::timestamp, '1 day') d`,
+      [ids, du, au, prix, barre ?? null, suspect, disponible]
     );
   }
 }
@@ -209,6 +209,41 @@ try {
   await client.query("rollback to savepoint manque");
   await calculer("2027-03-10");
   check("nuits manquées du 1er au 9 mars : rattrapées, mars en cours", (await periode("semaine", "2027-03-01")).calcule_jusquau === "2027-03-07" && (await periode("mois", "2027-03-01")).incomplet);
+
+  console.log("produits épuisés : un relevé non disponible est un jour sans lecture");
+  await client.query("savepoint epuises");
+  await client.query("delete from releves_prix");
+  const EPUISE = false;
+  // cas exact de la relecture : 100 produits en stock sans promo, 50 épuisés remisés (seuls épuisés que la collecte Shopify écrit)
+  const enStock = await fabriquer("kiabi", 100, [[J, "2027-02-28", 100]]);
+  const epuises = await fabriquer("kiabi", 50, [[J, "2027-02-28", 60, 100, EPUISE]]);
+  // épuisé 2 jours (15 et 16) pendant une promo, sans prix barré ces jours-là
+  await fabriquer("guzelhome", 30, [[J, "2027-02-09", 100], ["2027-02-10", "2027-02-14", 80, 100], ["2027-02-15", "2027-02-16", 100, null, EPUISE], ["2027-02-17", "2027-02-19", 80, 100], ["2027-02-20", "2027-02-28", 100]]);
+  // épuisé 10 jours (13 au 22) pendant une promo, puis de retour en promo
+  await fabriquer("monjouet", 30, [[J, "2027-02-09", 100], ["2027-02-10", "2027-02-12", 80, 100], ["2027-02-13", "2027-02-22", 80, 100, EPUISE], ["2027-02-23", "2027-02-28", 80, 100]]);
+  // sans promo, épuisé 10 jours (10 au 19), puis de retour en promo
+  await fabriquer("mobilia", 30, [[J, "2027-02-09", 100], ["2027-02-10", "2027-02-19", 100, null, EPUISE], ["2027-02-20", "2027-02-28", 80, 100]]);
+  // 30 jours d'avant : 10 relevés d'épuisé et 16 disponibles
+  await fabriquer("istyle", 30, [["2027-01-15", "2027-01-24", 50, null, EPUISE], ["2027-01-25", "2027-02-09", 100], ["2027-02-10", "2027-02-28", 80, 100]]);
+  const autre = await fabriquer("mojaa", 30, [[J, "2027-02-28", 100]]);
+  await client.query("update produits set ean = '3614220000030' where id = any($1)", [[epuises[0], autre[0]]]);
+  await client.query("update produits set ean = '3614220000047' where id = any($1)", [[enStock[0], autre[1]]]);
+  // 4 février : aucun produit disponible nulle part
+  await client.query("update releves_prix set disponible = false where jour = '2027-02-04'");
+  await calculer("2027-02-28", true);
+  const kE = await pression(S, "kiabi");
+  check("100 en stock sans promo et 50 épuisés remisés : part en promo 0 %, 100 produits suivis", kE.part_promo === 0 && kE.produits_suivis === 100 && kE.produits_en_promo === 0, { part: kE.part_promo, suivis: kE.produits_suivis, en_promo: kE.produits_en_promo });
+  check("les épuisés n'ont ni remise ni contrôle", kE.remise_mediane === null && (await controle(F, "kiabi")).produits_en_promo === 0, await controle(F, "kiabi"));
+  const gE = await pression("2027-02-15", "guzelhome");
+  check("épuisé 2 jours : un seul épisode, de 10 jours", gE.duree_mediane === 10 && gE.produits_episode_termine === 30, { duree: gE.duree_mediane });
+  await cas("épuisé 10 jours pendant la promo : début inconnu au retour", "monjouet", { debut: 30 });
+  await cas("sans promo, épuisé 10 jours, de retour en promo : début inconnu", "mobilia", { debut: 30 });
+  await cas("30 jours d'avant : les relevés d'épuisé ne comptent pas", "istyle", { releves: 30 });
+  const eE = await mesure(F, "produits_ean_deux_enseignes");
+  check("EAN : un produit épuisé ne compte pas", eE.vp === 2, { compteur: eE.vp });
+  check("jour où tout est épuisé : jour sans relevé", (await periode("mois", F)).raison_incomplet === "1 jour(s) sans relevé", await periode("mois", F));
+  check("les relevés d'épuisé restent en base", (await un("select count(*)::int as n from releves_prix where not disponible and produit_id = any($1)", [epuises])).n === 50 * 59);
+  await client.query("rollback to savepoint epuises");
 
   console.log("vocabulaire et droits");
   const textes = (await un("select string_agg(t, ' ') as t from (select row_to_json(x)::text as t from analytique.couvertures x union all select row_to_json(x)::text from analytique.pression_promo x union all select row_to_json(x)::text from analytique.controle_prix_barres x union all select row_to_json(x)::text from analytique.barometre_mensuel x union all select row_to_json(x)::text from analytique.rapports_mesures() x) y")).t;

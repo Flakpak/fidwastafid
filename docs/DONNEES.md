@@ -181,7 +181,10 @@ Administrateur seulement : export (§7), vues `barometre`, `pression_promo` et `
 table ; il passe par trois fonctions qui refusent tout identifiant autre que celui d'un administrateur. Migration du serveur
 `0007_rapports_prix.sql`, retour arrière `scripts/audit/rapports-1/retour.sql`.
 
-Relevés retenus : non suspects, de jours fiables (§5), de produits non `exclu`. **Produit en promo**, **remise** : §5.
+Relevés retenus : non suspects, de produits disponibles, de jours fiables (§5), de produits non `exclu`. **Un relevé non disponible
+(produit épuisé) est traité comme un jour sans lecture, partout** : produits suivis, part en promo, remise, épisodes, 30 jours
+d'avant, compteur d'EAN, jours relevés. La collecte Shopify n'écrit un produit épuisé que s'il est remisé : le compter gonflerait
+la part en promo. Le relevé reste en base. **Produit en promo**, **remise** : §5.
 
 ### Couverture d'une enseigne (`analytique.couvertures`)
 
@@ -201,8 +204,8 @@ avec sa date. **Toute nouvelle source ajoute sa ligne** dans une migration du se
 
 | Élément | Définition |
 |---|---|
-| Épisode | jours de promo d'un produit ; 3 jours sans lecture au plus ne le coupent pas (un relevé suspect compte comme un jour sans lecture) ; un relevé sans promo ou un trou de 4 jours le termine |
-| Début connu | le relevé précédent du produit était sans promo ; sinon « début inconnu » (promo permanente, produit découvert en promo, reprise après un trou) |
+| Épisode | jours de promo d'un produit ; 3 jours sans lecture au plus ne le coupent pas (un relevé suspect ou d'un produit épuisé compte comme un jour sans lecture) ; un relevé sans promo ou un trou de 4 jours le termine |
+| Début connu | le relevé précédent du produit, 3 jours sans lecture au plus avant, était sans promo ; sinon « début inconnu » (promo permanente, produit découvert en promo, retour après un trou ou un épuisement de 4 jours ou plus) |
 | Fin constatée | premier relevé sans promo, 4 jours au plus après le dernier jour de promo ; l'épisode est « terminé » ce jour-là |
 | Durée | du premier au dernier jour de promo compris ; début connu et fin constatée seulement |
 
@@ -247,3 +250,13 @@ sans couverture déclarée est signalée sur Discord.
 
 **À savoir** : les relevés réels commencent le 03/12/2026. Aucun prix barré n'est vérifiable avant le 23/12/2026, et décembre 2026
 est incomplet. Un prix barré relevé en cours de promo n'est pas contrôlé à nouveau.
+
+**Biais connus, non corrigés**
+
+| Biais | Effet |
+|---|---|
+| Carrefour : l'API renvoie aussi des promotions terminées, avec leur prix barré (283 sur 326 le 05/12/2026) | comptées comme en promo : remise, durée et contrôle faussés pour Carrefour, donc un peu pour le total |
+| Un seul prix par produit et par jour, celui de la variante remisée s'il y en a une | un produit dont une seule taille est remisée compte comme en promo |
+| La vérification des offres en ligne écrit aussi un relevé | produits suivis et part en promo un peu plus hauts les jours où une boutique n'a pas été lue |
+| Stock inconnu (Puma, Decathlon, Bringo, Univers Para, Le Mobilier) : enregistré comme disponible | un épuisé peut compter ; sans effet sur la part en promo, vide pour ces lectures |
+| La liste des enseignes lues change d'un mois à l'autre | deux mois du baromètre ne se comparent qu'avec leur nombre d'enseignes |

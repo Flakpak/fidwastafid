@@ -58,7 +58,7 @@ create table analytique.rapports_periodes (
   debut date not null,
   fin date not null,
   calcule_jusquau date not null,        -- dernier jour de relevés compris dans le calcul
-  jours_avec_releves integer not null,  -- jours de la période avec au moins un relevé de collecte non suspect
+  jours_avec_releves integer not null,  -- jours de la période avec au moins un relevé de collecte non suspect d'un produit disponible
   incomplet boolean not null,
   raison_incomplet text,
   calcule_le timestamptz not null default clock_timestamp(),
@@ -153,7 +153,7 @@ immutable
 set search_path = ''
 as $$
   values
-    ('produits_suivis', 1, 'Produits suivis', 'Produits avec au moins un relevé non suspect dans le mois'),
+    ('produits_suivis', 1, 'Produits suivis', 'Produits disponibles avec au moins un relevé non suspect dans le mois'),
     ('part_promo', 2, 'Part en promo (%)', 'Relevés en promo sur relevés, enseignes lues en catalogue seulement'),
     ('remise_mediane', 3, 'Remise médiane (%)', 'Dernière remise relevée dans le mois de chaque produit en promo'),
     ('tranche_00_10', 4, 'Remises de 0 à 10 % (% des produits en promo)', 'Répartition de la dernière remise de chaque produit en promo'),
@@ -238,7 +238,7 @@ begin
           select count(*) filter (where k.lu)::integer as jours, count(*) filter (where not k.lu)::integer as vides
             from (
               select exists (select 1 from public.releves_prix r
-                              where r.jour = d::date and r.source_releve = 'scraping' and not r.suspect) as lu
+                              where r.jour = d::date and r.source_releve = 'scraping' and not r.suspect and r.disponible) as lu
                 from generate_series(greatest(x.debut, v_premier)::timestamp, least(x.fin, v_jour)::timestamp, interval '1 day') d
             ) k
         ) j
@@ -247,12 +247,13 @@ begin
   with per as materialized (
     select x.type, x.debut, least(x.fin, v_jour) as fin from unnest(v_types, v_debuts, v_fins) as x(type, debut, fin)
   ),
-  -- relevés non suspects des jours fiables ; un relevé suspect compte comme un jour sans lecture
+  -- relevés non suspects de produits disponibles, jours fiables ; un relevé suspect ou d'un produit épuisé compte comme un jour
+  -- sans lecture : la collecte n'écrit un épuisé que s'il est remisé (Shopify), il gonflerait la part en promo
   r as materialized (
     select r.produit_id, r.jour, r.prix, r.prix_barre, coalesce(r.prix_barre > r.prix, false) as promo
       from public.releves_prix r
       join public.produits p on p.id = r.produit_id
-     where not r.suspect and r.jour between v_fiable and v_jour and p.categorie is distinct from 'exclu'
+     where not r.suspect and r.disponible and r.jour between v_fiable and v_jour and p.categorie is distinct from 'exclu'
   ),
   voisins as (
     select r.*, lag(r.promo) over w as promo_avant, lag(r.jour) over w as jour_avant,
@@ -264,12 +265,12 @@ begin
                   over (partition by v.produit_id order by v.jour) as numero
       from voisins v
   ),
-  -- épisodes : début connu si le relevé précédent du produit était sans promo ; fin constatée au premier relevé sans promo qui
+  -- épisodes : début connu si le relevé précédent du produit, 3 jours sans lecture au plus avant, était sans promo ; fin constatée au premier relevé sans promo qui
   -- suit le dernier jour de promo d'assez près
   episodes as materialized (
     select m.produit_id, m.numero, min(m.jour) as debut, max(m.jour) as dernier,
            (array_agg(m.prix_barre order by m.jour))[1] as prix_barre,
-           bool_or(m.promo_avant is false) as debut_connu,
+           bool_or(m.promo_avant is false and m.jour - m.jour_avant <= c_trou + 1) as debut_connu,
            max(m.jour_apres) filter (where m.promo_apres is false and m.jour_apres - m.jour <= c_trou + 1) as fin_constatee
       from marques m
      where m.promo
@@ -287,7 +288,7 @@ begin
       left join lateral (
         select count(*) as nb, min(x.prix) as plus_bas, max(x.prix) as plus_haut
           from public.releves_prix x
-         where x.produit_id = e.produit_id and not x.suspect
+         where x.produit_id = e.produit_id and not x.suspect and x.disponible
            and x.jour >= greatest(e.debut - 30, v_fiable) and x.jour < e.debut
       ) h on e.debut_connu
   ),
@@ -492,7 +493,7 @@ begin
   select p.debut, p.fin, p.calcule_jusquau, p.incomplet, p.raison_incomplet, t.enseigne, t.rayon, t.lecture, t.produits_suivis,
          t.part_promo, t.raison_part_promo, t.produits_en_promo, t.remise_mediane, t.tranches, t.raison_remise,
          t.produits_episode_termine, t.duree_mediane, t.raison_duree,
-         'Relevés quotidiens non suspects. Part : relevés en promo sur relevés. Remise : dernière de la semaine par produit. Durée : promos dont le début et la fin ont été relevés'::text
+         'Relevés quotidiens non suspects de produits disponibles. Part : relevés en promo sur relevés. Remise : dernière de la semaine par produit. Durée : promos dont le début et la fin ont été relevés'::text
     from analytique.pression_promo t
     join analytique.rapports_periodes p on p.type = 'semaine' and p.debut = t.semaine;
 end

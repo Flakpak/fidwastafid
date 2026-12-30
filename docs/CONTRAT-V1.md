@@ -1200,7 +1200,9 @@ POST   /api/v1/admin/deals/:publicId/partage-whatsapp
                                              « diffusé » — ajouté le 15/08/2026, vingt-et-unième
                                              amendement conscient
 GET    /api/v1/admin/export?vue=…           export CSV de la couche analytique (produits, evolution,
-                                             baisses, fausses_promos, indicateurs, qualite, recherche),
+                                             baisses, fausses_promos, indicateurs, qualite, recherche,
+                                             barometre, pression_promo, prix_barres (rapports sur les
+                                             prix, amendement 80)),
                                              filtres de `analytique.rechercher_produits` ; en flux,
                                              plafond 100 000 lignes (au-delà : 400 explicite), tracé
                                              dans journal_audit — ajouté le 02/12/2026,
