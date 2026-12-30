@@ -17,6 +17,9 @@ export const LECTURES_PARIS = [
   { nom: "ambiance-design", lecture: "robots", depart: "https://ambiance-design.ma/robots.txt", hotes: ["ambiance-design.ma", "www.ambiance-design.ma"] },
   { nom: "skechers", lecture: "robots", depart: "https://skechers.ma/robots.txt", hotes: ["skechers.ma", "www.skechers.ma"] },
 ];
+/** Accord de Kamel du 30/12/2026 : essai avancé avant 13:25, ce jour-là seulement. Aucun départ après 11:15 à Paris. */
+export const FIN_PERMISE = Date.parse("2026-12-30T11:15:00+01:00");
+export const horaireDuJour = (date = new Date()) => date.getTime() >= FIN_PERMISE;
 /** Comme le robot : 2,5 s par adresse, et non 250 ms (REPRISE-1), sinon un site lent passerait pour muet. */
 export const REGLAGES = { NODE_OPTIONS: "--network-family-autoselection-attempt-timeout=2500" };
 
@@ -29,7 +32,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`tâche supprimée : ${ok ? "oui" : "NON"}`);
     process.exit(ok ? 0 : 1);
   }
-  const b = await essai({ api, projet, cleRobot, lectures: LECTURES_PARIS, reglages: REGLAGES });
+  const b = await essai({ api, projet, cleRobot, lectures: LECTURES_PARIS, reglages: REGLAGES, horaire: horaireDuJour });
   const texte = JSON.stringify(b, null, 1);
   console.log(texte);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, "```json\n" + texte + "\n```\n");
