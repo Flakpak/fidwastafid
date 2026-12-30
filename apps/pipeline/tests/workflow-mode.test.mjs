@@ -42,10 +42,10 @@ const jobs = Object.fromEntries(
   sansCommentaires.split(/^jobs:\n/m)[1].split(/^(?= {2}[a-z][a-z-]*:\s*$)/m).filter((t) => /^ {2}[a-z]/.test(t)).map((t) => [t.match(/^ {2}([a-z-]+):/)[1], t]),
 );
 const etapesVerrou = jobs.verrou.split(/^ {6}- /m).slice(1);
-check("jobs du workflow : verrou, pipeline, nouvelles-enseignes, skechers, message-fin, verification-disparus, verification-sources, alerte-sources", Object.keys(jobs).join() === "verrou,pipeline,nouvelles-enseignes,skechers,message-fin,verification-disparus,verification-sources,alerte-sources", Object.keys(jobs));
+check("jobs du workflow : verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage, message-fin, verification-disparus, verification-sources, alerte-sources", Object.keys(jobs).join() === "verrou,pipeline,nouvelles-enseignes,skechers,rattrapage,second-rattrapage,message-fin,verification-disparus,verification-sources,alerte-sources", Object.keys(jobs));
 check("verrou : seul job sans « needs », le contrôle du mode suit immédiatement l'extraction du dépôt", !/needs:/.test(jobs.verrou) && /^uses: actions\/checkout/.test(etapesVerrou[0]) && /exiger-mode-api\.sh/.test(etapesVerrou[1]) && !/continue-on-error|\n {8}if:/.test(etapesVerrou[1]));
 check("verrou : « executer » vaut « non » dès que le contrôle du mode échoue", jobs.verrou.includes("executer: ${{ steps.mode.outputs.executer || steps.verrou.outputs.executer }}"));
-for (const nom of ["pipeline", "nouvelles-enseignes", "skechers", "message-fin", "verification-disparus", "verification-sources"]) {
+for (const nom of ["pipeline", "nouvelles-enseignes", "skechers", "rattrapage", "second-rattrapage", "message-fin", "verification-disparus", "verification-sources"]) {
   const si = jobs[nom].match(/^ {4}if: (.*)$/m)?.[1] ?? "";
   check(`${nom} : ne démarre que si le mode est « api » et si le verrou ne dit pas « non »`, si.includes("vars.INGESTION_MODE == 'api' &&") && si.includes("needs.verrou.outputs.executer != 'non'"));
 }
@@ -88,6 +88,7 @@ check("aucune étape ne redonne les secrets Supabase ou d'ingestion", !/^[ \t]{6
 check("délai du job pipeline : 85 minutes", /^ {4}timeout-minutes: 85$/m.test(jobs.pipeline));
 check("version de Node inchangée : 22", (sansCommentaires.match(/node-version: 22/g) ?? []).length >= 3 && !/node-version: 24/.test(sansCommentaires));
 check("les secrets de la collecte (clé du robot, webhook Discord) restent donnés", /WEB_BOT_AUTH_PRIVATE_KEY: \$\{\{ secrets\.WEB_BOT_AUTH_PRIVATE_KEY \}\}/.test(env) && /DISCORD_ALERTE_WEBHOOK/.test(sansCommentaires));
+check("l'alerte « coupée avant la fin » donne la vraie limite des nouvelles enseignes", texte.includes("(limite : 45 minutes)"));
 
 console.log(`\n${pass} ok, ${fail} échec(s)`);
 process.exit(fail ? 1 : 0);

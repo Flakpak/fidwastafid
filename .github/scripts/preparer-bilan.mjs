@@ -6,8 +6,8 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-/** Fichiers écrits par les étapes de la collecte : résumé, alertes, photos, incidents du robot. */
-export const FICHIERS = ["fidwastafid-resume.json", "fidwastafid-alertes.json", "fidwastafid-photos-causes.json", "fidwastafid-photos-nombres.json", "fidwastafid-robots/incidents.jsonl"];
+/** Fichiers écrits par les étapes de la collecte : résumé, alertes, photos, machine, rattrapage, incidents du robot. */
+export const FICHIERS = ["fidwastafid-resume.json", "fidwastafid-alertes.json", "fidwastafid-photos-causes.json", "fidwastafid-photos-nombres.json", "fidwastafid-machine.json", "fidwastafid-muettes.json", "fidwastafid-rattrapage.json", "fidwastafid-robots/incidents.jsonl"];
 
 const { STEPS_JSON, RUNNER_TEMP } = process.env;
 const dossier = process.argv[2];

@@ -180,7 +180,7 @@ console.log("workflow");
   const tranche = (nom) => YML.slice(YML.indexOf(`\n  ${nom}:\n`) + 1).split(/\n(?= {2}[a-z][a-z-]*:\n)/)[0];
   const fin = tranche("message-fin");
   check("un seul envoi dans tout le workflow, depuis « message-fin »", (YML.match(/run signaler-fin-run/g) ?? []).length === 1 && fin.includes("run signaler-fin-run"));
-  check("part toujours, après les trois collectes, sauf collecte déjà faite", /^ {4}needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]$/m.test(fin) && /^ {4}if: \$\{\{ always\(\) && vars\.INGESTION_MODE == 'api' && needs\.verrou\.outputs\.executer != 'non' \}\}$/m.test(fin));
+  check("part toujours, après les trois collectes et le rattrapage, sauf collecte déjà faite", /^ {4}needs: \[verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage\]$/m.test(fin) && /^ {4}if: \$\{\{ always\(\) && vars\.INGESTION_MODE == 'api' && needs\.verrou\.outputs\.executer != 'non' \}\}$/m.test(fin));
   for (const job of JOBS_COLLECTE) {
     const depot = new RegExp(`- name: Bilan du job pour le message de fin de collecte\\n {8}if: always\\(\\)\\n {8}uses: \\./\\.github/actions/bilan-job\\n {8}with:\\n {10}job: ${job}\\n {10}etapes: \\$\\{\\{ toJSON\\(steps\\) \\}\\}`);
     check(`${job} : bilan déposé même en échec ou coupé, relu sous le même nom, résultat du job transmis`, depot.test(tranche(job)) && new RegExp(`continue-on-error: true\\n {8}uses: actions/download-artifact@v8\\n {8}with:\\n {10}name: bilan-${job}-\\$\\{\\{ github\\.run_id \\}\\}\\n {10}path: \\$\\{\\{ runner\\.temp \\}\\}/bilans/${job}\\n`).test(fin) && fin.includes(`"${job}": "\${{ needs.${job}.result }}"`));

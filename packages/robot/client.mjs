@@ -225,6 +225,7 @@ async function suivre(url, envoyer, options, avant) {
  * `limitesRefus` : { octetsMax, delaiMs } de la lecture d'une page de refus (tests).
  * `delaiMinMs` : délai minimal entre deux envois vers un même hôte (un délai
  * plus long s'ajoute en amont, ou dans `observateur.avant`).
+ * `delaisParSite` : { site sans « www. » : ms }, délai minimal plus long pour un site (RATTRAPAGE-1) ; il n'est jamais plus court.
  * `horloge` : { maintenant, dormir } (tests).
  * `observateur` : { avant(url), apres(url, { statut } | { erreur }) }, appelés
  * autour de chaque envoi, robots.txt et redirections compris (scripts d'essai :
@@ -246,6 +247,7 @@ export function creerClient({
   job = "run",
   maintenant,
   delaiMinMs = DELAI_MIN_PAR_HOTE_MS,
+  delaisParSite = {},
   horloge = HORLOGE_REELLE,
   observateur = null,
 } = {}) {
@@ -342,6 +344,7 @@ export function creerClient({
   const hoteDe = (url) => new URL(url).host.toLowerCase();
   // Un site refusé l'est avec et sans « www. ».
   const siteDe = (url) => hoteDe(url).replace(/^www\./, "");
+  const delaiMinDe = (url) => Math.max(delaiMinMs, delaisParSite[siteDe(url)] ?? 0);
 
   const verifierSuspension = (url) => {
     const s = lireEtat("suspendu", siteDe(url));
@@ -356,7 +359,7 @@ export function creerClient({
     return new HoteSuspendu(url, { motif, statut });
   };
 
-  // Rythme par hôte : intervalle = max(delaiMinMs, Crawl-delay déclaré) (45ᵉ et 52ᵉ amendements) ;
+  // Rythme par hôte : intervalle = max(délai minimal du site, Crawl-delay déclaré) (45ᵉ et 52ᵉ amendements) ;
   // les délais plus longs des sources (THROTTLE_MS des extracteurs) s'ajoutent en amont. Le créneau
   // de chaque envoi est mémorisé : l'intervalle appris après la lecture de robots.txt s'applique
   // dès l'envoi suivant. `pasAvant` : fin d'un Retry-After.
@@ -372,7 +375,7 @@ export function creerClient({
       garder(await refusEnAttente.get(hote), true);
       throw arret;
     }
-    const normal = Math.max(present, dernier + (intervalles.get(hote)?.ms ?? delaiMinMs));
+    const normal = Math.max(present, dernier + (intervalles.get(hote)?.ms ?? delaiMinDe(url)));
     if (pasAvant > normal) {
       // Réservé avant d'attendre : deux sites qui attendent en même temps ne se partagent pas le même reste.
       const { totalMs = 0 } = lireEtat("attentes", "run") ?? {};
@@ -395,7 +398,7 @@ export function creerClient({
     if (contenu === undefined) return;
     const declare = analyserCrawlDelay(contenu);
     if (intervalles.has(hote) && intervalles.get(hote).declare === declare) return;
-    const ms = Math.max(delaiMinMs, declare === null ? 0 : declare * 1000);
+    const ms = Math.max(delaiMinDe(origine), declare === null ? 0 : declare * 1000);
     intervalles.set(hote, { declare, ms });
     console.log(`ℹ️ robots — Crawl-delay ${hote} : ${declare === null ? "non déclaré" : `${declare} s`}, intervalle appliqué ${ms / 1000} s`);
   };

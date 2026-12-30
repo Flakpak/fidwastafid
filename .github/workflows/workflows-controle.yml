@@ -12,12 +12,14 @@ on:
     paths:
       - ".github/workflows/**"
       - ".github/actions/**"
+      - ".github/scripts/machine.mjs"
       - ".github/actionlint.yaml"
   push:
     branches: [main]
     paths:
       - ".github/workflows/**"
       - ".github/actions/**"
+      - ".github/scripts/machine.mjs"
       - ".github/actionlint.yaml"
   workflow_dispatch:
 
@@ -63,6 +65,13 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo \
             rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 \
             -color=false -shellcheck= -pyflakes=
+
+      # RATTRAPAGE-1 : le rattrapage repose sur cette lecture. Une machine non reconnue se voit ici, avant la collecte du lendemain.
+      - name: Fournisseur de la machine reconnu (AWS ou Azure), avec sa région
+        run: |
+          set -euo pipefail
+          node .github/scripts/machine.mjs
+          grep -Eq '"fournisseur":"(AWS|Azure)","region":"[a-z0-9]' "$RUNNER_TEMP/fidwastafid-machine.json"
 
       - name: "Essai du contrôle (un nom avec « : » sans guillemets doit être refusé)"
         run: |

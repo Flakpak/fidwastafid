@@ -80,7 +80,7 @@ on:
   # permanent), migration 0036. pg_cron était à l'heure les 02/12 et 03/12 ;
   # le 03/12, le cron de secours GitHub est parti à 04:38, AVANT pg_cron, et le
   # pipeline a tourné deux fois. Un déclenchement manquant reste signalé par
-  # le contrôle du jour (06:00 UTC). Depuis la BASCULE du 22/12/2026, c'est le
+  # le contrôle du jour (06:45 UTC). Depuis la BASCULE du 22/12/2026, c'est le
   # serveur qui déclenche (fws-taches pipeline) et qui contrôle, plus pg_cron.
   workflow_dispatch:
     inputs:
@@ -121,6 +121,9 @@ env:
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
   # Interrupteur par enseigne du lot SRC-6 (65ᵉ amendement) : voir ses étapes.
   SOURCES_COUPEES: ${{ vars.SOURCES_COUPEES }}
+  # Rattrapage d'une source muette (RATTRAPAGE-1, 77ᵉ amendement) : « off » le coupe, l'échec est alors enregistré aussitôt,
+  # comme avant. Variable absente ou autre valeur : actif.
+  RATTRAPAGE: ${{ vars.RATTRAPAGE }}
   # Pas de CLAUDE_MODEL : le pipeline utilise sa valeur par défaut (non
   # utilisé par ce workflow de toute façon, extract-catalogue n'est pas
   # automatisé — cf. note en tête de fichier).
@@ -189,6 +192,10 @@ jobs:
     # `issues: write` pour la seule étape d'alerte en fin de job (le réglage
     # par défaut du dépôt est en lecture seule).
     # `actions: read` : lire l'artefact de l'inventaire Bringo (SOURCES-2), avec le seul jeton du run.
+    env:
+      RATTRAPAGE_DIFFERE: "oui"
+    outputs:
+      muettes: ${{ steps.muettes.outputs.liste }}
     permissions:
       actions: read
       contents: read
@@ -205,6 +212,12 @@ jobs:
         run: |
           echo "::error::Échec simulé — test du chemin d'alerte. Aucun scraping, aucune écriture."
           exit 1
+
+      # RATTRAPAGE-1 : AWS ou Azure, et la région, notés dans le bilan du job.
+      - name: Machine du job (fournisseur, région)
+        id: machine
+        continue-on-error: true # ne bloque jamais une collecte : sans elle, fournisseur « inconnu »
+        run: node .github/scripts/machine.mjs
 
       - uses: pnpm/action-setup@v6
 
@@ -1322,7 +1335,7 @@ jobs:
       # Lot SRC-6 (65ᵉ amendement) : cinq enseignes, isolées comme les autres.
       # INTERRUPTEUR : la variable de dépôt SOURCES_COUPEES (noms séparés par des virgules, ex. « mojaa »)
       # coupe une de ces cinq sources sans toucher aux autres : aucune requête, cause « coupee » dans
-      # pipeline_runs (le contrôle de 06:00 et le verrou la voient), aucune alerte. Absente ou vide : toutes actives.
+      # pipeline_runs (le contrôle de 06:45 UTC et le verrou la voient), aucune alerte. Absente ou vide : toutes actives.
       # ------------------------------------------------------------------
       - name: Scraping Decathlon (HTML, toutes les pages puis stock sur la fiche)
         id: scraping_decathlon
@@ -1672,6 +1685,17 @@ jobs:
         if: always()
         run: pnpm --filter pipeline run resumer-autre
 
+      # 77ᵉ amendement : sources muettes aux deux tentatives, à relire par le job « rattrapage ».
+      - name: Sources muettes de ce job
+        id: muettes
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/fidwastafid-muettes.json"
+          liste='[]'
+          if [ -f "$f" ]; then liste=$(jq -c 'to_entries | map({source: .key} + .value)' "$f"); fi
+          echo "Sources muettes mises de côté : $liste"
+          echo "liste=$liste" >> "$GITHUB_OUTPUT"
+
       # SRC-8 : le message de fin de collecte part du job « message-fin », qui lit ce bilan.
       - name: Bilan du job pour le message de fin de collecte
         if: always()
@@ -1752,13 +1776,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      RATTRAPAGE_DIFFERE: "oui"
       ATTENTES_ROBOTS_MAX_MIN: "4"
       ACCUEILS_MAX_S: "60"
+    outputs:
+      muettes: ${{ steps.muettes.outputs.liste }}
     permissions:
       contents: read
       issues: write
     steps:
       - uses: actions/checkout@v7
+      # RATTRAPAGE-1 : AWS ou Azure, et la région, notés dans le bilan du job.
+      - name: Machine du job (fournisseur, région)
+        id: machine
+        continue-on-error: true # ne bloque jamais une collecte : sans elle, fournisseur « inconnu »
+        run: node .github/scripts/machine.mjs
+
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -2089,6 +2122,17 @@ jobs:
             echo "::warning::gobebe — tout ce qui a été retenu était déjà en base sur ce run : $resume"
           fi
 
+      # 77ᵉ amendement : sources muettes aux deux tentatives, à relire par le job « rattrapage ».
+      - name: Sources muettes de ce job
+        id: muettes
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/fidwastafid-muettes.json"
+          liste='[]'
+          if [ -f "$f" ]; then liste=$(jq -c 'to_entries | map({source: .key} + .value)' "$f"); fi
+          echo "Sources muettes mises de côté : $liste"
+          echo "liste=$liste" >> "$GITHUB_OUTPUT"
+
       # SRC-8 : le message de fin de collecte part du job « message-fin », qui lit ce bilan.
       - name: Bilan du job pour le message de fin de collecte
         if: always()
@@ -2149,12 +2193,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      RATTRAPAGE_DIFFERE: "oui"
       ATTENTES_ROBOTS_MAX_MIN: "2"
       ACCUEILS_MAX_S: "90"
+    outputs:
+      muettes: ${{ steps.muettes.outputs.liste }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7
+      # RATTRAPAGE-1 : AWS ou Azure, et la région, notés dans le bilan du job.
+      - name: Machine du job (fournisseur, région)
+        id: machine
+        continue-on-error: true # ne bloque jamais une collecte : sans elle, fournisseur « inconnu »
+        run: node .github/scripts/machine.mjs
+
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -2233,6 +2286,17 @@ jobs:
             echo "::warning::skechers — tout ce qui a été retenu était déjà en base sur ce run : $resume"
           fi
 
+      # 77ᵉ amendement : sources muettes aux deux tentatives, à relire par le job « rattrapage ».
+      - name: Sources muettes de ce job
+        id: muettes
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/fidwastafid-muettes.json"
+          liste='[]'
+          if [ -f "$f" ]; then liste=$(jq -c 'to_entries | map({source: .key} + .value)' "$f"); fi
+          echo "Sources muettes mises de côté : $liste"
+          echo "liste=$liste" >> "$GITHUB_OUTPUT"
+
       # SRC-8 : le message de fin de collecte part du job « message-fin », qui lit ce bilan.
       - name: Bilan du job pour le message de fin de collecte
         if: always()
@@ -2262,13 +2326,282 @@ jobs:
           overwrite: true
 
   # ----------------------------------------------------------------------
+  # RATTRAPAGE D'UNE SOURCE MUETTE (lot RATTRAPAGE-1, 77ᵉ amendement) — seulement si le robots.txt d'au moins une source n'a pas
+  # répondu aux deux tentatives de la collecte. GitHub fournit des machines AWS ou Azure : la source est relue UNE fois, depuis
+  # une machine d'un autre fournisseur que celle de l'échec, par le même robot déclaré et signé, avec ses étapes habituelles.
+  # Même fournisseur : aucune requête, « second-rattrapage » essaie une autre machine ; il n'y en a pas de troisième. Un refus, un
+  # défi ou toute autre réponse du site n'amène jamais ici. Lectures et insertions : 18 minutes au plus, pour les deux jobs
+  # ensemble. Retour arrière : variable de dépôt RATTRAPAGE=off.
+  # ----------------------------------------------------------------------
+  rattrapage:
+    needs: [verrou, pipeline, nouvelles-enseignes, skechers]
+    if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && vars.RATTRAPAGE != 'off' && needs.verrou.outputs.executer != 'non' && (contains(needs.pipeline.outputs.muettes, 'source') || contains(needs.nouvelles-enseignes.outputs.muettes, 'source') || contains(needs.skechers.outputs.muettes, 'source')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Trois sources muettes au plus attendent leur seconde tentative de robots.txt.
+      ATTENTES_ROBOTS_MAX_MIN: "6"
+      # SOLDES-2 : accueils des sources rattrapées, pris sur les 18 minutes de lectures (rattraper.mjs).
+      ACCUEILS_MAX_S: "60"
+    outputs:
+      reste: ${{ steps.decision.outputs.reste }}
+      limite: ${{ steps.decision.outputs.limite }}
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # RATTRAPAGE-1 : AWS ou Azure, et la région, notés dans le bilan du job.
+      - name: Machine du job (fournisseur, région)
+        id: machine
+        run: node .github/scripts/machine.mjs
+
+      - name: Sources que cette machine peut relire
+        id: decision
+        env:
+          MUETTES: |
+            ${{ needs.pipeline.outputs.muettes }}
+            ${{ needs.nouvelles-enseignes.outputs.muettes }}
+            ${{ needs.skechers.outputs.muettes }}
+          LIMITE: ""
+        run: node .github/scripts/rattrapage-decision.mjs
+
+      # Rien à relire ici : aucune requête vers un site, le job s'arrête et « second-rattrapage » prend le relais.
+      - uses: pnpm/action-setup@v6
+        if: steps.decision.outputs.a_lire != '[]'
+      - uses: actions/setup-node@v7
+        if: steps.decision.outputs.a_lire != '[]'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.decision.outputs.a_lire != '[]'
+
+      # Chaque job a son propre contrôle de la clé (64ᵉ amendement).
+      - name: Contrôle de la clé du robot
+        id: cle_robot
+        if: steps.decision.outputs.a_lire != '[]'
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run controler-cle-robot
+
+      - name: Liste des rayons Bringo
+        if: contains(steps.decision.outputs.a_lire, 'bringo-casablanca')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/liste-bringo.sh
+
+      - name: Relecture des sources muettes, une seule fois chacune
+        id: rattrapage
+        if: steps.decision.outputs.a_lire != '[]'
+        env:
+          A_LIRE: ${{ steps.decision.outputs.a_lire }}
+          NON_LUES: ${{ steps.decision.outputs.reste }}
+          DERNIER: "non"
+          LIMITE: ${{ steps.decision.outputs.limite }}
+        run: pnpm --filter pipeline run rattraper
+
+      # Mêmes étapes que dans le job « pipeline » : les offres rattrapées partent le jour même.
+      - name: Publication automatique des deals rattrapés
+        id: publication
+        if: ${{ !cancelled() && steps.decision.outputs.a_lire != '[]' && steps.rattrapage.outcome != 'skipped' }}
+        env:
+          AUTO_PUBLICATION: ${{ vars.AUTO_PUBLICATION }}
+        run: pnpm --filter pipeline run publier-auto
+
+      - name: Revalidation Next.js (feed, enseignes, sitemap)
+        id: revalidation
+        if: ${{ !cancelled() && steps.decision.outputs.a_lire != '[]' && steps.rattrapage.outcome != 'skipped' }}
+        run: |
+          curl -sf -X POST "https://fidwastafid.com/api/revalidate" \
+            -H "x-revalidate-token: ${{ secrets.REVALIDATE_TOKEN }}"
+
+      - name: Bilan du job pour le message de fin de collecte
+        if: always()
+        uses: ./.github/actions/bilan-job
+        with:
+          job: rattrapage
+          etapes: ${{ toJSON(steps) }}
+
+      - name: Archive des extractions du jour
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: extractions-rattrapage-${{ github.run_id }}
+          path: apps/pipeline/extractions/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # Les sites qui ont répondu ici redeviennent vérifiables. Ni les incidents ni les attentes déjà comptées ne sont transmis :
+      # ceux du job « pipeline » restent.
+      - name: État du robot pour la vérification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: etat-robot-rattrapage-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/fidwastafid-robots/
+            !${{ runner.temp }}/fidwastafid-robots/incidents.jsonl
+            !${{ runner.temp }}/fidwastafid-robots/attentes-*
+          retention-days: 1
+          if-no-files-found: ignore
+          overwrite: true
+
+      - name: Alerte — échec du rattrapage
+        if: failure()
+        uses: ./.github/actions/alerte-issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        with:
+          label: alerte-rattrapage
+          depot: ${{ github.repository }}
+          titre: "Rattrapage des sources muettes en échec"
+          corps: |
+            Le job `rattrapage` du workflow **Pipeline quotidien** a **échoué** :
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            La collecte des autres sources n'est pas en cause. Les sources muettes sont enregistrées « injoignable » par le job
+            `verification-sources`. Pour couper le rattrapage : variable de dépôt `RATTRAPAGE` à `off`.
+
+  second-rattrapage:
+    needs: [verrou, pipeline, nouvelles-enseignes, skechers, rattrapage]
+    if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && vars.RATTRAPAGE != 'off' && needs.verrou.outputs.executer != 'non' && needs.rattrapage.result == 'success' && contains(needs.rattrapage.outputs.reste, 'source') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Trois sources muettes au plus attendent leur seconde tentative de robots.txt.
+      ATTENTES_ROBOTS_MAX_MIN: "6"
+      # SOLDES-2 : accueils des sources rattrapées, pris sur les 18 minutes de lectures (rattraper.mjs).
+      ACCUEILS_MAX_S: "60"
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # RATTRAPAGE-1 : AWS ou Azure, et la région, notés dans le bilan du job.
+      - name: Machine du job (fournisseur, région)
+        id: machine
+        run: node .github/scripts/machine.mjs
+
+      - name: Sources que cette machine peut relire
+        id: decision
+        env:
+          MUETTES: |
+            ${{ needs.rattrapage.outputs.reste }}
+          LIMITE: ${{ needs.rattrapage.outputs.limite }}
+        run: node .github/scripts/rattrapage-decision.mjs
+
+      # Rien à relire ici : aucune requête vers un site, l'échec est seulement enregistré, il n'y a pas de troisième machine.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Chaque job a son propre contrôle de la clé (64ᵉ amendement).
+      - name: Contrôle de la clé du robot
+        id: cle_robot
+        if: steps.decision.outputs.a_lire != '[]'
+        env:
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm --filter pipeline run controler-cle-robot
+
+      - name: Liste des rayons Bringo
+        if: contains(steps.decision.outputs.a_lire, 'bringo-casablanca')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/liste-bringo.sh
+
+      - name: Relecture des sources muettes, une seule fois chacune
+        id: rattrapage
+        env:
+          A_LIRE: ${{ steps.decision.outputs.a_lire }}
+          NON_LUES: ${{ steps.decision.outputs.reste }}
+          DERNIER: "oui"
+          LIMITE: ${{ steps.decision.outputs.limite }}
+        run: pnpm --filter pipeline run rattraper
+
+      # Mêmes étapes que dans le job « pipeline » : les offres rattrapées partent le jour même.
+      - name: Publication automatique des deals rattrapés
+        id: publication
+        if: ${{ !cancelled() && steps.decision.outputs.a_lire != '[]' && steps.rattrapage.outcome != 'skipped' }}
+        env:
+          AUTO_PUBLICATION: ${{ vars.AUTO_PUBLICATION }}
+        run: pnpm --filter pipeline run publier-auto
+
+      - name: Revalidation Next.js (feed, enseignes, sitemap)
+        id: revalidation
+        if: ${{ !cancelled() && steps.decision.outputs.a_lire != '[]' && steps.rattrapage.outcome != 'skipped' }}
+        run: |
+          curl -sf -X POST "https://fidwastafid.com/api/revalidate" \
+            -H "x-revalidate-token: ${{ secrets.REVALIDATE_TOKEN }}"
+
+      - name: Bilan du job pour le message de fin de collecte
+        if: always()
+        uses: ./.github/actions/bilan-job
+        with:
+          job: second-rattrapage
+          etapes: ${{ toJSON(steps) }}
+
+      - name: Archive des extractions du jour
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: extractions-second-rattrapage-${{ github.run_id }}
+          path: apps/pipeline/extractions/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # Les sites qui ont répondu ici redeviennent vérifiables. Ni les incidents ni les attentes déjà comptées ne sont transmis :
+      # ceux du job « pipeline » restent.
+      - name: État du robot pour la vérification
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: etat-robot-second-rattrapage-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/fidwastafid-robots/
+            !${{ runner.temp }}/fidwastafid-robots/incidents.jsonl
+            !${{ runner.temp }}/fidwastafid-robots/attentes-*
+          retention-days: 1
+          if-no-files-found: ignore
+          overwrite: true
+
+      - name: Alerte — échec du rattrapage
+        if: failure()
+        uses: ./.github/actions/alerte-issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_ALERTE_WEBHOOK: ${{ secrets.DISCORD_ALERTE_WEBHOOK }}
+        with:
+          label: alerte-rattrapage
+          depot: ${{ github.repository }}
+          titre: "Rattrapage des sources muettes en échec"
+          corps: |
+            Le job `second-rattrapage` du workflow **Pipeline quotidien** a **échoué** :
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            La collecte des autres sources n'est pas en cause. Les sources muettes sont enregistrées « injoignable » par le job
+            `verification-sources`. Pour couper le rattrapage : variable de dépôt `RATTRAPAGE` à `off`.
+
+  # ----------------------------------------------------------------------
   # MESSAGE DE FIN DE COLLECTE (50ᵉ amendement ; job séparé depuis SRC-8) — un seul message Discord par collecte, « complet /
   # partiel / échoué », une fois les trois collectes finies : résultat de chaque source attendue, domaines injoignables et URL
   # refusées (nombres exacts), photos non lues, étapes en échec, plafonds. always() : il part même si un job a échoué, a été
   # annulé ou coupé par sa limite. Un bilan illisible est dit dans le message. Aucune requête vers une enseigne.
   # ----------------------------------------------------------------------
   message-fin:
-    needs: [verrou, pipeline, nouvelles-enseignes, skechers]
+    needs: [verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage]
     if: ${{ always() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2305,6 +2638,22 @@ jobs:
           name: bilan-skechers-${{ github.run_id }}
           path: ${{ runner.temp }}/bilans/skechers
 
+      - name: Bilan du rattrapage
+        if: needs.rattrapage.result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bilan-rattrapage-${{ github.run_id }}
+          path: ${{ runner.temp }}/bilans/rattrapage
+
+      - name: Bilan du second rattrapage
+        if: needs.second-rattrapage.result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bilan-second-rattrapage-${{ github.run_id }}
+          path: ${{ runner.temp }}/bilans/second-rattrapage
+
       - name: Message Discord de fin de collecte
         id: fin_run
         env:
@@ -2315,7 +2664,9 @@ jobs:
           RESULTATS_JSON: >-
             {"pipeline": "${{ needs.pipeline.result }}",
             "nouvelles-enseignes": "${{ needs.nouvelles-enseignes.result }}",
-            "skechers": "${{ needs.skechers.result }}"}
+            "skechers": "${{ needs.skechers.result }}",
+            "rattrapage": "${{ needs.rattrapage.result }}",
+            "second-rattrapage": "${{ needs.second-rattrapage.result }}"}
         run: pnpm --filter pipeline run signaler-fin-run
 
       # Message non envoyé : le silence n'est jamais l'option, une alerte GitHub le remplace.
@@ -2342,7 +2693,7 @@ jobs:
   # ----------------------------------------------------------------------
   verification-disparus:
     # nouvelles-enseignes, skechers : jamais deux jobs sur le même site en même temps.
-    needs: [verrou, pipeline, nouvelles-enseignes, skechers]
+    needs: [verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage]
     if: ${{ !cancelled() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -2379,6 +2730,23 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: etat-robot-${{ github.run_id }}
+          path: ${{ runner.temp }}/fidwastafid-robots
+
+      # En dernier : un site rattrapé a répondu, son robots.txt remplace le « injoignable » de la collecte (77ᵉ amendement).
+      - name: État du robot laissé par le rattrapage
+        if: needs.rattrapage.result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: etat-robot-rattrapage-${{ github.run_id }}
+          path: ${{ runner.temp }}/fidwastafid-robots
+
+      - name: État du robot laissé par le second rattrapage
+        if: needs.second-rattrapage.result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: etat-robot-second-rattrapage-${{ github.run_id }}
           path: ${{ runner.temp }}/fidwastafid-robots
 
       # Un contrôle déjà fait par la collecte n'est jamais refait : en échec, il interdit aussi tout envoi ici.
@@ -2447,7 +2815,7 @@ jobs:
   verification-sources:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [verrou, pipeline, nouvelles-enseignes, skechers]
+    needs: [verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage]
     if: ${{ always() && vars.INGESTION_MODE == 'api' && needs.verrou.outputs.executer != 'non' }}
     outputs:
       alertes: ${{ steps.verifier.outputs.alertes }}
@@ -2459,6 +2827,37 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      - name: Sources muettes du job pipeline
+        if: contains(needs.pipeline.outputs.muettes, 'source') || needs.pipeline.result == 'cancelled'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bilan-pipeline-${{ github.run_id }}
+          path: ${{ runner.temp }}/bilans/pipeline
+
+      - name: Sources muettes du job nouvelles-enseignes
+        if: contains(needs.nouvelles-enseignes.outputs.muettes, 'source') || needs.nouvelles-enseignes.result == 'cancelled'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bilan-nouvelles-enseignes-${{ github.run_id }}
+          path: ${{ runner.temp }}/bilans/nouvelles-enseignes
+
+      - name: Sources muettes du job skechers
+        if: contains(needs.skechers.outputs.muettes, 'source') || needs.skechers.result == 'cancelled'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: bilan-skechers-${{ github.run_id }}
+          path: ${{ runner.temp }}/bilans/skechers
+
+      # 77ᵉ amendement : une source muette dont le rattrapage n'a pas abouti garde son échec, jamais un silence.
+      - name: Clôture du rattrapage
+        continue-on-error: true
+        env:
+          BILANS_DOSSIER: ${{ runner.temp }}/bilans
+        run: pnpm --filter pipeline run cloturer-rattrapage
 
       - name: Détecte les sources en série d'échecs
         id: verifier
