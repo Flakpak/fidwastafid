@@ -1759,7 +1759,7 @@ jobs:
 
   # ----------------------------------------------------------------------
   # NOUVELLES ENSEIGNES (lot SRC-8, 69ᵉ amendement) : De'Longhi, Puma, Dolidol, King Jouet et Gobébé, en même temps que le job
-  # « pipeline », pour que celui-ci reste sous sa limite. 25 minutes de lecture au plus (budgets de sourcesSrc8.mjs),
+  # « pipeline », pour que celui-ci reste sous ses 70 minutes. 25 minutes de lecture au plus (budgets de sourcesSrc8.mjs),
   # puis les photos. Un robots.txt sans réponse est redemandé une fois, deux minutes plus tard (76ᵉ amendement) : les limites
   # des étapes de lecture comptent ces deux minutes. 4 minutes d'attente au plus dans ce job, au lieu de 10, pour rester
   # sous 35. Même modèle que les sources du job « pipeline » : chaque enseigne isolée, même interrupteur
