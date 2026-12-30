@@ -21,12 +21,17 @@
 //                             dépôt SOURCES_COUPEES, 65ᵉ amendement) : aucune requête
 //                             envoyée, ni échec ni alerte de série.
 //
+// Source muette aux deux tentatives (robots.txt), rattrapage prévu (77ᵉ amendement) : l'échec est mis de côté, pas
+// enregistré ; voir _lib/rattrapage.mjs.
+//
 // Variable d'env DATABASE_URL requise, même convention qu'insert-deals.mjs.
 // ============================================================
 
 import { enregistrerRun } from "./_lib/pipelineRuns.mjs";
 import { demarrer } from "./_lib/acces.mjs";
 import { enregistrerEchec, runDepuis } from "./_lib/collecteApi.mjs";
+import { muetteDeuxFois, noterMuette, rattrapagePrevu } from "./_lib/rattrapage.mjs";
+import { lireIncidents } from "./robots.mjs";
 
 const CAUSES_VALIDES = new Set(["injoignable", "rien_retenu", "coupee"]);
 
@@ -39,6 +44,12 @@ if (!source) {
 if (!CAUSES_VALIDES.has(cause)) {
   console.error(`Cause "${cause}" invalide — attendu : ${[...CAUSES_VALIDES].join(" ou ")}.`);
   process.exit(1);
+}
+
+if (cause === "injoignable" && rattrapagePrevu() && process.env.RUNNER_TEMP && muetteDeuxFois(source, lireIncidents(process.env.RUNNER_TEMP))) {
+  noterMuette(source, process.env.RUNNER_TEMP);
+  console.log(`::notice::${source} — robots.txt muet aux deux tentatives : relue après la collecte depuis une autre machine, échec mis de côté.`);
+  process.exit(0);
 }
 
 const acces = demarrer();

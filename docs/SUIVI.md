@@ -657,6 +657,16 @@ Preuves du 25/12 (requêtes signées, run 51802812335, puis pages publiques ouve
 - Après la fusion : durée réelle de Bringo (estimée à 6 min 15), alerte de repli de la liste jusqu’au premier inventaire du dimanche, photo AVIF de lematelas publiée.
 - L’amendement 68 est réservé à RECH-2.
 
+### En attente de fusion — RATTRAPAGE-1 (amendement 77)
+
+Une source dont le robots.txt n'a répondu à aucune des deux tentatives est relue une fois, après la collecte, depuis une machine d'un autre fournisseur (AWS ou Azure). Gobébé : deux secondes entre deux requêtes, 60 nouvelles offres par passage. Aucune migration. Page `/robot` : une phrase, validée mot pour mot. Détail, mesures et pires durées : `docs/audits/RATTRAPAGE-1.md`.
+
+- **À la fusion** : aucun fichier du serveur modifié, aucun `fws-appliquer`. La collecte suivante prend le nouveau workflow dans `main` ; la page `/robot` arrive avec le déploiement automatique du site.
+- **Paris (Scaleway)** : essai unique du 30/12, robots.txt des quatre sites lus (HTTP 200), tâche supprimée. Solution durable possible, à décider.
+- **Première collecte** : lire « Machines : … » et « rattrapée depuis une autre machine » dans le message de fin de collecte.
+- **Contrôle du matin** : le passer de 06:45 à 07:15 UTC (proposé, à décider ; minuterie du serveur, donc `fws-appliquer`).
+- **Retour arrière** : variable de dépôt `RATTRAPAGE` à `off`.
+
 ### À faire — suites de REPRISE-1 (PR #456, amendement 76, en service depuis le 29/12)
 
 Un robots.txt sans réponse est redemandé une fois, deux minutes plus tard. Chaque refus garde sa cause, dite sur Discord. King Jouet lit la page 1 puis 17 pages par jour. Détail et mesures : `docs/audits/REPRISE-1.md`.

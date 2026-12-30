@@ -202,7 +202,7 @@ const RUN = "https://github.com/exemple/depot/actions/runs/1";
 // ------------------------------------------------------------------
 console.log("workflow — isolement des sources et étapes aval");
 const debutJob = WORKFLOW.indexOf("\n  pipeline:\n");
-const finJob = WORKFLOW.indexOf("\n  message-fin:\n"); // le message a son job (SRC-8) : tests/message-fin.test.mjs
+const finJob = WORKFLOW.indexOf("\n  rattrapage:\n"); // le rattrapage et le message ont leurs jobs : tests/rattrapage-1.test.mjs, tests/message-fin.test.mjs
 const corps = WORKFLOW.slice(debutJob, finJob);
 // Étapes : { nom, id, si, continuer, commande }, lues par blocs « - name: » / « - uses: » / « - run: ».
 const etapes = [];
@@ -298,7 +298,7 @@ console.log("alertes de série — alerte-sources ne dépend plus du succès de 
   check("alerte-sources : exige le succès de verification-sources et des alertes non vides", si.includes("needs.verification-sources.result == 'success'") && si.includes("outputs.alertes != '[]'"));
   check("alerte-sources : dépend toujours de verification-sources", /needs: verification-sources/.test(bloc));
   const vs = WORKFLOW.slice(WORKFLOW.indexOf("\n  verification-sources:\n"), debut);
-  check("verification-sources : tourne même si pipeline a échoué", /if: \$\{\{ always\(\)/.test(vs) && /needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]/.test(vs));
+  check("verification-sources : tourne même si pipeline a échoué", /if: \$\{\{ always\(\)/.test(vs) && /needs: \[verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage\]/.test(vs));
   // Cas d'août 2026 : 4 échecs « injoignable » consécutifs (seuil 2) → alerte.
   const serie = serieActuelle(["injoignable", "injoignable", "injoignable", "injoignable"]);
   check("Decathlon (4 échecs injoignable, seuil 2) : série détectée → ALERTE émise", serie?.cause === "injoignable" && serie.serie === 4 && serie.serie >= 2);
@@ -309,7 +309,7 @@ console.log("SRC-6 — vérification des offres en ligne dans son propre job");
 {
   const debut = WORKFLOW.indexOf("\n  verification-disparus:\n");
   const bloc = WORKFLOW.slice(debut, WORKFLOW.indexOf("# SUPERVISION DES SOURCES", debut));
-  check("job présent, après la collecte, même si elle a échoué, jamais après annulation", debut > 0 && /needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]/.test(bloc) && /if: \$\{\{ !cancelled\(\)/.test(bloc));
+  check("job présent, après la collecte, même si elle a échoué, jamais après annulation", debut > 0 && /needs: \[verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage\]/.test(bloc) && /if: \$\{\{ !cancelled\(\)/.test(bloc));
   check("respecte le verrou du jour et le mode API", bloc.includes("needs.verrou.outputs.executer != 'non'") && bloc.includes("vars.INGESTION_MODE == 'api'"));
   check("sa propre limite de temps, au-dessus du budget de lecture", Number(bloc.match(/timeout-minutes: (\d+)/)?.[1]) * 0.8 > 12);
   check("limite de l'étape sous celle du job : un dépassement alerte", Number(bloc.match(/ {8}timeout-minutes: (\d+)/)?.[1]) < Number(bloc.match(/\n {4}timeout-minutes: (\d+)/)?.[1]));
