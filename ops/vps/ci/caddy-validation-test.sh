@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # caddy-validation-test.sh — essai de la validation de la configuration de Caddy par provision.sh (CADDY-2).
 # Sur un runner GitHub (Linux, root, Docker) : provision.sh est lancé pour de vrai (site_fichiers puis site_demarrer),
-# avec un faux « tailscale » (127.0.0.1) et un faux « systemctl », des certificats fabriqués et le vrai Caddyfile.
+# avec un faux « tailscale » (127.0.0.1) et un faux « systemctl », des certificats fabriqués et le vrai Caddyfile, à une ligne près :
+# dans la copie d'ops/ utilisée ici, Caddy n'écoute que sur 127.0.0.1 (CI-443, voir caddy-port443.sh).
+#   0. port 443 : occupé sur 127.0.0.2, accepté (et gardé occupé jusqu'à la fin) ; sur 127.0.0.1 ou toutes les adresses, refusé ;
 #   1. configuration valide : installée, Caddy démarre ;
 #   2. configuration valide, même image : Caddy redémarré (la configuration n'est lue qu'au démarrage) ;
 #   3. configuration INVALIDE : provision.sh échoue avec un message clair, rien n'est installé dans /etc/fidwastafid
@@ -15,17 +17,42 @@ RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 ETC=/etc/fidwastafid
 TMP="$(mktemp -d)"
 KO=0
+OCCUPANT=""; VOISIN=""
+# shellcheck source=ops/vps/ci/caddy-port443.sh
+source "$RACINE/ops/vps/ci/caddy-port443.sh"
 ok() { echo "[OK] $*"; }
 ko() { echo "[KO] $*"; KO=$((KO + 1)); }
 verifier() { # description condition(0 = vrai)
   if [ "$2" -eq 0 ]; then ok "$1"; else ko "$1"; fi
 }
 nettoyer() {
+  liberer_443 "$OCCUPANT" || true
+  [ "$VOISIN" = "$OCCUPANT" ] || liberer_443 "$VOISIN" || true
   docker compose -f "$ETC/compose.yml" down --remove-orphans >/dev/null 2>&1 || true
   docker network rm fws-data >/dev/null 2>&1 || true
   rm -rf "$TMP"
 }
 trap nettoyer EXIT
+
+# --- 0. port 443 ----------------------------------------------------------------------------------
+echo "== 0. port 443 : ce qui gêne l'essai, et ce qui ne le gêne pas"
+port_443_libre || exit 1
+for adresse in 127.0.0.1 0.0.0.0 ::; do # avant 127.0.0.2, qui empêcherait 0.0.0.0
+  if [ -z "$(ecoutes_443)" ] || [ "$adresse" = 127.0.0.1 ]; then
+    occuper_443 "$adresse"
+    rc=0; port_443_libre > "$TMP/port" 2>&1 || rc=$?
+    [ "$rc" -ne 0 ] && grep -q 'déjà occupé' "$TMP/port" && grep -q "python3.*pid=$OCCUPANT," "$TMP/port" && v=0 || v=1
+    verifier "443 occupé sur $adresse : refusé, avec le nom du programme" "$v"
+    liberer_443 "$OCCUPANT"; OCCUPANT=""
+  else
+    echo "[--] 443 sur $adresse : non essayable, un programme de la machine occupe déjà une autre adresse"
+  fi
+done
+occuper_443 127.0.0.2; VOISIN="$OCCUPANT"
+rc=0; port_443_libre > "$TMP/port" 2>&1 || rc=$?
+cat "$TMP/port"
+[ "$rc" -eq 0 ] && grep -q '127\.0\.0\.2:443' "$TMP/port" && v=0 || v=1
+verifier "443 occupé sur 127.0.0.2 : affiché, accepté" "$v"
 
 # --- décor --------------------------------------------------------------------------------------
 mkdir -p "$ETC/secrets" "$ETC/maintenance" /srv/fidwastafid/sauvegardes "$TMP/faux"
@@ -65,10 +92,14 @@ repond() { # Caddy répond (404 ou 200 sur 8445), jusqu'à 30 s
   return 1
 }
 
+# copie d'ops/ : seul le Caddyfile y change, d'une ligne
+cp -a "$RACINE/ops" "$TMP/ops"
+ecoute_locale "$TMP/ops/vps/etc/Caddyfile-fws"
+
 # --- 1. configuration valide, première installation ------------------------------------------------
 diagnostic "avant le premier démarrage de Caddy"
 echo "== 1. configuration valide : installation"
-rc=0; provisionner "$RACINE/ops/vps" || rc=$?
+rc=0; provisionner "$TMP/ops/vps" || rc=$?
 tail -n 15 "$TMP/sortie"
 verifier "provision.sh réussit" "$rc"
 grep -q 'configuration valide avec l.image prévue' "$TMP/sortie" && v=0 || v=1
@@ -82,7 +113,7 @@ verifier "conteneur Caddy en service" "$v"
 # --- 2. configuration valide, même image : redémarrage -------------------------------------------
 echo "== 2. configuration valide, même image : Caddy redémarré pour relire la configuration"
 sleep 1
-rc=0; provisionner "$RACINE/ops/vps" || rc=$?
+rc=0; provisionner "$TMP/ops/vps" || rc=$?
 verifier "provision.sh réussit" "$rc"
 repond && v=0 || v=1
 verifier "Caddy répond" "$v"
@@ -92,7 +123,7 @@ verifier "même conteneur, redémarré une fois" "$v"
 
 # --- 3. configuration invalide -----------------------------------------------------------------
 echo "== 3. configuration invalide : provision.sh échoue, Caddy en service intact"
-cp -a "$RACINE/ops/vps" "$TMP/ops-invalide"
+cp -a "$TMP/ops/vps" "$TMP/ops-invalide"
 printf '\nhttps://invalide.test:9999 {\n\tdirective_inconnue_xyz\n}\n' >> "$TMP/ops-invalide/etc/Caddyfile-fws"
 H_CADDYFILE="$(sha256sum "$ETC/Caddyfile" | cut -d' ' -f1)"
 H_COMPOSE="$(sha256sum "$ETC/compose.yml" | cut -d' ' -f1)"
@@ -112,6 +143,10 @@ ID3="$(caddy_id)"
 verifier "Caddy en service ni recréé ni redémarré" "$v"
 [ "$(docker inspect -f '{{.State.Running}}' "$ID3")" = "true" ] && repond && v=0 || v=1
 verifier "Caddy en service répond toujours" "$v"
+
+# 127.0.0.2 toujours occupé : les trois cas ci-dessus ont donc été joués comme sur une machine avec outbound-proxy
+grep -q '127\.0\.0\.2:443' <<<"$(ecoutes_443)" && v=0 || v=1
+verifier "127.0.0.2:443 occupé pendant tout l'essai" "$v"
 
 echo "CADDY|validation|$([ "$KO" -eq 0 ] && echo "essai réussi" || echo "$KO écart(s)")"
 [ "$KO" -eq 0 ]
