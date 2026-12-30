@@ -373,6 +373,10 @@ for (const [j, cas] of [["2027-01-25", "J-14 (Ramadan)"], ["2026-11-27", "pendan
   const h = accueil(j);
   check(`accueil ${cas} : carte présente, bloc en 3 étapes absent, H1 conservé pour lecteur d'écran`, h.includes("Voir les promos") && !h.includes(BLOC) && !h.includes("La communauté vote") && /<h1 class="sr-only">/.test(h));
 }
+for (const j of ["2027-01-25", "2026-11-27"]) {
+  const titres = [...accueil(j).matchAll(/<h1[^>]*>(.*?)<\/h1>/gs)].map((m) => m[1]);
+  check(`accueil ${j}, pendant un événement : un seul h1, au texte exact`, titres.length === 1 && titres[0] === "Les meilleurs bons plans du Maroc, du nouveau chaque jour");
+}
 const horsPeriode = accueil("2026-12-03");
 check("accueil hors période (03/12/2026) : bloc en 3 étapes présent, aucune carte", evenementEnVue("2026-12-03") === null && horsPeriode.includes(BLOC) && horsPeriode.includes("La communauté vote") && !horsPeriode.includes("Voir les promos"));
 check("carte : vignettes à dimensions réservées (width/height)", /<img [^>]*width="84" height="52"/.test(renderToStaticMarkup(<HeroAccueil carte={propsCarte("2027-01-25", { vignettes: vignettesBande(DEALS.map((d) => ({ ...d, imageKey: "k" }))) })} />)));

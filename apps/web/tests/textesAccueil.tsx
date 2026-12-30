@@ -78,6 +78,7 @@ const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lire = (f: string) => readFileSync(path.join(WEB, f), "utf8");
 // Écrits en deux morceaux : cet essai est lui-même dans apps/web.
 const ANCIEN_BOUTON = "شوف " + "الدييل";
+const ANCIEN_TITRE = "partagés par " + "la communauté";
 const ANCIEN_MOT = "لهم" + "يز";
 const composants = ["src/components/Ticker.tsx", "src/components/HeroBand.tsx", "src/components/HeroAlternance.tsx", "src/lib/textesAccueil.ts"];
 check("ancien mot absent de la bande et du bloc", composants.every((f) => !lire(f).includes(ANCIEN_MOT)));
@@ -88,6 +89,8 @@ const fichiers = ["src", "tests", "content", "scripts"].flatMap((d) =>
 );
 const restes = fichiers.filter((f) => lire(f).includes(ANCIEN_BOUTON));
 check(`ancien bouton absent d'apps/web (${fichiers.length} fichiers lus)`, fichiers.length > 100 && restes.length === 0, restes.join(", "));
+const titres = fichiers.filter((f) => lire(f).includes(ANCIEN_TITRE));
+check("ancien titre absent d'apps/web", titres.length === 0, titres.join(", "));
 
 if (echecs > 0) {
   console.error(`\n${echecs} échec(s)`);
