@@ -5,7 +5,7 @@
 #   fws-taches etat                            état, prochaines échéances
 # Lancées par les minuteries (fws-taches@<tâche>.service) ; refusées tant que les tâches ne sont pas activées :
 #   pipeline      05:07 UTC  déclenche pipeline-quotidien.yml (GitHub workflow_dispatch) et note la demande
-#   controle      06:00 UTC  contrôle du jour : messages calculés par la base, envoyés sur Discord (#alertes-prod)
+#   controle      06:45 UTC  contrôle du jour : messages calculés par la base, envoyés sur Discord (#alertes-prod)
 #   resume        lundi 07:17 UTC  résumé de la semaine, envoyé sur Discord
 #   purges        toutes les heures  nonces d'ingestion (15 min) et journal des écartés (30 jours)
 #   espace        toutes les 30 min  taille de la base et des images (surveillance qui remplace le disjoncteur après la BASCULE,
@@ -112,7 +112,7 @@ tache_pipeline() {
   local code erreur=""
   code="$(declencher_github "$WORKFLOW")"
   [ -n "$code" ] || erreur="erreur réseau"
-  # la demande est toujours notée (comme avant) ; le contrôle de 06:00 en rend compte
+  # la demande est toujours notée (comme avant) ; le contrôle de 06:45 UTC en rend compte
   psqlp -c "select public.declenchement_noter('$WORKFLOW', ${code:-null}, $( [ -n "$erreur" ] && echo "'$erreur'" || echo null))" >/dev/null
   [ "$code" = "204" ] || echec "déclenchement de $WORKFLOW : code HTTP ${code:-absent}"
   journal "$WORKFLOW déclenché (HTTP 204)"
