@@ -372,6 +372,29 @@ const nombre = async (prefixe: string) =>
   check("dépôt après la publication : tout est programmé le lendemain, rien n'est perdu", lendemain.length === 3 && lendemain.every((x) => x.statut === "programme"), lendemain);
 }
 
+{
+  // RATTRAPAGE-1 : dans le MÊME run, dépôt d'une source muette après la publication, puis seconde publication.
+  const RUN_R = RUN + 28;
+  const statuts = async () => (await pool.query("select lien, statut from deals where lien like 'https://ma.puma.com/essai-rattrapage-%' order by lien")).rows as { lien: string; statut: string }[];
+  const vagues = async () => JSON.stringify((await pool.query("select public_id, statut, updated_at from deals where statut = 'programme' and lien not like 'https://ma.puma.com/essai-rattrapage-%' order by public_id")).rows);
+  await appeler("POST", `/runs/${RUN_R}/etapes/publier-auto`, { auto_publication: "on" });
+  const dejaProgrammees = await vagues();
+  const l = lot("Puma", "rattrapage", 2, true);
+  const depot = await appeler("POST", `/runs/${RUN_R}/depots`, { source: "puma", ...l, images_actives: true });
+  const e = await attendreEtat(depot.json?.id, ["termine", "echoue"], 30_000);
+  for (const i of e?.images_attendues ?? []) await appeler("PUT", `/deals/${i.public_id}/image?run=${RUN_R}`, webp, { contentType: "image/webp" });
+  await appeler("POST", `/runs/${RUN_R}/etapes/publier-auto`, { auto_publication: "on" });
+  const apres = await statuts();
+  check("rattrapage : offres déposées après la publication du run, programmées le jour même par la seconde", e?.etat === "termine" && apres.length === 2 && apres.every((x) => x.statut === "programme"), { e: e?.etat, apres });
+  check("rattrapage : la seconde publication ne touche pas aux offres déjà programmées", (await vagues()) === dejaProgrammees);
+  await appeler("POST", `/runs/${RUN_R}/depots`, { source: "puma", ...l, images_actives: true });
+  const suivant = await appeler("POST", `/runs/${RUN_R + 1}/depots`, { source: "puma", ...l, images_actives: true });
+  await attendreEtat(suivant.json?.id, ["termine", "echoue"], 30_000);
+  check("rattrapage : même dépôt rejoué, puis collecte suivante : aucune offre en double", (await statuts()).length === 2);
+  const tard = await appeler("POST", `/runs/${RUN_R}/echecs`, { source: "puma", cause: "injoignable" });
+  check("rattrapage : une source déposée ne peut plus être notée « injoignable » dans le même run (409)", tard.status === 409 && (await pool.query("select cause from pipeline_runs where run_id = $1", [RUN_R])).rows.map((x) => x.cause).join() === "ok", tard);
+}
+
 console.log("\nétapes, échecs, lectures");
 check("publier-auto sans activation explicite → 400", (await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, {})).status === 400);
 const publierAuto = await appeler("POST", `/runs/${RUN}/etapes/publier-auto`, { auto_publication: "on" });

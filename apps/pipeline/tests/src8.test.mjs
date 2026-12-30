@@ -165,9 +165,9 @@ console.log("SRC-8 — registre, workflow, migration");
   const attendues = lireSourcesAttendues(yml.match(/SOURCES_ATTENDUES: >-\n([\s\S]*?)\n\njobs:/)?.[1]);
   check("les six sont attendues, en dernier", attendues.slice(23).join() === SLUGS_SRC8.join());
   check("migration idempotente : enseignes et liste", SLUGS_SRC8.every((s) => sql.includes(`('${s}', '${C[s].nom.replace("'", "''")}')`)) && /on conflict \(slug\) do nothing/.test(sql) && !/\b(drop|delete|update)\b/i.test(sql.replace(/^--.*$/gm, "")));
-  const skechers = yml.slice(yml.indexOf("\n  skechers:\n"), yml.indexOf("\n  message-fin:\n"));
+  const skechers = yml.slice(yml.indexOf("\n  skechers:\n"), yml.indexOf("\n  rattrapage:\n"));
   check("Skechers : son propre job, 17 minutes au plus (dont 2 si le robots.txt est redemandé) de collecte et d'insertion", [...skechers.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].reduce((t, m) => t + Number(m[1]), 0) === 17);
-  check("la vérification attend la fin de Skechers, avec un budget réduit", /verification-disparus:\n(?: +#.*\n)* +needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]/.test(yml) && BUDGETS_PAR_SOURCE_MS.skechers + 5 * 60_000 < 17 * 60_000);
+  check("la vérification attend la fin de Skechers, avec un budget réduit", /verification-disparus:\n(?: +#.*\n)* +needs: \[verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage\]/.test(yml) && BUDGETS_PAR_SOURCE_MS.skechers + 5 * 60_000 < 17 * 60_000);
   check("contrôle de la clé avant la collecte de Skechers", skechers.indexOf("controler-cle-robot") > 0 && skechers.indexOf("controler-cle-robot") < skechers.indexOf("scraper-skechers"));
 
   // Les cinq autres : un job à part, lancé en même temps que « pipeline ».
@@ -185,10 +185,10 @@ console.log("SRC-8 — registre, workflow, migration");
   check("une enseigne bloquée s'arrête avant la limite du job : budget de lecture, 2 minutes si le robots.txt est redemandé, 2 de marge, 7 minutes d'insertion", CINQ.every((s) => { const u = s.replace("-", "_"); return limite(`scraping_${u}`) === C[s].budgetMs / 60_000 + 4 && limite(`insertion_${u}`) === 7; }));
   check("lecture des cinq : 25 minutes au plus", CINQ.reduce((t, s) => t + C[s].budgetMs, 0) === 25 * 60_000);
   check("contrôle de la clé avant la première enseigne", cinq.indexOf("run controler-cle-robot") > 0 && cinq.indexOf("run controler-cle-robot") < cinq.indexOf("scraper-delonghi"));
-  check("la vérification des offres, celle des sources et le message attendent les trois jobs", (yml.match(/^ {4}needs: \[verrou, pipeline, nouvelles-enseignes, skechers\]$/gm) ?? []).length === 3);
+  check("la vérification des offres, celle des sources et le message attendent les trois jobs et le rattrapage", (yml.match(/^ {4}needs: \[verrou, pipeline, nouvelles-enseignes, skechers, rattrapage, second-rattrapage\]$/gm) ?? []).length === 3);
   const recus = [...verification.matchAll(/name: (etat-robot-\S+ \S+ \S+)/g)].map((m) => m[1]);
   const envoyes = [cinq, skechers, pipeline].map((b) => b.match(/name: (etat-robot-\S+ \S+ \S+)/)?.[1]);
-  check("état du robot des trois jobs reçu, celui de « pipeline » en dernier", envoyes.every((n) => recus.includes(n)) && recus.length === 3 && recus.at(-1) === envoyes[2]);
+  check("état du robot des trois jobs reçu, celui de « pipeline » après les deux autres, celui du rattrapage en dernier", envoyes.every((n) => recus.includes(n)) && recus.length === 5 && recus[2] === envoyes[2] && recus.slice(3).every((n) => /rattrapage/.test(n)));
   check("noms d'archives distincts entre les trois jobs", new Set([cinq, skechers, pipeline].map((b) => b.match(/name: (extractions-\S+ \S+ \S+)/)?.[1])).size === 3);
   check("échec du job : alerte Discord, avec le droit d'ouvrir l'alerte", /if: failure\(\)\n\s+uses: \.\/\.github\/actions\/alerte-issue/.test(cinq) && /^ {6}issues: write$/m.test(cinq) && /DISCORD_ALERTE_WEBHOOK: \$\{\{ secrets\.DISCORD_ALERTE_WEBHOOK \}\}\n {8}with:\n {10}label: alerte-nouvelles-enseignes/.test(cinq));
   check("job coupé par sa limite : alerte envoyée par le job de vérification", verification.includes("if: ${{ !cancelled() && needs.nouvelles-enseignes.result == 'cancelled' }}"));

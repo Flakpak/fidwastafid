@@ -6,8 +6,9 @@
 // ============================================================
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { JOB_PRINCIPAL, JOBS_COLLECTE } from "./messageFinRun.mjs";
+import { JOB_PRINCIPAL, JOBS_COLLECTE, JOBS_RATTRAPAGE } from "./messageFinRun.mjs";
 import { lignesPhotosNonLues, photosHorsPublication } from "./photosNonLues.mjs";
+import { FICHIER_MACHINE, lireMachineDuJob, lireMuettes, lireResultats } from "./rattrapage.mjs";
 import { lireAlertes, lireResume } from "./resumeRun.mjs";
 import { lireIncidents } from "../robots.mjs";
 
@@ -16,7 +17,7 @@ import { lireIncidents } from "../robots.mjs";
  * `resultat` : needs.<job>.result (success, failure, cancelled, skipped), ou null s'il n'est pas connu.
  */
 export function lireBilan(job, dossier, resultat = null) {
-  const vide = { job, resultat, lisible: false, etapes: {}, incidents: [], alertes: [], resume: {}, photos: [] };
+  const vide = { job, resultat, lisible: false, etapes: {}, incidents: [], alertes: [], resume: {}, photos: [], machine: null, muettes: [], rattrapage: {} };
   // Un job jamais lancé n'a pas de bilan : ce n'est pas un état illisible.
   if (resultat === "skipped") return { ...vide, lisible: true };
   try {
@@ -33,6 +34,10 @@ export function lireBilan(job, dossier, resultat = null) {
       resume: lireResume(dossier),
       // La publication ne compte que ce qui était déposé avant elle : les photos des jobs à part ont leur propre ligne.
       photos: job === JOB_PRINCIPAL ? photos : photosHorsPublication(dossier),
+      // RATTRAPAGE-1 : machine du job, sources muettes mises de côté, résultats d'un job de rattrapage.
+      machine: existsSync(join(dossier, FICHIER_MACHINE)) ? lireMachineDuJob(dossier) : null,
+      muettes: lireMuettes(dossier),
+      rattrapage: lireResultats(dossier),
     };
   } catch (err) {
     return { ...vide, motif: `bilan abîmé : ${String(err.message).slice(0, 80)}` };
@@ -41,6 +46,16 @@ export function lireBilan(job, dossier, resultat = null) {
 
 /** Bilans des trois jobs : un sous-dossier par job dans `racine`. */
 export const lireBilans = (racine, resultats = {}) => JOBS_COLLECTE.map((job) => lireBilan(job, join(racine, job), resultats[job] || null));
+
+/** Bilans des jobs de rattrapage (77ᵉ amendement) qui ont tourné ; non lancé est leur état normal. */
+export const lireBilansRattrapage = (racine, resultats = {}) =>
+  JOBS_RATTRAPAGE.filter((job) => !["", "skipped", undefined].includes(resultats[job])).map((job) => lireBilan(job, join(racine, job), resultats[job]));
+
+/** « Machines : pipeline AWS us-west-2, skechers Azure eastus2 », ou null. */
+export function ligneMachines(bilans) {
+  const lues = bilans.filter((b) => b.machine);
+  return lues.length ? `Machines : ${lues.map((b) => `${b.job} ${b.machine.fournisseur} ${b.machine.region}`).join(", ")}` : null;
+}
 
 /** Une ligne par job dont l'état n'a pas pu être lu. */
 export const lignesIllisibles = (bilans) =>

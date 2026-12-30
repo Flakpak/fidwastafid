@@ -63,6 +63,8 @@ export const SOURCES_AUTRE_JOB = {
   skechers: ["skechers"],
 };
 export const JOBS_COLLECTE = [JOB_PRINCIPAL, ...Object.keys(SOURCES_AUTRE_JOB)];
+/** Relecture des sources muettes, seulement s'il y en a (77ᵉ amendement). */
+export const JOBS_RATTRAPAGE = ["rattrapage", "second-rattrapage"];
 export const jobDeSource = (source) => Object.keys(SOURCES_AUTRE_JOB).find((j) => SOURCES_AUTRE_JOB[j].includes(source)) ?? JOB_PRINCIPAL;
 
 /** Étapes aval : exécutées quel que soit le résultat des sources (50ᵉ amendement). */
@@ -203,9 +205,10 @@ function raisonJob(bilan) {
  * @param {{ attendues: string[], lignes: Array<{ source: string, cause: string, extraits?: number, retenus?: number, inseres?: number, interrompu?: boolean | null }>,
  *   etapes?: Record<string, { outcome?: string }>, incidents?: ReturnType<typeof analyserIncidents>,
  *   bilans?: ReturnType<typeof import("./bilansJobs.mjs").lireBilans> }} entree `bilans` : pour dire pourquoi une source n'a pas de ligne.
+ * `rattrapage` : sources muettes de la collecte et ce qu'a donné leur relecture (_lib/rattrapage.mjs, 77ᵉ amendement).
  * @returns {Array<{ source: string, statut: "ok" | "degrade" | "echec", cause: string | null, inseres: number, refus: number, detail: string, sansFiche?: boolean }>}
  */
-export function evaluerSources({ attendues, lignes, etapes = {}, incidents = analyserIncidents([]), bilans = [] }) {
+export function evaluerSources({ attendues, lignes, etapes = {}, incidents = analyserIncidents([]), bilans = [], rattrapage = new Map() }) {
   return attendues.map((source) => {
     // Plusieurs lignes pour une source (étape rejouée) : la dernière du run.
     const ligne = [...lignes].reverse().find((l) => l.source === source);
@@ -219,9 +222,14 @@ export function evaluerSources({ attendues, lignes, etapes = {}, incidents = ana
       : hote
         ? `robots.txt de ${hote} : ${incidents.domaines.get(hote)}`
         : null;
+    const relue = rattrapage.get(source)?.texte ?? null;
     const seconde = fragment && [...(incidents.secondes ?? new Map()).keys()].some((h) => h.endsWith(fragment)) ? "répondu à la seconde tentative" : null;
     const sansFiche = incidents.degradees?.get(source) ?? null;
 
+    // Échec mis de côté par la collecte et pas encore enregistré : la source est muette, l'étape n'est pas en cause.
+    if (!ligne && relue && !rattrapage.get(source).rattrapee) {
+      return { source, statut: "echec", cause: "injoignable", inseres: 0, refus, detail: [relue, causeDomaine].filter(Boolean).join(" — ") };
+    }
     if (!ligne) {
       const [scraping, insertion] = ETAPES_SOURCES[source] ?? [];
       const sortie = (id) => etapes[id]?.outcome;
@@ -235,21 +243,21 @@ export function evaluerSources({ attendues, lignes, etapes = {}, incidents = ana
               : [sortie(scraping), sortie(insertion)].includes("cancelled")
                 ? "étape coupée avant la fin"
                 : (raisonJob(bilans.find((b) => b.job === jobDeSource(source))) ?? "aucune ligne pipeline_runs");
-      return { source, statut: "echec", cause: null, inseres: 0, refus, detail: [etape, causeDomaine].filter(Boolean).join(" — ") };
+      return { source, statut: "echec", cause: null, inseres: 0, refus, detail: [relue ?? etape, causeDomaine].filter(Boolean).join(" — ") };
     }
     const cause = ligne.cause;
     const inseres = ligne.inseres ?? 0;
     if (cause === "injoignable") {
-      return { source, statut: "echec", cause, inseres, refus, detail: ["injoignable", causeDomaine].filter(Boolean).join(" — ") };
+      return { source, statut: "echec", cause, inseres, refus, detail: [relue ?? "injoignable", causeDomaine].filter(Boolean).join(" — ") };
     }
     const libelle = LIBELLES_CAUSE[cause] ?? cause;
     if (sansFiche) {
-      return { source, statut: "degrade", cause, inseres, refus, sansFiche: true, detail: [sansFiche, causeDomaine, seconde].filter(Boolean).join(" — ") };
+      return { source, statut: "degrade", cause, inseres, refus, sansFiche: true, detail: [sansFiche, causeDomaine, seconde, relue].filter(Boolean).join(" — ") };
     }
     if (ligne.interrompu === true || constat?.arret) {
-      return { source, statut: "degrade", cause, inseres, refus, detail: [`${libelle}, parcours interrompu`, causeDomaine, seconde].filter(Boolean).join(" — ") };
+      return { source, statut: "degrade", cause, inseres, refus, detail: [`${libelle}, parcours interrompu`, causeDomaine, seconde, relue].filter(Boolean).join(" — ") };
     }
-    return { source, statut: "ok", cause, inseres, refus, detail: seconde ? `${libelle}, ${seconde}` : libelle };
+    return { source, statut: "ok", cause, inseres, refus, detail: [libelle, seconde, relue].filter(Boolean).join(", ") };
   });
 }
 

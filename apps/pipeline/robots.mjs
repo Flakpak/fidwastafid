@@ -13,6 +13,12 @@ import { creerBudgetTemps as budgetTemps, creerClient, PLAFOND_ATTENTES_ROBOTS_M
 
 export { USER_AGENT, DELAI_ROBOTS_MS, DELAI_MIN_PAR_HOTE_MS, REESSAIS_MAX, RefusRobots, HoteSuspendu, SignatureImpossible, delaiRetryAfter, creerClient, analyserCrawlDelay, BUDGET_SOURCE_MS } from "@fidwastafid/robot";
 
+/**
+ * Sites lus plus lentement que la seconde habituelle, photos et vérification comprises. gobebe.ma : le 30/12/2026, HTTP 429 sans
+ * Retry-After après 79 requêtes en 98 secondes (RATTRAPAGE-1).
+ */
+export const DELAIS_PAR_SITE = Object.freeze({ "gobebe.ma": 2_000 });
+
 /** Une fiche ou une photo disparue n'est pas un refus : son code est normal, aucun constat (76ᵉ amendement). */
 export const DISPARUE = Object.freeze([404, 410]);
 
@@ -50,6 +56,7 @@ const client = creerClient({
   cleSignature: process.env.WEB_BOT_AUTH_PRIVATE_KEY,
   arret: arretCollecte,
   plafondAttentesRobotsMs: plafondAttentesRobots(),
+  delaisParSite: DELAIS_PAR_SITE,
   job: process.env.GITHUB_JOB || "run",
 });
 export const autorise = client.autorise;

@@ -12,9 +12,10 @@
 // ============================================================
 
 import { lireBilanRun } from "@fidwastafid/ingestion/lib/lectures.mjs";
-import { lignesIllisibles, lireBilans, jobsEnEchec } from "./_lib/bilansJobs.mjs";
+import { lignesIllisibles, ligneMachines, lireBilans, lireBilansRattrapage, jobsEnEchec } from "./_lib/bilansJobs.mjs";
 import { analyserIncidents, etapesAvalEnEchec, evaluerSources, JOB_PRINCIPAL, lireSourcesAttendues, messageFinRun, separerEditions } from "./_lib/messageFinRun.mjs";
 import { ligneAnomalie } from "./_lib/plafondInsertion.mjs";
+import { bilanRattrapage, incidentsDe } from "./_lib/rattrapage.mjs";
 import { lignesPhotosNonLues } from "./_lib/photosNonLues.mjs";
 import { lireAlertes, lireResume } from "./_lib/resumeRun.mjs";
 import { envoyerAlerte } from "./_lib/verifierDisparus.mjs";
@@ -41,8 +42,11 @@ try {
 }
 
 let bilans;
+let relectures = [];
 if (BILANS_DOSSIER) {
-  bilans = lireBilans(BILANS_DOSSIER, JSON.parse(RESULTATS_JSON || "{}"));
+  const resultats = JSON.parse(RESULTATS_JSON || "{}");
+  bilans = lireBilans(BILANS_DOSSIER, resultats);
+  relectures = lireBilansRattrapage(BILANS_DOSSIER, resultats);
 } else {
   let etapes = {};
   try {
@@ -54,7 +58,8 @@ if (BILANS_DOSSIER) {
 }
 // Noms d'étapes distincts d'un job à l'autre, sauf le contrôle de la clé : lui est jugé job par job.
 const etapes = Object.assign({}, ...bilans.map((b) => b.etapes));
-const aval = bilans.flatMap((b) => etapesAvalEnEchec(b.etapes).map((libelle) => ({ job: b.job, libelle: b.job === JOB_PRINCIPAL ? libelle : `${libelle} (${b.job})` })));
+const tous = [...bilans, ...relectures];
+const aval = tous.flatMap((b) => etapesAvalEnEchec(b.etapes).map((libelle) => ({ job: b.job, libelle: b.job === JOB_PRINCIPAL ? libelle : `${libelle} (${b.job})` })));
 
 if (etapes.sources_retirees?.outcome === "failure") notes.push("⚠️ contrôle quotidien des sources retirées en échec (voir le journal du run)");
 
@@ -85,10 +90,13 @@ if (!acces) {
 const anomalie = ligneAnomalie(lignes.reduce((n, l) => n + (Number(l.inseres) || 0), 0));
 if (anomalie) notes.push(anomalie);
 
-const incidents = analyserIncidents(bilans.flatMap((b) => b.incidents));
-const sources = evaluerSources({ attendues, lignes, etapes, incidents, bilans });
+// Rattrapage (77ᵉ amendement) : une source relue avec succès n'est plus un domaine injoignable du jour.
+const rattrapage = bilanRattrapage({ muettes: bilans.flatMap((b) => b.muettes ?? []), resultats: Object.assign({}, ...relectures.map((b) => b.rattrapage)) });
+const effaces = new Set([...rattrapage].filter(([, r]) => r.rattrapee).flatMap(([s]) => incidentsDe(s, bilans.flatMap((b) => b.incidents)).filter((i) => i.type === "injoignable")));
+const incidents = analyserIncidents(tous.flatMap((b) => b.incidents).filter((i) => !effaces.has(i)));
+const sources = evaluerSources({ attendues, lignes, etapes, incidents, bilans, rattrapage });
 const jour = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
-const resumes = bilans.map((b) => separerEditions(b.resume));
+const resumes = tous.map((b) => separerEditions(b.resume));
 const editions = resumes.flatMap((r) => r.editions);
 const reste = resumes.flatMap((r) => r.reste);
 const message = messageFinRun({
@@ -97,10 +105,10 @@ const message = messageFinRun({
   sources,
   incidents,
   aval: aval.map((a) => a.libelle),
-  jobs: jobsEnEchec(bilans, aval.map((a) => a.job)),
-  alertes: [...lignesIllisibles(bilans), ...bilans.flatMap((b) => b.alertes)],
-  photos: bilans.flatMap((b) => b.photos),
-  resume: [...notes, ...reste],
+  jobs: jobsEnEchec(tous, aval.map((a) => a.job)),
+  alertes: [...lignesIllisibles(tous), ...tous.flatMap((b) => b.alertes)],
+  photos: tous.flatMap((b) => b.photos),
+  resume: [...notes, ...reste, ligneMachines(tous)].filter(Boolean),
   mode: acces?.mode ?? "configuration invalide",
 });
 for (const texte of [message, ...editions]) {

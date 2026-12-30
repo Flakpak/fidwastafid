@@ -122,6 +122,8 @@ export const SOURCES_SRC8 = {
     methode: "woo",
     domaine: "gobebe.ma",
     budgetMs: 2 * MINUTE_MS,
+    // Une photo par nouvelle offre, à deux secondes d'écart (apps/pipeline/robots.mjs) : 60 par passage, le reste les jours suivants.
+    nouvellesParPassage: 60,
     unParModele: true,
     variantes: "uniformes",
     modele: sansColoris,
