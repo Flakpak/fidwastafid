@@ -7,7 +7,8 @@
 #   pipeline      05:07 UTC  déclenche pipeline-quotidien.yml (GitHub workflow_dispatch) et note la demande
 #   controle      06:45 UTC  contrôle du jour : messages calculés par la base, envoyés sur Discord (#alertes-prod)
 #   resume        lundi 07:17 UTC  résumé de la semaine, envoyé sur Discord
-#   purges        toutes les heures  nonces d'ingestion (15 min) et journal des écartés (30 jours)
+#   purges        toutes les heures  nonces d'ingestion (15 min) et journal des écartés (30 jours) ; une fois par nuit, au premier
+#                                    passage permis entre 01 h et 04 h UTC : rapports sur les prix (amendement 80)
 #   espace        toutes les 30 min  taille de la base et des images (surveillance qui remplace le disjoncteur après la BASCULE,
 #                                    amendement 56) — le disque (80 et 90 %) est porté par fws-sante : pas de double alerte
 #   purge-images  dimanche 04:00 UTC  RAPPORT SEUL : images des deals supprimés depuis plus de 90 jours (mêmes règles que
@@ -149,6 +150,33 @@ tache_purges() {
   n="$(psqlp -c "select public.purger_ingestion_nonces()")"
   e="$(psqlp -c "select public.purger_ecartes()")"
   journal "purges : $n nonce(s), $e écart(s) de plus de 30 jours"
+  rapports_prix
+}
+
+# RAPPORTS-1 : une fois par nuit, après les purges. Témoin écrit seulement après la réussite : échec ou fenêtre interdite, le
+# passage suivant (une heure après) recommence, puis la nuit suivante rattrape les jours manqués. Un échec met l'unité en échec :
+# fws-sante l'envoie sur Discord. Limite de 240 s, sous les 300 s de l'unité. Pas de minuterie ni de tâche pg_cron de plus.
+RAPPORTS_LIMITE="${FWS_RAPPORTS_LIMITE:-240s}"
+rapports_prix() {
+  local maintenant="${FWS_MAINTENANT:-$(date -u +%s)}" temoin="$ETAT_TACHES/rapports-prix" jour heure etat_fenetre=0 raison r n fin sans debut
+  jour="$(date -u -d "@$maintenant" +%Y-%m-%d)"; heure="$(date -u -d "@$maintenant" +%-H)"
+  [ "$heure" -ge 1 ] && [ "$heure" -le 4 ] || return 0
+  [ "$(cat "$temoin" 2>/dev/null || true)" != "$jour" ] || return 0
+  raison="$("$FENETRES" interdit)" || etat_fenetre=$?
+  case "$etat_fenetre" in
+    0) journal "rapports sur les prix reportés : $raison"; return 0 ;;
+    1) ;;
+    *) echec "fenêtres interdites illisibles ($FENETRES, code $etat_fenetre) : rapports sur les prix non calculés" ;;
+  esac
+  debut=$SECONDS
+  r="$(psqlp -c "set statement_timeout = '$RAPPORTS_LIMITE'" -c "select analytique.calculer_rapports()")" || echec "rapports sur les prix : calcul en échec"
+  jq -e '.periodes | numbers' <<<"$r" >/dev/null 2>&1 || echec "rapports sur les prix : réponse inattendue"
+  echo "$jour" > "$temoin"
+  n="$(jq -r .periodes <<<"$r")"
+  fin="$(jq -r .jusquau <<<"$r")"
+  journal "rapports sur les prix : $n période(s) calculée(s) jusqu'au $fin, durée $((SECONDS - debut)) s"
+  sans="$(jq -r '.sans_couverture | join(", ")' <<<"$r")"
+  [ -z "$sans" ] || /usr/local/sbin/fws-alerte "⚠️ Rapports sur les prix : enseigne(s) sans couverture déclarée, part en promo laissée vide : $sans"
 }
 
 # Surveillance de l'espace (inactive avant l'activation). Seuils dans /etc/fidwastafid/espace.conf :
