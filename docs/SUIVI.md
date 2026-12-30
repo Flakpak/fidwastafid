@@ -609,9 +609,12 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 
 ### À faire — OFFRES-1 (PR #444, non fusionnée)
 
-- `main` intégrée à `9d48ab1` le 29/12 (REPRISE-1). 61 migrations après la mise en ligne (59 aujourd’hui).
+- `main` intégrée à `9d48ab1` (REPRISE-1). 61 migrations après la mise en ligne (59 avant).
+- Limites des jobs relevées sur accord de Kamel du 29/12 : `pipeline` 85 min (70 avant), `nouvelles-enseignes` 45 (35 avant). Mêmes lignes que le lot SOLDES-2.
+- Contrôle du jour déplacé de 06:00 à 06:45 UTC (07:45 à Paris l’hiver) : il part après la fin de la collecte, même à la limite de 85 min. Actif après `fws-appliquer`. Le titre du message dit encore « contrôle de 06:00 » : ce texte vient de la base et demande une migration.
+- Liste des rayons refaite le 30/12 : 81 offres en ligne (79 avant), 131 liens hors ligne.
 - Les règles de REPRISE-1 s’appliquent aux pages d’Yves Rocher et à la seconde lecture de Decathlon (essais dans `reprise-1.test.mjs`). Une page de campagne disparue (404, 410) est signalée comme disparue, jamais comme un refus.
-- Mise en ligne seulement sur prompt de Kamel, après une bonne collecte du 30/12 à 06:07, la première avec REPRISE-1. La liste des rayons se refait le jour même.
+- Collecte du 30/12 à 06:07 : 26 sources sur 29. Yves Rocher, AB Maroc et Ambiance Design muets deux fois ; suite dans un autre lot (RATTRAPAGE-1).
 - Decathlon : page 16 sur 53 ignorée le 28/12 (run 52229036824), cause non prouvée. Le journal dira le signe trouvé à partir de la mise en ligne.
 
 ### À faire — suites de SRC-8 (PR #440, amendement 69, en service depuis le 28/12)
