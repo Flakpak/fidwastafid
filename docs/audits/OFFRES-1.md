@@ -77,7 +77,7 @@ Rejeu : 27 exécutions, 274 904 lignes des sources qui passent par ces règles. 
 - Mots entiers pour « mode » et « lait ». « Console » avec un mot de meuble (bois, miroir, buffet…), ou chez un marchand de meubles, va en Maison ; une console de jeux garde sa règle.
 - Limite connue : « Tapis moderne BALLERINA - chambre enfants » passe de Mode à Enfants & Jouets (règle existante sur « enfants »).
 - Aucune offre du 26/12 ne gagne ni ne perd le droit d'être publiée en changeant de rayon.
-- En ligne à corriger : 79 offres, liste exacte dans [OFFRES-1-rayons.md](OFFRES-1-rayons.md). S'y ajoutent 131 liens non publiés (dont les brouillons `commode`, `console` et `cosmo-tv`), pour qu'ils ne soient pas publiés dans le mauvais rayon.
+- En ligne à corriger : 81 offres (liste refaite le 30/12 ; 79 le 26/12), liste exacte dans [OFFRES-1-rayons.md](OFFRES-1-rayons.md). S'y ajoutent 131 liens non publiés (dont les brouillons `commode`, `console` et `cosmo-tv`), pour qu'ils ne soient pas publiés dans le mauvais rayon.
 
 ## C. Titres
 
@@ -147,9 +147,9 @@ Coût mesuré, si la partie reprenait : environ une seconde par photo ; 114 phot
 | OFFRES-1 | 1 min de lecture, 3 min de photos | 1 min | 1 min |
 | Total | **56 min** | **45 min** | **27 min** |
 
-**Avec REPRISE-1 (29/12).** Le job peut attendre 10 minutes de plus au total avant de redemander des robots.txt, tous sites confondus : 32 + 20 + 4 + 10 = **66 min** au pire les premiers jours, 55 une fois les stocks entrés, pour une limite de 70. La seconde lecture de Decathlon tient dans son budget de 6 minutes. Hors calcul : un site d'Yves Rocher très lent, qui peut prendre jusqu'à 15 minutes (budget d'une source) au lieu d'une.
+**Avec REPRISE-1 (29/12).** Le job peut attendre 10 minutes de plus au total avant de redemander des robots.txt, tous sites confondus : 32 + 20 + 4 + 10 = **66 min** au pire les premiers jours, 55 une fois les stocks entrés, pour une limite portée de 70 à 85 (accord de Kamel du 29/12 ; `nouvelles-enseignes` : de 35 à 45). La seconde lecture de Decathlon tient dans son budget de 6 minutes. Hors calcul : un site d'Yves Rocher très lent, qui peut prendre jusqu'à 15 minutes (budget d'une source) au lieu d'une.
 
-Sans ces attentes, l'objectif de 60 minutes est tenu, sous la limite de 70. Avant le passage de SRC-8 en collecte parallèle, le total était de 77, 60 et 42 min. Marge la plus faible : 4 minutes, si OFFRES-1 arrivait pendant que les stocks de SRC-6 entrent encore. Les autres jobs, et les minutes GitHub : `docs/audits/SRC-8.md`.
+Sans ces attentes, l'objectif de 60 minutes est tenu. Avant le passage de SRC-8 en collecte parallèle, le total était de 77, 60 et 42 min. Marge la plus faible : 19 minutes, si OFFRES-1 arrivait pendant que les stocks de SRC-6 entrent encore. Les autres jobs, et les minutes GitHub : `docs/audits/SRC-8.md`.
 
 Les fichiers `0003` et `0004` s'exécutent **tout seuls** à la prochaine mise en ligne du serveur, et chacun affiche son compte. Refaire la liste des rayons juste avant (`bash scripts/audit/offres-1/refaire-liste.sh`, environ 30 secondes) : elle vieillit. Refaite le 26/12 au soir, elle est identique ; elle couvre aussi les enseignes de SRC-6 et SRC-8, qui seront entrées avec les anciennes règles.
 

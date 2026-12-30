@@ -77,7 +77,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 65 | 23/12/2026 | Nouvelles enseignes et revendeurs vérifiés | Collecte | en vigueur (PR #430, fusionnée le 27/12/2026, SRC-6) ; texte validé par Kamel mot pour mot | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 66 | 24/12/2026 | Pages prix par type de produit | SEO | en vigueur (PR #435, fusionnée le 25/12/2026, SEO-9) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 67 | 25/12/2026 | Photos AVIF | Pipeline | en vigueur à la fusion de la PR #438 (SOURCES-2) ; texte validé par Kamel mot pour mot | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
-| 69 | 25/12/2026 | Boutiques de marques et nouvelles enseignes | Collecte | en brouillon (lot SRC-8, PR en brouillon empilée sur la PR 430 : en vigueur à sa fusion ; texte validé par Kamel mot pour mot ; 68 est réservé à RECH-2) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 69 | 25/12/2026 | Boutiques de marques et nouvelles enseignes | Collecte | en vigueur (PR #440, fusionnée le 28/12/2026, SRC-8) ; texte validé par Kamel mot pour mot ; 68 est réservé à RECH-2 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 76 | 29/12/2026 | Aucune source laissée sans cause connue | Collecte | en vigueur (PR #456, fusionnée le 29/12/2026, aucune migration) ; modifie 31, 35 et 50 ; complété par 77 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 77 | 30/12/2026 | Rattrapage d'une source muette | Collecte | en brouillon (lot RATTRAPAGE-1 : en vigueur à la fusion de sa PR, aucune migration) ; texte validé par Kamel mot pour mot ; complète 76 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 

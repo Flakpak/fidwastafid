@@ -180,7 +180,7 @@ console.log("SRC-8 — registre, workflow, migration");
   const ligneSi = (bloc) => bloc.match(/^ {4}if: (.*)$/m)[1];
   check("cinq enseignes dans leur job, aucune dans « pipeline » ni dans « skechers », chacune une seule fois", collectees(cinq).join() === CINQ.join() && [...pipeline.matchAll(/scraper-(delonghi|puma|dolidol|king-jouet|gobebe|skechers)/g)].length === 0 && collectees(skechers).join() === "skechers");
   check("lancé en même temps que « pipeline », mêmes conditions que « skechers »", /^ {4}needs: verrou$/m.test(cinq) && ligneSi(cinq) === ligneSi(skechers));
-  check("limites : 35 minutes, « pipeline » reste à 70", /^ {4}timeout-minutes: 35$/m.test(cinq) && /^ {4}timeout-minutes: 70$/m.test(pipeline));
+  check("limites : 45 minutes, « pipeline » à 85 (SOLDES-2)", /^ {4}timeout-minutes: 45$/m.test(cinq) && /^ {4}timeout-minutes: 85$/m.test(pipeline));
   const limite = (id) => Number(cinq.match(new RegExp(`id: ${id}\n {8}timeout-minutes: (\\d+)\n`))?.[1]);
   check("une enseigne bloquée s'arrête avant la limite du job : budget de lecture, 2 minutes si le robots.txt est redemandé, 2 de marge, 7 minutes d'insertion", CINQ.every((s) => { const u = s.replace("-", "_"); return limite(`scraping_${u}`) === C[s].budgetMs / 60_000 + 4 && limite(`insertion_${u}`) === 7; }));
   check("lecture des cinq : 25 minutes au plus", CINQ.reduce((t, s) => t + C[s].budgetMs, 0) === 25 * 60_000);
