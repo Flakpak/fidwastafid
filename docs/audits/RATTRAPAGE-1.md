@@ -77,7 +77,7 @@ Heures d'hiver à Paris. Limites de 85 et 45 minutes (OFFRES-1).
 
 Le second job ne part que si le premier a réussi. Un premier job sans rien à relire dure environ une minute. Jour normal : trois sources muettes se relisent en 1 à 5 minutes (médianes mesurées : 23 s de lecture et 23 s d'insertion pour les trois).
 
-**Contrôle Discord du matin.** OFFRES-1 le place à 06:45 UTC (07:45). Au pire, le rattrapage finit à 07:08 UTC : le contrôle signalerait à tort des sources sans résultat. Horaire proposé : **07:15 UTC (08:15 à Paris)**. Non changé ici, le fichier est celui d'OFFRES-1.
+**Contrôle Discord du matin.** Depuis OFFRES-1, il part à 06:45 UTC (07:45). Au pire, le rattrapage finit à 07:08 UTC : le contrôle signalerait à tort des sources sans résultat. Horaire proposé : **07:15 UTC (08:15 à Paris)**. Non changé ici : c'est une minuterie du serveur (`fws-taches-controle.timer`), donc un autre lot et un `fws-appliquer`.
 
 ## Gobébé, 30/12
 
@@ -98,4 +98,13 @@ Le seuil réel du site n'est pas connu : 79 requêtes en 98 s sont refusées, 70
 
 ## Essai depuis Paris
 
-À compléter après l'essai unique du 30/12 (branche `audit/rattrapage-1`, après 13:25).
+Un seul essai, le 30/12/2026 de 10:33 à 10:34 (heure de Paris), avancé avec l'accord de Kamel. Une lecture signée du robots.txt de chaque site par une tâche Scaleway à Paris, sans page ni dépôt. Branche `audit/rattrapage-1`, jamais fusionnée, run 52721966903. Tâche supprimée, confirmé par Scaleway.
+
+| Site | Réponse depuis Paris |
+|---|---|
+| Yves Rocher | HTTP 200, vrai robots.txt |
+| AB Maroc | HTTP 200, vrai robots.txt |
+| Ambiance Design | HTTP 200, vrai robots.txt |
+| Skechers | HTTP 200, vrai robots.txt |
+
+Paris peut servir de solution durable : les quatre sites y répondent. Limites : une seule lecture, robots.txt seulement, aucune page de produits. L'essai ne prouve pas la cause chez AWS.
