@@ -1,5 +1,5 @@
 -- 0004 — Offres rangées dans le mauvais rayon, correction unique (OFFRES-1, partie B4, 26/12/2026).
--- Fichier écrit par scripts/audit/offres-1/preparer-rayons.mjs : 79 offres en ligne, puis 131 liens lus depuis le 2026-12-19 et pas en ligne
+-- Fichier écrit par scripts/audit/offres-1/preparer-rayons.mjs : 81 offres en ligne, puis 131 liens lus depuis le 2026-12-23 et pas en ligne
 -- (brouillons, programmées, expirées : sans cela elles seraient publiées dans le mauvais rayon). Liste lisible : docs/audits/OFFRES-1-rayons.md.
 -- Une offre n'est corrigée que si son rayon est encore celui de la liste ; jamais une offre rejetée, supprimée ou proposée par un membre.
 -- Seul le rayon change : ni le titre (donc l'adresse), ni le lien, ni le produit (donc l'historique des prix).
@@ -12,6 +12,8 @@ insert into rayons_offres_1 (lien, avant, apres) values
   ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-naturel-fairness-nivea-250ml-vendor-2-424373/437052', 'Alimentaire', 'Beauté'),
   ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-nourissant-peaux-seches-cacao-nivea-250ml-vendor-2-644400/394357', 'Alimentaire', 'Beauté'),
   ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-peaux-seches-nivea-400ml-vendor-2-61301/398202', 'Alimentaire', 'Beauté'),
+  ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-doux-nivea-250-ml-vendor-2-64105/466792', 'Alimentaire', 'Beauté'),
+  ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/set-coiffeur-acce-pp-32x25x65cm-zoko-plasticinas-vendor-2-723594/3596064', 'Mode', 'Enfants & Jouets'),
   ('https://guzelhome.ma/products/console-ou-buffet-mira', 'High-Tech', 'Maison'),
   ('https://guzelhome.ma/products/stand-tv-suspendu-almad-180cm-blanc', 'High-Tech', 'Maison'),
   ('https://guzelhome.ma/products/table-tv-theodora-160cm-noir-charbon', 'High-Tech', 'Maison'),
@@ -91,7 +93,7 @@ insert into rayons_offres_1 (lien, avant, apres) values
   ('https://aswakassalam.com/produit/bac-mobily-vert-grand-modele/', 'Mode', 'Fournitures scolaires'),
   ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-peaux-tres-seches-nivea-250ml-vendor-2-1550/395241', 'Alimentaire', 'Beauté'),
   ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-px-norm-aloe-vera-nivea-250ml-vendor-2-610296/436913', 'Alimentaire', 'Beauté'),
-  ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-doux-nivea-250-ml-vendor-2-64105/466792', 'Alimentaire', 'Beauté'),
+  ('https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/boite-de-rangement-noir-en-metal-gm-vendor-2-668971/488300', 'Mode', 'Maison'),
   ('https://guzelhome.ma/products/buffet-console-annevar-blanc-effet-marbre-et-dore', 'High-Tech', 'Maison'),
   ('https://guzelhome.ma/products/buffet-console-octave-noir-charbon-effet-marbre-et-dore', 'High-Tech', 'Maison'),
   ('https://guzelhome.ma/products/buffet-console-sansa-avec-2-miroirs-blanc-noyer-et-dore-entree-et-sejour', 'High-Tech', 'Maison'),
@@ -239,6 +241,6 @@ begin
     from maj;
   get diagnostics corriges = row_count;
   -- « warning » : fws-base masque les simples notices, et ce compte doit se lire pendant fws-appliquer.
-  raise warning '0004 : % offre(s) changée(s) de rayon, 79 en ligne attendues au plus et 131 liens hors ligne', corriges;
+  raise warning '0004 : % offre(s) changée(s) de rayon, 81 en ligne attendues au plus et 131 liens hors ligne', corriges;
 end
 $$;

@@ -2,7 +2,7 @@
 
 Écrit par `scripts/audit/offres-1/preparer-rayons.mjs`. Rien n'est exécuté : la correction est `packages/db/migrations-serveur/0004_rayons_offres_1.sql`.
 
-## En ligne (79)
+## En ligne (81)
 
 | Enseigne | Offre | Identifiant | Avant | Après |
 |---|---|---|---|---|
@@ -11,6 +11,8 @@
 | bringo-casablanca | [Lait Corps Natural Fairness Nivea 250ml](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-naturel-fairness-nivea-250ml-vendor-2-424373/437052) | va9ktht73e | Alimentaire | Beauté |
 | bringo-casablanca | [Lait Corporel Nourissant Peaux Sèches Cacao Nivea 250ml](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-nourissant-peaux-seches-cacao-nivea-250ml-vendor-2-644400/394357) | 4q9qyzd9wn | Alimentaire | Beauté |
 | bringo-casablanca | [Lait Corps Hydratant Douceur NIVEA 400ml.](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-peaux-seches-nivea-400ml-vendor-2-61301/398202) | bz7mmmug9f | Alimentaire | Beauté |
+| bringo-casablanca | [Lait Hydratant Douceur peaux sèches NIVEA 250ml.](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-doux-nivea-250-ml-vendor-2-64105/466792) | ngiqhwd5jc | Alimentaire | Beauté |
+| bringo-casablanca | [Set Pâte à Modeller Coiffeur Zoko-Plasticinas](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/set-coiffeur-acce-pp-32x25x65cm-zoko-plasticinas-vendor-2-723594/3596064) | ediggi9cjw | Mode | Enfants & Jouets |
 | guzelhome | [Console ou buffet MIRA](https://guzelhome.ma/products/console-ou-buffet-mira) | a3h5etf42j | High-Tech | Maison |
 | guzelhome | [Stand TV Suspendu ALMAD 180cm - Blanc](https://guzelhome.ma/products/stand-tv-suspendu-almad-180cm-blanc) | h2qpzpwx9r | High-Tech | Maison |
 | guzelhome | [Table TV THEODORA 160cm](https://guzelhome.ma/products/table-tv-theodora-160cm-noir-charbon) | k55wc4s38p | High-Tech | Maison |
@@ -86,7 +88,7 @@
 | monjouet | [SES - Pâte à modeler – Fashion studio](https://monjouet.ma/products/ses-pate-a-modeler-fashion-studio) | tjfq6yqi87 | Mode | Enfants & Jouets |
 | monjouet | [Table de pâtes à modeler Dinosaure](https://monjouet.ma/products/table-de-pates-a-modeler-dinosaure) | ak4m8qm3v7 | Mode | Enfants & Jouets |
 
-## Pas en ligne, lues depuis le 2026-12-19 (131 liens)
+## Pas en ligne, lues depuis le 2026-12-23 (131 liens)
 
 Brouillon, programmée, expirée ou absente de la base : seules les offres présentes et encore dans le rayon « avant » sont corrigées.
 
@@ -97,7 +99,7 @@ Brouillon, programmée, expirée ou absente de la base : seules les offres prés
 | aswakassalam | [BAC MOBILY VERT GRAND MODELE](https://aswakassalam.com/produit/bac-mobily-vert-grand-modele/) | Mode | Fournitures scolaires |
 | bringo-casablanca | [Lait Corporel Peaux Trés Sèches Nivea 250ml.](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-peaux-tres-seches-nivea-250ml-vendor-2-1550/395241) | Alimentaire | Beauté |
 | bringo-casablanca | [Lait Corps Aloé Vera Peaux Normales à Sèches Nivea 250ml.](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-corporel-px-norm-aloe-vera-nivea-250ml-vendor-2-610296/436913) | Alimentaire | Beauté |
-| bringo-casablanca | [Lait Hydratant Douceur peaux sèches NIVEA 250ml.](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/lait-doux-nivea-250-ml-vendor-2-64105/466792) | Alimentaire | Beauté |
+| bringo-casablanca | [Boîte de Rangement en Metal Grand Model Noir.](https://www.bringo.ma/fr_MA/carrefour-hypermarket-carrefour-sidi-maarouf/products/boite-de-rangement-noir-en-metal-gm-vendor-2-668971/488300) | Mode | Maison |
 | guzelhome | [Buffet Console ANNEVAR - Blanc, Effet Marbre et Doré](https://guzelhome.ma/products/buffet-console-annevar-blanc-effet-marbre-et-dore) | High-Tech | Maison |
 | guzelhome | [Buffet, Console OCTAVE - Effet Marbre et Noyer](https://guzelhome.ma/products/buffet-console-octave-noir-charbon-effet-marbre-et-dore) | High-Tech | Maison |
 | guzelhome | [Buffet Console SANSA avec 2 miroirs - Blanc, Noyer et Doré - Entrée et séjour](https://guzelhome.ma/products/buffet-console-sansa-avec-2-miroirs-blanc-noyer-et-dore-entree-et-sejour) | High-Tech | Maison |
