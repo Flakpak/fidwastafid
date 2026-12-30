@@ -213,6 +213,7 @@ jobs:
       # RATTRAPAGE-1 : AWS ou Azure, et la région, notés dans le bilan du job.
       - name: Machine du job (fournisseur, région)
         id: machine
+        continue-on-error: true # ne bloque jamais une collecte : sans elle, fournisseur « inconnu »
         run: node .github/scripts/machine.mjs
 
       - uses: pnpm/action-setup@v6
@@ -1784,6 +1785,7 @@ jobs:
       # RATTRAPAGE-1 : AWS ou Azure, et la région, notés dans le bilan du job.
       - name: Machine du job (fournisseur, région)
         id: machine
+        continue-on-error: true # ne bloque jamais une collecte : sans elle, fournisseur « inconnu »
         run: node .github/scripts/machine.mjs
 
       - uses: pnpm/action-setup@v6
@@ -2198,6 +2200,7 @@ jobs:
       # RATTRAPAGE-1 : AWS ou Azure, et la région, notés dans le bilan du job.
       - name: Machine du job (fournisseur, région)
         id: machine
+        continue-on-error: true # ne bloque jamais une collecte : sans elle, fournisseur « inconnu »
         run: node .github/scripts/machine.mjs
 
       - uses: pnpm/action-setup@v6
