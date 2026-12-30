@@ -452,10 +452,13 @@ begin
     from mois m left join communs c on c.debut = m.debut
    where m.marche;
 
-  -- enseignes lues sans couverture déclarée : la tâche de nuit le signale sur Discord
-  select array_agg(distinct x.enseigne order by x.enseigne) into v_sans
-    from (select p.enseigne from analytique.pression_promo p join unnest(v_types, v_debuts) as y(type, debut) on y.type = 'semaine' and y.debut = p.semaine
-           where p.lecture = 'non déclarée') x;
+  -- enseignes lues par la collecte sans aucune couverture déclarée : la tâche de nuit le signale sur Discord. Une enseigne connue
+  -- par la seule vérification de ses offres (source_releve « verification ») n'en a pas besoin.
+  select array_agg(e.slug order by e.slug) into v_sans
+    from public.enseignes e
+   where not exists (select 1 from analytique.couvertures c where c.enseigne = e.slug)
+     and exists (select 1 from public.produits p join public.releves_prix r on r.produit_id = p.id
+                  where p.enseigne_id = e.id and r.source_releve = 'scraping' and r.jour between (select min(d) from unnest(v_debuts) d) and v_jour);
   return jsonb_build_object('jusquau', v_jour, 'periodes', cardinality(v_types), 'sans_couverture', to_jsonb(coalesce(v_sans, array[]::text[])));
 end
 $$;
