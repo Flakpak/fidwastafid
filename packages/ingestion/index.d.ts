@@ -32,6 +32,8 @@ export interface ResultatDepot {
   bilan: BilanDepot;
   budgetPris: number;
   enseigne: string;
+  /** Offres en ligne dont l'expiration a été bloquée (> 25 %) : vérifiées le même jour (amendement 81). */
+  offresBloquees: string[];
   imagesAttendues: { public_id: string; photo_url: string; rattrapee?: true }[];
   descriptionsAttendues: { public_id: string; lien: string }[];
 }
@@ -92,6 +94,8 @@ export function chargerCandidats(client: Cl): Promise<{
   totalCandidats: number;
   /** Candidats au-delà du plafond, par source. */
   auDela: Record<string, number>;
+  /** Expirations bloquées ce jour dont la fiche ne peut pas être ouverte (sans lien, source sans règle), par source. */
+  nonVerifiables: Record<string, number>;
   actifs: Map<string, number>;
   temoins: Map<string, Record<string, unknown>[]>;
 }>;

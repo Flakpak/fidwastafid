@@ -15,6 +15,7 @@ import * as cheerio from "cheerio";
 import { evaluerRemise } from "../remise.mjs";
 import { choisirVariante } from "../scraper-kiabi.mjs";
 import { prixDepuisCentimes } from "./wooStoreApi.mjs";
+import { MOTIF_HORS_TAXE, semblePrixHorsTaxe } from "@fidwastafid/ingestion/lib/prixTtc.mjs";
 import { dateFinPrestashop, dateFinWoo, rapprocherDates } from "./dateFinFiche.mjs";
 
 /**
@@ -213,6 +214,42 @@ export function lirePrestashop(html) {
   const stock = ($("#product-availability").text() || "").toLowerCase();
   const rupture = /rupture|épuis|indisponible|out of stock/.test(stock) || bloc.find(".product-unavailable").length > 0;
   return { disponible: !rupture, prix, barre: barre !== null && barre > prix ? barre : null };
+}
+
+/** Pays que PrestaShop attribue au visiteur (classe `country-xx` du corps de page) : c'est lui qui décide de la taxe. */
+const paysPrestashop = (html) => /<body[^>]*\bcountry-([a-z]{2})\b/i.exec(html)?.[1].toLowerCase() ?? null;
+
+/**
+ * Page de LISTE toutes taxes comprises (81ᵉ amendement) ? Il faut la preuve : pays Maroc annoncé par la page, et des prix
+ * pleins qui ne sont pas, pour plus de la moitié, des prix ronds amputés de la taxe. Sans preuve : non.
+ */
+export function listeToutesTaxes(html, prixPleins) {
+  if (paysPrestashop(html) !== "ma") return false;
+  return prixPleins.filter(semblePrixHorsTaxe).length * 2 <= prixPleins.length;
+}
+
+const meta = (html, nom) => {
+  const balise = new RegExp(`<meta[^>]*property="${nom}"[^>]*>`, "i").exec(html)?.[0] ?? "";
+  return nombre(/content="([^"]*)"/i.exec(balise)?.[1]);
+};
+
+/**
+ * FICHE toutes taxes comprises ? La page donne les deux prix : celui affiché doit dépasser celui hors taxe. À défaut, le
+ * libellé « TTC » de la fiche, sauf si le pays ou le prix plein le contredit. Rien de lisible : non.
+ */
+export function ficheToutesTaxes(html, offre) {
+  const horsTaxe = meta(html, "product:pretax_price:amount");
+  const affiche = meta(html, "product:price:amount");
+  if (horsTaxe !== null && affiche !== null) return affiche > horsTaxe * 1.01 && offre.prix > horsTaxe * 1.01;
+  const libelle = cheerio.load(html)(".tax-shipping-delivery-label").first().text();
+  return /\bTTC\b/.test(libelle) && [null, "ma"].includes(paysPrestashop(html)) && !semblePrixHorsTaxe(offre.barre ?? offre.prix);
+}
+
+/** Fiche d'une source à prix toutes taxes comprises exigé : un prix hors taxe n'est jamais rendu, il lève. */
+export function lirePrestashopTtc(html) {
+  const offre = lirePrestashop(html);
+  if (offre && !ficheToutesTaxes(html, offre)) throw new Error(MOTIF_HORS_TAXE);
+  return offre;
 }
 
 /** La fiche existe-t-elle ? PrestaShop : le bloc prix de la fiche est présent (marqueur de contenu, pas de statut). */

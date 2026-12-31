@@ -90,6 +90,12 @@ try {
     if (aBlanc) console.log(reportees);
     else noter("verifications", reportees);
   }
+  const nonVerifiables = Object.entries(selection.nonVerifiables ?? {});
+  if (nonVerifiables.length > 0) {
+    const ligne = `⚠️ Expirations prévues dont la fiche ne peut pas être ouverte, offres conservées : ${nonVerifiables.map(([s, n]) => `${s} ${n}`).join(", ")}.`;
+    if (aBlanc) console.log(ligne);
+    else noter("bloquees-non-verifiables", ligne);
+  }
   nonLues = lignesNonLues({ ...selection, verifications });
   for (const ligne of nonLues) console.log(ligne);
   for (const [nom, s] of Object.entries(sources)) console.log(`   ${nom} : ${JSON.stringify(s)}`);

@@ -203,6 +203,9 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
     enseigneId: enseigneTrace,
     effets: imagesActivees ? effets : null,
   });
+  if (reconciliation.expirationsBloquees > 0) {
+    noter({ [`bloquees-${source}`]: `⏳ ${source} : ${reconciliation.expirationsBloquees} expiration(s) prévue(s), plus de 25 % des offres en ligne : la vérification des offres disparues ouvre leurs fiches.` });
+  }
   let reactives = 0;
   let reclasses = 0;
   let rattrapees = 0;
@@ -548,6 +551,7 @@ export async function traiterDepot(client, { source, runId, archive, trace, budg
     bilan,
     budgetPris: budgetRun.pris?.() ?? 0,
     enseigne: normaliser(trace.enseigne),
+    offresBloquees: reconciliation.bloquees,
     imagesAttendues: effets?.images ? [...effets.images.values()] : [],
     descriptionsAttendues: effets?.descriptions ? [...effets.descriptions.values()] : [],
   };

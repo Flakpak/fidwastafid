@@ -223,6 +223,7 @@ export async function candidatsVerification({ request }: Appel<Record<string, ne
     candidats: s.candidats,
     total_candidats: s.totalCandidats,
     au_dela: s.auDela,
+    non_verifiables: s.nonVerifiables,
     actifs: Object.fromEntries(s.actifs),
     temoins: Object.fromEntries(s.temoins),
   });

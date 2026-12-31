@@ -234,8 +234,10 @@ export async function reactiverLigne(client, ligne, produit, effets) {
  * scraper a lu (un produit sorti de promotion n'est plus dans l'archive).
  *
  * Garde-fou : si plus de 25 % des deals publiés actifs de la source
- * devraient expirer, aucune expiration pour cette source sur ce run (panne
- * de lecture probable) ; les mises à jour de prix restent appliquées.
+ * devraient expirer, aucune expiration ici (panne de lecture possible) ; les
+ * mises à jour de prix restent appliquées. Les offres en ligne concernées sont
+ * rendues (`bloquees`) : la vérification du même jour ouvre leur fiche et
+ * tranche (quatre-vingt-unième amendement).
  */
 export async function reconcilierActives(client, { produits, empreintes, fiches, source, enseigneId, effets }) {
   const decisions = [];
@@ -253,6 +255,7 @@ export async function reconcilierActives(client, { produits, empreintes, fiches,
 
   const aExpirer = decisions.filter((d) => d.action === "expirer");
   let expirationsBloquees = 0;
+  let bloquees = [];
   if (aExpirer.length > 0) {
     const { rows } = await client.query(
       `select count(*)::int as n
@@ -267,8 +270,9 @@ export async function reconcilierActives(client, { produits, empreintes, fiches,
     if (aExpirer.length > actifs * PART_MAX_EXPIRATIONS) {
       expirationsBloquees = aExpirer.length;
       console.log(
-        `::warning::${source} — ${aExpirer.length} expiration(s) pour ${actifs} deal(s) actif(s) (> 25 %) : aucune expiration sur ce run, liste à valider.`
+        `::warning::${source} — ${aExpirer.length} expiration(s) pour ${actifs} deal(s) actif(s) (> 25 %) : aucune expiration ici, la vérification du jour ouvre leurs fiches.`
       );
+      bloquees = aExpirer.filter((d) => d.ligne.statut === "publie").map((d) => d.ligne.public_id);
       for (const d of aExpirer) console.log(`   - ${d.ligne.public_id} : ${d.ligne.prix_promo} → ${d.produit.prix}`);
     }
   }
@@ -286,5 +290,5 @@ export async function reconcilierActives(client, { produits, empreintes, fiches,
       misAJour++;
     }
   }
-  return { misAJour, expires, expirationsBloquees };
+  return { misAJour, expires, expirationsBloquees, bloquees };
 }

@@ -24,6 +24,7 @@ import {
   lireUniversPara,
   lireShopifyJs,
   lirePrestashop,
+  lirePrestashopTtc,
   lireYvesRocher,
   lirePlaystore,
   lireLeMobilier,
@@ -45,7 +46,9 @@ import {
   selectionner,
   relevesVerification,
   appliquer,
+  BLOQUEE,
 } from "@fidwastafid/ingestion/lib/verificationsBase.mjs";
+import { MOTIF_HORS_TAXE } from "@fidwastafid/ingestion/lib/prixTtc.mjs";
 
 // Partie base déplacée dans le module partagé (DATA-3a) : réexportée ici, chemins inchangés.
 export { JOURS_CANDIDAT, PLAFOND_VERIFICATIONS, BUDGET_SITE_MS, MOTIFS, expire, chargerCandidats, selectionner, relevesVerification, appliquer };
@@ -188,7 +191,7 @@ for (const [source, cfg] of Object.entries(SOURCES_SRC5)) {
     REGLES[source] = {
       hote: cfg.domaine,
       identifiant: idPrestashop,
-      lire: ({ html }) => lirePrestashop(html),
+      lire: ({ html }) => (cfg.prixTtcExige ? lirePrestashopTtc(html) : lirePrestashop(html)),
       pageSansProduit: (html) => !ficheProduitPrestashop(html),
     };
   } else {
@@ -347,6 +350,8 @@ export function classerApi(regle, reponse) {
 /** Un inconclusif n'est conservé que 21 jours, sauf site injoignable ou qui refuse (`laisse`, 76ᵉ amendement). */
 export const plafonner = (decision, age) =>
   decision === "inconclusif" && age > JOURS_NON_REVU ? "non_revu_21j" : decision;
+/** Expiration bloquée à la collecte : une fiche illisible la conserve, quel que soit son âge (81ᵉ amendement). */
+const plafonnerDeal = (decision, deal) => (deal.motif_jour === BLOQUEE ? decision : plafonner(decision, deal.age));
 
 
 /**
@@ -366,7 +371,7 @@ export async function verifierDeal(deal, ouvrirUrl, sansExtraction = SOURCES_SAN
     reponse: { ...reponse, erreur },
     offre,
     laisse,
-    decision: laisse ? "inconclusif" : plafonner(decision, deal.age),
+    decision: laisse ? "inconclusif" : plafonnerDeal(decision, deal),
   });
   if (lien !== "page") return rendre(lien);
   // Page 200 sans produit (fiche inexistante servie en 200) : disparu, d'après le contenu et non le statut HTTP.
@@ -520,7 +525,7 @@ export async function trancherAbsentsApi(source, lot, temoins, { ouvrirUrl, hasa
   for (const v of absents) {
     if (apiFiable) v.decision = "disparu_enseigne";
     else {
-      v.decision = laisse ? "inconclusif" : plafonner("inconclusif", v.deal.age);
+      v.decision = laisse ? "inconclusif" : plafonnerDeal("inconclusif", v.deal);
       v.laisse = laisse;
       v.reponse = { ...v.reponse, erreur: "API produit : témoins non trouvés" };
     }
@@ -561,7 +566,9 @@ export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasar
     const lot = verifications.filter((v) => v.deal.source === source);
     const temoinsApi = await trancherAbsentsApi(source, lot, temoins.get(source) ?? [], { ouvrirUrl, hasard });
     // Lue avant ses 3 jours : pas encore candidate (31ᵉ amendement). Seule la preuve de présence compte ; le reste attend demain.
+    // Sauf une offre du jour (`motif_jour`, 81ᵉ amendement) : sa fiche tranche aujourd'hui.
     for (const v of lot) {
+      if (v.deal.motif_jour) continue;
       if (v.deal.age > JOURS_CANDIDAT || v.decision === "conserve" || v.decision === "inconclusif") continue;
       v.reponse = { ...v.reponse, erreur: `${v.decision} lu avant ${JOURS_CANDIDAT} jours, à confirmer au prochain run` };
       v.decision = "inconclusif";
@@ -578,19 +585,31 @@ export async function evaluer({ candidats, actifs, temoins }, { ouvrirUrl, hasar
       bloquee: false,
     };
     if (bilan.gardeFou) {
-      for (const t of tirer(temoins.get(source) ?? [], NB_TEMOINS, hasard)) {
+      // Témoins : d'abord des offres que la collecte n'a pas elle-même mises en doute, s'il en reste assez.
+      const possibles = temoins.get(source) ?? [];
+      const surs = possibles.filter((t) => !t.motif_jour);
+      for (const t of tirer(surs.length >= NB_TEMOINS ? surs : possibles, NB_TEMOINS, hasard)) {
         const reponse = await ouvrirUrl(t.lien);
         bilan.temoins.push(classerLien({ source, url: t.lien, reponse }));
       }
       bilan.bloquee = temoinsKo(bilan.temoins);
-      if (bilan.bloquee) for (const v of lot) if (expire(v.decision)) v.decision = "bloque_garde_fou";
+      // Offre du jour dont la fiche a été LUE (prix plein, rupture) : la lecture est la preuve, les témoins n'y ajoutent rien.
+      if (bilan.bloquee) for (const v of lot) if (expire(v.decision) && !(v.deal.motif_jour && v.offre)) v.decision = "bloque_garde_fou";
+      bilan.confirmees = lot.filter((v) => expire(v.decision)).length;
     }
+    const duJour = lot.filter((v) => v.deal.motif_jour === BLOQUEE);
+    if (duJour.length > 0) {
+      bilan.bloqueesLues = duJour.length;
+      bilan.bloqueesDouteuses = duJour.filter((v) => v.decision === "inconclusif" || v.decision === "bloque_garde_fou" || (v.decision === "conserve" && !v.offre)).length;
+    }
+    const horsTaxe = lot.filter((v) => v.reponse.erreur?.includes(MOTIF_HORS_TAXE)).length;
+    if (horsTaxe > 0) bilan.horsTaxe = horsTaxe;
     sources[source] = bilan;
   }
   return { verifications, sources, horsBudget };
 }
 
-const expirees = (s) => (s.bloquee ? 0 : MOTIFS.reduce((n, m) => n + s[m], 0));
+const expirees = (s) => (s.bloquee ? (s.confirmees ?? 0) : MOTIFS.reduce((n, m) => n + s[m], 0));
 const tropInconclusif = (s) => s.candidats > 0 && s.inconclusif / s.candidats > PART_MAX_INCONCLUSIFS;
 
 /** Message Discord, ou null si rien ne justifie une alerte. */
@@ -598,13 +617,15 @@ export function messageAlerte(sources) {
   const liste = Object.entries(sources);
   const total = liste.reduce((n, [, s]) => n + expirees(s), 0);
   const alerte =
-    total > SEUIL_ALERTE_EXPIRATIONS || liste.some(([, s]) => s.gardeFou || tropInconclusif(s));
+    total > SEUIL_ALERTE_EXPIRATIONS || liste.some(([, s]) => s.gardeFou || tropInconclusif(s) || s.bloqueesDouteuses > 0 || s.horsTaxe > 0);
   if (!alerte) return null;
   const lignes = liste.map(([nom, s]) => {
     const taux = s.candidats ? Math.round((100 * s.inconclusif) / s.candidats) : 0;
-    const motifs = s.bloquee ? "0 expiration" : MOTIFS.filter((m) => s[m] > 0).map((m) => `${s[m]} ${m}`).join(", ") || "0 expiration";
+    const motifs = s.bloquee ? `${expirees(s)} expiration` : MOTIFS.filter((m) => s[m] > 0).map((m) => `${s[m]} ${m}`).join(", ") || "0 expiration";
     const garde = s.bloquee ? " — SOURCE BLOQUÉE (témoins KO)" : s.gardeFou ? " — garde-fou déclenché, témoins OK" : "";
-    return `• ${nom} : ${motifs} ; inconclusifs ${taux} %${garde}`;
+    const douteuses = s.bloqueesDouteuses > 0 ? ` — ${s.bloqueesDouteuses} expiration(s) prévue(s) sans fiche lisible, offre(s) conservée(s)` : "";
+    const horsTaxe = s.horsTaxe > 0 ? ` — ${s.horsTaxe} fiche(s) sans prix toutes taxes comprises (${MOTIF_HORS_TAXE}), rien de changé` : "";
+    return `• ${nom} : ${motifs} ; inconclusifs ${taux} %${garde}${douteuses}${horsTaxe}`;
   });
   return [`⚠️ fidwastafid — deals disparus : ${total} expiration(s)`, ...lignes].join("\n").slice(0, 2000);
 }

@@ -7,6 +7,7 @@
 // ============================================================
 
 import { ACTEUR_FICHE, ecrireAvecTrace, VERSION_REGLES_FICHE } from "./ficheProduit.mjs";
+import { offreHorsTaxe } from "./prixTtc.mjs";
 import { SOURCES_CRON, SOURCE_SQL } from "./publicationAuto.mjs";
 import { SOURCES_SRC5 } from "./sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./sourcesSrc6.mjs";
@@ -22,6 +23,14 @@ export const PLAFOND_VERIFICATIONS = 600;
  * (31ᵉ amendement) : la lecture ne peut que confirmer sa présence, jamais l'expirer ni changer son prix (evaluer, appliquer).
  */
 export const JOURS_LECTURE = 2.5;
+/**
+ * Offre lue le jour même quel que soit son âge, et tranchée sur sa fiche sans attendre 3 jours (81ᵉ amendement) : expiration
+ * bloquée par le garde-fou de 25 % à la collecte du jour, ou prix en ligne enregistré hors taxe.
+ */
+export const BLOQUEE = "expiration_bloquee";
+export const HORS_TAXE = "prix_hors_taxe";
+/** Un dépôt plus ancien appartient à la collecte de la veille, qui a déjà eu sa vérification. */
+const HEURES_DEPOT_DU_JOUR = 20;
 /** Temps de lecture par site et par run : chaque source garde sa part. */
 export const BUDGET_SITE_MS = 12 * 60_000;
 
@@ -54,6 +63,7 @@ const hote = (url) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
  * plafonnés par source), ceux au-delà du plafond, le nombre d'actifs par source et les témoins possibles.
  */
 export async function chargerCandidats(client) {
+  const bloquees = await chargerBloquees(client);
   const { rows } = await client.query(
     `with base as (
        select d.id, d.public_id, d.enseigne_id, d.titre, d.lien, d.vu_le, d.statut, (${SOURCE_SQL}) as source,
@@ -68,11 +78,35 @@ export async function chargerCandidats(client) {
      select * from base where source = any($1::text[]) order by vu_le, id`,
     [SOURCES_CRON]
   );
-  return selectionner(rows.map((r) => ({ ...r, id: String(r.id), prix: Number(r.prix_promo) })));
+  return selectionner(rows.map((r) => ({ ...r, id: String(r.id), prix: Number(r.prix_promo) })), { bloquees });
 }
 
-/** Partie pure de la sélection : communauté, sans lien et domaine inattendu exclus. */
-export function selectionner(deals) {
+/**
+ * Offres dont l'expiration a été bloquée à la collecte du jour : le dernier dépôt terminé de chaque source fait foi. Une
+ * offre que le dépôt suivant ne bloque plus sort donc d'elle-même. Mode API seulement : le mode direct n'écrit aucun dépôt.
+ */
+export async function chargerBloquees(client) {
+  const { rows } = await client.query(
+    `select bilan -> 'offres_bloquees' as ids
+       from (select distinct on (source) source, bilan
+               from ingestion_depots
+              where etat = 'termine' and fin > now() - make_interval(hours => $1)
+              order by source, fin desc, id desc) d
+      where jsonb_typeof(bilan -> 'offres_bloquees') = 'array'`,
+    [HEURES_DEPOT_DU_JOUR]
+  );
+  return new Set(rows.flatMap((r) => r.ids));
+}
+
+/**
+ * Partie pure de la sélection : communauté, sans lien et domaine inattendu exclus. Les offres du jour (`motif_jour`) passent
+ * en premier, puis les plus anciennes.
+ */
+export function selectionner(lus, { bloquees = new Set() } = {}) {
+  const deals = lus.map((d) => {
+    const motif = d.soumis ? null : bloquees.has(d.public_id) ? BLOQUEE : offreHorsTaxe(d) ? HORS_TAXE : null;
+    return motif ? { ...d, motif_jour: motif } : d;
+  });
   const verifiables = deals.filter((d) => {
     const attendu = HOTES_VERIFIABLES[d.source];
     if (d.soumis || !d.lien || !attendu) return false;
@@ -84,7 +118,11 @@ export function selectionner(deals) {
   });
   const actifs = new Map();
   for (const d of deals) if (!d.soumis) actifs.set(d.source, (actifs.get(d.source) ?? 0) + 1);
-  const mures = verifiables.filter((d) => d.age > JOURS_LECTURE).sort((a, b) => b.age - a.age);
+  const nonVerifiables = {};
+  const ouvrables = new Set(verifiables);
+  for (const d of deals) if (d.motif_jour === BLOQUEE && !ouvrables.has(d)) nonVerifiables[d.source] = (nonVerifiables[d.source] ?? 0) + 1;
+  const duJour = (d) => (d.motif_jour ? 1 : 0);
+  const mures = verifiables.filter((d) => d.motif_jour || d.age > JOURS_LECTURE).sort((a, b) => duJour(b) - duJour(a) || b.age - a.age);
   const parSource = new Map();
   const candidats = mures.filter((d) => {
     const n = (parSource.get(d.source) ?? 0) + 1;
@@ -96,7 +134,7 @@ export function selectionner(deals) {
   for (const d of verifiables) {
     if (d.age < 2) temoins.set(d.source, [...(temoins.get(d.source) ?? []), d]);
   }
-  return { candidats, totalCandidats: mures.length, auDela, actifs, temoins };
+  return { candidats, totalCandidats: mures.length, auDela, nonVerifiables, actifs, temoins };
 }
 
 /**
@@ -171,19 +209,33 @@ async function actualiserDateFin(client, deal, dateFin) {
   );
 }
 
+/** Parmi les offres lues pour un prix hors taxe, celles dont le prix en base l'est toujours. */
+async function relireHorsTaxe(client, verifications) {
+  const sources = new Map(verifications.filter((v) => v.deal.motif_jour === HORS_TAXE).map((v) => [String(v.deal.id), v.deal.source]));
+  if (sources.size === 0) return new Set();
+  const { rows } = await client.query("select id::text, prix_promo, prix_normal from deals where id = any($1::bigint[])", [[...sources.keys()]]);
+  return new Set(rows.filter((r) => offreHorsTaxe({ ...r, source: sources.get(r.id) })).map((r) => r.id));
+}
+
 /** Applique les décisions et trace chaque vérification. Dans la transaction de l'appelant. */
 export async function appliquer(client, verifications) {
   const bilan = { expirations: 0, misesAJour: 0, revus: 0 };
+  // Le délai de 3 jours n'est levé que pour les offres que la BASE dit concernées, jamais sur la seule parole de l'appelant.
+  const bloquees = verifications.some((v) => v.deal.motif_jour === BLOQUEE) ? await chargerBloquees(client) : new Set();
+  const horsTaxe = await relireHorsTaxe(client, verifications);
   for (const { deal, reponse, offre, decision, verifieLe } of verifications) {
     let prix = [null, null, null, null];
     if (expire(decision)) {
-      // `vu_le` relu : un deal revu pendant le run n'expire pas.
+      // `vu_le` relu : un deal revu pendant le run n'expire pas. Offre du jour : `vu_le` inchangé depuis la sélection
+      // (à la milliseconde, précision de la réponse JSON).
+      const sansDelai = (deal.motif_jour === BLOQUEE && bloquees.has(deal.public_id)) || (deal.motif_jour === HORS_TAXE && horsTaxe.has(String(deal.id)));
       const { rowCount } = await client.query(
         `update deals
             set statut = 'expire', motif_expiration = $2, updated_at = now()
           where id = $1 and statut = 'publie' and supprime_le is null and submitter_id is null
-            and vu_le < now() - make_interval(days => $3)`,
-        [deal.id, decision, JOURS_CANDIDAT]
+            and (vu_le < now() - make_interval(days => $3)
+                 or ($4::boolean and date_trunc('milliseconds', vu_le) <= $5::timestamptz))`,
+        [deal.id, decision, JOURS_CANDIDAT, sansDelai, deal.vu_le ?? null]
       );
       bilan.expirations += rowCount;
     } else if (decision === "prix_mis_a_jour") {

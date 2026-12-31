@@ -34,6 +34,7 @@ import { noterResume } from "./_lib/resumeRun.mjs";
 import { chargerEnLigne } from "@fidwastafid/ingestion/lib/verificationsBase.mjs";
 import { lireFicheSource } from "./_lib/lecteursProduit.mjs";
 import { evaluerRemise } from "./remise.mjs";
+import { MOTIF_HORS_TAXE } from "@fidwastafid/ingestion/lib/prixTtc.mjs";
 import { termeExclu } from "@fidwastafid/schemas";
 import { parseShopify, parseWoo, parsePrestashop, parseYvesRocher } from "./_lib/collecteSrc5.mjs";
 import { creerSignaux, lecteurJson } from "./_lib/evenementsCollecte.mjs";
@@ -46,8 +47,11 @@ const LECTEURS_HTML = { yvesrocher: parseYvesRocher, prestashop: parsePrestashop
 const LIMITE_SHOPIFY = 250;
 const PAR_PAGE_WOO = 100;
 
-async function obtenir(url, accept, attendus) {
-  const res = await requeter(url, { headers: { Accept: accept, "Accept-Language": "fr-FR,fr;q=0.9" }, delaiMs: 60_000, attendus });
+/** En-têtes d'une lecture. Prix toutes taxes comprises exigés : pas de langue, le site en déduirait un pays sans TVA (81ᵉ amendement). */
+export const entetes = (accept, cfg = {}) => ({ Accept: accept, ...(cfg.prixTtcExige ? {} : { "Accept-Language": "fr-FR,fr;q=0.9" }) });
+
+async function obtenir(url, accept, attendus, cfg) {
+  const res = await requeter(url, { headers: entetes(accept, cfg), delaiMs: 60_000, attendus });
   if (!res.ok) {
     await res.body?.cancel();
     throw Object.assign(new Error(`HTTP ${res.status} sur ${url}`), { statut: res.status });
@@ -60,7 +64,7 @@ async function obtenir(url, accept, attendus) {
  * aucun effet de bord hors `lire`, `journaliser` et le budget : testable avec un faux réseau et une horloge simulée.
  */
 export async function collecter(source, cfg, { lire, budget, enLigne = null, jour = Math.floor(Date.now() / 86_400_000), journaliser = console.log, signaux = null }) {
-  const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false, disparues: [], nouvelles: [], suites: [] };
+  const etat = { deals: [], releves: [], lus: 0, rejets: 0, requetes: 0, finCatalogue: false, interrompu: false, partiel: false, plafond: false, disparues: [], nouvelles: [], suites: [], horsTaxe: 0 };
   const max = MAX_PAGES[cfg.methode];
   /** Vrai si le budget est épuisé avant une requête qui n'est pas la première. */
   const epuise = () => {
@@ -70,11 +74,16 @@ export async function collecter(source, cfg, { lire, budget, enLigne = null, jou
     }
     return false;
   };
-  const ajouter = ({ deals, rejets, releves }, lus) => {
+  const ajouter = ({ deals, rejets, releves, horsTaxe = 0 }, lus) => {
     etat.deals.push(...deals);
     etat.releves.push(...releves);
     etat.rejets += rejets.length;
     etat.lus += lus;
+    if (horsTaxe > 0) {
+      etat.horsTaxe += horsTaxe;
+      etat.plafond = true; // produits lus mais inutilisables : aucune expiration par absence
+      journaliser(`   ::warning::${horsTaxe} produit(s) sans prix toutes taxes comprises lisible (${MOTIF_HORS_TAXE}) : ni publiés ni mis à jour.`);
+    }
   };
   const appel = async (url, accept) => {
     etat.requetes++;
@@ -370,10 +379,12 @@ export async function chargerDejaEnLigne(source, { acces = null } = {}) {
   }
 }
 
+export const ligneHorsTaxe = (source, n) => `⚠️ ${source} : ${n} produit(s) sans prix toutes taxes comprises lisible (${MOTIF_HORS_TAXE}), ni publiés ni mis à jour.`;
+
 /** Lecteur réseau : texte du corps ; Woo : { corps, totalPages }. */
 function lecteurReseau(cfg) {
   return async (url, accept, attendus) => {
-    const res = await obtenir(url, accept, attendus);
+    const res = await obtenir(url, accept, attendus, cfg);
     const corps = await res.text();
     return cfg.methode === "woo" ? { corps, totalPages: res.headers.get("x-wp-totalpages") } : corps;
   };
@@ -450,6 +461,7 @@ async function main() {
   if (etat.disparues.length || etat.nouvelles.length) {
     noterResume({ [`pages-${source}`]: `⚠️ ${source} : ${etat.disparues.length} page(s) de promotions disparue(s), ${etat.nouvelles.length} nouvelle(s) ${[...etat.disparues, ...etat.nouvelles].map((u) => new URL(u).pathname).join(" ")}`.slice(0, 300) });
   }
+  if (etat.horsTaxe > 0) noterResume({ [`hors-taxe-${source}`]: ligneHorsTaxe(source, etat.horsTaxe) });
   await signaux?.lirePages({ domaine: cfg.domaine, lireJson: lecteurJson(requeter), epuise: () => budget.epuise() });
   const d = delais()[cfg.domaine.toLowerCase()] ?? Object.values(delais())[0] ?? null;
   const crawlDelayS = d?.crawlDelayS ?? null;

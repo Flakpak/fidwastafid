@@ -60,6 +60,8 @@ export type ResultatStocke = {
   lignes_resume_ordre?: [string, string | null][];
   images_attendues: { public_id: string; photo_url: string; rattrapee?: true }[];
   descriptions_attendues: { public_id: string; lien: string }[];
+  /** Offres en ligne dont l'expiration a été bloquée (amendement 81). Absent des dépôts plus anciens. */
+  offres_bloquees?: string[];
   budget: { enseigne: string; pris: number };
   images_actives: boolean;
 };
@@ -211,6 +213,7 @@ async function traiterUn(publicId: string, charge: Charge): Promise<void> {
       lignes_resume_ordre: [...lignes],
       images_attendues: resultat.imagesAttendues,
       descriptions_attendues: resultat.descriptionsAttendues,
+      offres_bloquees: resultat.offresBloquees, // lues par la vérification du même jour (amendement 81)
       budget: { enseigne: resultat.enseigne, pris: resultat.budgetPris },
       images_actives: charge.imagesActives,
     };
