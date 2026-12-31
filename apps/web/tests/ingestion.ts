@@ -411,6 +411,31 @@ check("verrou du jour lisible", Array.isArray((await appeler("GET", "/runs/jour"
 check("série et « Autre » lisibles", (await appeler("GET", "/series")).status === 200 && (await appeler("GET", "/autres")).status === 200);
 check("sources retirées : écriture puis lecture", (await appeler("PUT", "/sources-retirees/ingtest", { accessible: true, detail: "essai" })).status === 200 && (await appeler("GET", "/sources-retirees/ingtest")).json?.etat?.accessible === true);
 check("candidats de vérification lisibles", (await appeler("GET", "/verifications")).status === 200);
+{
+  // DIAM-1 (amendement 81) : dépôt qui bloque des expirations, vérification du même jour, le tout par l'API.
+  await pool.query("insert into enseignes (slug, nom) values ('diamantine', 'Diamantine Maroc') on conflict do nothing");
+  const lienD = (n: number) => `https://diamantine.com/fr/djellaba/${80000 + n}-1-essai-api.html`;
+  const nettoyer = async () => {
+    await pool.query("delete from verifications_liens where deal_id in (select id from deals where lien like '%-1-essai-api.html')");
+    await pool.query("delete from deals where lien like '%-1-essai-api.html'");
+  };
+  await nettoyer();
+  await pool.query(
+    `insert into deals (public_id, titre, enseigne_id, categorie, type, prix_promo, prix_normal, lien, statut, vu_le)
+     select translate(lpad((80000 + g)::text, 10, '0'), '01', 'zy'), 'Djellaba essai api ' || g, (select id from enseignes where slug = 'diamantine'), 'Mode', 'en_ligne', 399, 799,
+            'https://diamantine.com/fr/djellaba/' || (80000 + g) || '-1-essai-api.html', 'publie', now() - interval '1 day' from generate_series(1, 4) g`
+  );
+  const releves = [1, 2, 3, 4].map((n) => ({ titre: `Djellaba essai api ${n}`, prix: 799, prixNormal: null, lien: lienD(n), dateFin: null, categorie: "Mode", disponible: true }));
+  const depot = await appeler("POST", `/runs/${RUN + 40}/depots`, { source: "diamantine", archive: [], trace: { lus: 4, plafondAtteint: false, interrompu: false, enseigne: "diamantine", releves }, images_actives: false });
+  const e = await attendreEtat(depot.json?.id, ["termine", "echoue"], 30_000);
+  const lus = await appeler("GET", "/verifications");
+  const candidats = ((lus.json?.candidats ?? []) as Record<string, unknown>[]).filter((d) => d.source === "diamantine");
+  check("DIAM-1 : 4 expirations bloquées, 4 candidates le jour même", e?.etat === "termine" && candidats.length === 4 && candidats.every((d) => d.motif_jour === "expiration_bloquee"), { e, candidats });
+  const decisions = candidats.map((deal) => ({ deal, reponse: { code: 200, urlFinale: deal.lien }, offre: { disponible: true, prix: 799, barre: null }, decision: "promo_terminee", verifieLe: new Date().toISOString() }));
+  const r = await appeler("POST", "/verifications", { verifications: decisions });
+  check("DIAM-1 : décisions appliquées, les 4 offres expirent", r.status === 200 && r.json?.expirations === 4, r);
+  await nettoyer();
+}
 const enLigne = await appeler("GET", "/verifications?en_ligne=ingtest");
 check("SRC-6 : offres en ligne d'une source, [lien, prix]", enLigne.status === 200 && Array.isArray(enLigne.json?.en_ligne) && enLigne.json.en_ligne.every((x: unknown[]) => typeof x[0] === "string" && typeof x[1] === "number"), enLigne);
 check("SRC-6 : source mal formée → 400", (await appeler("GET", "/verifications?en_ligne=A%20B")).status === 400);

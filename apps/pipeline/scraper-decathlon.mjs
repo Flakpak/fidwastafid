@@ -61,6 +61,11 @@ export function pageEstDecathlon(html) {
   return motifRejet(html) === null;
 }
 
+/**
+ * Nature d'un produit vendu par Decathlon lui-même, dans les données de la page : « parapharmacie » y est un rayon (crème,
+ * baume), pas le signe d'un autre site (lot DIAM-1). Partout ailleurs, et pour un autre vendeur, le mot reste un signe.
+ */
+const NATURE_DECATHLON = /"nature"\s*:\s*"parapharmacie"(?=\s*,\s*"sellerName"\s*:\s*"Decathlon"\s*[,}])/gi;
 const MARQUEUR_ETRANGER = /universparadiscount|parapharmacie|doppelherz|PrestaShop-[0-9a-f]{6}=/i;
 const AUTOUR = 80;
 
@@ -70,7 +75,8 @@ export function motifRejet(html) {
   const motifs = [];
   const titre = (html.match(/<title>([^<]*)<\/title>/i) || ["", ""])[1];
   if (!/decathlon/i.test(titre)) motifs.push(uneLigne(titre) ? `titre sans « Decathlon » : « ${uneLigne(titre).slice(0, AUTOUR)} »` : "titre absent");
-  const m = MARQUEUR_ETRANGER.exec(html);
+  // Masquée à longueur égale : la position du signe, et donc l'extrait du journal, restent justes.
+  const m = MARQUEUR_ETRANGER.exec(html.replace(NATURE_DECATHLON, (t) => " ".repeat(t.length)));
   if (m) {
     const extrait = html.slice(Math.max(0, m.index - AUTOUR), m.index + m[0].length + AUTOUR);
     // Valeur d'un cookie PrestaShop (session d'un tiers) : jamais au journal.

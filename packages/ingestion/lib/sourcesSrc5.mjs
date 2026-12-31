@@ -55,6 +55,9 @@ export const SOURCES_SRC5 = {
     categorieDefaut: "Mode",
     // Pas de page de promotions dédiée : l'accueil en tient lieu (SRC-4).
     entrees: ["https://diamantine.com/fr/"],
+    // PrestaShop 1.7.6 : « Accept-Language: fr-FR » vaut pour lui un visiteur en France, et il retire la TVA marocaine.
+    // L'en-tête n'est donc pas envoyé, et chaque page doit prouver que ses prix sont toutes taxes comprises (81ᵉ amendement).
+    prixTtcExige: true,
   },
   "yves-rocher": {
     nom: "Yves Rocher",

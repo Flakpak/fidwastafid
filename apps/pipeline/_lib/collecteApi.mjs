@@ -218,7 +218,7 @@ export async function lireSeries(api, limite) {
 /** Vérification des disparus : candidats rendus en objets par l'API, reconstruits en Map comme chargerCandidats. */
 export async function lireCandidats(api) {
   const j = (await api.get(`${RACINE}/verifications`)).json;
-  return { candidats: j.candidats, totalCandidats: j.total_candidats, auDela: j.au_dela ?? {}, actifs: new Map(Object.entries(j.actifs ?? {})), temoins: new Map(Object.entries(j.temoins ?? {})) };
+  return { candidats: j.candidats, totalCandidats: j.total_candidats, auDela: j.au_dela ?? {}, nonVerifiables: j.non_verifiables ?? {}, actifs: new Map(Object.entries(j.actifs ?? {})), temoins: new Map(Object.entries(j.temoins ?? {})) };
 }
 
 /** Offres déjà en ligne d'une source : Map lien → prix. Null si le site en service ne connaît pas encore cette lecture. */

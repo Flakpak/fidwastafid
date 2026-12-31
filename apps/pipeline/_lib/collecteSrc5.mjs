@@ -17,6 +17,8 @@ import { prixDepuisCentimes, dateFinDepuisISO } from "./wooStoreApi.mjs";
 import { decoderEntitesHtml } from "../entites-html.mjs";
 import { categorieParRayon } from "./sourcesSrc6.mjs";
 import { termeNonNeuf } from "./produitNeuf.mjs";
+import { listeToutesTaxes } from "./lecteursProduit.mjs";
+import { MOTIF_HORS_TAXE } from "@fidwastafid/ingestion/lib/prixTtc.mjs";
 
 const positif = (v) => {
   if (v === null || v === undefined || v === "") return null;
@@ -456,7 +458,12 @@ export function parsePrestashop(html, source, cfg, urlPage) {
     deals.push({ titre: l.titre, prix_promo: prix, prix_normal: l.barre, categorie, rayon: origines.join(SEPARATEUR_ORIGINES) || null, description: null, photo_url: l.photo, lien: l.lien, date_fin: null, disponible, ...(etat ? { etat_affiche: etat } : {}) });
   });
   const suivante = $("link[rel=next]").attr("href") || $("a.next, a[rel=next]").first().attr("href") || null;
-  return { deals, rejets, releves, lus, suivante: suivante ? new URL(suivante, urlPage).href : null };
+  const suite = suivante ? new URL(suivante, urlPage).href : null;
+  // 81ᵉ amendement : sans preuve de prix toutes taxes comprises, rien ne sort de la page, ni offre ni relevé de prix.
+  if (cfg.prixTtcExige && lus > 0 && !listeToutesTaxes(html, releves.map((r) => r.prixNormal ?? r.prix))) {
+    return { deals: [], rejets: Array.from({ length: lus }, () => ({ nom: source, raison: MOTIF_HORS_TAXE })), releves: [], lus, suivante: suite, horsTaxe: lus };
+  }
+  return { deals, rejets, releves, lus, suivante: suite };
 }
 
 /**
