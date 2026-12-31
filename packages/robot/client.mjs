@@ -59,8 +59,8 @@ export const REESSAIS_MAX = 2;
 /** Attente après un 429 ou un 503 sans Retry-After lisible. */
 export const ATTENTE_SANS_RETRY_AFTER_MS = 10_000;
 /**
- * Plafond des attentes demandées par les sites (429, 503), au total pour toute la collecte : le job
- * GitHub s'arrête à 45 minutes. L'attente normale (une seconde, Crawl-delay) n'y compte pas.
+ * Plafond des attentes demandées par les sites (429, 503), au total pour toute la collecte : les jobs
+ * GitHub ont une limite (pipeline-quotidien.yml). L'attente normale (une seconde, Crawl-delay) n'y compte pas.
  */
 export const PLAFOND_ATTENTES_MS = 8 * 60 * 1000;
 /** Durée de vie maximale d'un robots.txt lu. */
@@ -221,6 +221,7 @@ async function suivre(url, envoyer, options, avant) {
  * `plafondAttentesMs` : total des attentes de ce genre, tous hôtes et tous
  * processus du run confondus (partagé par `dossierHotes`).
  * `plafondAttentesRobotsMs` : total des attentes avant une seconde tentative de robots.txt, pour le job `job`.
+ * `fichierIncidents` : nom du fichier des incidents dans `dossier` ; un autre nom les garde hors du message de fin de collecte.
  * `limitesRefus` : { octetsMax, delaiMs } de la lecture d'une page de refus (tests).
  * `delaiMinMs` : délai minimal entre deux envois vers un même hôte (un délai
  * plus long s'ajoute en amont, ou dans `observateur.avant`).
@@ -240,6 +241,7 @@ export function creerClient({
   essaiSansSignature = false,
   budgetMs = BUDGET_SOURCE_MS,
   limitesRefus = {},
+  fichierIncidents = "incidents.jsonl",
   plafondAttentesMs = PLAFOND_ATTENTES_MS,
   plafondAttentesRobotsMs = PLAFOND_ATTENTES_ROBOTS_MS,
   job = "run",
@@ -260,14 +262,14 @@ export function creerClient({
   const signaler = (incident) => {
     incidents.push(incident);
     console.error(`::error::robots — ${incident.type} : ${incident.detail}`);
-    if (base) appendFileSync(join(base, "incidents.jsonl"), JSON.stringify(incident) + "\n");
+    if (base) appendFileSync(join(base, fichierIncidents), JSON.stringify(incident) + "\n");
   };
 
   /** Constats des refus, à part des incidents : ils les expliquent, ils n'en ajoutent pas. */
   const constats = [];
   const noterConstat = (constat) => {
     constats.push(constat);
-    if (base) appendFileSync(join(base, "incidents.jsonl"), JSON.stringify({ type: "cause", detail: `${constat.adresse} (${constat.resume})`, constat }) + "\n");
+    if (base) appendFileSync(join(base, fichierIncidents), JSON.stringify({ type: "cause", detail: `${constat.adresse} (${constat.resume})`, constat }) + "\n");
   };
   /** Lit la réponse d'un refus. Ne lève jamais : l'arrêt du site ne dépend pas de cette lecture. */
   const lireRefus = async (res, url) => {
@@ -514,7 +516,7 @@ export function creerClient({
     if (regles.injoignable) signaler({ type: "injoignable", detail: `${origine}/robots.txt (${regles.injoignable})` });
     // Rien n'est perdu, mais une source qui faiblit doit se voir : dite au message de fin de collecte.
     if (regles.secondeTentative && base) {
-      appendFileSync(join(base, "incidents.jsonl"), JSON.stringify({ type: "seconde_tentative", detail: `${origine}/robots.txt (${regles.secondeTentative})` }) + "\n");
+      appendFileSync(join(base, fichierIncidents), JSON.stringify({ type: "seconde_tentative", detail: `${origine}/robots.txt (${regles.secondeTentative})` }) + "\n");
     }
     return regles;
   }

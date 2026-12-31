@@ -23,7 +23,7 @@ const REGLES = [
   [/^ops\/.*\.(mjs|js|ts)$/, ["qualite"]],
   [/^ops\/caddy\/|^ops\/vps\/(verifier|provision)\.sh$|^ops\/vps\/etc\/(Caddyfile-fws|compose-fws\.yml)$|^ops\/vps\/ci\/caddy-/, ["caddy"]],
   // « Coupure » : seulement si Caddy change réellement (image, Caddyfile, Compose), ou l'essai lui-même.
-  [/^ops\/caddy\/(Dockerfile|version\.env|modules-a-relever\.txt|[\w-]+\.sh)$|^ops\/vps\/etc\/(Caddyfile-fws|compose-fws\.yml)$|^ops\/vps\/ci\/caddy-(coupure\.sh|image\.sh|faux-site\.py)$/, ["coupure"]],
+  [/^ops\/caddy\/(Dockerfile|version\.env|modules-a-relever\.txt|[\w-]+\.sh)$|^ops\/vps\/etc\/(Caddyfile-fws|compose-fws\.yml)$|^ops\/vps\/ci\/caddy-(coupure\.sh|image\.sh|port443\.sh|faux-site\.py)$/, ["coupure"]],
   // lus par ops/vps/ci/recette-ingestion-test.sh (essai d'intégration) et par l'essai de l'image du site
   [/^ops\/vps\/etc\/(base-droits|recette-anonymiser|recette-ingestion)\.sql$|^ops\/vps\/ci\/recette-ingestion-test\.sh$/, ["integration"]],
   [/^ops\/vps\/ci\/web-demarrage-test\.sh$/, ["image"]],

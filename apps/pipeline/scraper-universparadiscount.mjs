@@ -32,6 +32,7 @@
 
 import { mkdirSync } from "node:fs";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
+import { avecAccueil } from "./_lib/accueil.mjs";
 import { requeter } from "./robots.mjs";
 import { creerSignaux } from "./_lib/evenementsCollecte.mjs";
 import { pathToFileURL } from "node:url";
@@ -187,14 +188,16 @@ async function main() {
   // Événements (amendement 63) : titres explicites seulement, aucune requête de plus ; null hors fenêtre ou si le marquage est coupé.
   const signaux = creerSignaux(ENSEIGNE);
   signaux?.titres(releves);
-  ecrireArchiveEtTrace(fichierSortie, deals, {
+  const trace = {
     lus: extraits.length + rejets.length,
     plafondAtteint: false,
     interrompu: false,
     enseigne: ENSEIGNE,
     releves,
     ...(signaux ? { evenements: signaux.champ() } : {}),
-  });
+  };
+  // Accueil déjà lu (c'est la seule page de la source) : ses libellés sont relevés sans requête (amendement 75).
+  ecrireArchiveEtTrace(fichierSortie, deals, await avecAccueil(ENSEIGNE, trace, { lues: { accueil: html, promotions: new Set() } }));
 
   console.log(`\n✅ ${deals.length} deal(s) Univers Para Discount retenu(s)`);
   console.log(`→ Archive : ${fichierSortie}`);

@@ -22,6 +22,7 @@ import { extraireDescription } from "./fiche-produit.mjs";
 import { resoudreFichierArgument } from "./argv.mjs";
 import { sourceDepuisFichier } from "./_lib/pipelineRuns.mjs";
 import { lireTrace } from "./_lib/traceScraper.mjs";
+import { completerTrace } from "./_lib/accueil.mjs";
 import { creerBudget } from "./_lib/plafondInsertion.mjs";
 import { noterCausesPhotos } from "./_lib/photosNonLues.mjs";
 import { noterResume } from "./_lib/resumeRun.mjs";
@@ -64,7 +65,8 @@ acces.exigerBase();
 
 const deals = JSON.parse(readFileSync(fichier, "utf8"));
 // Trace de passage du scraper (lot SEO-2e) : exigée, sans elle le run échoue.
-const trace = lireTrace(fichier);
+// Accueil de l'enseigne, après son catalogue (amendement 75) : trace inchangée hors fenêtre ou marquage coupé, jamais bloquant.
+const trace = await completerTrace(sourceDepuisFichier(fichier), fichier, lireTrace(fichier));
 
 /** Mode « api » : dépôt, attente du traitement, puis images et descriptions (jamais bloquantes, toujours comptées). */
 async function executerApi() {

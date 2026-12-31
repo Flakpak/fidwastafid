@@ -20,6 +20,7 @@
 import { mkdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { ecrireArchiveEtTrace } from "./_lib/traceScraper.mjs";
+import { avecAccueil, creerPagesLues, LUS_A_LA_COLLECTE } from "./_lib/accueil.mjs";
 import { DISPARUE, requeter, delais, creerBudgetTemps, noterDegradee } from "./robots.mjs";
 import { SOURCES_SRC5 } from "./_lib/sourcesSrc5.mjs";
 import { SOURCES_SRC6 } from "./_lib/sourcesSrc6.mjs";
@@ -370,6 +371,13 @@ export async function chargerDejaEnLigne(source, { acces = null } = {}) {
   }
 }
 
+/** Lecteur qui note au passage l'accueil et la page de promotions ; `attendus` (404 d'une fiche disparue) passe tel quel. */
+export const noterPages = (lire, pages) => async (url, accept, attendus) => {
+  const corps = await lire(url, accept, attendus);
+  pages.noter(url, corps);
+  return corps;
+};
+
 /** Lecteur réseau : texte du corps ; Woo : { corps, totalPages }. */
 function lecteurReseau(cfg) {
   return async (url, accept, attendus) => {
@@ -436,7 +444,10 @@ async function main() {
   const simulation = options.includes("--simulation");
   const debut = Date.now();
   const budget = creerBudgetTemps(cfg.budgetMs ? { budgetMs: cfg.budgetMs } : {});
-  const lire = lecteurReseau(cfg);
+  const lireReseau = lecteurReseau(cfg);
+  // Accueil et page de promotions notés au passage (amendement 75) : jamais lus deux fois.
+  const pages = creerPagesLues(source);
+  const lire = noterPages(lireReseau, pages);
   // Événements (amendement 63) : null hors fenêtre ou EVENEMENTS_MARQUAGE=off, la collecte est alors inchangée.
   const signaux = creerSignaux(source);
   let etat;
@@ -487,7 +498,9 @@ async function main() {
   mkdirSync("extractions", { recursive: true });
   const horodatage = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
   const fichierSortie = `extractions/${horodatage}_${source}.json`;
-  ecrireArchiveEtTrace(fichierSortie, deals, trace);
+  // Les autres sources lisent l'accueil à l'insertion (insert-deals.mjs).
+  const traceFinale = LUS_A_LA_COLLECTE.has(source) ? await avecAccueil(source, trace, { lues: pages.lues, debut }) : trace;
+  ecrireArchiveEtTrace(fichierSortie, deals, traceFinale);
   console.log(`→ Archive : ${fichierSortie}`);
   console.log(`→ Prochaine étape : node insert-deals.mjs ${fichierSortie}`);
 }
