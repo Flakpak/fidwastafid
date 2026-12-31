@@ -42,6 +42,19 @@ que le fichier est chiffré, sans le déchiffrer.
    Adapter le chemin si le dossier est ailleurs. La première exécution construit l'image
    (une à deux minutes) ; une mise à jour du script reconstruit l'image d'elle-même.
 
+## Changer la version d'Alpine (SEC-AUTO-2)
+
+Alpine 3.21 n'est plus maintenue depuis le 01/11/2026 ; les deux images passent à la 3.25 (maintenue jusqu'au 01/11/2028).
+Essais avant toute copie : `bash ops/nas/tests/lancer-tests.sh` et `bash ops/nas/tests/test-base-image.sh`.
+
+Sur le NAS, une seule action : remplacer `Dockerfile` et `Dockerfile.base` dans `/volume1/docker/fidwastafid-sauvegarde/`, après avoir
+gardé les anciens sous `Dockerfile.avant` et `Dockerfile.base.avant`. Les deux tâches du Planificateur reconstruisent l'image à leur
+prochain passage (une à deux minutes, Internet nécessaire). Les lancer une fois à la main et vérifier le code 0 et `journal.log`.
+
+Retour arrière : remettre les deux anciens fichiers sous leur nom, puis relancer les deux tâches. L'ancienne image est reconstruite ;
+les sauvegardes déjà rangées ne sont jamais touchées. Point qu'un essai sur le poste ne prouve pas : le noyau du NAS est ancien ; un
+outil récent peut y refuser de démarrer. Le premier passage à la main le montre tout de suite.
+
 ## Restaurer depuis le NAS
 
 Copier le fichier `.sql.gz.gpg` voulu sur le poste, puis, avec la phrase `BACKUP_PASSPHRASE`
