@@ -796,6 +796,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 77 — Rattrapage d'une source muette.** Il complète le soixante-seizième. Quand le robots.txt d'une source n'a pas répondu aux deux tentatives d'une collecte, la source est relue une fois le même jour, après la collecte, depuis une autre machine du même service, par le même robot déclaré et signé. Un refus, un défi ou toute autre réponse du site ne donne jamais lieu à un rattrapage. Si la source reste muette, elle est signalée comme telle.
 
+**Quatre-vingt-unième amendement.** Quand les expirations prévues d'une source dépassent 25 % de ses offres en ligne, elles ne sont plus seulement bloquées : le même jour, la vérification des offres disparues ouvre la fiche de chaque offre concernée. Une fiche lue qui montre un prix plein, une rupture ou un produit retiré fait expirer l'offre. Une fiche illisible ou une réponse douteuse la conserve et déclenche une alerte. Aucune liste n'est à valider à la main. Un prix affiché chez nous est toujours toutes taxes comprises : si la source ne donne qu'un prix hors taxe, l'offre n'est ni publiée ni mise à jour, et la cause est signalée.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
