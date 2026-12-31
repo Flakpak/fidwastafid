@@ -178,7 +178,7 @@ for (const produit of PRODUITS_PRIX) {
   check(`${produit} : images avec alt et dimensions`, (h.match(/<img[^>]*>/g) ?? []).every((i) => /alt=/.test(i) && /width="\d+"/.test(i) && /height="\d+"/.test(i)));
   const ids = [...h.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   check(`${produit} : identifiants uniques, étiquettes résolues`, new Set(ids).size === ids.length && [...h.matchAll(/aria-labelledby="([^"]+)"/g)].every((m) => ids.includes(m[1])));
-  check(`${produit} : arabe avec lang et dir`, /<p lang="ar-MA" dir="rtl"/.test(h) && (h.includes("شوف الدييل") ? /lang="ar-MA"[^>]*>شوف الدييل/.test(h) : false));
+  check(`${produit} : arabe avec lang et dir`, /<p lang="ar-MA" dir="rtl"/.test(h) && (h.includes("شوف العرض") ? /lang="ar-MA"[^>]*>شوف العرض/.test(h) : false));
   egal(`${produit} : guides en nouvel onglet`, compter(h, /target="_blank" rel="noopener" class="px-lien"/g), 2);
   const jsons = [...h.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]!));
   egal(`${produit} : données structurées`, jsons.map((j) => j["@type"]), ["BreadcrumbList", "ItemList"]);

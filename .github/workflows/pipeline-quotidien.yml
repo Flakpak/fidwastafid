@@ -191,6 +191,8 @@ jobs:
     # `actions: read` : lire l'artefact de l'inventaire Bringo (SOURCES-2), avec le seul jeton du run.
     env:
       RATTRAPAGE_DIFFERE: "oui"
+      # SOLDES-2 : temps total des accueils dans ce job, pour rester sous sa limite ; épuisé, les suivants attendent demain.
+      ACCUEILS_MAX_S: "180"
     outputs:
       muettes: ${{ steps.muettes.outputs.liste }}
     permissions:
@@ -1775,6 +1777,7 @@ jobs:
     env:
       RATTRAPAGE_DIFFERE: "oui"
       ATTENTES_ROBOTS_MAX_MIN: "4"
+      ACCUEILS_MAX_S: "60"
     outputs:
       muettes: ${{ steps.muettes.outputs.liste }}
     permissions:
@@ -2191,6 +2194,7 @@ jobs:
     env:
       RATTRAPAGE_DIFFERE: "oui"
       ATTENTES_ROBOTS_MAX_MIN: "2"
+      ACCUEILS_MAX_S: "90"
     outputs:
       muettes: ${{ steps.muettes.outputs.liste }}
     permissions:
@@ -2336,6 +2340,8 @@ jobs:
     env:
       # Trois sources muettes au plus attendent leur seconde tentative de robots.txt.
       ATTENTES_ROBOTS_MAX_MIN: "6"
+      # SOLDES-2 : accueils des sources rattrapées, pris sur les 18 minutes de lectures (rattraper.mjs).
+      ACCUEILS_MAX_S: "60"
     outputs:
       reste: ${{ steps.decision.outputs.reste }}
       limite: ${{ steps.decision.outputs.limite }}
@@ -2469,6 +2475,8 @@ jobs:
     env:
       # Trois sources muettes au plus attendent leur seconde tentative de robots.txt.
       ATTENTES_ROBOTS_MAX_MIN: "6"
+      # SOLDES-2 : accueils des sources rattrapées, pris sur les 18 minutes de lectures (rattraper.mjs).
+      ACCUEILS_MAX_S: "60"
     permissions:
       actions: read
       contents: read

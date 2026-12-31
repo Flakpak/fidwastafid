@@ -145,7 +145,8 @@ export function textesEvenement(evenement: HubEvenement, aujourdhui: string): { 
   const edition = editionEnCours(evenement, aujourdhui);
   if (edition) return { titre: enSaison.titre(anneeEdition(edition)), intro: enSaison.intro };
   const annee = anneeProchaineEdition(evenement, aujourdhui);
-  return annee === null ? generiques : { titre: horsSaison.titre, intro: horsSaison.intro(annee) };
+  if (annee === null) return generiques;
+  return { titre: typeof horsSaison.titre === "function" ? horsSaison.titre(annee) : horsSaison.titre, intro: horsSaison.intro(annee) };
 }
 
 /** Titre principal (H1) d'une page événement : le nom, ou le titre validé quand le hub le demande. */

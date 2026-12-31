@@ -95,6 +95,7 @@ export type OptionsClient = {
   plafondAttentesRobotsMs?: number;
   job?: string;
   /** Lecture d'une page de refus (tests). */
+  fichierIncidents?: string;
   limitesRefus?: { octetsMax?: number; delaiMs?: number };
   maintenant?: () => number;
   delaiMinMs?: number;

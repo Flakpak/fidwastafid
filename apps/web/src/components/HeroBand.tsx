@@ -1,110 +1,109 @@
 import Link from "next/link";
-import { HeroArabicTypewriter } from "./HeroArabicTypewriter.js";
+import { FACES, type Langue } from "../lib/textesAccueil.js";
 import { buttonClasses } from "./Button.js";
-
-/**
- * Contenu RESTAURÉ à l'identique depuis main (correction de périmètre du
- * 26/07/2026) : le lot 4 avait remplacé ces trois étapes par une baseline, deux
- * boutons et des chiffres d'audience — tout cela venait du remplissage de la
- * maquette, pas du produit. Voir CONTRAT-V1 §8, règle 5 : une maquette est une
- * référence VISUELLE, jamais une source de contenu.
- */
-const STEPS = [
-  {
-    num: 1,
-    titreFr: "Tu déniche une لهميزة",
-    titreAr: "لقيتي لهميزة ديالك؟",
-    desc: "En faisant tes courses en magasin ou en ligne — si ça t'a fait économiser, ça peut faire économiser tout le monde.",
-  },
-  {
-    num: 2,
-    titreFr: "Tu la partages en 30 sec",
-    titreAr: "شاركها مع الجماعة",
-    desc: "Prix, magasin, ville — c'est tout ce qu'il faut. Notre équipe vérifie et publie. Ton deal aide des centaines de personnes à faire les mêmes économies.",
-  },
-  {
-    num: 3,
-    titreFr: "La communauté vote",
-    titreAr: "الجماعة تقيّم",
-    desc: "ربح = deal intéressant, fonce. خسارة = à éviter. Les meilleures لهميزات remontent en tête — plus tu partages, plus tu construis ta réputation.",
-  },
-];
+import { HeroAlternance } from "./HeroAlternance.js";
 
 /**
  * Motif zellige — ornement de marque (CONTRAT-V1 §8, règle 4 : c'est l'un des
  * deux seuls emplacements où le `safran` est autorisé, avec le logotype).
  * Purement décoratif, donc `aria-hidden` ; masqué en mobile, où il n'y a pas
- * la place et où il concurrencerait le texte.
+ * la place. Il occupe la place laissée libre à côté du titre et ne passe donc
+ * derrière aucun texte, dans les deux langues. `id` : un motif par face, car
+ * une face cachée ne doit pas porter le motif de l'autre.
  *
  * Attributs de présentation SVG uniquement, jamais de prop `style` : le CSP
  * (middleware.ts) n'autorise `style-src` que par nonce, qui ne s'applique pas
  * à l'attribut HTML `style`.
  */
-function MotifZellige() {
+function MotifZellige({ id }: { id: string }) {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 200 200"
-      className="pointer-events-none absolute -top-8 -right-12 hidden h-[330px] w-[330px] opacity-55 md:block"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <defs>
-        <pattern id="zellige" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <path d="M22 3 41 22 22 41 3 22Z" fill="none" stroke="#b07c2a" strokeWidth="1.1" opacity="0.45" />
-          <circle cx="22" cy="22" r="5" fill="none" stroke="#2f6b57" strokeWidth="0.9" opacity="0.38" />
-        </pattern>
-      </defs>
-      <rect width="200" height="200" fill="url(#zellige)" />
-    </svg>
+    <div className="pointer-events-none relative hidden min-w-0 flex-1 md:block" aria-hidden="true">
+      <div className="absolute -top-8 -bottom-5 start-0 -end-8 opacity-55">
+        <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id={id} width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(1.65)">
+              <path d="M22 3 41 22 22 41 3 22Z" fill="none" stroke="#b07c2a" strokeWidth="1.1" opacity="0.45" />
+              <circle cx="22" cy="22" r="5" fill="none" stroke="#2f6b57" strokeWidth="0.9" opacity="0.38" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill={`url(#${id})`} />
+        </svg>
+      </div>
+    </div>
   );
 }
 
 /**
- * Bandeau hero — porté depuis HeroBand (index.html racine, v1). Composant
- * serveur : seule la tagline arabe (typewriter) hydrate, cf.
- * HeroArabicTypewriter. Le popup mobile "bottom sheet" de v1 n'est pas
- * repris — ce bandeau reste inline à toutes les tailles, restylé en
- * responsive (v1 ne le masque pas non plus en mobile, seule la sidebar
- * disparaît).
- *
- * Charte Tadelakt (CONTRAT-V1 §8) : champ `accent-soft` — un plâtre très
- * légèrement teinté, pas un aplat vert — motif zellige en filigrane, segment
- * de titre en `accent`. Le CONTENU (titre, trois étapes, sous-titres arabes,
- * descriptions) est celui d'origine : seul le traitement visuel change.
+ * Tailles par langue : à corps égal, Scheherazade New se lit plus petit que la
+ * police latine ; l'arabe est donc agrandi, y compris à 360 px.
  */
-export function HeroBand() {
-  return (
-    <div className="relative overflow-hidden bg-accent-soft border border-border rounded-2xl p-6 md:p-8 mb-4">
-      <MotifZellige />
+const STYLES = {
+  fr: {
+    titre: "text-xl md:text-[22px] leading-tight",
+    sousTitre: "text-sm font-semibold",
+    etape: "text-[13px]",
+    texte: "text-xs font-semibold leading-relaxed mt-1",
+  },
+  ar: {
+    titre: "font-arabic text-[26px] md:text-[29px] leading-tight",
+    sousTitre: "font-arabic text-xl leading-snug",
+    etape: "font-arabic text-lg leading-tight",
+    texte: "font-arabic text-base leading-snug mt-1",
+  },
+} as const;
 
-      <div className="relative mb-5">
-        <h1 className="text-xl md:text-[22px] font-black leading-tight mb-1.5 hero-fr-anim text-ink">
-          Les meilleurs bons plans du Maroc,
-          <br />
-          <span className="text-accent">partagés par la communauté</span>
-        </h1>
-        <HeroArabicTypewriter />
+/** Une face complète. Un seul h1 dans la page, le titre français : le titre arabe est un paragraphe de même apparence. */
+function Face({ langue }: { langue: Langue }) {
+  const { titre, titreAccent, sousTitre, etapes } = FACES[langue];
+  const styles = STYLES[langue];
+  const Titre = langue === "fr" ? "h1" : "p";
+  return (
+    <>
+      <div className="mb-5 flex gap-6">
+        <div>
+          <Titre className={`${styles.titre} font-black mb-1.5 hero-fr-anim text-ink`}>
+            {titre}
+            <br />
+            <span className="text-accent">{titreAccent}</span>
+          </Titre>
+          <p className={`${styles.sousTitre} text-ink-muted`}>{sousTitre}</p>
+        </div>
+        <MotifZellige id={`zellige-${langue}`} />
       </div>
 
-      <div className="relative mb-4 grid grid-cols-1 md:grid-cols-3 gap-2.5 hero-steps-anim">
-        {STEPS.map((step) => (
-          <div key={step.num} className="flex md:block gap-3 items-start bg-surface border border-border rounded-2xl p-3.5 md:p-4">
+      <div className="relative grid grow grid-cols-1 md:grid-cols-3 gap-2.5 hero-steps-anim">
+        {etapes.map((etape, i) => (
+          <div key={etape.titre} className="flex md:block gap-3 items-start bg-surface border border-border rounded-2xl p-3.5 md:p-4">
             <div className="flex items-center gap-2 mb-0 md:mb-2.5">
               <span className="bg-accent text-white w-[26px] h-[26px] rounded-lg flex items-center justify-center text-xs font-black shrink-0">
-                {step.num}
+                {i + 1}
               </span>
             </div>
             <div>
-              <p className="text-[13px] font-black text-ink">{step.titreFr}</p>
-              <p dir="rtl" className="font-arabic text-accent text-base font-bold leading-tight">
-                {step.titreAr}
-              </p>
-              <p className="text-xs text-ink-muted font-semibold leading-relaxed mt-1">{step.desc}</p>
+              <p className={`${styles.etape} font-black text-ink`}>{etape.titre}</p>
+              <p className={`${styles.texte} text-ink-muted`}>{etape.texte}</p>
             </div>
           </div>
         ))}
       </div>
+    </>
+  );
+}
 
+/**
+ * Bandeau hero : deux faces complètes, l'une en français, l'autre en arabe
+ * (CONTRAT-V1, amendement 79). Composant serveur : les deux faces sont dans le
+ * HTML, le français affiché d'abord, y compris sans JavaScript ; seul le cadre
+ * qui les échange hydrate, cf. HeroAlternance. Le bandeau reste inline à
+ * toutes les tailles.
+ *
+ * Charte Tadelakt (CONTRAT-V1 §8) : champ `accent-soft` — un plâtre très
+ * légèrement teinté, pas un aplat vert — motif zellige à côté du titre,
+ * segment de titre en `accent`. Les textes sont dans lib/textesAccueil.ts.
+ */
+export function HeroBand() {
+  return (
+    <HeroAlternance fr={<Face langue="fr" />} ar={<Face langue="ar" />}>
       {/*
        * Ligne de clôture du hero — RÉCUPÉRATION du lot 7 : ces deux entrées
        * vivaient dans le rail desktop supprimé par ce lot, et personne
@@ -149,6 +148,6 @@ export function HeroBand() {
           Le concept Fidwastafid
         </Link>
       </div>
-    </div>
+    </HeroAlternance>
   );
 }

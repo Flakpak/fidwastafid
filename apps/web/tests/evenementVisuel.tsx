@@ -367,11 +367,15 @@ check("bandeau : aria-hidden, défilement ev-defile (figé sous reduced-motion),
 check("hors édition : remises de décor = vraies remises des promos de la page", JSON.stringify(remisesBandeau(parRemise(DEALS))) === "[60,60,55,40,30,20]");
 
 // Accueil : la carte remplace le bloc en 3 étapes pendant la période de l'événement.
-const BLOC = "partagés par la communauté</span>";
+const BLOC = "du nouveau chaque jour</span>";
 const accueil = (j: string) => renderToStaticMarkup(<HeroAccueil carte={evenementEnVue(j) ? propsCarte(j) : null} />);
 for (const [j, cas] of [["2027-01-25", "J-14 (Ramadan)"], ["2026-11-27", "pendant l'édition Black Friday"]] as const) {
   const h = accueil(j);
   check(`accueil ${cas} : carte présente, bloc en 3 étapes absent, H1 conservé pour lecteur d'écran`, h.includes("Voir les promos") && !h.includes(BLOC) && !h.includes("La communauté vote") && /<h1 class="sr-only">/.test(h));
+}
+for (const j of ["2027-01-25", "2026-11-27"]) {
+  const titres = [...accueil(j).matchAll(/<h1[^>]*>(.*?)<\/h1>/gs)].map((m) => m[1]);
+  check(`accueil ${j}, pendant un événement : un seul h1, au texte exact`, titres.length === 1 && titres[0] === "Les meilleurs bons plans du Maroc, du nouveau chaque jour");
 }
 const horsPeriode = accueil("2026-12-03");
 check("accueil hors période (03/12/2026) : bloc en 3 étapes présent, aucune carte", evenementEnVue("2026-12-03") === null && horsPeriode.includes(BLOC) && horsPeriode.includes("La communauté vote") && !horsPeriode.includes("Voir les promos"));
@@ -572,7 +576,11 @@ console.log("\nEV-PAGES — deux blocs, filtres de catégorie, soldes d'hiver");
 
   const sh = evenementParSlug("soldes-hiver")!;
   const horsSaison = textesEvenement(sh, "2026-12-16");
-  check("soldes d'hiver hors saison : titre validé", horsSaison.titre === "Soldes d'hiver au Maroc");
+  check("soldes d'hiver hors saison : titre validé", horsSaison.titre === "Soldes d'hiver 2027 au Maroc");
+  check("soldes d'hiver hors saison : même année dans le titre et l'introduction, toute l'année", ["2026-12-29", "2027-01-31", "2027-02-01", "2027-12-31"].every((j) => {
+    const x = textesEvenement(sh, j);
+    return x.titre.match(/20\d\d/)![0] === x.intro.match(/20\d\d/)![0];
+  }) && textesEvenement(sh, "2027-02-01").titre === "Soldes d'hiver 2028 au Maroc");
   check("soldes d'hiver hors saison : intro validée, année suivante", horsSaison.intro === "Les soldes d'hiver commencent en général début janvier 2027, à des dates fixées par chaque enseigne. En attendant, voici les bons plans du moment.");
   check("soldes d'hiver : année de la prochaine édition (janvier, puis février)", textesEvenement(sh, "2027-01-10").intro.includes("janvier 2027,") && textesEvenement(sh, "2027-02-01").intro.includes("janvier 2028,"));
   const shEdition = { ...sh, editions: [{ debut: "2027-01-02", fin: "2027-01-31", jourJ: "2027-01-02", darija: null, messagePeuDeDeals: "" }] };
@@ -580,7 +588,7 @@ console.log("\nEV-PAGES — deux blocs, filtres de catégorie, soldes d'hiver");
   check("soldes d'hiver en saison : titre validé", enSaisonSh.titre === "Soldes d'hiver 2027 au Maroc : les bonnes affaires");
   check("soldes d'hiver en saison : intro validée", enSaisonSh.intro === "Les soldes d'hiver repérés chez les enseignes au Maroc, mis à jour chaque jour.");
   check("soldes d'hiver : aucune édition déclarée, aucun jour J", sh.editions.length === 0 && sh.joursJ.length === 0);
-  check("H1 soldes d'hiver = titre validé", h1Evenement(sh, "2026-12-16") === "Soldes d'hiver au Maroc" && /<h1[^>]*>Soldes d&#x27;hiver au Maroc<\/h1>/.test(rendu({ titrePrincipal: h1Evenement(sh, "2026-12-16") }, undefined, sh, null)));
+  check("H1 soldes d'hiver = titre validé", h1Evenement(sh, "2026-12-16") === "Soldes d'hiver 2027 au Maroc" && /<h1[^>]*>Soldes d&#x27;hiver 2027 au Maroc<\/h1>/.test(rendu({ titrePrincipal: h1Evenement(sh, "2026-12-16") }, undefined, sh, null)));
   check("H1 des autres événements inchangé", h1Evenement(bf, "2026-12-16") === "Black Friday" && h1Evenement(ram, "2026-12-16") === "Ramadan");
   check("indexation selon la présence de textes", HUBS_EVENEMENTS.every((e) => etatEvenement(e, "2026-12-16").indexable === (e.textes !== null)) && HUBS_EVENEMENTS.filter((e) => e.textes !== null).map((e) => e.slug).join() === "black-friday,soldes-hiver");
 }

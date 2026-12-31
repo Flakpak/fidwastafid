@@ -16,11 +16,21 @@ export const LIMITE_DISCORD = 2000;
  * Sépare du résumé les ouvertures et fermetures d'édition (clés « edition-… », amendement 63) : elles partent dans
  * leur propre message, car le résumé est le dernier bloc du message de fin de run, le premier coupé à 2 000 caractères.
  */
+// (les alertes de l'accueil des enseignes, amendement 75, sont regroupées : une ligne par libellé, jamais coupée)
+const grouper = (lignes) => {
+  const messages = [];
+  for (const l of lignes.map((x) => x.slice(0, LIMITE_DISCORD))) {
+    if (messages.length && messages.at(-1).length + 1 + l.length <= LIMITE_DISCORD) messages[messages.length - 1] += `\n${l}`;
+    else messages.push(l);
+  }
+  return messages;
+};
 export function separerEditions(resume) {
   const editions = [];
+  const accueils = [];
   const reste = [];
-  for (const [cle, texte] of Object.entries(resume)) (cle.startsWith("edition-") ? editions : reste).push(texte);
-  return { editions: editions.map((t) => t.slice(0, LIMITE_DISCORD)), reste };
+  for (const [cle, texte] of Object.entries(resume)) (cle.startsWith("edition-accueil-") ? accueils : cle.startsWith("edition-") ? editions : reste).push(texte);
+  return { editions: [...editions.map((t) => t.slice(0, LIMITE_DISCORD)), ...grouper(accueils.flatMap((t) => t.split("\n")))], reste };
 }
 
 /** Étapes du workflow de chaque source attendue : [scraping, insertion] (ids dans son job). */

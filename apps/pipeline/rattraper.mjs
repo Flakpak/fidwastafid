@@ -32,10 +32,19 @@ export const commandeCollecte = (source) => {
   return commandeDe(script, args);
 };
 
+/**
+ * L'accueil de l'enseigne (amendement 75) est lu avec la source, une fois, sur cette machine. Il ne peut jamais lui faire perdre son
+ * rattrapage : aucune lecture d'accueil dans les 30 dernières secondes avant LIMITE, et l'insertion garde tout son temps, celui de
+ * l'accueil en plus (ACCUEILS_MAX_S du job, et la dernière page commencée, 15 secondes au plus).
+ */
+const MARGE_ACCUEIL_MS = 30_000;
+const PAGE_ACCUEIL_MS = 15_000;
+export const tempsAccueilMs = (env = process.env) => (Number(env.ACCUEILS_MAX_S) > 0 ? Number(env.ACCUEILS_MAX_S) * 1000 + PAGE_ACCUEIL_MS : 0);
+
 /** Lance un script du pipeline ; sortie recopiée au journal ; arrêté net après `delaiMs`. */
-function executerScript(args, delaiMs) {
+function executerScript(args, delaiMs, env = {}) {
   return new Promise((fini) => {
-    const p = spawn(process.execPath, ["--import", "tsx", ...args], { cwd: ICI, stdio: ["ignore", "pipe", "inherit"] });
+    const p = spawn(process.execPath, ["--import", "tsx", ...args], { cwd: ICI, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "inherit"] });
     let sortie = "";
     let arrete = false;
     const minuteur = setTimeout(() => {
@@ -58,6 +67,7 @@ function executerScript(args, delaiMs) {
  */
 export async function rattraper({ aLire, nonLues = [], dernier = false, limite, machine, dossier, executer = executerScript, maintenant = Date.now, lireArchive = (f) => (existsSync(join(ICI, f)) ? JSON.parse(readFileSync(join(ICI, f), "utf8")) : null) }) {
   let ok = true;
+  const accueils = { ACCUEILS_FIN: String(limite - MARGE_ACCUEIL_MS) };
   const resultats = {};
   const noter = (source, etat) => {
     resultats[source] = etat;
@@ -79,7 +89,7 @@ export async function rattraper({ aLire, nonLues = [], dernier = false, limite, 
       continue;
     }
     console.log(`\n── Rattrapage de ${source}, une seule lecture (${machine.fournisseur}, ${machine.region})`);
-    const { code, sortie, arrete } = await executer(commandeCollecte(source), limite - maintenant());
+    const { code, sortie, arrete } = await executer(commandeCollecte(source), limite - maintenant(), accueils);
     const fichier = [...sortie.matchAll(/^→ Archive : (\S+)\s*$/gm)].at(-1)?.[1];
     const deals = code === 0 && fichier ? lireArchive(fichier) : null;
     if (deals === null) {
@@ -95,7 +105,7 @@ export async function rattraper({ aLire, nonLues = [], dernier = false, limite, 
       continue;
     }
     // Un dépôt commencé n'est pas coupé net à la même seconde que les lectures : deux minutes de plus au plus.
-    const insertion = await executer(commandeDe("insert-deals", [fichier]), Math.max(limite - maintenant(), 0) + 2 * 60_000);
+    const insertion = await executer(commandeDe("insert-deals", [fichier]), Math.max(limite - maintenant(), 0) + 2 * 60_000 + tempsAccueilMs(), accueils);
     noter(source, insertion.code === 0 ? "rattrapee" : "insertion");
   }
   if (dernier) {
