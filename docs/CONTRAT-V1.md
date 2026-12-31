@@ -798,6 +798,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 77 — Rattrapage d'une source muette.** Il complète le soixante-seizième. Quand le robots.txt d'une source n'a pas répondu aux deux tentatives d'une collecte, la source est relue une fois le même jour, après la collecte, depuis une autre machine du même service, par le même robot déclaré et signé. Un refus, un défi ou toute autre réponse du site ne donne jamais lieu à un rattrapage. Si la source reste muette, elle est signalée comme telle.
 
+**Amendement 82 — Page du robot : finalité de recherche.** Il complète le soixante-quatrième. La page /robot dit que le robot indexe les offres pour le moteur de recherche du site et qu'il relève les prix pour leur historique. Les autres textes de la page ne changent pas.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
