@@ -2,10 +2,12 @@
 # fws-deployer — déploiement de l'image web (timer toutes les 2 minutes).
 #   1. résout l'étiquette (main) et VÉRIFIE la signature cosign : identité = workflow web-image.yml sur main ;
 #   2. si le digest est déjà en service (ou vient d'échouer), ne fait rien ;
-#   3. tire l'image PAR DIGEST, la démarre, contrôle /api/sante ;
-#   4. en cas d'échec : retour automatique à l'image précédente + alerte Discord.
+#   3. tire l'image PAR DIGEST ; en échec : nouvel essai à chaque passage, une alerte après 10 minutes, un message à la fin ;
+#   4. image construite AVANT celle en service (ou date illisible) : refusée, une alerte par condensat (DEPLOYEUR-1, amendement 83) ;
+#   5. la démarre, contrôle /api/sante ; en cas d'échec : retour automatique à l'image précédente + alerte Discord.
 # Usage : fws-deployer                       déploiement normal (étiquette main)
-#         fws-deployer --etiquette <nom>     autre étiquette signée (démonstration du retour arrière : test-echec)
+#         fws-deployer --etiquette <nom>     autre étiquette signée, ordre donné à la main : retour en arrière permis
+#                                            (aussi la démonstration du retour arrière : test-echec)
 set -uo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
 ETC=/etc/fidwastafid
@@ -25,10 +27,14 @@ COURANT="$ETAT/image.env"
 . "$(dirname "$0")/fws-github-commun" || { echo "fws-github-commun absent : rien n'est fait" >&2; exit 1; }
 IMAGE="$(github_image web)"
 PRECEDENT="$ETAT/image-precedente.env"
-ECHEC="$ETAT/image-echec"
+ECHEC="$ETAT/image-echec"                       # « condensat sante » : a démarré et échoué au contrôle de santé (rien d'autre)
+REFUSEES="$ETAT/image-refusees"                 # condensats plus anciens que l'image en service, déjà signalés (un par ligne)
+TELECHARGEMENT="$ETAT/image-telechargement"     # « début alerté(0/1) » : téléchargement en échec depuis cette heure
+TELECHARGEMENT_DELAI=600
+MOTIF_DATE='^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:.]+([+-][0-9]{2}:[0-9]{2}|Z)$'
 SANTE=http://127.0.0.1:3000/api/sante
-etiquette=main
-[ "${1:-}" = "--etiquette" ] && { etiquette="${2:?étiquette manquante}"; }
+etiquette=main; manuel=non
+[ "${1:-}" = "--etiquette" ] && { etiquette="${2:?étiquette manquante}"; manuel=oui; }
 [[ "$etiquette" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "étiquette invalide" >&2; exit 2; }
 
 exec 9>"$VERROU"
@@ -57,6 +63,29 @@ attendre_sante() { # secondes
   return 1
 }
 
+date_image() { # image → date de construction en nanosecondes ; code 1 si elle est absente ou illisible
+  local cree ns
+  cree="$(docker image inspect -f '{{.Created}}' "$1" 2>/dev/null)" || return 1
+  [[ "$cree" =~ $MOTIF_DATE ]] || return 1
+  ns="$(date -u -d "$cree" +%s%N 2>/dev/null)" || return 1
+  [[ "$ns" =~ ^[1-9][0-9]{18}$ ]] || return 1
+  echo "$ns"
+}
+telechargement_echec() { # une seule alerte, après 10 minutes d'échec
+  local debut="" alerte_faite="" maintenant; maintenant="$(date +%s)"
+  read -r debut alerte_faite 2>/dev/null < "$TELECHARGEMENT" || true
+  if ! [[ "$debut" =~ ^[0-9]+$ ]]; then debut="$maintenant"; alerte_faite=0; fi
+  if [ "$alerte_faite" != 1 ] && [ $((maintenant - debut)) -ge "$TELECHARGEMENT_DELAI" ]; then
+    "$ALERTE" "❌ Déploiement : téléchargement de l'image du site en échec depuis $(((maintenant - debut) / 60)) minutes. La version en service est gardée, nouvel essai toutes les 2 minutes." && alerte_faite=1
+  fi
+  echo "$debut $alerte_faite" > "$TELECHARGEMENT"
+}
+telechargement_regle() {
+  [ -e "$TELECHARGEMENT" ] || return 0
+  if grep -q ' 1$' "$TELECHARGEMENT"; then alerte "✅ Déploiement : le téléchargement de l'image du site fonctionne de nouveau."; fi
+  rm -f "$TELECHARGEMENT"
+}
+
 # 0. clé de lecture des images (forme inattendue : refus noté, rien n'est touché)
 github_images_connecter || exit 3
 
@@ -78,6 +107,7 @@ nouveau="$IMAGE@$digest"
 actuel="$(grep -m1 '^WEB_IMAGE=' "$COURANT" 2>/dev/null | cut -d= -f2-)"
 if [ "$actuel" = "$nouveau" ]; then
   # déjà en service : on s'assure seulement que le conteneur tourne
+  [ "$manuel" = oui ] || telechargement_regle
   dc up -d --no-recreate web >/dev/null 2>&1 || true
   exit 0
 fi
@@ -87,9 +117,9 @@ if [ "${actuel#*@}" = "$digest" ] && docker pull -q "$nouveau" >/dev/null; then
   journal "même image, nouveau nom : $nouveau (aucun redémarrage)"
   exit 0
 fi
-if [ -s "$ECHEC" ] && [ "$(cat "$ECHEC")" = "$digest" ]; then
-  exit 0   # ce digest a déjà échoué : alerte déjà envoyée, pas de nouvelle tentative tant qu'il ne change pas
-fi
+# ce digest a démarré et échoué au contrôle de santé : alerte déjà envoyée, pas de nouvelle tentative sans ordre donné à la main.
+# Un ancien fichier (condensat seul, écrit aussi après un téléchargement en échec) ne bloque pas.
+if [ "$manuel" = non ] && [ "$(cat "$ECHEC" 2>/dev/null)" = "$digest sante" ]; then exit 0; fi
 
 journal "déploiement de $nouveau"
 docker pull -q "$nouveau" >/dev/null || {
@@ -97,7 +127,27 @@ docker pull -q "$nouveau" >/dev/null || {
   # accès refusé : le condensat n'est PAS noté comme échoué, il sera repris dès que la clé est rétablie
   acces=0; github_image_expliquer "$IMAGE" "$digest" || acces=$?
   [ "$acces" -ne 3 ] || exit 3
-  alerte "❌ Déploiement : téléchargement de l'image en échec (version précédente conservée)."; echo "$digest" > "$ECHEC"; exit 1; }
+  [ "$manuel" = non ] || exit 1
+  telechargement_echec
+  exit 0; }   # nouvel essai au passage suivant ; pas d'unité en échec, donc pas de seconde alerte par fws-sante
+
+if [ "$manuel" = non ]; then
+  telechargement_regle
+  # jamais de retour en arrière involontaire (le registre peut rendre un ancien contenu de :main, 31/12/2026)
+  if [ -n "$actuel" ]; then
+    motif=""
+    if ! date_nouvelle="$(date_image "$nouveau")"; then motif="date de construction illisible"
+    elif ! date_actuelle="$(date_image "$actuel")"; then motif="date de construction de la version en service illisible"
+    elif [ "$date_nouvelle" -lt "$date_actuelle" ]; then motif="plus ancienne que la version en service"; fi
+    if [ -n "$motif" ]; then
+      journal "image refusée ($motif) : $nouveau ; rien n'est changé"
+      if ! grep -qxF "$digest" "$REFUSEES" 2>/dev/null; then
+        "$ALERTE" "⚠️ Déploiement refusé : l'image reçue (${digest:7:12}) est refusée, $motif. La version en service est gardée." && echo "$digest" >> "$REFUSEES"
+      fi
+      exit 0
+    fi
+  fi
+fi
 
 [ -s "$COURANT" ] && cp -f "$COURANT" "$PRECEDENT"
 printf 'WEB_IMAGE=%s\n' "$nouveau" > "$COURANT.tmp" && mv -f "$COURANT.tmp" "$COURANT"
@@ -114,7 +164,7 @@ fi
 # échec : retour à l'image précédente
 journal "santé KO après démarrage de $nouveau : retour arrière"
 docker logs --tail 15 fws-web-1 2>&1 | logger -t fws-deployer || true
-echo "$digest" > "$ECHEC"
+echo "$digest sante" > "$ECHEC"
 if [ -s "$PRECEDENT" ]; then
   cp -f "$PRECEDENT" "$COURANT"
   dc up -d --no-deps --force-recreate web >/dev/null 2>&1

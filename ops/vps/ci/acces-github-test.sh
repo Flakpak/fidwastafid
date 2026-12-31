@@ -229,7 +229,7 @@ paquets nouveaux && [ "$(deployer fws-deployer)" = 0 ] && grep -q '^WEB_IMAGE=gh
 [ "$(deployer fws-deployer)" = 0 ] && [ "$(conteneur)" = "$avant" ] && ok "passage suivant : rien ne bouge" || ko "conteneur recréé après la bascule"
 touch "$S/images-prive"; fws-verifier --acces-github prive > "$S/sortie" 2>&1 && contient "acces_nouveau_image_web_main_sans_cle|OK" && ok "--acces-github prive : nouveaux paquets conformes" || ko "--acces-github après la bascule"; rm "$S/images-prive"
 publier web main version7 fws; [ "$(deployer fws-deployer)" = 0 ] && [ "$(version)" = version7 ] && ok "nouvelle version déployée depuis le paquet privé (version7)" || ko "déploiement depuis fws-web"
-paquets anciens && [ "$(deployer fws-deployer)" = 0 ] && [ "$(version)" = version6 ] && grep -q 'fidwastafid-web@' "$VAR/image.env" && ok "retour aux anciens paquets" || ko "retour aux anciens paquets"
+publier web main version8; paquets anciens && [ "$(deployer fws-deployer)" = 0 ] && [ "$(version)" = version8 ] && grep -q 'fidwastafid-web@' "$VAR/image.env" && ok "retour aux anciens paquets" || ko "retour aux anciens paquets"
 paquets nouveaux && deployer fws-deployer >/dev/null; retirer images-lecture; avant="$(site)"; rc="$(deployer fws-deployer)"; [ "$rc" = 3 ] && [ "$(site)" = "$avant" ] && ok "après la bascule, clé retirée : code 3, site inchangé" || ko "clé retirée après la bascule (code $rc)"
 poser images-lecture "$I_OK"; paquets anciens && deployer fws-deployer >/dev/null; touch "$S/images-prive"
 

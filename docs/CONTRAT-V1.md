@@ -802,6 +802,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 82 — Page du robot : finalité de recherche.** Il complète le soixante-quatrième. La page /robot dit que le robot indexe les offres pour le moteur de recherche du site et qu'il relève les prix pour leur historique. Les autres textes de la page ne changent pas.
 
+**Amendement 83 — Jamais de retour en arrière involontaire.** Le serveur n'installe pas de lui-même une version du site plus ancienne que celle en service : il la garde et envoie une alerte. Un retour en arrière reste possible sur ordre explicite. Un téléchargement en échec est réessayé, avec une alerte s'il dure.
+
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`
 n'apparaît jamais hors admin" (ci-dessous, §4) est remplacée par une règle conditionnée au
 consentement du soumetteur — voir §4. `deals` gagne **`whatsapp_public`** (booléen, `not null default
