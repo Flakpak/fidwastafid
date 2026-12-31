@@ -3,7 +3,7 @@ import { SiteHeader } from "../../components/SiteHeader.js";
 import { SiteFooter } from "../../components/SiteFooter.js";
 
 /**
- * Page publique du robot (CONTRAT-V1 §3, 45ᵉ et 64ᵉ amendements, lots
+ * Page publique du robot (CONTRAT-V1 §3, 45ᵉ, 64ᵉ et 82ᵉ amendements, lots
  * BOT-1 et BOT-2). Texte fourni mot pour mot par Kamel, rien de plus : il est
  * comparé en entier par apps/pipeline/tests/bot-2.test.mjs. noindex, hors
  * sitemap, aucun lien depuis l'en-tête ou le pied de page : elle est atteinte
@@ -38,6 +38,9 @@ export default function RobotPage() {
           <h2 className="text-lg font-bold">À quoi il sert</h2>
           <p className="text-sm text-ink-muted leading-relaxed">
             Fidwastafid est une plateforme communautaire gratuite qui aide les Marocains à trouver les bonnes affaires. Le robot réunit au même endroit les promotions publiées par les enseignes. Les visiteurs peuvent les rechercher, les parcourir et suivre l&apos;évolution des prix.
+          </p>
+          <p className="text-sm text-ink-muted leading-relaxed">
+            FidwastafidBot est d&apos;abord un robot de recherche : il indexe les offres publiques des enseignes pour que les visiteurs de fidwastafid.com puissent les trouver avec le moteur de recherche du site, puis se rendre chez l&apos;enseigne. Il relève aussi les prix, pour afficher leur historique.
           </p>
           <h2 className="text-lg font-bold">Ce qu&apos;il lit</h2>
           <p className="text-sm text-ink-muted leading-relaxed">
@@ -75,7 +78,7 @@ export default function RobotPage() {
           </p>
           <h2 lang="en" className="text-lg font-bold">In English</h2>
           <p lang="en" className="text-sm text-ink-muted leading-relaxed">
-            FidwastafidBot is operated by Kamal Lazrek, a private individual based in France. It reads public promotion pages and catalogues of Moroccan retailers once a day, with one extra category update for one retailer on Sundays. Offers are listed and searchable on fidwastafid.com, with the retailer&apos;s name and a link to the offer page when available. All requests are signed with Web Bot Auth; a request that cannot be signed is not sent. The bot obeys robots.txt, including Crawl-delay, and sends at most one request per second per site. It stops at the first 401, 403 or bot challenge until the next scheduled run. On 429 or 503 it honors the full Retry-After value and retries at most twice; if the wait exceeds the time available, it leaves the site until the next scheduled run. It collects no personal data, and the data is not used to train AI models. Contact: <Courriel />.
+            FidwastafidBot is operated by Kamal Lazrek, a private individual based in France. It reads public promotion pages and catalogues of Moroccan retailers once a day, with one extra category update for one retailer on Sundays. Offers are listed and searchable on fidwastafid.com, with the retailer&apos;s name and a link to the offer page when available. FidwastafidBot is primarily a search crawler: it indexes retailers&apos; public offers so that visitors can find them through the search engine on fidwastafid.com and then go to the retailer&apos;s website. It also collects prices to display price history. All requests are signed with Web Bot Auth; a request that cannot be signed is not sent. The bot obeys robots.txt, including Crawl-delay, and sends at most one request per second per site. It stops at the first 401, 403 or bot challenge until the next scheduled run. On 429 or 503 it honors the full Retry-After value and retries at most twice; if the wait exceeds the time available, it leaves the site until the next scheduled run. It collects no personal data, and the data is not used to train AI models. Contact: <Courriel />.
           </p>
         </div>
       </main>

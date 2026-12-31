@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       sites:
-        description: "Sites à essayer (séparés par des espaces)"
+        description: "Sites à essayer (séparés par des espaces), ou « accueils » : l'accueil des sources en service (SOLDES-2)"
         default: "duga.ma ultrapc.ma marjanemall.ma biougnach.ma"
       source:
         description: "Ou une source de la collecte (ex. king-jouet) : sa lecture réelle en simulation, rien n'est déposé"
@@ -71,6 +71,11 @@ jobs:
           SITES: ${{ inputs.sites }}
           AUDIT_ETAT: ${{ runner.temp }}/audit
         run: |
+          # SOLDES-2 : une page d'accueil par source, ni dépôt ni alerte.
+          if [ "$SITES" = "accueils" ]; then
+            apps/pipeline/node_modules/.bin/tsx scripts/audit/soldes-2/accueils.mjs
+            exit 0
+          fi
           # shellcheck disable=SC2086
           apps/pipeline/node_modules/.bin/tsx scripts/audit/src-ht-0.ts $SITES
 

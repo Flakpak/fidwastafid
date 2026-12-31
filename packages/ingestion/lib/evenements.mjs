@@ -5,7 +5,7 @@
 // serveur (l'enseigne est-elle en soldes, l'édition s'ouvre-t-elle). Fonctions PURES : ni réseau, ni base, ni horloge.
 //
 // Seuls les libellés écrits par l'enseigne comptent (titre de page, étiquette, titre du produit) ; jamais une adresse,
-// une description, un nom d'image ou une bannière.
+// une description ou un nom d'image. Un libellé écrit en TEXTE sur l'accueil compte sous conditions (amendement 75).
 // ============================================================
 
 import { jourMaroc } from "@fidwastafid/schemas";
@@ -29,6 +29,51 @@ export const SOURCES_MARQUABLES = {
   monjouet: { pages: true, etiquettes: true },
   universparadiscount: { titres: true },
 };
+
+/**
+ * Accueil de chaque source (amendement 75), lu une fois par jour dans la fenêtre d'une édition.
+ *  - `url` : l'accueil ; null, avec `raison`, quand il ne dit rien de l'enseigne.
+ *  - `promotions` : où sont les offres quand le libellé n'a pas de lien. « catalogue » : la liste lue par la collecte EST la
+ *    liste des promotions ; une adresse : cette page, déjà lue par la collecte ; null : la collecte lit tout le catalogue,
+ *    seule la page liée au libellé peut donner des offres.
+ *  - `pageLiee: false` : la page liée n'est jamais demandée ; `finAuPlusTardMs` : après le départ de la collecte, aucun envoi
+ *    au-delà de ce temps (l'accueil est alors laissé pour ce jour).
+ */
+export const ACCUEILS = {
+  "bringo-casablanca": { url: null, raison: "place de marché : l'accueil est celui de Bringo, pas celui de Carrefour (lu par la source carrefour)" },
+  inwi: { url: null, raison: "accueil rempli par script, sans texte lisible sans navigateur" },
+  universparadiscount: { url: "https://universparadiscount.ma/", promotions: "catalogue" },
+  kiabi: { url: "https://kiabi.ma/", promotions: null },
+  carrefour: { url: "https://carrefour.ma/", promotions: "catalogue" },
+  "ab-maroc": { url: "https://ab-maroc.com/", promotions: "catalogue" },
+  aswakassalam: { url: "https://aswakassalam.com/", promotions: "catalogue" },
+  biougnach: { url: null, raison: "accueil rempli par script, vide sans navigateur ; le catalogue vient de son API" },
+  guzelhome: { url: "https://guzelhome.ma/", promotions: null },
+  monjouet: { url: "https://monjouet.ma/", promotions: null },
+  vincicosmetique: { url: "https://vincicosmetique.ma/", promotions: null },
+  mobilia: { url: "https://mobilia.ma/", promotions: null },
+  "ambiance-design": { url: "https://ambiance-design.ma/", promotions: "catalogue" },
+  lematelas: { url: "https://lematelas.com/", promotions: "catalogue" },
+  diamantine: { url: "https://diamantine.com/fr/", promotions: "catalogue" },
+  "yves-rocher": { url: "https://www.yves-rocher.ma/", promotions: "catalogue" },
+  excellence: { url: "https://excellence.ma/", promotions: "catalogue" },
+  electrobousfiha: { url: "https://electrobousfiha.com/", promotions: "catalogue" },
+  decathlon: { url: "https://www.decathlon.ma/", promotions: "catalogue" },
+  istyle: { url: "https://istyle.ma/", promotions: null },
+  playstore: { url: "https://playstore.ma/", promotions: "https://playstore.ma/fr/promo" },
+  lemobilier: { url: "https://lemobilier.ma/", promotions: "catalogue" },
+  mojaa: { url: "https://ma.mojaa.com/", promotions: null },
+  delonghi: { url: "https://www.delonghi.ma/", promotions: null },
+  puma: { url: "https://ma.puma.com/", promotions: "https://ma.puma.com/290-promos" },
+  dolidol: { url: "https://dolidol.ma/", promotions: "catalogue" },
+  "king-jouet": { url: "https://king-jouet.ma/", promotions: "catalogue" },
+  gobebe: { url: "https://gobebe.ma/", promotions: "catalogue" },
+  // Crawl-delay de 60 s, étape coupée à 7 minutes : l'accueil seul, et seulement s'il reste le temps de l'attendre.
+  skechers: { url: "https://skechers.ma/", promotions: "https://skechers.ma/promotions/", pageLiee: false, finAuPlusTardMs: 390_000 },
+};
+
+/** Jours de suite sans lecture de l'accueil avant de citer la source, une fois. */
+export const JOURS_SANS_LECTURE = 3;
 
 /**
  * Événements. `actif: false` : les règles de libellé sont prêtes, mais sans fenêtre validée rien n'est lu ni marqué.
@@ -169,6 +214,74 @@ export function natureLibelle(texte, editions) {
   return ["edition", "saison", "generique"].find((n) => natures.includes(n)) ?? null;
 }
 
+/** Même libellé malgré la casse, les accents et la ponctuation : « SOLDE D'HIVER ! » et « Solde d’hiver ». */
+export const cleLibelle = (texte) =>
+  normaliser(texte)
+    .replace(/[^\p{L}\p{N}%]+/gu, " ")
+    .trim();
+
+const LIBELLES_SUIVIS = 30;
+const joursEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/**
+ * Suivi de l'accueil d'une source, d'un jour à l'autre (amendement 75). Fonction pure : état d'avant et lecture du jour →
+ * nouvel état, libellés vus pour la première fois, fin des soldes, source à citer. Un second passage du même jour ne
+ * redonne aucune alerte. Un libellé connu garde sa première date, même s'il disparaît puis revient.
+ * @param {null | object} avant état du dernier constat
+ * @param {{ source: string, jour: string, lecture: "complete" | "partielle" | "echec", libelles: { libelle: string, url: string | null, nature: string }[] }} lu
+ */
+export function suivreAccueil(avant, { source, jour, lecture, libelles }) {
+  const etat = {
+    signal: "accueil",
+    source,
+    suiviDepuis: avant?.suiviDepuis ?? jour,
+    premiereLecture: avant?.premiereLecture ?? null,
+    luLe: avant?.luLe ?? null,
+    nonLuCite: avant?.nonLuCite ?? false,
+    finAnnoncee: avant?.finAnnoncee ?? false,
+    libelles: (avant?.libelles ?? []).map((l) => ({ ...l })),
+  };
+  if (lecture === "echec") {
+    const citer = !etat.nonLuCite && accueilNonLu(etat, jour);
+    if (citer) etat.nonLuCite = true;
+    return { etat, nouveaux: [], termine: false, citer };
+  }
+  etat.premiereLecture ??= jour;
+  etat.luLe = jour;
+  etat.nonLuCite = false;
+  const etaitPresent = etat.libelles.some((l) => l.present);
+  for (const l of etat.libelles) l.present = false;
+  const nouveaux = [];
+  for (const { libelle, url, nature } of libelles) {
+    const cle = cleLibelle(libelle);
+    const connu = etat.libelles.find((l) => l.cle === cle);
+    if (connu) Object.assign(connu, { url, nature, dernier: jour, present: true });
+    else {
+      const l = { cle, libelle, url, nature, premier: jour, dernier: jour, present: true };
+      etat.libelles.push(l);
+      nouveaux.push(l);
+    }
+  }
+  const present = etat.libelles.some((l) => l.present);
+  const termine = etaitPresent && !present && !etat.finAnnoncee;
+  if (termine) etat.finAnnoncee = true;
+  if (nouveaux.length) etat.finAnnoncee = false;
+  etat.libelles = etat.libelles.sort((a, b) => Number(b.present) - Number(a.present) || b.dernier.localeCompare(a.dernier)).slice(0, LIBELLES_SUIVIS);
+  return { etat, nouveaux, termine, citer: false };
+}
+
+/** « Apparu pendant la fenêtre » : une lecture complète antérieure de l'accueil ne contenait pas ce libellé. */
+export const estApparu = (etat, libelle) => {
+  const l = etat?.libelles.find((x) => x.cle === cleLibelle(libelle));
+  return Boolean(l && etat.premiereLecture && l.premier > etat.premiereLecture);
+};
+
+/** Vrai si l'accueil n'a pas été lu 3 jours de suite, `jour` compris (`jourCompte: false` : la source n'est pas encore passée ce jour). */
+export function accueilNonLu(etat, jour, { jourCompte = true } = {}) {
+  const manques = etat.luLe ? joursEntre(etat.luLe, jour) : joursEntre(etat.suiviDepuis, jour) + 1;
+  return manques - (jourCompte ? 0 : 1) >= JOURS_SANS_LECTURE;
+}
+
 /** Part de baisse : au moins 30 % des produits comparés, 20 produits comparés au moins. */
 export function jugerBaisse({ compares, enBaisse }) {
   if (compares < MIN_COMPARES) return "sans_conclusion";
@@ -194,11 +307,12 @@ export function comparerPrix(produits, prix) {
  *   edition: ReturnType<typeof editionsPossibles>[number],
  *   pages: { titre: string, url: string, publieLe?: string | null, produits: string[] }[],
  *   etiquettes: { origine?: "etiquette" | "titre", libelle: string, produits: string[] }[],
+ *   accueil?: { libelle: string, page: string, apparu: boolean, produits: string[] }[],
  *   prix: Map<string, { jour: number | null, reference: number | null }>,
  *   offres: Map<string, string[]>,
  * }} p  `produits` et clés de `prix` et `offres` : liens canoniques ; `offres` : identifiants des deals publiés ou publiables.
  */
-export function evaluerEnseigne({ edition, pages, etiquettes, prix, offres }) {
+export function evaluerEnseigne({ edition, pages, etiquettes, accueil = [], prix, offres }) {
   const signaux = [];
   for (const p of pages) {
     const nature = classerLibelle(p.titre, edition.evenement, edition.edition);
@@ -206,6 +320,13 @@ export function evaluerEnseigne({ edition, pages, etiquettes, prix, offres }) {
     const publie = p.publieLe ? new Date(p.publieLe) : null;
     const nouvelle = publie !== null && !Number.isNaN(publie.getTime()) && jourMaroc(publie) >= edition.pageNouvelleDepuis;
     signaux.push({ signal: "S1", libelle: p.titre, url: p.url, nature, explicite: nature === "edition" || (nature === "saison" && nouvelle), produits: p.produits });
+  }
+  // Amendement 75 : la saison ou l'édition nommée ne suffit pas, il faut l'apparition ; sinon la baisse des prix décide, comme
+  // pour un libellé générique.
+  for (const a of accueil) {
+    const nature = classerLibelle(a.libelle, edition.evenement, edition.edition);
+    if (!nature || a.produits.length === 0) continue;
+    signaux.push({ signal: "S1", origine: "accueil", libelle: a.libelle, url: a.page, nature, explicite: nature !== "generique" && a.apparu === true, produits: a.produits });
   }
   // Un titre de produit ne décrit que lui : les titres de même nature forment un seul signal.
   const titres = new Map();
@@ -252,7 +373,7 @@ export function evaluerEnseigne({ edition, pages, etiquettes, prix, offres }) {
     compares: meilleur?.compares ?? 0,
     enBaisse: meilleur?.enBaisse ?? 0,
     marques,
-    signaux: signaux.map((s) => ({ signal: s.signal, libelle: s.libelle, url: s.url, nature: s.nature, produits: new Set(s.produits).size, compares: s.compares, enBaisse: s.enBaisse, verdict: s.verdict })),
+    signaux: signaux.map((s) => ({ signal: s.signal, ...(s.origine ? { origine: s.origine } : {}), libelle: s.libelle, url: s.url, nature: s.nature, produits: new Set(s.produits).size, compares: s.compares, enBaisse: s.enBaisse, verdict: s.verdict })),
   };
 }
 
@@ -284,11 +405,12 @@ export function deciderEdition({ etat, jour, finFenetre, constats }) {
 }
 
 /** Limites du champ facultatif `trace.evenements` d'un dépôt. */
-export const LIMITES_EVENEMENTS = { pages: 60, etiquettes: 3000, produits: 20_000 };
+export const LIMITES_EVENEMENTS = { pages: 60, etiquettes: 3000, produits: 20_000, accueil: 10 };
 
 /**
  * Contrôle du champ reçu. Une forme invalide lève : l'appelant la signale et la source continue sans marquage.
- * Forme : { version: 1, lecture: "complete" | "partielle" | "echec", pages: [...], etiquettes: [...] }.
+ * Forme : { version: 1, lecture: "complete" | "partielle" | "echec", pages: [...], etiquettes: [...], accueil?: {
+ * lecture, motif?, libelles: [{ libelle, url, page, produits }] } }. Accueil « partielle » : lu, mais une page liée manque.
  */
 export function validerEvenements(e) {
   const refus = (raison) => {
@@ -314,6 +436,16 @@ export function validerEvenements(e) {
     if (!texte(t?.libelle, 500)) refus("etiquette sans libellé");
     if (t.origine !== undefined && !["etiquette", "titre"].includes(t.origine)) refus(`origine ${t.origine}`);
     liens(t.produits);
+  }
+  if (e.accueil !== undefined) {
+    const a = e.accueil;
+    if (a === null || typeof a !== "object" || !["complete", "partielle", "echec"].includes(a.lecture)) refus("accueil");
+    if (!Array.isArray(a.libelles) || a.libelles.length > LIMITES_EVENEMENTS.accueil) refus("libellés de l'accueil");
+    const adresse = (v) => texte(v, 2000) && /^https:\/\//.test(v);
+    for (const l of a.libelles) {
+      if (!texte(l?.libelle, 300) || !adresse(l.page) || (l.url !== null && !adresse(l.url))) refus("libellé de l'accueil");
+      liens(l.produits);
+    }
   }
   if (produits > LIMITES_EVENEMENTS.produits) refus(`${produits} liens`);
   return e;

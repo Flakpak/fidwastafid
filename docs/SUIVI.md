@@ -608,6 +608,14 @@ Chaque entrée dit : le constat, où ça vit, et par quoi commencer.
 - ~~**Avant la BASCULE**~~ (fait) : répétition du chargement des données avec la commande de restauration (DATA-4r) ; arrêter le site en maintenance avant de restaurer sur la base en service.
 - Contrôler le 17/12 après 07:00 (Paris) la première récupération planifiée du NAS (Healthchecks `fws-nas`) et, le 20/12, la première sauvegarde de base planifiée (`fws-base`).
 
+### À faire — SOLDES-2 (amendement 75, PR #457, non fusionnée)
+
+- Prêt le 30/12, `main` intégrée à `1f560e1` (OFFRES-1 et RATTRAPAGE-1). Mise en ligne visée le 31/12, seulement sur prompt de Kamel ; aucune migration, aucun `fws-appliquer` propre à ce lot. Détail et preuves : `docs/audits/SOLDES-2.md`.
+- Une enseigne dont le libellé est déjà là à la première lecture reste « à confirmer » : elle n’est marquée que si ses prix baissent.
+- Second essai des accueils depuis GitHub, 29/12 : 26 lus sur 27 demandés. Inwi et Biougnach n’ont pas d’accueil lisible.
+- Une source rattrapée a son accueil lu une fois, sur la machine du rattrapage, 60 s au plus par job. Skechers demande 60 s d’attente : si une autre source est rattrapée avant elle, son accueil attend le lendemain.
+- Collecte la plus longue possible : fin à 08:29 à Paris, rattrapage compris, avant la vague de 09:00.
+
 ### À faire — suites d’OFFRES-1 (PR #444, en service depuis le 30/12)
 
 - Contrôler la collecte du 31/12 à 06:07 (Paris) : « 28 ou 29 lue(s) sur 57 annoncée(s) » pour Yves Rocher si le site répond, durée des jobs, titres Mobilia inchangés, contrôle du jour reçu à 07:45.

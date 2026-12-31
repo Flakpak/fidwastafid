@@ -209,7 +209,7 @@ export const TITRE_BLOC_AUTRES = "Autres bons plans du moment";
 /** `titre` sert de title et de H1 ; `intro` de meta description et d'intro visible (lot EV-0). */
 export interface TextesEvenement {
   enSaison: { titre: (annee: number) => string; intro: string };
-  horsSaison: { titre: string; intro: (anneeProchaine: number) => string };
+  horsSaison: { titre: string | ((anneeProchaine: number) => string); intro: (anneeProchaine: number) => string };
 }
 
 /** Intro de toute page événement hors de la fenêtre d'une édition. */
@@ -278,7 +278,8 @@ export const HUBS_EVENEMENTS: readonly HubEvenement[] = [
         intro: "Les soldes d'hiver repérés chez les enseignes au Maroc, mis à jour chaque jour.",
       },
       horsSaison: {
-        titre: "Soldes d'hiver au Maroc",
+        // Validé par Kamel le 29/12/2026 (SOLDES-2) : même année que dans l'introduction.
+        titre: (anneeProchaine) => `Soldes d'hiver ${anneeProchaine} au Maroc`,
         intro: (anneeProchaine) =>
           `Les soldes d'hiver commencent en général début janvier ${anneeProchaine}, à des dates fixées par chaque enseigne. En attendant, voici les bons plans du moment.`,
       },
