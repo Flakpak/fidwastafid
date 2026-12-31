@@ -108,15 +108,11 @@ body {
   color: var(--color-ink);
 }
 
-/* Hero + ticker — animations CSS pures, portées telles quelles depuis
-   index.html (racine, v1 : keyframes heroFadeUp/heroCursorBlink/tickerScroll). */
+/* Hero + ticker — animations CSS pures, venues d'index.html (racine, v1 :
+   keyframes heroFadeUp/tickerScroll). */
 @keyframes hero-fade-up {
   from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes hero-cursor-blink {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0; }
 }
 @keyframes ticker-scroll {
   0%   { transform: translateX(0); }
@@ -125,19 +121,41 @@ body {
 
 .hero-fr-anim { animation: hero-fade-up 0.5s ease both; }
 .hero-steps-anim { animation: hero-fade-up 0.5s ease 0.15s both; }
-.hero-cursor {
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  background: var(--color-ink);
-  margin-left: 2px;
-  vertical-align: middle;
-  animation: hero-cursor-blink 0.7s ease infinite;
-  border-radius: 1px;
+
+/* Les deux faces du bloc d'accueil (HeroAlternance.tsx) dans la même case de
+   grille. Fondu en deux temps, l'une s'efface puis l'autre apparaît : les deux
+   textes ne se superposent jamais. */
+/* Hauteur réservée : la police arabe arrive après le premier affichage et peut
+   ajouter une ligne ; sans réserve, la page bougerait à ce moment-là. Chaque
+   palier est la plus haute des deux faces, police chargée, relevée de 320 à
+   2560 px (à relever de nouveau si les textes changent ; vérifié par
+   tests/navigateur/blocAccueil.mjs). */
+.hero-faces { display: grid; min-height: 539px; }
+@media (min-width: 330px) { .hero-faces { min-height: 498px; } }
+@media (min-width: 350px) { .hero-faces { min-height: 478px; } }
+@media (min-width: 390px) { .hero-faces { min-height: 441px; } }
+@media (min-width: 480px) { .hero-faces { min-height: 397px; } }
+@media (min-width: 768px) { .hero-faces { min-height: 355px; } }
+@media (min-width: 860px) { .hero-faces { min-height: 311px; } }
+@media (min-width: 940px) { .hero-faces { min-height: 289px; } }
+@media (min-width: 1170px) { .hero-faces { min-height: 267px; } }
+.hero-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.2s ease 0.2s, visibility 0s 0.2s;
+}
+.hero-face-cachee {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s 0.2s;
 }
 
 .ticker-track {
-  animation: ticker-scroll 22s linear infinite;
+  /* 2 088 px (une liste de messages) à 81,4 px/s, la vitesse d'avant TEXTES-1 :
+     durée à recalculer si les messages changent. */
+  animation: ticker-scroll 25.64s linear infinite;
 }
 .ticker-track:hover {
   animation-play-state: paused;
@@ -151,7 +169,8 @@ body {
 
 /* CSP/perf : pas d'animation infinie pour les utilisateurs qui la refusent. */
 @media (prefers-reduced-motion: reduce) {
-  .hero-fr-anim, .hero-steps-anim, .hero-cursor { animation: none; }
+  .hero-fr-anim, .hero-steps-anim { animation: none; }
+  .hero-face, .hero-face-cachee { transition: none; }
   .ticker-track { animation: none; }
 }
 

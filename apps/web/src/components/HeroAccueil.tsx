@@ -1,5 +1,6 @@
 import { CarteEvenement, type CarteEvenementProps } from "./CarteEvenement.js";
 import { HeroBand } from "./HeroBand.js";
+import { FACES } from "../lib/textesAccueil.js";
 
 /**
  * Haut de la colonne de contenu de l'accueil (lot EV-1b, correctifs du
@@ -13,7 +14,7 @@ export function HeroAccueil({ carte }: { carte: CarteEvenementProps | null }) {
   if (!carte) return <HeroBand />;
   return (
     <>
-      <h1 className="sr-only">Les meilleurs bons plans du Maroc, partagés par la communauté</h1>
+      <h1 className="sr-only">{`${FACES.fr.titre} ${FACES.fr.titreAccent}`}</h1>
       <CarteEvenement {...carte} />
     </>
   );

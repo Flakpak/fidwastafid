@@ -798,6 +798,8 @@ Amendement 56 — Le disjoncteur est relevé à 20 000 deals publiés actifs (pr
 
 **Amendement 77 — Rattrapage d'une source muette.** Il complète le soixante-seizième. Quand le robots.txt d'une source n'a pas répondu aux deux tentatives d'une collecte, la source est relue une fois le même jour, après la collecte, depuis une autre machine du même service, par le même robot déclaré et signé. Un refus, un défi ou toute autre réponse du site ne donne jamais lieu à un rattrapage. Si la source reste muette, elle est signalée comme telle.
 
+**Amendement 79 — Une langue à la fois.** Dans la bande défilante et le bloc d'accueil, chaque message est entièrement en français ou entièrement en arabe, jamais les deux dans la même phrase. La bande alterne les messages. Le bloc d'accueil passe en entier d'une langue à l'autre ; le visiteur peut choisir la sienne et arrêter l'alternance. Seuls les libellés de vote « ربح » et « خسارة » et la signature de la marque restent en arabe partout. Le bouton vers l'enseigne s'écrit « شوف العرض ».
+
 **Amendement 82 — Page du robot : finalité de recherche.** Il complète le soixante-quatrième. La page /robot dit que le robot indexe les offres pour le moteur de recherche du site et qu'il relève les prix pour leur historique. Les autres textes de la page ne changent pas.
 
 **Amendement du 18/07/2026 — consentement WhatsApp public** : la règle "`whatsapp_contact`

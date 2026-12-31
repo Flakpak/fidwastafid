@@ -51,7 +51,7 @@ const deal: Deal = {
 };
 const html = await rendre(<DealCard deal={deal} />);
 check("la ligne du bas peut passer à la ligne", /<div class="flex flex-wrap items-center justify-between[^"]*mt-auto/.test(html));
-check("bouton principal (شوف الدييل) : jamais rétréci", /<a [^>]*class="[^"]*shrink-0[^"]*"[^>]*>شوف الدييل/.test(html) || /class="[^"]*shrink-0[^"]*"[^>]*href="https:\/\/exemple.test\/offre"/.test(html));
+check("bouton principal (شوف العرض) : jamais rétréci", /<a [^>]*class="[^"]*shrink-0[^"]*"[^>]*>شوف العرض/.test(html) || /class="[^"]*shrink-0[^"]*"[^>]*href="https:\/\/exemple.test\/offre"/.test(html));
 const sansLien = await rendre(<DealCard deal={{ ...deal, lien: undefined }} />);
 check("bouton « Voir le deal » : jamais rétréci", /class="[^"]*shrink-0[^"]*"[^>]*>Voir le deal/.test(sansLien));
 check("une seule ligne dès 360 px : espaces réduits sous sm, bouton principal à px-2", /gap-x-1 sm:gap-x-2/.test(html) && /gap-0 sm:gap-3/.test(html) && html.includes("max-sm:px-2"));

@@ -81,6 +81,7 @@ Statuts : « en vigueur » ; « modifié par n » (une partie a été changée p
 | 75 | 29/12/2026 | Soldes annoncées sur l'accueil | Domaine | en vigueur (PR #457, fusionnée le 31/12/2026, SOLDES-2, aucune migration ; complète 63 ; texte validé par Kamel mot pour mot ; 70 à 74 sont réservés à d'autres PR) | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 76 | 29/12/2026 | Aucune source laissée sans cause connue | Collecte | en vigueur (PR #456, fusionnée le 29/12/2026, aucune migration) ; modifie 31, 35 et 50 ; complété par 77 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 77 | 30/12/2026 | Rattrapage d'une source muette | Collecte | en vigueur (PR #459, fusionnée le 30/12/2026, RATTRAPAGE-1, aucune migration) ; texte validé par Kamel mot pour mot ; complète 76 | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
+| 79 | 30/12/2026 | Une langue à la fois | Site | en vigueur (PR #462, fusionnée le 31/12/2026, TEXTES-1, aucune migration) ; texte validé par Kamel mot pour mot ; 78 est réservé | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 | 82 | 31/12/2026 | Page du robot : finalité de recherche | Collecte | en vigueur (PR #457, fusionnée le 31/12/2026, aucune migration) ; texte validé par Kamel mot pour mot ; complète 64 ; 78 à 81 sont réservés à d'autres lots | [§3](../CONTRAT-V1.md#3--modèle-de-domaine) |
 
 ## Amendements non numérotés
